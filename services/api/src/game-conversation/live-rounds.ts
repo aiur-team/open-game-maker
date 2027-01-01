@@ -1,14 +1,13 @@
-import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { promisify } from 'node:util';
 import { and, desc, eq, like } from 'drizzle-orm';
 import { liveGeneration } from '@ogm/games-host/live-files';
 import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
+import { readGit } from '../app/workspace-git.js';
 import { currentLiveVersion } from '../previews/live.js';
 import { grantedLiveWorkspace, liveWorkspaceReady } from '../previews/live-workspace.js';
 import { createGmRunner, gmBin } from '../releases/rights.js';
@@ -32,11 +31,9 @@ export const captureLiveStill: StillCapture = async (dist) => {
   }
 };
 
-const exec = promisify(execFile);
-
 // The workspace commit the generation was built on; the review sync reads tracks at a commit, never a generation id.
 async function workspaceHead(workspace: string): Promise<string | null> {
-  const head = await exec('git', ['-C', workspace, 'rev-parse', '--verify', 'HEAD^{commit}'], { timeout: 15_000 })
+  const head = await readGit(workspace, ['rev-parse', '--verify', 'HEAD^{commit}'], { timeout: 15_000 })
     .then((result) => result.stdout.trim())
     .catch(() => '');
   return /^[a-f0-9]{40}$/u.test(head) ? head : null;

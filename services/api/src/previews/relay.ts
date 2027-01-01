@@ -1,5 +1,3 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, readFile, readdir, readlink, realpath, rename, rm } from 'node:fs/promises';
@@ -12,6 +10,7 @@ import { ReviewSubmission } from '@ogm/contracts';
 import { liveWorkspaceReady } from './live-workspace.js';
 
 import type { AppDeps } from '../app/types.js';
+import { readGit } from '../app/workspace-git.js';
 import { ARCHIVE_LIMITS } from '../builds/untar.js';
 import { mintPreviewToken, verifyPreviewToken } from '../builds/preview-token.js';
 import { findGameBySlugOrId } from '../games/slug.js';
@@ -35,7 +34,6 @@ import { plannerAnswers } from '../job-commands/planner-answers.js';
 import { and, eq, sql } from 'drizzle-orm';
 import type { PreviewTicketVerifier } from './ticket.js';
 
-const exec = promisify(execFile);
 const requestName = /^[0-9a-f-]{36}\.json$/u;
 const SCAN_INTERVAL_MS = 2_000;
 const SCAN_LOG_INTERVAL_MS = 60_000;
@@ -322,7 +320,7 @@ async function processRequest(
           }
           if (!verdict || verdict.gameId !== game.id || verdict.ticket !== data.ticket || verdict.reReview !== false)
             throw new Error('review_completion_refused');
-          const { stdout } = await exec('git', ['-C', workspace, 'rev-parse', 'HEAD'], { timeout: 15000 });
+          const { stdout } = await readGit(workspace, ['rev-parse', 'HEAD'], { timeout: 15000 });
           if (stdout.trim() !== data.sha) throw new Error('review_completion_commit_invalid');
           deps.db.transaction((tx) => {
             const latest = tx
@@ -410,7 +408,7 @@ async function processRequest(
           .get();
         if ((settled || transitioning) && priorSha !== data.sha) throw new Error('review_completion_refused');
         try {
-          const { stdout } = await exec('git', ['-C', workspace, 'rev-parse', 'HEAD'], { timeout: 15000 });
+          const { stdout } = await readGit(workspace, ['rev-parse', 'HEAD'], { timeout: 15000 });
           const head = stdout.trim();
           if (head !== data.sha) throw new Error('head_mismatch');
         } catch {

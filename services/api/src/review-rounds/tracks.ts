@@ -1,17 +1,14 @@
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { lstat, realpath, stat } from 'node:fs/promises';
 
 import { ROOT_GAME_PATH, ReviewTrack, gameSourcePrefix } from '@ogm/contracts';
+import { readGit } from '../app/workspace-git.js';
 import { ensureCommit } from '../operator/ensure-commit.js';
 
 // A folder path of plain segments, or `''` for a standalone game whose tracks sit at the repository root.
 const validGamePath = (gamePath: string) =>
   gamePath === ROOT_GAME_PATH || /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/u.test(gamePath);
-
-const exec = promisify(execFile);
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -37,7 +34,7 @@ export async function reviewCheckout(
   )
     throw new Error('invalid_repo');
   try {
-    const top = (await exec('git', ['-C', root, 'rev-parse', '--show-toplevel'], { timeout: 15000 })).stdout.trim();
+    const top = (await readGit(root, ['rev-parse', '--show-toplevel'], { timeout: 15000 })).stdout.trim();
     if ((await realpath(top)) === (await realpath(root))) return root;
   } catch {
     /* fleet directories are not Git checkouts */
@@ -45,7 +42,7 @@ export async function reviewCheckout(
   const path = join(root, 'workspaces', ...repo.split('/'), ticket);
   let top: string;
   try {
-    top = (await exec('git', ['-C', path, 'rev-parse', '--show-toplevel'], { timeout: 15000 })).stdout.trim();
+    top = (await readGit(path, ['rev-parse', '--show-toplevel'], { timeout: 15000 })).stdout.trim();
   } catch (error) {
     // A missing fleet ticket has no competing checkout to inspect. An inaccessible or invalid existing checkout
     // must still fail closed, as must an unavailable root or a shared checkout with a broken Git operation.
@@ -72,7 +69,7 @@ export async function readTrack(checkout: string, gamePath: string, sha: string,
     throw new Error('invalid_track_reference');
   const path = `${gameSourcePrefix(gamePath)}review/tracks/${track}.json`;
   await ensureCommit(checkout, sha);
-  const result = await exec('git', ['-C', checkout, 'show', `${sha}:${path}`], { timeout: 15000, maxBuffer: 65536 });
+  const result = await readGit(checkout, ['show', `${sha}:${path}`], { timeout: 15000, maxBuffer: 65536 });
   const definition = ReviewTrack.parse(JSON.parse(result.stdout) as unknown);
   if (definition.id !== track) throw new Error('track_id_mismatch');
   return definition;
@@ -91,7 +88,7 @@ export async function readLiveTrack(
     await ensureCommit(checkout, submission.sha);
     const path = `${gameSourcePrefix(gamePath)}review/tracks/${submission.track}.json`;
     const files = (
-      await exec('git', ['-C', checkout, 'ls-tree', '--name-only', submission.sha, '--', path], { timeout: 15000 })
+      await readGit(checkout, ['ls-tree', '--name-only', submission.sha, '--', path], { timeout: 15000 })
     ).stdout.trim();
     if (files) throw error;
     const digest = createHash('sha256').update(submission.track).digest('hex').slice(0, 12);
@@ -100,7 +97,7 @@ export async function readLiveTrack(
     const reserved = `${gameSourcePrefix(gamePath)}review/tracks/${legacyId}.json`;
     if (
       (
-        await exec('git', ['-C', checkout, 'ls-tree', '--name-only', submission.sha, '--', reserved], {
+        await readGit(checkout, ['ls-tree', '--name-only', submission.sha, '--', reserved], {
           timeout: 15000,
         })
       ).stdout.trim()
@@ -125,9 +122,7 @@ export async function listTracks(checkout: string, gamePath: string, revision = 
   const head =
     revision !== 'HEAD'
       ? revision
-      : (
-          await exec('git', ['-C', checkout, 'rev-parse', '--verify', 'HEAD^{commit}'], { timeout: 15000 })
-        ).stdout.trim();
+      : (await readGit(checkout, ['rev-parse', '--verify', 'HEAD^{commit}'], { timeout: 15000 })).stdout.trim();
   if (!/^[a-f0-9]{40}$/u.test(head)) throw new Error('invalid_track_reference');
   const key = `${checkout}\0${gamePath}\0${head}`;
   let tracks = tracksByCommit.get(key);
@@ -147,7 +142,7 @@ async function readTracks(checkout: string, gamePath: string, head: string): Pro
   await ensureCommit(checkout, head);
   const directory = `${gameSourcePrefix(gamePath)}review/tracks/`;
   const names = (
-    await exec('git', ['-C', checkout, 'ls-tree', '-r', '--name-only', head, '--', directory], {
+    await readGit(checkout, ['ls-tree', '-r', '--name-only', head, '--', directory], {
       timeout: 15000,
       maxBuffer: 65536,
     })

@@ -1,5 +1,4 @@
 import { overlayDirectory } from '@ogm/contracts/overlay-layout';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -18,6 +17,7 @@ import type { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { readGitSync } from '../app/workspace-git.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
 import { assertGameListable } from '../games/listing.js';
 import { registrationSlug } from '../games/register.js';
@@ -40,12 +40,7 @@ function validateCheckout(target: Plan['target']): Plan['target'] {
   try {
     if (!isAbsolute(checkoutPath)) throw new Error('Relative checkout path');
     root = realpathSync(checkoutPath);
-    const git = (...args: string[]) =>
-      execFileSync('git', ['-C', root, ...args], {
-        encoding: 'utf8',
-        timeout: 5000,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }).trim();
+    const git = (...args: Parameters<typeof readGitSync>[1]) => readGitSync(root, args, { timeout: 5000 }).trim();
     const gameDirectory = join(root, repo.path);
     if (
       git('rev-parse', '--show-toplevel') !== root ||

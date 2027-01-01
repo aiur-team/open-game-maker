@@ -1,16 +1,13 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { PUBLISH_ACTOR } from '../app/internal-auth.js';
+import { readGit } from '../app/workspace-git.js';
 import { ensureCommit } from '../operator/ensure-commit.js';
 import { reviewDaemonForGame } from '../review-rounds/daemon.js';
 import { reviewCheckout } from '../review-rounds/tracks.js';
 
-const exec = promisify(execFile);
 const SHA = /^[0-9a-f]{40}$/u;
 
 // Whether the branch's newest build already holds this job's commit: the build of an older commit then arrived late
@@ -29,7 +26,7 @@ export async function arrivedLate(
   try {
     const checkout = await reviewCheckout(daemon.checkoutPath, String(job.aiurIssueNumber), daemon.repo);
     await ensureCommit(checkout, newest);
-    await exec('git', ['-C', checkout, 'merge-base', '--is-ancestor', gitSha, newest], { timeout: 15_000 });
+    await readGit(checkout, ['merge-base', '--is-ancestor', gitSha, newest], { timeout: 15_000 });
     return true;
   } catch (error) {
     // Exit 1 is git's "not contained"; anything else is a checkout that can't answer.
