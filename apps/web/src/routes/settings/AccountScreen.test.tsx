@@ -37,7 +37,7 @@ function renderAccount() {
 // Save used to sit beside a full-width field and overflow the card, so it only appears for an actual change.
 it('offers Save only once the name has changed, and sends the new name', async () => {
   const fetch = vi.fn(async (url: string) =>
-    Response.json(url.endsWith('/list-user-passkeys') ? [] : { name: 'Alex' }),
+    Response.json(url.endsWith('/list-user-passkeys') ? [] : { name: 'Alex', devices: [] }),
   );
   vi.stubGlobal('fetch', fetch);
   renderAccount();
@@ -98,6 +98,7 @@ it.each([
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input instanceof Request ? input.url : input);
       if (url.includes('/auth/providers')) return providers();
+      if (url.endsWith('/me/devices')) return Response.json({ devices: [] });
       return Response.json(url.includes('list-user-passkeys') ? [{ id: 'k1', name: 'This phone', userId: 'kim' }] : {});
     }),
   );

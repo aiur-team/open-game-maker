@@ -14,6 +14,7 @@ export function CatalogueSearch({
   className = 'catalogue-search',
   buttonClassName = 'catalogue-dictate',
   icon = <CatalogueIcon name="search" size={20} asDrawn />,
+  onClose,
 }: {
   value: string;
   onChange(value: string): void;
@@ -26,6 +27,8 @@ export function CatalogueSearch({
   className?: string;
   buttonClassName?: string;
   icon?: ReactNode;
+  /** An X at the end that empties the field and closes it; the microphone stays (#5174). */
+  onClose?(): void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
@@ -136,6 +139,19 @@ export function CatalogueSearch({
             <rect x="9" y="3" width="6" height="11" rx="3" />
             <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
           </svg>
+        </button>
+      )}
+      {onClose && (
+        <button
+          type="button"
+          className={buttonClassName}
+          aria-label="Close the search"
+          onClick={() => {
+            changeValue('');
+            onClose();
+          }}
+        >
+          <CatalogueIcon name="close" size={18} />
         </button>
       )}
     </div>

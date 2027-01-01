@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { ChangedThings, OfferedThingStep } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
+import { GlassButton, GlassChatMessage, GlassChatStep, GlassPictureChoice } from '../../components/glass';
+import type { ChangeEditor } from '../editor/chat-change/apply';
 import type { GameConversationTurn } from './game-conversation-turns';
 import type { settingsChanges } from './settings-change';
 
@@ -17,17 +18,69 @@ export function thingLine({ label }: OfferedThingStep, { did, ids, field, to, ke
   return { words: `${label} ${field}${to === undefined ? ' changed' : ` → ${String(to)}`}${stayed}` };
 }
 
-/** What a step for placed things did, with the top bar's Undo while it is the last step (#4482). */
-export function ThingDid({
-  turn,
-  changes,
-}: {
+type DidProps = {
   turn: GameConversationTurn;
   changes: ReturnType<typeof settingsChanges>;
-}) {
+  editor?: ChangeEditor;
+};
+
+/**
+ * "Which one?" for a step that never guesses: the existing picker with the things they could mean, or only the words
+ * when their names do not tell them apart. A tap there or on the thing in the canvas finishes it; Escape drops it.
+ */
+function WhichOne({ turn, changes, editor }: Required<DidProps>) {
+  const [dropped, setDropped] = useState(false);
+  const options = changes.whichOne(turn);
+  const { kind } = (turn.change![0] as OfferedThingStep).who as { ask: true; kind?: string };
+  useEffect(() => {
+    if (dropped) return;
+    const before = JSON.stringify(editor.things?.().selection ?? []);
+    const stop = editor.sessionStore.subscribe(() => {
+      const things = editor.things?.();
+      const [id, ...more] = things?.selection ?? [];
+      if (id === undefined || more.length || JSON.stringify([id]) === before) return;
+      if (kind === undefined || things?.thing(id)?.kind === kind) void changes.choose(turn, id);
+    });
+    const escape = (event: KeyboardEvent) => event.key === 'Escape' && setDropped(true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      stop();
+      document.removeEventListener('keydown', escape);
+    };
+  }, [dropped, editor, kind, changes, turn]);
+  if (dropped)
+    return (
+      <div className="build-chat-did">
+        <GlassChatMessage tone="system">Not changed</GlassChatMessage>
+      </div>
+    );
+  return (
+    <article className="build-chat-row command" aria-labelledby={`which-${turn.id}`}>
+      <p id={`which-${turn.id}`}>{options.length ? 'Which one?' : 'Which one? Tap it.'}</p>
+      {options.length > 0 && (
+        <div className="build-chat-options">
+          {options.map(({ id, label }, index) => (
+            <GlassPictureChoice
+              key={id}
+              letter={String.fromCharCode(65 + index)}
+              label={label}
+              onClick={() => void changes.choose(turn, id)}
+              style={{ minHeight: '64px' }}
+            />
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** What a step for placed things did, with the top bar's Undo while it is the last step (#4482). */
+export function ThingDid({ turn, changes, editor }: DidProps) {
   const [undone, setUndone] = useState(false);
   const step = turn.change![0] as OfferedThingStep;
   const did = turn.changed?.[0];
+  if ((!did || !('did' in did)) && step.who && 'ask' in step.who && editor)
+    return <WhichOne turn={turn} changes={changes} editor={editor} />;
   if (!did || !('did' in did))
     return (
       <div className="build-chat-did">

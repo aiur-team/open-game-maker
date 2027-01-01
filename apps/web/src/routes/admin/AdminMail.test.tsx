@@ -404,9 +404,7 @@ describe('admin mail', () => {
       .mockResolvedValueOnce(Response.json({ error: 'no_access' }, { status }))
       .mockResolvedValueOnce(Response.json({ error: 'unavailable' }, { status: 503 }));
     vi.stubGlobal('fetch', (url: string) =>
-      url === path.replace('/settings/tools', '/api/v1/admin')
-        ? fetchCurrent()
-        : Promise.resolve(Response.json({ mail: [] })),
+      url.endsWith(path.slice(15)) ? fetchCurrent() : Promise.resolve(Response.json({ mail: [] })),
     );
     const client = renderMail(path);
     expect(await screen.findByText(message.subject)).toBeVisible();

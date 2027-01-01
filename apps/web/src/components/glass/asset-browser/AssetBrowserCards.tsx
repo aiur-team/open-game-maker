@@ -117,7 +117,7 @@ export function BrowserCategoryCard({
   const title = categoryTitle(category.label);
   const selection = bulk ? category.selection : undefined;
   return (
-    <div className="asset-browser-card-wrap" data-opens>
+    <div className="asset-browser-card-wrap" data-opens data-one={category.count === 1 || undefined}>
       <CatalogueTileFrame
         aria-label={`${title}, ${category.count} assets`}
         title={title}

@@ -14,7 +14,8 @@ const Who = z.union([
   z.strictObject({ marks: z.array(Mark).min(1).max(12) }),
   z.strictObject({ kind: ContextToken }),
   z.strictObject({ tag: z.string().min(1).max(32) }),
-  z.strictObject({ ask: z.literal(true) }),
+  /** The one to tap, one of a kind when they named it. */
+  z.strictObject({ ask: z.literal(true), kind: ContextToken.optional() }),
 ]);
 export type ThingWho = z.output<typeof Who>;
 
@@ -58,7 +59,7 @@ export const thingAction = (step: ThingStep): ThingAction => ACTIONS.find((actio
 export const isThingStep = (step: object): step is ThingStep => !('control' in step);
 
 /** A step as the chat keeps it: with a word for what it is for and, for marks, the ids they had when it was sent. */
-export type OfferedThingStep = ThingStep & { label: string; ids?: string[] };
+export type OfferedThingStep = ThingStep & { label: string; ids?: string[]; nearId?: string };
 
 /** What became of placed things: the ones changed, with the value they have now, and the ones left as they were. */
 export const ChangedThings = z.strictObject({
