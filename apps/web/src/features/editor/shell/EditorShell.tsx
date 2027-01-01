@@ -33,6 +33,7 @@ import {
   type EditorThing,
 } from './context';
 import { useNavState } from './nav-state';
+import { useHudRoom } from './hud-room';
 import { EditorHostsContext } from './panel-parts';
 import { defaultTrail, PanelContent } from './PanelContent';
 import { PanelNav } from './PanelNav';
@@ -195,6 +196,7 @@ export function EditorShell({
   const { fit, minLogical } = manifest.presentation;
   const framed = fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
   const stage = editor.compareRoot;
+  useHudRoom(stage, !framed && !bar.playing);
   useLayoutEffect(() => {
     if (!framed) return;
     stage?.style.setProperty('--stage-ratio', `${minLogical.w} / ${minLogical.h}`);

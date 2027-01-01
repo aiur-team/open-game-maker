@@ -136,7 +136,7 @@ export const hostToGameSchema = z
         dpr: z.number().positive(),
         orientation: z.enum(['landscape', 'portrait']),
         safe: insetsSchema,
-        controlsInset: insetsSchema.optional(),
+        ...{ controlsInset: insetsSchema.optional(), hud: insetsSchema.optional() },
       }),
     ),
     envelope(

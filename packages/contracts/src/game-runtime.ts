@@ -236,6 +236,12 @@ export type Viewport = {
   safe: Insets;
   /** Space covered by the host's visible on-screen controls, when the host reports it. */
   controlsInset?: Insets;
+  /**
+   * While the game is edited: how far in from each edge the editor's own bars reach, so the game's HUD shows in what is
+   * left, moved there by the SDK and never pressed. Absent: there is no room, and the HUD is away while edited. It is the
+   * HUD's alone: the picture keeps `safe`, so nothing else moves (#5174).
+   */
+  hud?: Insets;
 };
 export type PlayerSettings = {
   mute: boolean;
