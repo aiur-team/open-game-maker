@@ -1,4 +1,4 @@
-/* Shapes to start from, as prototypes/ui/editor-map-checks/ draws them (#4459). */
+/* Shapes to start from, as prototypes/ui/editor-map-checks/ draws them. */
 .ev .shapes {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -8,7 +8,7 @@
 .ev .shapes .tile .im {
   display: grid;
   place-items: center;
-  background: #1a1824;
+  background: var(--night);
 }
 .ev .shapes .tile .nm {
   text-align: center;
@@ -17,5 +17,5 @@
   stroke: var(--muted);
 }
 .ev .silhouette {
-  fill: #a7adca;
+  fill: var(--editor-shape);
 }
