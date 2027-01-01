@@ -87,6 +87,7 @@ const sdkExports = {
     rollPool: 1,
     sceneTrail: 1,
     tryScene: 1,
+    sceneHere: 1,
     editorArena: 1,
     net: 1,
     qa: 1,
@@ -99,6 +100,7 @@ const sdkExports = {
     rewinds: 1,
     playFrom: 1,
     lines: 1,
+    showLine: 1,
   } satisfies Record<keyof GameInstance<unknown, unknown>, 1>,
 };
 

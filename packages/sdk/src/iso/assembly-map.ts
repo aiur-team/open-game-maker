@@ -1,4 +1,4 @@
-import type { Cell } from '../proc/index.js';
+import type { Cell } from '../nav/cell.js';
 import { LAYERS, ROTATION, TILE_HEIGHT, TILE_WIDTH, type Layer, type TileFacing } from './grid.js';
 import type { TiledIsoMap } from './tiled.js';
 

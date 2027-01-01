@@ -41,9 +41,6 @@ export {
 } from './palette.js';
 export { assemblyMap, type AssemblyPlacement } from './assembly-map.js';
 export { naturalScatter, variedSteppingStonePath, type DressingStyle, type SteppingStyle } from './assembly-ground.js';
-export { gridPath } from './placement.js';
-export { boundary, type BoundaryEdge, type CellEdge } from './boundary.js';
-export { verticesForOpenings } from './openings.js';
 export { polylineEdges, type EdgePolyline } from './polyline-edges.js';
 export { buildingLayout } from './building-layout.js';
 export { isoMapToScene, sceneToIsoMap, SPAWN_ASSET, SPAWNS_LAYER } from './scene-convert.js';

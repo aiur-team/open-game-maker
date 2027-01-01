@@ -39,6 +39,7 @@ export * from './energy.js';
 export * from './resource-contexts.js';
 export * from './review-drafts.js';
 export * from './scene.js';
+export * from './scene-here.js';
 export type { PoolRoll, SceneFindings, SceneTrail } from './game-runtime.js';
 export * from './editor-library.js';
 export * from './image-slots.js';

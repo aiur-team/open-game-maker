@@ -1,6 +1,7 @@
-import type { GameToHost } from '@ogm/contracts/browser';
+import type { GameToHost, SceneDoc } from '@ogm/contracts/browser';
 import type { GameFrame } from '@gm/host';
 
+type SceneStanding = Extract<GameToHost, { t: 'editor.scene.standing' }>['payload'];
 type ScreenThing = Extract<GameToHost, { t: 'editor.screen' }>['payload']['things'][number];
 type Modality = GameFrame['overlay']['modality'];
 
@@ -13,11 +14,15 @@ export type FrameControlSource = {
   holdThing?: GameFrame['holdThing'];
   releaseThing?: GameFrame['releaseThing'];
   drawRings?: GameFrame['drawRings'];
+  sceneHere?: GameFrame['sceneHere'];
+  applyScene?: GameFrame['applyScene'];
   supports?: GameFrame['supports'];
   setTest?: GameFrame['setTest'];
   setTime?: GameFrame['setTime'];
   mark?: GameFrame['mark'];
   startAt?: GameFrame['startAt'];
+  lines?: GameFrame['lines'];
+  showLine?: GameFrame['showLine'];
   checkScene?: GameFrame['checkScene'];
   rollPool?: GameFrame['rollPool'];
   sceneTrail?: GameFrame['sceneTrail'];
@@ -37,6 +42,10 @@ export type FrameControls = {
   holdThing?: GameFrame['holdThing'];
   releaseThing?: GameFrame['releaseThing'];
   drawRings?: GameFrame['drawRings'];
+  /** The place the player stands in, as a scene. Undefined in a build that cannot say. */
+  sceneHere?(): Promise<SceneStanding | undefined>;
+  /** Shows the scene in that place of the running game. A newer one takes the place of one that still waits. */
+  applyHere?(doc: SceneDoc, key: string): Promise<void>;
   /** What this build's editor can do, by the names of the editor contract. */
   supports?: GameFrame['supports'];
   /** Every test value of the game. Starting a fight sends them too, with `play`. */
@@ -47,6 +56,10 @@ export type FrameControls = {
   mark?: GameFrame['mark'];
   /** Back to where play began. Nothing is saved from then on. */
   startAt?: GameFrame['startAt'];
+  /** Every text a player can read, or those with these ids. */
+  lines?: GameFrame['lines'];
+  /** Shows one of them where a player reads it. Only in edit mode. */
+  showLine?: GameFrame['showLine'];
   /** What the game finds in a scene as it is drawn now. */
   checkScene?: GameFrame['checkScene'];
   /** One draw from the scenes the game picks from by chance. */
@@ -56,7 +69,8 @@ export type FrameControls = {
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
-export function frameControls(frame: FrameControlSource): FrameControls {
+/** `switched` waits for a game on its way to Edit or Play. */
+export function frameControls(frame: FrameControlSource, switched = () => Promise.resolve()): FrameControls {
   const modality = frame.overlay?.modality;
   return {
     focusGame: () => {
@@ -68,11 +82,21 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     holdThing: (thing) => frame.holdThing?.(thing),
     releaseThing: (hold, end) => frame.releaseThing?.(hold, end),
     drawRings: (rings) => frame.drawRings?.(rings),
+    sceneHere: async () => {
+      await switched();
+      return frame.sceneHere?.();
+    },
+    applyHere: async (doc, key) => {
+      await switched();
+      await frame.applyScene?.(doc, key);
+    },
     supports: frame.supports,
     setTest: frame.setTest,
     setTime: frame.setTime,
     mark: frame.mark,
     startAt: frame.startAt,
+    lines: frame.lines,
+    showLine: frame.showLine,
     checkScene: frame.checkScene,
     rollPool: frame.rollPool,
     sceneTrail: frame.sceneTrail,

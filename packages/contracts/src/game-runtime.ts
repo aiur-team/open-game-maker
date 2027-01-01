@@ -13,6 +13,7 @@ import type { HeldThing } from './held.js';
 import type { EditorRing } from './rings.js';
 import type { TextEntryOptions } from './portable.js';
 import type { ExternalTextInputRequest } from './external-game.js';
+import type { SceneHere } from './scene-here.js';
 import type { SceneDoc, SceneEntry, SceneFields, SceneHead, SceneRef } from './scene.js';
 
 export const poseSchema = z.looseObject({ position: vec3Schema, rotationY: z.number().optional() });
@@ -92,8 +93,18 @@ export interface GameInstance<D, S> {
   /** Keep the running world in place while the host pauses simulation and applies scene edits. */
   liveEdit?: {
     setMode(mode: 'play' | 'edit'): void | Promise<void>;
-    applyScene(doc: SceneDoc): void | Promise<void>;
+    /**
+     * With `here`, the key `sceneHere` gave: show `doc` in that place of the running game now. Everything else stays as
+     * it is: the player, the camera, the run.
+     */
+    applyScene(doc: SceneDoc, here?: string): void | Promise<void>;
   };
+  /**
+   * In live edit: the place the player stands in, as a scene, or in a few plain words why it can't be changed here.
+   * While it is open, `worldToScreen`, `pick` and `HeldThing.id` know its pieces by their scene units: `object:<id>`, or
+   * `tile:<layer>:<x>,<y>`.
+   */
+  sceneHere?(): SceneHere | { refused: string } | undefined;
   /**
    * Open the map maker's saved scene in edit mode, synchronously. Show a scene that is unfinished and say what it lacks
    * (`refused`); throw, before changing the current scene, only for one that can't be shown.
@@ -181,6 +192,12 @@ export interface GameInstance<D, S> {
    * is said now, so with the changes of the `lines` control.
    */
   lines?(ids?: readonly string[]): EditorLine[];
+  /**
+   * Show this line where a player reads it, as it is said now, or say in a few words why not. Called in edit mode. It is a
+   * look at the text and nothing more: no step of the story, no reward, nothing in the save. Put back what was there when
+   * play goes on.
+   */
+  showLine?(id: string): PlacementResult;
   setSelection?(ids: string[]): void;
   /** Bridge `editor.camera`; throws for an unknown `target`. */
   setCamera?(mode: 'follow' | 'free', target?: string): void;

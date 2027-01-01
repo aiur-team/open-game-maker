@@ -1,5 +1,5 @@
 import { schema } from '@ogm/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import type { FileResult, IntakeDeps } from './types.js';
 
@@ -51,4 +51,24 @@ export async function recordPreflightFailure(
   if ('skipped' in result || ('deferred' in result && !alerted)) return result;
   await deps.alert?.({ code: 'preflight_failed', jobId: job.id, reasons });
   return result;
+}
+
+// A planner child whose gate will not lift fails after this long admitted, so the maker sees it (#5137).
+const GATE_GIVE_UP_MS = 15 * 60_000;
+
+/** Tries again later, or, once it has been admitted too long, fails the job with a reason the maker sees. */
+export function gateNotLifted(
+  deps: IntakeDeps,
+  job: typeof schema.jobs.$inferSelect,
+  now: Date,
+  reason: string,
+): FileResult {
+  if (now.getTime() - Date.parse(job.updatedAt) < GATE_GIVE_UP_MS) return { deferred: 'github' };
+  deps.db
+    .update(schema.jobs)
+    .set({ failureReasons: JSON.stringify(['planner_gate_failed']) })
+    .where(and(eq(schema.jobs.id, job.id), eq(schema.jobs.state, 'admitted')))
+    .run();
+  deps.failJob(job.id);
+  return { failed: 'github', reasons: [reason] };
 }

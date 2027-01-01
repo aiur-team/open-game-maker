@@ -68,6 +68,7 @@ export {
 export { CatalogueScopePacks, CatalogueScopeTiles, type CatalogueScopeState } from './asset-browser/AssetBrowserScope';
 export { AnimationPreview } from './catalogue/AnimationPreview';
 export { CatalogueDetail } from './catalogue/CatalogueDetail';
+export { AssetPicture } from './catalogue/AssetPicture';
 export { AudioPreview } from './catalogue/AudioPreview';
 export { MapPreview } from './catalogue/MapPreview';
 export { ModelPreview } from './catalogue/ModelPreview';

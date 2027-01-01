@@ -69,22 +69,23 @@ async function copyBeside(
   sayNoRoom();
 }
 
-type ArenaWork = {
-  placed(id: string | undefined): ArenaPlacement | undefined;
-  change(ids: readonly string[], next: (entry: ArenaPlacement) => ArenaPlacement): boolean;
-  beside(thing: ArenaPlacement, from: NormalizedPoint | undefined, by: PagePoint): Promise<Position | undefined>;
+type Change = (ids: readonly string[], next: (entry: ArenaPlacement) => ArenaPlacement) => boolean;
+
+/** The first thing in hand, as the game knows it, and how to put them all down this far from where it stands. */
+type Carried = {
+  lead?: { id: string; prefab: string; asset?: string };
+  land(from: NormalizedPoint, by: PagePoint): Promise<boolean>;
 };
 
 /** Takes things in hand: their rings go along, and the first one is seen where it would land. */
-function carry(
+export function carry(
   shell: EditorShell,
   ids: readonly string[],
   at: PagePoint,
-  { placed, change, beside }: ArenaWork,
+  { lead, land: landAt }: Carried,
 ): Held<PagePoint> {
   const { compareRoot } = shell.editor;
   let by: PagePoint = { x: 0, y: 0 };
-  const [lead] = ids.flatMap((id) => placed(id) ?? []);
   const from = lead && (place(lead.id) ?? framePoint(compareRoot, at));
   const inPicture = () => {
     const spot = from && movedPlace(compareRoot, from, by);
@@ -92,7 +93,7 @@ function carry(
   };
   const showing =
     lead &&
-    showLanding(shell, { id: lead.id, prefab: lead.asset ?? lead.enemy, asset: lead.asset }, () => ({
+    showLanding(shell, lead, () => ({
       by,
       at: inPicture(),
     }));
@@ -101,22 +102,17 @@ function carry(
     useCanvasView.setState({ held: undefined });
   };
   const land = async () => {
-    const thing = placed(ids[0]);
-    const position = thing && (await beside(thing, place(thing.id) ?? framePoint(compareRoot, at), by));
-    if (!position) return false;
-    /* Their rings stay where they were let go until the game says where the things are. */
+    const spot = lead && (place(lead.id) ?? framePoint(compareRoot, at));
+    const before = useCanvasView.getState().places;
+    if (!spot || !(await landAt(spot, by))) return false;
+    /* Their rings stay where they were let go until the game says where the things are. It may have done so already. */
     const places = new Map(useCanvasView.getState().places);
     for (const id of ids) {
-      const old = places.get(id);
-      if (old) places.set(id, movedPlace(compareRoot, old, by));
+      const old = before.get(id);
+      if (old && places.get(id) === old) places.set(id, movedPlace(compareRoot, old, by));
     }
-    /* The others keep their distances from it. */
-    const moved = change(ids, (entry) => ({
-      ...entry,
-      position: movedBy(entry.position, thing.position, position),
-    }));
-    if (moved) useCanvasView.setState({ places });
-    return moved;
+    useCanvasView.setState({ places });
+    return true;
   };
   return {
     to(pixels) {
@@ -133,7 +129,7 @@ function carry(
 }
 
 /** Moves things by steps. The game shows each of them, and the layout is changed once, when they stop. */
-function shift({ editor }: EditorShell, ids: readonly string[], change: ArenaWork['change']): Held<Position> {
+function shift({ editor }: EditorShell, ids: readonly string[], change: Change): Held<Position> {
   const { arena, frame } = editor;
   let by: Position = [0, 0, 0];
   const go = (entry: ArenaPlacement) => ({ ...entry, position: shifted(entry.position, by) });
@@ -200,7 +196,22 @@ export function arenaThings(shell: EditorShell): PlacedThings {
     },
     marked: (is) => layout.filter((entry) => is(thingOf(entry))).map(({ id }) => id),
     remove: (ids) => void arena?.edit((now) => now.filter(({ id }) => !ids.includes(id))),
-    move: (ids, at) => carry(shell, ids, at, { placed, change, beside }),
+    move(ids, at) {
+      const [first] = ids.flatMap((id) => placed(id) ?? []);
+      return carry(shell, ids, at, {
+        lead: first && { id: first.id, prefab: first.asset ?? first.enemy, asset: first.asset },
+        async land(from, by) {
+          const thing = placed(ids[0]);
+          const position = thing && (await beside(thing, from, by));
+          if (!position) return false;
+          /* The others keep their distances from it. */
+          return change(ids, (entry) => ({
+            ...entry,
+            position: movedBy(entry.position, thing.position, position),
+          }));
+        },
+      });
+    },
     turn(id) {
       let clockwise = 0;
       return {

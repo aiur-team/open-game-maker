@@ -1,9 +1,11 @@
 import type { PagePoint } from '../canvas-view';
 import { useOpenMap } from '../map/open-map';
+import { usePlace } from '../scenes/scene-here';
 import { useEditorShell } from '../shell';
 import type { Drag } from '../tools/press';
 import type { PlaceCard } from './cards';
 import { arenaCanvas, levelCanvas } from './game-canvas';
+import { hereCanvas } from './here-canvas';
 import { emptyHand, usePlacing, type CardCanvas } from './placing';
 import { useSceneCanvas } from './scene-canvas';
 
@@ -25,9 +27,11 @@ function useCardCanvas(): CardCanvas | undefined {
   const shell = useEditorShell();
   const openScene = useSceneCanvas();
   const onMap = useOpenMap((open) => open.map !== undefined);
+  const place = usePlace();
   const canvas = shell.category?.canvas;
   if (canvas === undefined) return undefined;
   if (canvas === 'arena') return arenaCanvas(shell);
+  if (place) return hereCanvas(shell, place);
   /* An open scene lies over the level. */
   return canvas === 'scene' || onMap ? openScene : levelCanvas(shell);
 }

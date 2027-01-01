@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { messageId } from './bridge-envelope.js';
+import { sceneHereSchema } from './scene-here.js';
 import {
   SceneDocSchema,
   SceneEntrySchema,
@@ -34,6 +35,12 @@ export const sceneResultSchema = z.union([
 /** The game's answer to `editor.scene.load`. With `ok`, `refused` says why the scene may not go into its pool. */
 export const sceneLoadedSchema = z.discriminatedUnion('ok', [
   z.looseObject({ ok: z.literal(true), refused: z.string().min(1).max(200).optional() }),
+  z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
+]);
+
+/** The game's answer to `editor.scene.here`. No `here`: the player stands nowhere that is a place. */
+export const sceneStandingSchema = z.discriminatedUnion('ok', [
+  z.looseObject({ ok: z.literal(true), here: sceneHereSchema.optional() }),
   z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
 ]);
 
