@@ -52,11 +52,14 @@ describe('the build writes the files a published build needs', () => {
     expect(creditsDocumentSchema.parse(readJson('credits.json'))).toEqual({ version: 1, packs: [] });
   });
 
-  /* `@gm/sdk/three` holds more than a game uses. Pixel characters are in none of the template's files. */
+  /* `@gm/sdk/three` holds more than a game uses. The template has no pixel characters and no Rapier. */
   it('carries nothing of the SDK that the game does not call', () => {
     const scripts = readdirSync(outDir, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.js'));
     expect(scripts.length).toBeGreaterThan(0);
-    for (const path of scripts)
-      expect(readFileSync(join(outDir, path), 'utf8').includes('Pixel character system is disposed'), path).toBe(false);
+    for (const path of scripts) {
+      const text = readFileSync(join(outDir, path), 'utf8');
+      for (const part of ['Pixel character system is disposed', 'rapier'])
+        expect(text.toLowerCase().includes(part.toLowerCase()), `${part} in ${path}`).toBe(false);
+    }
   });
 });

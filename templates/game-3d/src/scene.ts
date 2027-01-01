@@ -14,6 +14,7 @@ import {
 } from 'three';
 
 import type { GameSave, LevelDesign, SceneAdapter } from './game.js';
+import { walls } from './walls.js';
 
 export interface SceneHandle extends SceneAdapter {
   scene: Scene;
@@ -39,20 +40,14 @@ export function createScene(design: LevelDesign): SceneHandle {
   floor.position.y = -0.1;
   scene.add(floor);
 
-  const wallThickness = 0.25;
   const wallHeight = 2;
-  const walls = [
-    new Mesh(new BoxGeometry(size, wallHeight, wallThickness), wallMaterial),
-    new Mesh(new BoxGeometry(size, wallHeight, wallThickness), wallMaterial),
-    new Mesh(new BoxGeometry(wallThickness, wallHeight, size), wallMaterial),
-    new Mesh(new BoxGeometry(wallThickness, wallHeight, size), wallMaterial),
-  ];
-  walls[0]!.position.set(0, wallHeight / 2, -size / 2);
-  walls[1]!.position.set(0, wallHeight / 2, size / 2);
-  walls[2]!.position.set(-size / 2, wallHeight / 2, 0);
-  walls[3]!.position.set(size / 2, wallHeight / 2, 0);
-  for (const wall of walls) wall.userData.occluder = true;
-  scene.add(...walls);
+  const wallMeshes = walls(design).map(({ x, y: z, width, height: depth }) => {
+    const wall = new Mesh(new BoxGeometry(width, wallHeight, depth), wallMaterial);
+    wall.position.set(x, wallHeight / 2, z);
+    return wall;
+  });
+  for (const wall of wallMeshes) wall.userData.occluder = true;
+  scene.add(...wallMeshes);
   scene.add(new HemisphereLight(0xffffff, 0x4d5560, 2.2));
   const sun = new DirectionalLight(0xffffff, 2.5);
   sun.position.set(6, 10, 4);
@@ -102,7 +97,7 @@ export function createScene(design: LevelDesign): SceneHandle {
     },
     dispose() {
       floor.geometry.dispose();
-      for (const wall of walls) wall.geometry.dispose();
+      for (const wall of wallMeshes) wall.geometry.dispose();
       for (const mesh of players.values()) mesh.geometry.dispose();
       floorMaterial.dispose();
       wallMaterial.dispose();
