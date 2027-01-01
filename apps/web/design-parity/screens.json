@@ -20960,10 +20960,6 @@
         "first": {
           "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
-        },
-        "kit": {
-          "design": ".said:nth-of-type(4)",
-          "live": ".ogm-board.ev .talks > section:nth-of-type(2) .said"
         }
       },
       "implementation": [

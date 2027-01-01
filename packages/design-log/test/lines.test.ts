@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import { validateValue } from '@ogm/contracts/editor-value';
 
-import { cleanLine, oneLine, tokensOf, withLine } from '../src/lines.js';
+import { cleanLine, oneLine, textOf, tokensOf, withLine } from '../src/lines.js';
 
 const decl = { widget: { kind: 'lines' as const, maxLength: 20 }, default: {} };
 
@@ -18,6 +18,15 @@ it('gives a line back to the game when it is emptied or says what the game says'
   const changed = { 'hint.1': 'Look up.', 'hint.2': 'Look down.' };
   expect(withLine(changed, 'hint.1', '')).toEqual({ 'hint.2': 'Look down.' });
   expect(withLine(changed, 'hint.1', 'Try the top row.', 'Try the top row.')).toEqual({ 'hint.2': 'Look down.' });
+});
+
+/* A line that was left as it was is no change, also when it was saved without its speaker. */
+it('keeps who says it, and an unchanged line as it was saved', () => {
+  const first = withLine({}, 'kit.1', 'Hi.', undefined, 'Kit');
+  expect(first).toEqual({ 'kit.1': { text: 'Hi.', speaker: 'Kit' } });
+  expect(textOf(first['kit.1'])).toBe('Hi.');
+  const old = { 'kit.1': 'Hi.' };
+  expect(withLine(old, 'kit.1', 'Hi.', undefined, 'Kit')).toBe(old);
 });
 
 it('puts pasted text on one line', () => {

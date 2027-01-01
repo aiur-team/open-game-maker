@@ -18,7 +18,9 @@ export function createLines(own: readonly Line[]) {
     /** The value of the `lines` control: every changed line, or nothing. */
     change(value: unknown): void {
       const entries = typeof value === 'object' && value !== null ? Object.entries(value) : [];
-      changed = new Map(entries.filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+      /* The editor keeps who says a line beside its text. */
+      const texts = entries.map(([id, line]) => [id, (line as { text?: unknown } | null)?.text ?? line]);
+      changed = new Map(texts.filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
     },
     /** What is said now, with `{name}` filled in from `values`. It is text, never HTML. Empty for an id nobody knows. */
     say(id: string, values: Readonly<Record<string, string | number>> = {}): string {

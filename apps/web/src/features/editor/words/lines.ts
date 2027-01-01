@@ -1,5 +1,5 @@
 import type { EditorLine } from '@ogm/contracts/browser';
-import { tokensOf, type ChangedLines } from '@ogm/design-log/browser';
+import { speakerOf, textOf, tokensOf, type ChangedLines } from '@ogm/design-log/browser';
 
 /** One text of the game, as the list shows it. */
 export type LineRow = {
@@ -29,18 +29,19 @@ export function lineRows(
   shipped: ChangedLines,
 ): readonly LineRow[] {
   const rowOf = (id: string, line?: EditorLine): LineRow => {
+    const [now, before] = [textOf(changed[id]), textOf(shipped[id])];
     /* A build that doesn't tell its own text says the changed one, which is no way back. */
-    const own = line?.own ?? (line && line.text !== changed[id] ? line.text : undefined);
-    const text = changed[id] ?? own ?? line?.text ?? '';
+    const own = line?.own ?? (line && line.text !== now ? line.text : undefined);
+    const text = now ?? own ?? line?.text ?? '';
     return {
       id,
       text,
       own,
-      before: shipped[id] ?? own ?? '',
-      speaker: line?.speaker || undefined,
+      before: before ?? own ?? '',
+      speaker: (line ? line.speaker : speakerOf(changed[id])) || undefined,
       shown: line?.shown,
-      changed: changed[id] !== shipped[id],
-      silent: line?.voiced === true && changed[id] !== undefined && changed[id] !== own,
+      changed: now !== before,
+      silent: line?.voiced === true && now !== undefined && now !== own,
       gone: line ? undefined : true,
     };
   };

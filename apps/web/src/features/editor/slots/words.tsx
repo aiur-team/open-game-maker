@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { cleanLine, withLine, type ChangedLines } from '@ogm/design-log/browser';
+import { cleanLine, textOf, withLine, type ChangedLines } from '@ogm/design-log/browser';
 
 import { CatalogueSearch, GlassDevPanelActions } from '../../../components/glass';
 import type { ControlContext } from '../Inspector';
@@ -60,8 +60,11 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
 
   /** Every change is the whole set, so it starts from what the design holds at that moment. */
   const held = () => heldValues(context, sessionStore.getState().doc)[0] as ChangedLines;
-  const keep = ({ id, own }: LineRow, text: string) => {
-    const value = withLine(held(), id, text, own);
+  const keep = ({ id, own, speaker }: LineRow, text: string) => {
+    const next = withLine(held(), id, text, own, speaker);
+    /* Back at what players have it is the same entry, also where that has another speaker or none. */
+    const before = shipped[id];
+    const value = before !== undefined && textOf(before) === textOf(next[id]) ? { ...next, [id]: before } : next;
     if (isSame(value, held())) return;
     /* Nothing is changed any more: then the game has nothing of its own to save either. */
     if (isSame(value, shipped) && !list.disabled) return list.reset(control.id);
@@ -176,11 +179,11 @@ function OpenLine({
   const max = widget.kind === 'lines' ? widget.maxLength : 0;
   const clean = (text: unknown) => cleanLine(String(text), max);
   const draft = useDraft({
-    isSaved: (text) => isSame(withLine(held(), row.id, clean(text), row.own), held()),
+    isSaved: (text) => isSame(withLine(held(), row.id, clean(text), row.own, row.speaker), held()),
     save: (text) => keep(clean(text)),
     preview: (text) =>
       withValues(context, editor.session.doc, {
-        [context.control.id]: withLine(held(), row.id, clean(text), row.own),
+        [context.control.id]: withLine(held(), row.id, clean(text), row.own, row.speaker),
       }),
     restMs: REST_MS,
   });

@@ -1,5 +1,12 @@
 /** The texts a person changed, by the id of the line. The value of a `lines` control. */
-export type ChangedLines = Readonly<Record<string, string>>;
+export type ChangedLines = Readonly<Record<string, ChangedLine>>;
+/** Who says it is kept for when the build no longer has the line. Nobody says a hint. */
+export type ChangedLine = string | Readonly<{ text: string; speaker?: string }>;
+
+export const textOf = (line: ChangedLine | undefined): string | undefined =>
+  typeof line === 'object' ? line.text : line;
+export const speakerOf = (line: ChangedLine | undefined): string | undefined =>
+  typeof line === 'object' ? line.speaker : undefined;
 
 const BREAKS = /[^\S\n\r\u2028\u2029]*[\n\r\u2028\u2029]\s*/g;
 const HALF_A_CHARACTER = /[\uD800-\uDBFF]$/;
@@ -17,9 +24,17 @@ export const cleanLine = (text: string, max: number): string => oneLine(text.tri
  * All changed lines after one of them got a new text. An empty one goes back to the game's own text, as does one that
  * says the same as it. The value of a `lines` control is always sent whole, so the others have to come along.
  */
-export function withLine(changed: ChangedLines, id: string, text: string, own?: string): ChangedLines {
+export function withLine(
+  changed: ChangedLines,
+  id: string,
+  text: string,
+  own?: string,
+  speaker?: string,
+): ChangedLines {
   const others = Object.fromEntries(Object.entries(changed).filter(([other]) => other !== id));
-  return text === '' || text === own ? others : { ...others, [id]: text };
+  if (text === '' || text === own) return others;
+  if (text === textOf(changed[id])) return changed;
+  return { ...others, [id]: speaker ? { text, speaker } : text };
 }
 
 /** The places a game fills in, such as `{name}`, each once and as written. */

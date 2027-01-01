@@ -5,7 +5,7 @@ import { game } from './parity-app-editor-lists.js';
 /** prototypes/ui/editor-words: what three people say, over a place of plain shapes. */
 type Page = Parameters<AppFixture['arrive']>[0];
 type Text = { id: string; text: string; speaker?: string; shown?: true; own?: string; voiced?: true };
-type Changed = Record<string, string>;
+type Changed = Record<string, string | { text: string; speaker: string }>;
 const BREAD = 'Fresh bread, {name}!';
 const ROLLS = 'Warm rolls, {name}!';
 const LONG =
@@ -61,10 +61,13 @@ const open = (lines: Text[], changed: Changed, then: (page: Page) => Promise<voi
     },
   );
 };
-/** The drawing is scrolled to its end. */
+/** The drawing ends with the line that is gone. The app's two buttons follow below it. */
 const toEnd = async (page: Page) => {
   await rest(page);
-  await page.locator('.ev .scr:has(.talks)').evaluate((list) => list.scrollTo(0, list.scrollHeight));
+  await page.locator('.ev .scr:has(.talks)').evaluate((list) => {
+    const last = [...list.querySelectorAll('.talks .said')].at(-1)!;
+    list.scrollTop += last.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+  });
 };
 const own = { text: ROLLS, own: BREAD };
 
@@ -72,7 +75,11 @@ export const WORD_FIXTURES: Record<string, AppFixture> = {
   'editor-words': open(texts(BREAD), {}),
   'editor-words-changed': open(texts(ROLLS, own), { 'kit.1': ROLLS }, showLines),
   'editor-words-silent': open(texts(ROLLS, { ...own, voiced: true }), { 'kit.1': ROLLS }, showLines),
-  'editor-words-gone': open(texts(BREAD), { 'ari.9': 'Nobody crosses after dark, {name}.' }, toEnd),
+  'editor-words-gone': open(
+    texts(BREAD),
+    { 'ari.9': { text: 'Nobody crosses after dark, {name}.', speaker: 'Ari' } },
+    toEnd,
+  ),
   'editor-words-none': open(texts(BREAD), {}, async (page) => {
     await page.getByRole('textbox', { name: 'Find a line' }).fill('dragon', timeout);
     await page.locator('.ev .talks .nothing').waitFor(timeout);

@@ -117,6 +117,15 @@ describe('validateValue of several numbers, options or rows', () => {
   it('takes changed lines that fit on one line', () => {
     const lines = { kind: 'lines', maxLength: 12 } as const;
     expect(answer(lines, { 'town.baker.1': 'Warm rolls!' })).toBe('ok');
+    /* Who said it, for when the build no longer has the line. */
+    expect(answer(lines, { 'town.baker.1': { text: 'Warm rolls!', speaker: 'Baker' } })).toBe('ok');
+    expect(answer(lines, { 'town.baker.1': { text: 'Warm rolls!' } })).toBe('ok');
+    expect(answer(lines, { 'town.baker.1': { text: ' Warm', speaker: 'Baker' } })).toBe('range');
+    for (const speaker of ['', 'x'.repeat(81)])
+      expect(answer(lines, { 'town.baker.1': { text: 'Warm', speaker } })).toBe('range');
+    expect(answer(lines, { 'town.baker.1': { speaker: 'Baker' } })).toBe('type');
+    expect(answer(lines, { 'town.baker.1': { text: 'Warm', speaker: 3 } })).toBe('type');
+    expect(answer(lines, { 'town.baker.1': { text: 'Warm', id: 'b' } })).toBe('type');
     for (const text of ['', ' Warm', 'Warm\nrolls', 'Warm rolls for all'])
       expect(answer(lines, { 'town.baker.1': text })).toBe('range');
     expect(answer(lines, { ['x'.repeat(121)]: 'Hi' })).toBe('range');
