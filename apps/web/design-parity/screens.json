@@ -17940,6 +17940,1954 @@
       "resources": ["prototypes/ui/editor-presets/", "apps/web/design-parity/fonts/"],
       "own": ["apps/web/src/features/editor/settings/"]
     },
+    "editor-curve": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-landscape": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-ipad": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1180x820"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-desktop": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-picked": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-picked",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-picked-landscape": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-picked",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-picked-ipad": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-picked",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1180x820"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-picked-desktop": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-picked",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-changed": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-changed",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-changed",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-changed-landscape": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-changed",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-changed",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-changed-ipad": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-changed",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-changed",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1180x820"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-changed-desktop": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-changed",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-changed",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-long": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-long",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-long",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-long-landscape": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-long",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-long",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-long-ipad": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-long",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-long",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1180x820"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-curve-long-desktop": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "curve-long",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-curve-long",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "name": {
+          "design": ".ctl.tall > .first",
+          "live": ".ogm-dev-control[data-wide] > .ogm-dev-control-first"
+        },
+        "plot": {
+          "design": ".plot",
+          "live": ".ogm-curve-plot"
+        },
+        "exact": {
+          "design": ".exact",
+          "live": ".ogm-curve-exact"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-linked": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "linked",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-linked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "floors": {
+          "design": ".ctl:has([aria-label='Floors'])",
+          "live": ".ogm-dev-control:has([aria-label='Floors'])"
+        },
+        "start": {
+          "design": ".ctl:has([aria-label='Start floor'])",
+          "live": ".ogm-dev-control:has([aria-label='Start floor'])"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-linked-landscape": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "linked",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-linked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "floors": {
+          "design": ".ctl:has([aria-label='Floors'])",
+          "live": ".ogm-dev-control:has([aria-label='Floors'])"
+        },
+        "start": {
+          "design": ".ctl:has([aria-label='Start floor'])",
+          "live": ".ogm-dev-control:has([aria-label='Start floor'])"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-linked-ipad": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "linked",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-linked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1180x820"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "floors": {
+          "design": ".ctl:has([aria-label='Floors'])",
+          "live": ".ogm-dev-control:has([aria-label='Floors'])"
+        },
+        "start": {
+          "design": ".ctl:has([aria-label='Start floor'])",
+          "live": ".ogm-dev-control:has([aria-label='Start floor'])"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
+    "editor-linked-desktop": {
+      "source": "prototypes/ui/editor-values/design.json",
+      "page": "linked",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-linked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "floors": {
+          "design": ".ctl:has([aria-label='Floors'])",
+          "live": ".ogm-dev-control:has([aria-label='Floors'])"
+        },
+        "start": {
+          "design": ".ctl:has([aria-label='Start floor'])",
+          "live": ".ogm-dev-control:has([aria-label='Start floor'])"
+        },
+        "hearts": {
+          "design": ".ctl:has([aria-label='Hearts'])",
+          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+        },
+        "damage-taken": {
+          "design": ".ctl:has([aria-label='Damage taken'])",
+          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+        },
+        "ending": {
+          "design": ".three",
+          "live": ".ogm-board.ev .two:has(.hold)"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-values/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/settings/CurveInput.tsx",
+        "apps/web/src/features/editor/settings/linked-draft.ts",
+        "apps/web/src/components/glass/GlassCurve.tsx",
+        "apps/web/src/components/glass/glass-curve.css"
+      ]
+    },
     "editor-play-quarter": {
       "source": "prototypes/ui/editor-time/design.json",
       "page": "quarter",
