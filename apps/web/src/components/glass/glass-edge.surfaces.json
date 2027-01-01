@@ -37,6 +37,7 @@
   "components/glass/glass-edge.css: .review-row-link::after",
   "components/glass/glass-edge.css: .review-screen .review-deck-thumb::after",
   "components/glass/glass-edge.css: .review-screen .review-deck-undo::after",
+  "components/glass/glass-edge.css: .review-screen-step::after",
   "components/glass/glass-edge.css: .studio-review-detail.build-review-dialog::after",
   "components/glass/glass-edge.css: .task-screen .btn:not(.ghost)::after",
   "components/glass/glass-edge.css: .task-screen .orb::after",
