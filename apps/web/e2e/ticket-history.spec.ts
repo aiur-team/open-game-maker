@@ -158,9 +158,80 @@ async function checkHistory(page: Page, info: TestInfo) {
   expect(await log.evaluate((element) => element.scrollTop)).toBe(top);
 }
 
+/** Scrolls back by wheel and measures one line from the request for each older page until it has arrived. */
+async function keepsPlace(page: Page) {
+  const lines = story();
+  let gate = Promise.resolve();
+  await mockTask(page);
+  await page.route('**/api/v1/games/*/tickets/*/conversation*', async (route) => {
+    const before = new URL(route.request().url()).searchParams.get('before');
+    const end = before ? lines.findIndex(({ id }) => id === before) : lines.length;
+    const start = Math.max(0, end - pageSize);
+    const messages = lines.slice(start, end);
+    const older = start > 0 ? { older: lines[start]!.id } : {};
+    if (before) await gate;
+    await route.fulfill({ json: { messages, ...older, workerUnavailable: false } });
+  });
+  await page.goto('/all/activity?game=g_1');
+  await page.getByText('Jump task', { exact: true }).first().click();
+  const dialog = page.getByRole('dialog').first();
+  const log = dialog.getByRole('log');
+  await expect(dialog.getByText(lines.at(-2)!.text, { exact: true })).toBeInViewport();
+  await log.hover();
+  const first = lines.length - pageSize;
+  for (const [index, start] of [first, first - pageSize, first - 2 * pageSize].entries()) {
+    let release!: () => void;
+    gate = new Promise<void>((resolve) => (release = resolve));
+    const loading = dialog.getByText('Loading earlier messages…');
+    await expect(async () => {
+      await page.mouse.wheel(0, -400);
+      await expect(loading).toHaveCount(1, { timeout: 100 });
+    }).toPass({ timeout: 30_000 });
+    const top = () =>
+      log.evaluate(
+        async (element, held) => {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          const row = [...element.querySelectorAll('.ogm-glass-message')].find(
+            ({ textContent }) => textContent === held,
+          );
+          return row!.getBoundingClientRect().top;
+        },
+        lines[start + 1]!.text,
+      );
+    // The wheel's own movement ends first.
+    let before = await top();
+    await expect(async () => {
+      const last = before;
+      before = await top();
+      expect(before).toBe(last);
+    }).toPass();
+    if (index === 1) {
+      const text = 'Picking up the review notes.';
+      lines.push({ id: 'r5-1', at: '2026-12-18T15:00:00.000Z', text });
+      await expect(dialog.getByText(text)).toHaveCount(1, { timeout: 30_000 });
+      expect(Math.abs((await top()) - before), 'a new line below').toBeLessThanOrEqual(1);
+    }
+    release();
+    await expect(dialog.getByText(lines[start - pageSize + 1]!.text, { exact: true })).toHaveCount(1);
+    await expect(loading).toHaveCount(0);
+    expect(Math.abs((await top()) - before), `earlier page ${index + 1}`).toBeLessThanOrEqual(1);
+  }
+}
+
 test('a finished task opens at its newest line and scrolls back to the start', async ({ page }, info) => {
   await checkHistory(page, info);
 });
+
+// #5021: the line that says earlier messages are loading stands below everything the reader sees, and new lines come in
+// there too. Neither may count as added above, or the text jumps by their height at every page.
+for (const viewport of [phoneViewport, { width: 844, height: 390 }, { width: 1440, height: 900 }])
+  test(`at ${viewport.width}x${viewport.height} the line being read stays put while earlier ones load`, async ({
+    page,
+  }, info) => {
+    info.setTimeout(180_000);
+    await page.setViewportSize(viewport);
+    await keepsPlace(page);
+  });
 
 test('on a computer an open task shows only its own message box', async ({ page, isMobile }, info) => {
   test.skip(isMobile, 'The wide task window opens on a computer');
