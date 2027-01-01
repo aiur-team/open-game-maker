@@ -11,7 +11,7 @@ test.use({ serviceWorkers: 'block' });
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 type Text = { id: string; text: string; speaker?: string };
-type Changed = Record<string, string>;
+type Changed = Record<string, string | { text: string; speaker: string }>;
 /** People who talk. */
 const people: Text[] = [
   { id: 'kit.1', text: 'Fresh bread, {name}!', speaker: 'Kit' },
