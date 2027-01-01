@@ -1,5 +1,6 @@
 import type { ArenaUpdate, HostApi, Vec3 } from '@ogm/contracts';
 import { createAnalytics } from '@gm/sdk/analytics';
+import { slide, type Solids } from '@gm/sdk/motion';
 
 import type { LevelDesign, PlayerState } from './game.js';
 
@@ -32,6 +33,7 @@ export interface ArenaLevel {
   /** Puts the player back at the start. */
   restart(): void;
   globals(): LevelDesign['globals'];
+  solids(): Solids;
 }
 
 /** The creator's number for this one, or the usual one. An older layout may hold anything. */
@@ -68,10 +70,11 @@ export function createArena(host: Pick<HostApi, 'events'>, level: ArenaLevel) {
     if (isFighting) attempts.attemptStart('arena');
   };
   const walk = (walker: Walker, dt: number) => {
-    const wall = level.globals()['level.size'] / 2 - WALKER_SIZE / 2;
-    const x = walker.position[0] + walker.direction * walker.speed * dt;
-    if (Math.abs(x) >= wall) walker.direction = x > 0 ? -1 : 1;
-    walker.position = [Math.max(-wall, Math.min(wall, x)), 0, walker.position[2]];
+    const [x, , z] = walker.position;
+    const way = walker.direction * walker.speed * dt;
+    const to = slide({ x, y: z, radius: WALKER_SIZE / 2 }, { x: way, y: 0 }, level.solids());
+    if (Math.abs(to.x - x) < Math.abs(way) / 2) walker.direction = walker.direction === 1 ? -1 : 1;
+    walker.position = [to.x, 0, to.y];
   };
 
   return {

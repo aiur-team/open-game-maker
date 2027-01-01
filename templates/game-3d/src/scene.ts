@@ -1,3 +1,4 @@
+import { editorProjection } from '@gm/sdk/three';
 import {
   BoxGeometry,
   CapsuleGeometry,
@@ -7,15 +8,13 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  Plane,
-  Raycaster,
   Scene,
-  Vector2,
-  Vector3,
   type Camera,
+  type Object3D,
 } from 'three';
 
 import type { GameSave, LevelDesign, SceneAdapter } from './game.js';
+import { walls } from './walls.js';
 
 export interface SceneHandle extends SceneAdapter {
   scene: Scene;
@@ -41,32 +40,31 @@ export function createScene(design: LevelDesign): SceneHandle {
   floor.position.y = -0.1;
   scene.add(floor);
 
-  const wallThickness = 0.25;
   const wallHeight = 2;
-  const walls = [
-    new Mesh(new BoxGeometry(size, wallHeight, wallThickness), wallMaterial),
-    new Mesh(new BoxGeometry(size, wallHeight, wallThickness), wallMaterial),
-    new Mesh(new BoxGeometry(wallThickness, wallHeight, size), wallMaterial),
-    new Mesh(new BoxGeometry(wallThickness, wallHeight, size), wallMaterial),
-  ];
-  walls[0]!.position.set(0, wallHeight / 2, -size / 2);
-  walls[1]!.position.set(0, wallHeight / 2, size / 2);
-  walls[2]!.position.set(-size / 2, wallHeight / 2, 0);
-  walls[3]!.position.set(size / 2, wallHeight / 2, 0);
-  for (const wall of walls) wall.userData.occluder = true;
-  scene.add(...walls);
+  const wallMeshes = walls(design).map(({ x, y: z, width, height: depth }) => {
+    const wall = new Mesh(new BoxGeometry(width, wallHeight, depth), wallMaterial);
+    wall.position.set(x, wallHeight / 2, z);
+    return wall;
+  });
+  for (const wall of wallMeshes) wall.userData.occluder = true;
+  scene.add(...wallMeshes);
   scene.add(new HemisphereLight(0xffffff, 0x4d5560, 2.2));
   const sun = new DirectionalLight(0xffffff, 2.5);
   sun.position.set(6, 10, 4);
   scene.add(sun);
 
   const players = new Map<string, Mesh>();
-  const raycaster = new Raycaster();
-  const projectedPosition = new Vector3();
-  const ground = new Plane(new Vector3(0, 1, 0), 0);
-  const groundPoint = new Vector3();
+  /* What the editor can select: everything in the scene that carries the id of an entity. */
+  const entities = () => {
+    const found = new Map<string, Object3D>();
+    scene.traverse((object) => {
+      if (typeof object.userData.entityId === 'string') found.set(object.userData.entityId, object);
+    });
+    return found;
+  };
 
   const adapter: SceneHandle = {
+    ...editorProjection({ camera: () => adapter.camera, things: entities }),
     scene,
     camera,
     setCamera(nextCamera) {
@@ -90,30 +88,6 @@ export function createScene(design: LevelDesign): SceneHandle {
         mesh.position.fromArray(player.position);
       }
     },
-    pick(nx, ny) {
-      raycaster.setFromCamera(new Vector2(nx * 2 - 1, 1 - ny * 2), adapter.camera);
-      return raycaster.intersectObjects(scene.children, true).flatMap(({ object }) => {
-        let target: typeof object | null = object;
-        while (target && typeof target.userData.entityId !== 'string') target = target.parent;
-        return target ? [{ id: String(target.userData.entityId), kind: 'entity' as const }] : [];
-      });
-    },
-    screenToWorld(nx, ny) {
-      adapter.camera.updateMatrixWorld();
-      raycaster.setFromCamera(new Vector2(nx * 2 - 1, 1 - ny * 2), adapter.camera);
-      return raycaster.ray.intersectPlane(ground, groundPoint) ? groundPoint.toArray() : null;
-    },
-    worldToScreen(id) {
-      let object = players.get(id);
-      if (!object)
-        scene.traverse((candidate) => {
-          if (!object && candidate.userData.entityId === id) object = candidate as Mesh;
-        });
-      if (!object) return null;
-      object.getWorldPosition(projectedPosition).project(adapter.camera);
-      if (projectedPosition.z < -1 || projectedPosition.z > 1) return null;
-      return { x: (projectedPosition.x + 1) / 2, y: (1 - projectedPosition.y) / 2 };
-    },
     resize(width, height) {
       if (width <= 0 || height <= 0) return;
       if (adapter.camera instanceof PerspectiveCamera) {
@@ -123,7 +97,7 @@ export function createScene(design: LevelDesign): SceneHandle {
     },
     dispose() {
       floor.geometry.dispose();
-      for (const wall of walls) wall.geometry.dispose();
+      for (const wall of wallMeshes) wall.geometry.dispose();
       for (const mesh of players.values()) mesh.geometry.dispose();
       floorMaterial.dispose();
       wallMaterial.dispose();
