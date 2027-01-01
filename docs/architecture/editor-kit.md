@@ -39,10 +39,10 @@ race track. If the second needs a change in the logic or the view, the cut is wr
 | Controls, presets, test values, compare | one value, seen and heard at once, with Undo | 2D and 3D template, Goblin Cellar, Blobs, The House of Loki |
 | Place, move, turn, copy, name, tag, find | the same actions on every placed thing | 2D and 3D template, Goblin Cellar |
 | Arena | a layout for a test that never reaches the save | 2D and 3D template, Goblin Cellar, Blobs |
-| Map scenes and their pool | draw, try, keep, draw at random | Goblin Cellar only, until the 3D template has rooms |
+| Map scenes and their pool | draw, try, keep, draw at random | 3D template, Goblin Cellar |
 | Sound slots, look, time, moments | pick and hear, light, slow down, jump to a moment | several |
 | `@gm/sdk/camera`, `proc`, `feel`, `looks`, `audio` | engine parts without an editor view of their own | several |
-| `@gm/sdk/three` `createPhysics` | Rapier, for bodies that push, stack and tumble | the 3D template starts it and gains nothing from it |
+| `@gm/sdk/three` `createPhysics` | Rapier, for bodies that push, stack and tumble | games that ask for it; no template starts it |
 
 ### Being built
 
@@ -95,18 +95,18 @@ game: the kit says where an edge is, the game's pack says what stands there.
 
 ## Day one: from nothing to a working editor
 
-A new game: drive a cart through a warehouse and bring parcels to the gate. It starts from the 3D template. Steps 2 and 4
-work once #5114 and #5113 are done; the rest works today.
+A new game: drive a cart through a warehouse and bring parcels to the gate. It starts from the 3D template.
 
-1. **Make it.** The template opens with Level, Arena, Feel and Sound. Run `gm qa editor`: no failed row.
+1. **Make it.** The template opens with Map, Level, Arena, Feel and Sound, and a hall or a street corner to start from. Run `gm qa editor`: no failed row.
 2. **Name the parts.** In `src/manifest.ts` the map's chip becomes "Warehouse", with the game's items.
-   Until #5114 each needs an `asset`, a model the game may use; after it, one without is a plain block:
+   An item needs no model yet: without an `asset` it is a plain block, and `block` gives it a colour and a height:
 
    ```ts
    { id: 'map', label: 'Warehouse', icon: 'map-folded', canvas: 'scene', subcategories: [
      { id: 'halls', label: 'Halls', kind: 'scenes', pool: { label: 'Tours' } },
      { id: 'build', label: 'Shelves', kind: 'assets', brush: true, items: [
-       { id: 'ground', label: 'Ground' }, { id: 'shelf', label: 'Shelf' }, { id: 'gate', label: 'Gate' } ] } ] }
+       { id: 'ground', label: 'Ground' }, { id: 'shelf', label: 'Shelf', block: { color: '#8a6a45', height: 1.5 } },
+       { id: 'gate', label: 'Gate' } ] } ] }
    ```
 3. **Give it values.** One slider and one rule between two, no screen code:
 
@@ -118,7 +118,8 @@ work once #5114 and #5113 are done; the rest works today.
      widget: { kind: 'slider', min: 1, max: 12, step: 0.5, unit: 'm/s' }, default: 8 }
    ```
    Both ids go into the `feel` chip.
-4. **Make shelves solid.** The cells of `shelf` go to `slide` as what is closed. The game's own rule, a parcel makes the
+4. **Make shelves solid.** In `src/plan.ts` `shelf` takes the place of `wall`: the picture, `slide` and the check of a
+   drawing all follow. The game's own rule, a parcel makes the
    cart slower, is two lines of the game.
 5. **Drop what doesn't fit.** No fights: delete the category `arena` and `src/arena.ts`. Nothing else changes.
 6. **Prove it.** `editorProblems(manifest, controls)` is empty and `gm qa editor` has no failed row.
