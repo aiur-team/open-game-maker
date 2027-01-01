@@ -1,0 +1,111 @@
+/* Rows with one input each, and the choice of a column (prototypes/ui/editor-values, prototype.html). */
+.ogm-table-rows {
+  padding-inline-end: 6px;
+}
+.ogm-table-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border-top: 1px solid var(--ogm-ink-rule);
+}
+.ogm-table-name {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  width: 96px;
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.1 var(--ogm-font-body);
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ogm-table-row > .ogm-glass-slider {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-table-row > output {
+  flex: none;
+  width: 42px;
+  color: var(--ogm-ink-ink-2);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ogm-table-row > .ogm-glass-select {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+}
+.ogm-table-row > .ogm-glass-select > select {
+  min-width: 0;
+  height: 48px;
+  padding: 0 28px 0 14px;
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+}
+.ogm-table-row > .ogm-glass-select::before {
+  right: 9px;
+  border-color: var(--ogm-ink-muted);
+}
+.ogm-table-row > .toggle-control {
+  margin-inline-start: auto;
+}
+.ogm-table-row[data-changed] > :is(output, .ogm-glass-select) {
+  color: var(--ogm-role-create);
+}
+.ogm-table-row[data-changed] > .ogm-glass-select > select {
+  color: inherit;
+}
+
+.ogm-table-columns,
+.ogm-table-chips {
+  margin: 0 10px 8px 0;
+}
+.ogm-glass-segmented.ogm-table-columns {
+  padding: 2px;
+}
+.ogm-glass-segmented.ogm-table-columns > button {
+  overflow: hidden;
+  min-width: 0;
+  height: 48px;
+  font-size: calc(14px * var(--ogm-text-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ogm-table-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+.ogm-table-chips > button {
+  flex: 1 1 auto;
+  min-width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.ogm-table-chips span {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  padding: 0 3px;
+  border: 1px solid var(--ogm-ink-rule);
+  border-radius: 18px;
+  color: var(--ogm-ink-ink-2);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+}
+.ogm-table-chips > button[aria-pressed='true'] > span {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--acc) 26%, rgb(40 36 52 / 62%));
+  box-shadow: inset 0 0 0 2px var(--acc);
+  color: var(--ogm-component-white);
+}
+.ogm-table-chips > button:focus-visible {
+  outline: none;
+}
+.ogm-table-chips > button:focus-visible > span {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: 2px;
+}

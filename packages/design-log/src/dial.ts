@@ -48,5 +48,5 @@ export function dialPosition(
   };
   if (last !== undefined && fits(last)) return last;
   const all = Array.from({ length: DIAL_END + 1 }, (_, position) => position).filter(fits);
-  return all[Math.floor((all.length - 1) / 2)];
+  return all[Math.floor(all.length / 2)];
 }
