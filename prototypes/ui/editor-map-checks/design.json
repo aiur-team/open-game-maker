@@ -1,5 +1,10 @@
 {
-  "approval": null,
+  "approval": {
+    "version": "1c99179a5605",
+    "date": "2026-12-31",
+    "words": "Likes: The map marks places nobody can reach; A new room starts from a shape; Roll a floor: your rooms show in color; The path you walked at your last try; One slider decorates the room",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449#issuecomment-8273953976"
+  },
   "code": [
     "prototype.html",
     "asset-browser.css",
