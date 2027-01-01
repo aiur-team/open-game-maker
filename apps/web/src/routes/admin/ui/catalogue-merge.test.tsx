@@ -37,6 +37,8 @@ it('keeps the newer catalogue entries in their original collections and order', 
   expect(entries('modals')).toEqual(['glass-dialog', 'glass-sheet', 'glass-save-slots', 'glass-menu']);
   expect(entries('navigation')).toEqual([
     'pinned-navigation',
+    'glass-page-tabs',
+    'glass-grip',
     'glass-row',
     'glass-user-list',
     'glass-tabs',

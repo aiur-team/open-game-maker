@@ -40,7 +40,6 @@ export function NewTasks() {
     // One after the other: each sends all the rules, so the last change must arrive last.
     scope: { id: PATH },
     mutationFn: (next: AgentRules) => api<AgentRules>(PATH, { method: 'PUT', reauthenticate: true, json: next }),
-    onMutate: (next) => queryClient.setQueryData(KEY, next),
     onError: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
   const [size, setSize] = useState<TaskSize | null>(null);
@@ -48,7 +47,12 @@ export function NewTasks() {
   if (rules.isError) return <p role="alert">Could not load how new tasks run.</p>;
 
   const { data } = rules;
-  const change = (part: Partial<AgentRules>) => save.mutate({ ...data, ...part });
+  const change = (part: Partial<AgentRules>) => {
+    // From the cache, which already has a change made a moment ago.
+    const next = { ...queryClient.getQueryData<AgentRules>(KEY)!, ...part };
+    queryClient.setQueryData(KEY, next);
+    save.mutate(next);
+  };
   return (
     <>
       <section className="settings-column" aria-label="New tasks">

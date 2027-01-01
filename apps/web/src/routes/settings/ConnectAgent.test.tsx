@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -22,8 +23,14 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const renderButton = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConnectAgent />
+    </QueryClientProvider>,
+  );
 function open() {
-  render(<ConnectAgent />);
+  renderButton();
   fireEvent.click(screen.getByRole('button', { name: 'Connect an agent' }));
   return screen.getByRole('dialog', { name: 'Connect an agent' });
 }
@@ -46,7 +53,11 @@ it('holds the sentence and one button, which copies it and says so', async () =>
   const dialog = open();
   const sentence = externalAgentSentence('', window.location.origin);
   expect(within(dialog).getByText(sentence)).toBeVisible();
-  expect(within(dialog).getAllByRole('button')).toHaveLength(1);
+  expect(
+    within(dialog)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['', 'Copy']);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Copy' }));
   // At once, in the tap itself: Safari refuses a later write.
   expect(writeText).toHaveBeenCalledExactlyOnceWith(sentence);
@@ -79,6 +90,6 @@ it.each([
   ['an account not read yet', undefined, false],
 ])('for %s', (_who, data, shown) => {
   account.data = data;
-  render(<ConnectAgent />);
+  renderButton();
   expect(screen.queryAllByRole('button', { name: 'Connect an agent' })).toHaveLength(shown ? 1 : 0);
 });
