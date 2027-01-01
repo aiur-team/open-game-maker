@@ -186,7 +186,7 @@ export function ComposerAssetInput({
             size="sm"
             onClick={() => (pointing ? stopPointing() : startPointing(point.hold))}
           >
-            <Icon name="point" />
+            <Icon name="point" size={20} />
           </GlassOrb>
         ),
         showTags && (
