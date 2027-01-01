@@ -91,7 +91,7 @@ const open = (
   own: Setting[],
   globals: object,
   then: (page: Page) => Promise<void>,
-  { names = {}, dials = [] }: { names?: Record<string, string>; dials?: object[] } = {},
+  { names = {}, dials }: { names?: Record<string, string>; dials?: object[] } = {},
 ) => {
   const board = game(globals) as ReturnType<typeof game> & {
     manifest: { controls: { id: string }[]; editorCategories: { settings?: object }[] };
