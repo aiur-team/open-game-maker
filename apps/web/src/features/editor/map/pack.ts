@@ -20,6 +20,8 @@ import type { Cell, TileRef } from './edit';
 export type Point = { x: number; y: number };
 export type Sprites = Record<string, { facings: Record<string, string>; model?: string }>;
 export type SceneDrawPiece = SpriteDrawPiece & { rotation?: number };
+/** The value of a colour token. */
+export type ReadToken = (name: string) => string;
 export type PlainPiece = Pick<SceneDrawPiece, 'asset' | 'x' | 'y' | 'center'>;
 
 /**
@@ -31,7 +33,7 @@ export type MapPack = {
   /** Visible pieces back to front, positioned in map pixels. */
   draw(doc: SceneDoc): SceneDrawPiece[];
   /** Draws a piece without an image in its own way. False when it has none. */
-  drawPlain?(context: CanvasRenderingContext2D, doc: SceneDoc, piece: PlainPiece): boolean;
+  drawPlain?(context: CanvasRenderingContext2D, doc: SceneDoc, piece: PlainPiece, token: ReadToken): boolean;
   extent(doc: SceneDoc): { left: number; top: number; width: number; height: number };
   cellAt(doc: SceneDoc, point: Point): Cell | undefined;
   cellCenter(doc: SceneDoc, cell: Cell): Point;

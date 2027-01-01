@@ -254,6 +254,7 @@
   --map-dots: rgb(242 234 214 / 0.0875);
   --map-ink: #15131d;
   --map-empty: rgb(255 255 255 / 0.12);
+  --map-plain: #8d93a6;
   --map-hover: rgb(255 255 255 / 0.7);
   --map-select: #ffc43a;
   --map-select-fill: rgb(255 196 58 / 0.35);

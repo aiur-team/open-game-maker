@@ -48,7 +48,7 @@ it('draws an item without an asset as its block, and names only the one without 
       lineTo: (_: number, y: number) => void heights.push(y),
       fillText: (name: string) => void names.push(name),
     };
-    pack.drawPlain!(context as unknown as CanvasRenderingContext2D, scene, piece);
+    pack.drawPlain!(context as unknown as CanvasRenderingContext2D, scene, piece, (name) => name);
     return { names, tall: Math.max(...heights) - Math.min(...heights) };
   });
   expect(drawn.map(({ names }) => names)).toEqual([[], [], ['Gate']]);

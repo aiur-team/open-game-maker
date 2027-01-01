@@ -202,7 +202,7 @@ export function MapCanvas({
       if (img && preview) {
         const { bounds } = imageBounds(piece, img, preview);
         context.drawImage(img, bounds.x, bounds.y, bounds.width, bounds.height);
-      } else if (!pack.drawPlain?.(context, doc, piece)) {
+      } else if (!pack.drawPlain?.(context, doc, piece, color)) {
         cellShape(context, pack, doc, piece);
         context.fillStyle = color('--map-empty');
         context.fill();

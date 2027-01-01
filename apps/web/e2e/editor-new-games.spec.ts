@@ -153,11 +153,11 @@ test('a new 3D game has a place to walk in with two taps, and its opening leads 
   const map = page.locator('canvas[aria-label="Map"]');
   await expect(map).toHaveAttribute('data-view', /./u);
   await expect(page.locator('.map-reason')).toBeEmpty();
-  /* Eleven cells in the middle of sixteen: it starts at the left end. */
-  await expect.poll(across).toBeCloseTo(-6, 0);
 
   await button('Try it').click();
   await expect(button('Pause')).toBeVisible();
+  /* Eleven cells in the middle of sixteen: it starts at the left end. */
+  await expect.poll(across).toBeCloseTo(-6, 0);
   await gameFrame(page)!.locator('canvas').first().click();
   await page.keyboard.down('KeyD');
   await expect.poll(across, { timeout: 60_000 }).toBeGreaterThan(7);

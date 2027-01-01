@@ -86,10 +86,12 @@ export async function drawScenePicture(
   canvas.width = canvas.height = SIZE;
   const view = openingView(pack, doc, pieces, { width: SIZE, height: SIZE }, { top: 0, bottom: 0, cell: CELL });
   context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+  const style = getComputedStyle(document.documentElement);
+  const token = (name: string) => style.getPropertyValue(name).trim();
   for (const piece of pieces) {
     const drawn = images.get(keyOf(piece));
     if (!drawn) {
-      pack.drawPlain?.(context, doc, piece);
+      pack.drawPlain?.(context, doc, piece, token);
       continue;
     }
     const { bounds } = imageBounds(piece, drawn.img, drawn);
