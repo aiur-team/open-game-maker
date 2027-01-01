@@ -34,7 +34,7 @@ import { requirePrincipal } from '../app/principal.js';
 import { audioStyleRoutes } from './audio-styles.js';
 import { catalogAssetRoutes } from './assets.js';
 import { catalogCache, type CatalogSource } from './cache.js';
-import { productionCatalog } from './production.js';
+import { cachedCatalog, productionCatalog } from './production.js';
 import { streamMedia } from './byte-range.js';
 import { catalogMediaRoutes } from './media.js';
 import { packTileUrl } from './pack-tiles.js';
@@ -415,7 +415,7 @@ const env = loadEnv('api', { OGM_ASSETS_ROOT: { kind: 'path', required: false } 
 
 let productionStyleCache: ReturnType<typeof styleFamilyCache> | undefined;
 export function warmStyleFamilies(): void {
-  productionStyleCache ??= styleFamilyCache(env.OGM_ASSETS_ROOT, productionCatalog);
+  productionStyleCache ??= styleFamilyCache(env.OGM_ASSETS_ROOT, cachedCatalog);
   void productionStyleCache.warm().catch(() => {});
   setInterval(() => void productionStyleCache?.warm().catch(() => {}), 60 * 60_000).unref();
 }
