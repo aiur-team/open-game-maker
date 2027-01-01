@@ -359,6 +359,10 @@ const artwork: Record<string, string> = {
     '<path d="M216 56H40M104 104v64M152 104v64M200 56v152a8 8 0 0 1-8 8H64a8 8 0 0 1-8-8V56M168 56V40a16 16 0 0 0-16-16h-48a16 16 0 0 0-16 16v16"/>',
   ),
   pointer: line('<path d="M56 40 104 216l28-84 84-28Z"/>'),
+  /* The board's own (prototypes/ui/editor-chat-shows): a finger that taps, for pointing at the running game. */
+  point: line(
+    '<g transform="scale(10.6667)" stroke-width="1.5"><path d="M10 13.5V7a1.7 1.7 0 0 1 3.4 0v4.5l4.3 1a2.3 2.3 0 0 1 1.7 2.8l-.8 3.4A3 3 0 0 1 15.7 21h-2.6a3.5 3.5 0 0 1-2.8-1.4l-3.6-4.8a1.6 1.6 0 0 1 2.4-2.1z"/><path d="M7.3 8.5a4.5 4.5 0 1 1 8.8 0"/></g>',
+  ),
   brush: line(
     '<path d="M224 32c-48 8-96 56-120 96l24 24c40-24 88-72 96-120Z"/><path d="M104 128c-32 0-48 24-48 48s-16 40-24 40h64a56 56 0 0 0 56-56"/>',
   ),

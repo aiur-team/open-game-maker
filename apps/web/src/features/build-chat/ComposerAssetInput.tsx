@@ -177,12 +177,13 @@ export function ComposerAssetInput({
         point && !draftOnly && (
           <GlassOrb
             slot="asset-point"
+            className="composer-point"
             aria-label="Point at something"
             pressed={pointing}
             size="sm"
             onClick={() => (pointing ? stopPointing() : startPointing(point.hold))}
           >
-            <Icon name="pointer" />
+            <Icon name="point" />
           </GlassOrb>
         ),
         showTags && (

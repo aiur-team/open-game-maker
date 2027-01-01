@@ -66,6 +66,10 @@ it('in the arena: the game stands still, a thing and a spot get 1 and 2, and Sen
   Object.assign(editor.frame, { pickAt, holdPause: vi.fn(() => release) });
 
   act(() => startPointing((editor.frame as unknown as { holdPause: () => typeof release }).holdPause));
+  /* No key moves the selected thing meanwhile. */
+  const before = JSON.stringify(editor.arena().layout);
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(JSON.stringify(editor.arena().layout)).toBe(before);
   await tap(200, 244);
   pickAt.mockResolvedValueOnce([]);
   await tap(100, 444);

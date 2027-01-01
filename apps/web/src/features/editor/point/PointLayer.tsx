@@ -21,6 +21,7 @@ export function PointLayer() {
   const { on, points, area } = usePointing();
   const [box, setBox] = useState<{ from: PagePoint; to: PagePoint }>();
   const [cursor, setCursor] = useState<NormalizedPoint>({ x: 0.5, y: 0.5 });
+  const [byKeys, setByKeys] = useState(false);
   const surface = useRef<HTMLDivElement>(null);
   const canvas = things.map ? 'scene' : arena?.active ? 'arena' : 'level';
   const on_ = (): PointCanvas | undefined => (stage ? { stage, size, things, canvas } : undefined);
@@ -74,6 +75,8 @@ export function PointLayer() {
           aria-label="Point in the game"
           tabIndex={0}
           onKeyDown={key}
+          onFocus={() => setByKeys(document.documentElement.dataset.focusInput !== 'pointer')}
+          onBlur={() => setByKeys(false)}
           {...press}
         />
       ) : null}
@@ -82,7 +85,9 @@ export function PointLayer() {
       {points.map((point, index) => (
         <Mark key={index} point={point} mark={area ? undefined : index + 1} things={things} stage={stage} />
       ))}
-      {on ? <div className="cursor" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }} /> : null}
+      {on && byKeys ? (
+        <div className="cursor" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }} />
+      ) : null}
     </div>
   );
 }

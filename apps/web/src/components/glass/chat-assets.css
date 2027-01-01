@@ -98,3 +98,9 @@
   color: var(--ogm-ink-dark);
   font: 800 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body, inherit);
 }
+
+/* The point orb, on: the board's accent (editor-chat-shows `point`). */
+.ogm-glass-orb.ogm-tone-glass.composer-point[aria-pressed='true'] {
+  background: var(--ogm-role-working);
+  color: var(--ogm-ink-dark);
+}
