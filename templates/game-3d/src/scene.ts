@@ -1,3 +1,4 @@
+import { editorProjection } from '@gm/sdk/three';
 import {
   BoxGeometry,
   CapsuleGeometry,
@@ -7,12 +8,9 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  Plane,
-  Raycaster,
   Scene,
-  Vector2,
-  Vector3,
   type Camera,
+  type Object3D,
 } from 'three';
 
 import type { GameSave, LevelDesign, SceneAdapter } from './game.js';
@@ -61,12 +59,17 @@ export function createScene(design: LevelDesign): SceneHandle {
   scene.add(sun);
 
   const players = new Map<string, Mesh>();
-  const raycaster = new Raycaster();
-  const projectedPosition = new Vector3();
-  const ground = new Plane(new Vector3(0, 1, 0), 0);
-  const groundPoint = new Vector3();
+  /* What the editor can select: everything in the scene that carries the id of an entity. */
+  const entities = () => {
+    const found = new Map<string, Object3D>();
+    scene.traverse((object) => {
+      if (typeof object.userData.entityId === 'string') found.set(object.userData.entityId, object);
+    });
+    return found;
+  };
 
   const adapter: SceneHandle = {
+    ...editorProjection({ camera: () => adapter.camera, things: entities }),
     scene,
     camera,
     setCamera(nextCamera) {
@@ -89,30 +92,6 @@ export function createScene(design: LevelDesign): SceneHandle {
         }
         mesh.position.fromArray(player.position);
       }
-    },
-    pick(nx, ny) {
-      raycaster.setFromCamera(new Vector2(nx * 2 - 1, 1 - ny * 2), adapter.camera);
-      return raycaster.intersectObjects(scene.children, true).flatMap(({ object }) => {
-        let target: typeof object | null = object;
-        while (target && typeof target.userData.entityId !== 'string') target = target.parent;
-        return target ? [{ id: String(target.userData.entityId), kind: 'entity' as const }] : [];
-      });
-    },
-    screenToWorld(nx, ny) {
-      adapter.camera.updateMatrixWorld();
-      raycaster.setFromCamera(new Vector2(nx * 2 - 1, 1 - ny * 2), adapter.camera);
-      return raycaster.ray.intersectPlane(ground, groundPoint) ? groundPoint.toArray() : null;
-    },
-    worldToScreen(id) {
-      let object = players.get(id);
-      if (!object)
-        scene.traverse((candidate) => {
-          if (!object && candidate.userData.entityId === id) object = candidate as Mesh;
-        });
-      if (!object) return null;
-      object.getWorldPosition(projectedPosition).project(adapter.camera);
-      if (projectedPosition.z < -1 || projectedPosition.z > 1) return null;
-      return { x: (projectedPosition.x + 1) / 2, y: (1 - projectedPosition.y) / 2 };
     },
     resize(width, height) {
       if (width <= 0 || height <= 0) return;
