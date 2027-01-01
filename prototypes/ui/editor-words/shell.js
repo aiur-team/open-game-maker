@@ -145,7 +145,7 @@ function screen({ playing = false, tools = !upright, section = '', chips = [], o
 const placed = ({ img, at: [left, top, size], ring, badge, handles, fade }) => {
   const middle = size / 2 - 10;
   const hold = handles
-    ? `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl" style="right:-30px;top:${middle}px" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-6px" aria-label="Attach to the chat">${icon('message', 18)}</button>`
+    ? `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl turn" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-6px" aria-label="Attach to the chat">${icon('message', 18)}</button>`
     : '';
   return `<div class="ent" style="left:${left}px;top:${top}px;width:${size}px;height:${size}px">${ring ? `<span class="selring ${ring === true ? '' : ring}"></span>` : ''}<img src="assets/${img}" alt=""${fade ? ' style="opacity:.45"' : ''}>${badge ? `<span class="mark">${badge}</span>` : ''}${hold}</div>`;
 };

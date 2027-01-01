@@ -33,6 +33,19 @@ export type TargetRef = z.infer<typeof targetRefSchema>;
 export type SaveData<S> = { saveSchemaVersion: number; data: S; thumbnail?: string };
 /** What a scenario starts from: its name and the run's seed (`?seed=`, else one derived from the name). */
 export type ScenarioStart = { name: string; seed: number };
+/**
+ * One draw from the scenes the game picks from by chance. What it is, is the game's: a floor, a track, the order of the
+ * levels. `rows` is its plan, at most 64 of 64 characters: `#` closed, `.` open, `S` start, `E` end, a space nothing.
+ */
+export type PoolRoll = {
+  /** What was drawn, such as "Floor 3". */
+  label: string;
+  rows?: readonly string[];
+  /** The creator's scenes in it, and the cells of the plan that each of them takes. */
+  scenes: readonly { id: string; cells?: readonly { x: number; y: number }[] }[];
+  /** What the pool lacks, such as "No room for floors 7–9": at most 4, of at most 60 characters. */
+  gaps?: readonly string[];
+};
 export type PlacementResult = { ok: true } | { ok: false; reason: string };
 /**
  * The game's own check of a scene. Nothing means it may play. `refused` keeps it out of the pool and is what the creator
@@ -97,6 +110,11 @@ export interface GameInstance<D, S> {
    * it may not change what is shown, the scenes the game may use or the run. What takes longer stays in `loadScene`.
    */
   checkScene?(doc: SceneDoc, fields: SceneFields): SceneFindings | undefined;
+  /**
+   * Draw once from the scenes of the pool, as a new run would with this seed. Only to show it: the run, its random
+   * numbers and what is on the canvas stay as they are.
+   */
+  rollPool?(seed: number): PoolRoll;
   /**
    * Try it: start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player
    * in it or at its door. Called in edit mode; play follows, unless the scene is `refused`. Back in edit mode the scene

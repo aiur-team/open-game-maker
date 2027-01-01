@@ -231,14 +231,35 @@ const withHearts: Partial<BoardGame> = {
   },
 };
 
+const [arena, ...others] = manifest.editorCategories;
+const [monsters, ...chips] = arena!.subcategories as { fields?: { id: string }[] }[];
+/** The wide board's selected goblin has the handle that turns it, and with it the editor's own Facing. */
+const turning: Partial<BoardGame> = {
+  placed: { 1440: { ...cellar.placed![1440]!, at: [405, 484.5] } },
+  manifest: {
+    ...manifest,
+    gizmos: { brute: ['rotateYaw'] },
+    editorCategories: [
+      {
+        ...arena,
+        subcategories: [{ ...monsters, fields: monsters!.fields!.filter(({ id }) => id !== 'facing') }, ...chips],
+      },
+      ...others,
+    ],
+  } as never,
+};
+
 /** The editor over a running game: its first category, another one, its settings, and everything folded away. */
 export const ARENA_FIXTURES: Record<string, AppFixture> = {
-  'editor-arena': editor(async (page) => {
-    if (page.viewportSize()?.width !== 1440) return;
-    /* A placed thing is the selected one, as the board's is. */
-    await placeBrute(page, 405, 485);
-    await page.locator('.hdl.msg').waitFor(timeout);
-  }, withHearts),
+  'editor-arena': editor(
+    async (page) => {
+      if (page.viewportSize()?.width !== 1440) return;
+      /* A placed thing is the selected one, as the board's is. */
+      await placeBrute(page, 405, 485);
+      await page.locator('.hdl.msg').waitFor(timeout);
+    },
+    { ...withHearts, ...turning },
+  ),
   'editor-sound': editor(async (page) => {
     await page.getByRole('button', { name: 'Sound', exact: true }).click(timeout);
     await showTrack(page, 'Dark Whispers');

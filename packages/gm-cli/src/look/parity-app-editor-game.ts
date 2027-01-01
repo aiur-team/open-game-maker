@@ -88,7 +88,8 @@ const frame = ({
   const place = placed
     ? { x: placed.at[0] / screen.width, y: placed.at[1] / screen.height }
     : { offscreen: true };
-  /* On its floor, so behind the thing. The glow is this game's own, as on the boards. */
+  /* On its floor, so behind the thing. The glow is this game's own, as on the boards. A picture has no depth to hide
+     the back half behind the thing's body, so it shows the front half, as the boards draw it (#5174). */
   let rings = [];
   const drawRings = (list) => {
     for (const ring of rings) ring.remove();
@@ -96,7 +97,8 @@ const frame = ({
       const ring = document.createElement('div');
       ring.style = 'position:fixed;box-sizing:border-box;border-radius:50%;border:' + line + 'px solid ' + color +
         ';box-shadow:0 0 18px color-mix(in srgb,' + color + ' 60%,transparent);width:' + width + 'px;height:' + height +
-        'px;left:' + (at.x * innerWidth - width / 2) + 'px;top:' + (at.y * innerHeight - height / 2) + 'px';
+        'px;left:' + (at.x * innerWidth - width / 2) + 'px;top:' + (at.y * innerHeight - height / 2) +
+        'px;clip-path:inset(50% -24px -24px -24px)';
       thing.before(ring);
       return ring;
     });
