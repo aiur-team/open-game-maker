@@ -21,7 +21,7 @@ export async function expectAlignedHeader(page: Page, title: string) {
   ]);
   if (!headingBox || !backBox || !menuBox) throw new Error('Header controls must be laid out');
   const menuY = menuBox.y + menuBox.height / 2;
-  if (title === 'Settings') {
+  if (title === 'Settings' && viewportWidth < 700) {
     /* The Settings board's `.top` on a phone: Back 16 px and Menu 14 px in, both 14 px down, the title beside them. */
     expect([backBox.x, backBox.y, backBox.width]).toEqual([16, 14, 40]);
     expect([viewportWidth - menuBox.x - menuBox.width, menuBox.y, menuBox.width]).toEqual([14, 14, 44]);

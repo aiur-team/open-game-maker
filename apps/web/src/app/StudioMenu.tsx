@@ -110,8 +110,10 @@ export function StudioMenu() {
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
   const [openPath, setOpenPath] = useState<string>();
   // Over a game the button opens the pause menu (ticket 2155), so this menu never lies on top of it.
-  const open = openPath === pathname && !hostsPlayMenu;
-  const setOpen = useCallback((next: boolean) => setOpenPath(next ? pathname : undefined), [pathname]);
+  // Settings goes on to a tab by itself once the role is known; a menu opened before that stays open.
+  const menuPath = pathname.startsWith('/settings/') ? '/settings' : pathname;
+  const open = openPath === menuPath && !hostsPlayMenu;
+  const setOpen = useCallback((next: boolean) => setOpenPath(next ? menuPath : undefined), [menuPath]);
   useEffect(() => {
     if (!open) setOpenPath(undefined);
   }, [open]);

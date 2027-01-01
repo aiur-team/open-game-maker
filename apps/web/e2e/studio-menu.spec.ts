@@ -477,8 +477,8 @@ test('rings Energy in the menu and opens its windows, then Resources for all gam
   await capturePhone(page, testInfo, 'games-menu-energy');
 
   await detail.click();
-  await expect(page).toHaveURL(/\/settings\/energy\?from=games$/);
-  await expect(page.getByRole('heading', { name: 'Resources' })).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/budget\?for=me$/);
+  await expect(page.getByRole('link', { name: 'Budget', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('This period by game')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Blobs VS Blocks/ })).toBeVisible();
   await capturePhone(page, testInfo, 'games-resources');
