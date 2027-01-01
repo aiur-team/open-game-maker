@@ -290,6 +290,8 @@ export function GlassField({
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> &
   (
     | { appearance: 'scope'; image?: string | null; avatar?: never }
+    /** In a row of a table: no box, only the value and its arrow. */
+    | { appearance: 'row'; image?: never; avatar?: never }
     | { appearance?: never; image?: never; avatar?: { initial: string; tone: 'go' | 'info' | 'live' } }
   );
 
@@ -306,7 +308,7 @@ export function GlassSelect({ avatar, className, children, appearance, image, ..
         </span>
       )}
       <select {...props}>{children}</select>
-      {avatar && (
+      {(avatar || appearance === 'row') && (
         <svg
           className="ogm-glass-select-arrow"
           viewBox="0 0 24 24"
@@ -314,7 +316,7 @@ export function GlassSelect({ avatar, className, children, appearance, image, ..
           height="18"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2.2"
+          strokeWidth={appearance === 'row' ? 2 : 2.2}
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"

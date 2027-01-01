@@ -236,7 +236,7 @@ const step = (styles: { id: string }[], values: object, arrive: AppFixture['arri
     [COVER]: new BoardPicture('/_blob/4397239b4a70c07cea6dc50c5900adb2'),
     '/api/catalog/packs': { packs: [...PACKS.map(({ id, label }) => ({ id, title: label })), ...SOUND_PACKS] },
   },
-  session: { 'ogm.newGame.1': JSON.stringify({ userId: 'u1', values }) },
+  session: { 'ogm.newGame.1': JSON.stringify({ userId: 'u1', at: Date.now(), values }) },
   async arrive(page: Page) {
     await arrive(page);
     await page.mouse.move(0, 0);

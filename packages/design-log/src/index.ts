@@ -14,3 +14,4 @@ export { isAgent } from './scene-writers.js';
 export * from './scene-migrate.js';
 export * from './scene-restore.js';
 export * from './links.js';
+export * from './table.js';

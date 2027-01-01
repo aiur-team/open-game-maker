@@ -73,6 +73,30 @@ creator drags its points. Each part is optional and works alone:
 - The game reads the list as saved (`fall[level - 1]`) and never has to repair it: the editor and the API keep the length,
   the shape's limits and `below` right.
 
+## Rows with several values
+
+Where several things have the same values, such as rivals, weapons or what a chest holds, declare one `table`, not a
+control for each. The creator picks a column and sees one input for each row:
+
+```ts
+// What a chest may hold. `share` makes the numbers weights: each row shows its part of the whole.
+{ id: 'loot.chest', label: 'Chests', scope: 'global', path: '/globals/loot.chest', applies: 'next',
+  widget: { kind: 'table', rowLabel: 'label', columns: [
+    { key: 'weight', label: 'Weight', widget: { kind: 'slider', min: 0, max: 10, step: 1 }, share: true }] },
+  default: [{ id: 'potion', label: 'Potion', weight: 2 }, { id: 'food', label: 'Food', weight: 4 }] },
+
+// Computer rivals. `moves` is no column: it is not shown, and a change keeps it.
+{ id: 'match.rivals', label: 'Rivals', scope: 'global', path: '/globals/match.rivals', applies: 'restart',
+  widget: { kind: 'table', rowLabel: 'name', columns: [
+    { key: 'pace', label: 'Pace', widget: { kind: 'slider', min: 1, max: 9, step: 1 } },
+    { key: 'style', label: 'Style', widget: { kind: 'choice', options: [{ value: 'calm', label: 'Calm' }, { value: 'wild', label: 'Wild' }] } }] },
+  default: [{ name: 'Kit', pace: 4, style: 'calm', moves: [3, 1, 2] }, { name: 'Ari', pace: 7, style: 'wild', moves: [1, 1] }] },
+```
+
+- The rows are the game's: the creator can't add, remove or sort them. The game reads them by place.
+- A column is a slider, a toggle, a choice or a text. Up to four stand in one bar, more as chips.
+- The weights of a `share` column are never all 0. The editor stops the last one at one step, and the API refuses it.
+
 ## The arena
 
 The host keeps the layout, the SDK the player's own run. `editorArena({ phase, layout })` is synchronous, so load ahead.
