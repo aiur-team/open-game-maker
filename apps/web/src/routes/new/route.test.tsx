@@ -32,6 +32,8 @@ beforeAll(() => NewGameScreen.load());
 let client: QueryClient;
 let newGames: { limit: number | null; remaining: number | null };
 beforeEach(() => {
+  // A wizard that was under way stays kept on the device (#3256); each case starts from none.
+  localStorage.clear();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
   newGames = { limit: 2, remaining: 2 };
   vi.stubGlobal(
@@ -182,6 +184,7 @@ describe('the last new game of the week', () => {
     expect(sheet()).toBeNull();
     underWay.unmount();
     client.clear();
+    localStorage.clear();
 
     newGames = { limit: 2, remaining: 2 };
     renderNew();
