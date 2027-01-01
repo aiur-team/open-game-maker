@@ -150,7 +150,7 @@ const assetsSchema = z
      * Adds a slider that strews this chip's own items over the open map scene, from bare to full. They stand on the items
      * named in `on`, which are none of them themselves. The label is the game's, such as "Dressing".
      */
-    scatter: z.looseObject({ label, on: listOf(id, 20) }).optional(),
+    scatter: z.looseObject({ label, on: z.array(id).min(1).max(20) }).optional(),
     /** The smallest and largest factor a thing from here can be sized to. Without it there is no size handle. */
     size: z
       .tuple([z.number().positive(), z.number().positive()])
