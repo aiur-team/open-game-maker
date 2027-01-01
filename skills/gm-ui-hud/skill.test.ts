@@ -88,6 +88,7 @@ const sdkExports = {
     loadScene: 1,
     checkScene: 1,
     rollPool: 1,
+    sceneTrail: 1,
     tryScene: 1,
     sceneHere: 1,
     editorArena: 1,

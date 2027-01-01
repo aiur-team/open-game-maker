@@ -40,6 +40,14 @@ export function pieceOf(doc: SceneDoc, unit: string | undefined): TileRef | unde
   return object && { layer: object.layer, cell: cellKey(object.pose), objectId: id };
 }
 
+/** A piece the creator has had in hand is theirs, and no slider strews it anew (strew.ts). */
+function owned<Piece extends SceneTile | SceneObject>(piece: Piece): Piece {
+  if (piece.props?.scattered === undefined) return piece;
+  const props = { ...piece.props };
+  delete props.scattered;
+  return { ...piece, props };
+}
+
 /** The document with this piece changed, where it is there. */
 export function withPiece(
   doc: SceneDoc,
@@ -47,7 +55,7 @@ export function withPiece(
   change: <Piece extends SceneTile | SceneObject>(piece: Piece) => Piece,
 ): SceneDoc {
   const object = ref.objectId === undefined ? undefined : doc.objects[ref.objectId];
-  if (object) return { ...doc, objects: { ...doc.objects, [ref.objectId!]: change(object) } };
+  if (object) return { ...doc, objects: { ...doc.objects, [ref.objectId!]: owned(change(object)) } };
   const tile = doc.layers[ref.layer]?.tiles?.[ref.cell];
   return tile && ref.objectId === undefined
     ? withTiles(doc, ref.layer, (tiles) => {
@@ -150,7 +158,7 @@ export function put(
   const ref = { layer, cell: cellKey(cell), ...(objectId === undefined ? {} : { objectId }) };
   const piece = tileAt(next, ref);
   if (piece?.asset !== asset) return undefined;
-  if (piece.props?.item === item) return { doc: next, ref };
+  if (piece.props?.item === item && piece.props?.scattered === undefined) return { doc: next, ref };
   const known = withPiece(next, ref, (piece) => {
     const props = { ...piece.props, item };
     if (item === undefined) delete props.item;
@@ -184,7 +192,7 @@ export function move(doc: SceneDoc, adapter: SceneRules, ref: TileRef, to: Cell)
     const object = doc.objects[ref.objectId];
     if (!object || key === ref.cell || !isOpen(doc, adapter, to)) return doc;
     const point = adapter.snap(to, adapter.placement(object.asset));
-    const moved = { ...object, pose: { ...object.pose, ...point } };
+    const moved = owned({ ...object, pose: { ...object.pose, ...point } });
     delete moved.lockedBy;
     return { ...doc, objects: { ...doc.objects, [ref.objectId]: moved } };
   }
@@ -237,7 +245,7 @@ export function rotate(doc: SceneDoc, adapter: SceneRules, ref: TileRef): SceneD
     if (!object) return doc;
     return {
       ...doc,
-      objects: { ...doc.objects, [ref.objectId]: { ...object, rotation: ((object.rotation ?? 0) + 90) % 360 } },
+      objects: { ...doc.objects, [ref.objectId]: owned({ ...object, rotation: ((object.rotation ?? 0) + 90) % 360 }) },
     };
   }
   const facings = adapter.facings(tile.asset);
@@ -291,7 +299,7 @@ export function duplicate(
           )
             continue;
           const id = nextObjectId(doc);
-          const copy = { ...object, pose: { ...object.pose, ...point } };
+          const copy = owned({ ...object, pose: { ...object.pose, ...point } });
           delete copy.lockedBy;
           return {
             doc: { ...doc, objects: { ...doc.objects, [id]: copy } },
