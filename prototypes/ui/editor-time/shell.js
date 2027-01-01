@@ -73,7 +73,7 @@ function topBar(playing, category = 'Arena') {
   const steps = `<button class="orb sm" aria-label="Undo">${icon('undo')}</button><button class="orb sm" aria-label="Redo">${icon('redo')}</button>`;
   const gap = '<div class="sp"></div>';
   const start = `<button class="orb${small}" aria-label="Games">${icon('back')}</button><div class="seg mode" role="group" aria-label="Mode"><button aria-pressed="${playing}" aria-label="Play">${icon('play')}</button><button aria-pressed="${!playing}" aria-label="Edit">${icon('editMode')}</button></div>`;
-  const end = `<a class="res top48" href="#" aria-label="Minerals 62 percent, Gas 40 percent"><img src="assets/minerals.svg" alt="">62<span class="sep"></span><img src="assets/gas.svg" alt="">40</a><button class="orb" aria-label="Menu, 1 needs you">${icon('menu', 22)}<span class="dot">1</span></button>`;
+  const end = `<a class="res top48" href="#" aria-label="Minerals 62 percent, Gas 40 percent"><img src="assets/minerals.svg" alt=""><img src="assets/gas.svg" alt="">51</a><button class="orb" aria-label="Menu, 1 needs you">${icon('menu', 22)}<span class="dot">1</span></button>`;
   const name = wide ? '<span class="nm">Goblin Cellar</span>' : '';
   const inside = upright || playing ? '' : categories;
   const row = `<div class="r">${start}${name}${inside}${gap}${upright || playing ? '' : steps}${end}</div>`;
@@ -87,7 +87,7 @@ function toolNav(open, { tool: held = 'select', several = false } = {}) {
   const names = { select: several ? 'Select several' : 'Select', hand: 'Hand', trash: 'Trash', edit: 'Edit' };
   const drawn = (name) => (name === 'select' && several ? 'several' : name);
   if (!open)
-    return `<button class="orb tools${several ? ' adding' : ''}" style="top:${top}px;left:${left}px" aria-label="${names[held]} tool, show the tools">${icon(drawn(held))}</button>`;
+    return `<button class="orb tools${several ? ' adding' : ''}" style="top:${top}px;left:${left}px" aria-label="${names[held]} tool, show the tools">${icon(drawn(held), 22)}</button>`;
   const tool = (name) =>
     `<button class="pick" aria-label="${names[name]}" aria-pressed="${name === held}">${icon(drawn(name), 22)}</button>`;
   return `<nav class="picks pane tools" style="top:${top}px;left:${left}px" aria-label="Tools">${Object.keys(names).map(tool).join('')}<button class="navx" aria-label="Collapse the tools">${icon('up', 18)}</button></nav>`;
@@ -143,7 +143,7 @@ function screen({ playing = false, tools = !upright, section = '', chips = [], o
 const placed = ({ img, at: [left, top, size], ring, badge, handles, fade }) => {
   const middle = size / 2 - 10;
   const hold = handles
-    ? `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl" style="right:-30px;top:${middle}px" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-18px" aria-label="Attach to the chat">${icon('message', 18)}</button>`
+    ? `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl" style="right:-30px;top:${middle}px" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-6px" aria-label="Attach to the chat">${icon('message', 18)}</button>`
     : '';
   return `<div class="ent" style="left:${left}px;top:${top}px;width:${size}px;height:${size}px">${ring ? `<span class="selring ${ring === true ? '' : ring}"></span>` : ''}<img src="assets/${img}" alt=""${fade ? ' style="opacity:.45"' : ''}>${badge ? `<span class="mark">${badge}</span>` : ''}${hold}</div>`;
 };
@@ -151,9 +151,9 @@ const placed = ({ img, at: [left, top, size], ring, badge, handles, fade }) => {
 const card = (name, img) =>
   `<div class="ab-cell"><button class="tile ab-asset" aria-pressed="false" aria-label="${name}"><span class="im"><img src="assets/${img}" class="mdl" alt=""></span><span class="nm">${name}</span></button></div>`;
 const goblinCards = () => card('Goblin Scout', 'goblin-scout.png') + card('Goblin Brute', 'goblin-brute.png') + card('Goblin Chief', 'goblin-chief.png');
-/** − value + , each 44 px. */
+/** − value + , each 44 px, as V2PlaceEdit draws them. */
 const stepper = (label, value, off = '') =>
-  `<span class="stepper"><button aria-label="${label} less" ${off}>${icon('minus', 16, 2.4)}</button><b>${value}</b><button aria-label="${label} more" ${off}>${icon('plus', 16, 2.4)}</button></span>`;
+  `<span class="stepper"><button aria-label="${label} less" ${off}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg></button><b>${value}</b><button aria-label="${label} more" ${off}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"></path></svg></button></span>`;
 
 /** On a phone on its side the panel is low, so a still scrolls to what it is about. */
 function reveal(what) {
