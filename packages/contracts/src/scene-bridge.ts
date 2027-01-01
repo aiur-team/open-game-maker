@@ -2,7 +2,14 @@ import { z } from 'zod';
 
 import { messageId } from './bridge-envelope.js';
 import { sceneHereSchema } from './scene-here.js';
-import { SceneDocSchema, SceneEntrySchema, SceneFieldsSchema, SceneHeadSchema, SceneRefSchema } from './scene.js';
+import {
+  SceneDocSchema,
+  SceneEntrySchema,
+  SceneFieldsSchema,
+  SceneHeadSchema,
+  SceneIdSchema,
+  SceneRefSchema,
+} from './scene.js';
 
 /** The SDK's own answer to `editor.scene.load` when no hook ran. Every other reason is the game's. */
 export const SCENE_LOADING_UNAVAILABLE = 'Scene loading is unavailable';
@@ -56,3 +63,19 @@ export const sceneCheckedSchema = z.discriminatedUnion('ok', [
   }),
   z.looseObject({ ok: z.literal(false) }),
 ]);
+
+/** The game's answer to `editor.pool`. Without a `roll` it could not draw one. */
+export const pooledSchema = z.looseObject({
+  roll: z
+    .looseObject({
+      label: z.string().min(1).max(60),
+      rows: z
+        .array(z.string().regex(/^[#.SE ]{1,64}$/u))
+        .min(1)
+        .max(64)
+        .optional(),
+      scenes: z.array(z.looseObject({ id: SceneIdSchema, cells: cells(4_096) })).max(64),
+      gaps: z.array(z.string().min(1).max(60)).max(4).optional(),
+    })
+    .optional(),
+});
