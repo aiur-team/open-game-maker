@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassField, GlassInput } from '../../components/glass/Glass';
+import { GlassField } from '../../components/glass';
+import { GlassButton, GlassInput } from '../../components/glass/Glass';
 import { GlassUserList, GlassUserRow } from '../../components/glass/GlassUserList';
 import kit from '../glass-kit.module.css';
 import { SettingsSheet } from '../settings/SettingsSheet';

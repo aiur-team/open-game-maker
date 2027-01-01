@@ -171,6 +171,7 @@ it('invites a maker, and keeps what was typed when the invite fails', async () =
   renderPeople();
   fireEvent.click(screen.getByRole('button', { name: 'Invite someone' }));
   const dialog = screen.getByRole('dialog', { name: 'Invite someone' });
+  expect(within(dialog).getByRole('textbox', { name: 'Email' })).toHaveFocus();
   fireEvent.change(within(dialog).getByRole('textbox', { name: 'Email' }), { target: { value: 'new@example.test' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Maker' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Send invite' }));
