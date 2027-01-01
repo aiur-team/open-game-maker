@@ -146,18 +146,19 @@ function Plot({ values, normal, min, max, step = 1, first = 1, at, disabled, onP
     points.map((value, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join('');
 
   /** What the finger holds. The value moves as far as the finger does, so a touch beside it does not make it jump. */
-  const held = useRef<{ pointer: number; y: number; from: number; isDrag: boolean }>(undefined);
+  const held = useRef<{ pointer: number; at: number; y: number; from: number; isDrag: boolean }>(undefined);
   const onPointerDown = ({ button, clientX, clientY, currentTarget, pointerId }: PointerEvent<SVGSVGElement>) => {
     if (button || held.current) return;
     const left = clientX - currentTarget.getBoundingClientRect().left - SIDE;
     const picked = Math.max(0, Math.min(values.length - 1, Math.floor(left / column)));
     currentTarget.setPointerCapture?.(pointerId);
-    held.current = { pointer: pointerId, y: clientY, from: values[picked]!, isDrag: false };
+    held.current = { pointer: pointerId, at: picked, y: clientY, from: values[picked]!, isDrag: false };
     onPick(picked);
   };
   const onPointerMove = ({ clientY, pointerId }: PointerEvent) => {
     const hold = held.current;
-    if (!hold || hold.pointer !== pointerId || disabled) return;
+    /* Another finger may have gone on to the next point. */
+    if (!hold || hold.pointer !== pointerId || hold.at !== at || disabled) return;
     const up = hold.y - clientY;
     hold.isDrag ||= Math.abs(up) > TAP;
     if (!hold.isDrag) return;
@@ -175,6 +176,8 @@ function Plot({ values, normal, min, max, step = 1, first = 1, at, disabled, onP
       data-changed={normal !== undefined || undefined}
       aria-hidden="true"
       {...{ onPointerDown, onPointerMove }}
+      /* The slider keeps the focus: losing it would end the drag. */
+      onMouseDown={(event) => event.preventDefault()}
       onPointerUp={letGo}
       onPointerCancel={letGo}
     >
