@@ -183,6 +183,8 @@ export type AssetBrowserWaveformLoader = (
 
 export type GlassAssetBrowserProps = {
   surface?: AssetBrowserSurface;
+  /** What is listed still answers the words before the ones just typed. */
+  searching?: boolean;
   /** Selects several assets from the start, where picking them is what the screen is for. Elsewhere a button does. */
   startInBulk?: boolean;
   game?: { name: string; image?: string; comingSoonLogo?: boolean };

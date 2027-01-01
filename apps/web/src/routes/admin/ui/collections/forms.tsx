@@ -16,6 +16,7 @@ import {
   GlassTextarea,
 } from '../../../../components/glass';
 import { BoardPageDemo, SLIDER_ENTRY } from '../canvas-catalogue';
+import { CurveDemo } from '../curve-demo';
 import { ActivityViewsDemo, lib, Row, SegmentedDemo, type Collection } from './shared';
 
 function TextEntryDemo() {
@@ -104,6 +105,16 @@ export const FORMS_COLLECTION: Collection = {
           <GlassInput id="ui-demo-name" placeholder="Your name" />
         </GlassField>
       ),
+    },
+    {
+      id: 'glass-curve',
+      name: 'GlassCurve',
+      status: 'use',
+      rule: 'One number for each level, lap or wave, in a GlassDevControl with `wide`. A tap picks a point, a drag up or down changes it.',
+      importLine: lib('GlassCurve', 'curvePoint'),
+      exports: ['GlassCurve', 'curvePoint'],
+      material: 'flat',
+      demo: () => <CurveDemo />,
     },
     {
       id: 'glass-board-controls',

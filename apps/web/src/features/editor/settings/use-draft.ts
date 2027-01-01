@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 
 import type { EditorSessionState } from '../session';
 import { useEditorShell } from '../shell';
 import type { EditorIntent } from '../transactions';
+import { isSame } from './control-inputs';
 
 type Value = { value: unknown };
-/** The change that brings the running game to a value. */
-type Preview = (value: unknown) => Pick<EditorIntent, 'doc' | 'patches'>;
+/** The change that brings the running game to a value. Without one the game waits for the save. */
+type Preview = (value: unknown) => Pick<EditorIntent, 'doc' | 'patches'> | undefined;
 
 /** Longer than the wait before a held key or stick repeats, so holding one is a single change too. */
 const REST_MS = 600;
@@ -56,7 +57,8 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
   const latest = useRef({ step, sent, isSaved, save });
   latest.current = { step, sent, isSaved, save };
   const show = useShow(preview, own);
-  const held = useRef(false);
+  /** The finger that holds it. Another one on the screen does not let go of it. */
+  const held = useRef<{ pointer: number }>(undefined);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const settle = (last = latest.current.step) => {
@@ -65,16 +67,16 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
     const { sent, isSaved, save } = latest.current;
     latest.current.step = undefined;
     setStep(undefined);
-    if (sent ? Object.is(sent.value, last.value) : isSaved(last.value)) return;
+    if (sent ? isSame(sent.value, last.value) : isSaved(last.value)) return;
     latest.current.sent = last;
     setSent(last);
     save(last.value);
   };
 
   useEffect(() => {
-    const letGo = () => {
-      if (!held.current) return;
-      held.current = false;
+    const letGo = ({ pointerId }: PointerEvent) => {
+      if (held.current?.pointer !== pointerId) return;
+      held.current = undefined;
       settle();
     };
     window.addEventListener('pointerup', letGo, true);
@@ -105,6 +107,8 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
   return {
     /** What to show in place of the saved value. */
     draft: step ?? sent,
+    /** What is on its way to the design, which does not hold it yet while an earlier save waits. */
+    sent,
     /** One step of a drag, a held key or typing. */
     move(value: unknown) {
       setStep({ value });
@@ -116,14 +120,16 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
       if (!sent && isSaved(value) && !isShown(value)) show(value);
       settle({ value });
     },
+    /** The step is done: another value of the same setting is about to be picked. */
+    settle: () => settle(),
     /** For the element around the input. */
     row: {
-      onPointerDown() {
-        held.current = true;
+      onPointerDown({ pointerId }: ReactPointerEvent) {
+        held.current ??= { pointer: pointerId };
         clearTimeout(rest.current);
       },
       onBlur() {
-        held.current = false;
+        held.current = undefined;
         settle();
       },
       onKeyDown({ key }: KeyboardEvent) {

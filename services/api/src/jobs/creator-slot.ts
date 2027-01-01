@@ -3,8 +3,11 @@ import { and, eq, exists, inArray, isNull, ne, not, or, sql } from 'drizzle-orm'
 
 import { SLOT_STATES } from './state.js';
 
-/** Test-game planner children are filed for QA evidence but never admitted to the build queue. */
-function qaPlannerChild(db: Db) {
+/**
+ * Test-game planner children are filed for QA evidence but never admitted to the build queue, except the
+ * first-playable child of the one QA game the server names (OGM_QA_FIRST_PLAYABLE_GAME, #3256).
+ */
+function qaPlannerChild(db: Db, qaFirstPlayableGame?: string) {
   return exists(
     db
       .select({ id: schema.games.id })
@@ -14,13 +17,16 @@ function qaPlannerChild(db: Db) {
           eq(schema.games.id, schema.jobs.gameId),
           eq(schema.games.test, true),
           sql`substr(${schema.jobs.idempotencyKey}, 1, 8) = 'planner:'`,
+          qaFirstPlayableGame
+            ? sql`not (${schema.games.id} = ${qaFirstPlayableGame} and coalesce(json_extract(${schema.jobs.plan}, '$._firstPlayable'), 0) = 1)`
+            : undefined,
         ),
       ),
   );
 }
 
-export function runnableQueue(db: Db) {
-  return and(eq(schema.jobs.state, 'queued'), not(qaPlannerChild(db)));
+export function runnableQueue(db: Db, qaFirstPlayableGame?: string) {
+  return and(eq(schema.jobs.state, 'queued'), not(qaPlannerChild(db, qaFirstPlayableGame)));
 }
 
 // A budget release does not prove every ticket in a job has stopped.

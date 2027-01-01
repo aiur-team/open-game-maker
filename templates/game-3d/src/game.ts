@@ -1,4 +1,4 @@
-import { createPhysics, type PhysicsHandle } from '@gm/sdk/three';
+import { slide, type Solids } from '@gm/sdk/motion';
 import type { ActionValue, GameInstance, GameModule, HostApi, Patch, SaveData, TargetRef, Vec3 } from '@ogm/contracts';
 import { z } from 'zod';
 
@@ -6,7 +6,8 @@ import type { Runtime } from '@gm/sdk/core';
 
 import { createArena, type Arena, type Walker } from './arena.js';
 import { controls, manifest } from './manifest.js';
-import { playerReach, putPlayer } from './play-from.js';
+import { putPlayer } from './play-from.js';
+import { walls } from './walls.js';
 
 export interface SpawnEntity {
   id: string;
@@ -40,7 +41,6 @@ export interface PlayerState {
 export interface GameSave {
   tick: number;
   players: Record<string, PlayerState>;
-  physics?: number[];
 }
 
 export interface SceneAdapter {
@@ -73,6 +73,7 @@ export const DEFAULT_DESIGN: LevelDesign = {
 const FIXED_DT = 1 / 60;
 const GRAVITY = -9.81;
 export const PLAYER_GROUND_Y = 1;
+export const PLAYER_RADIUS = 0.4;
 
 export const levelDesignSchema: z.ZodType<LevelDesign> = z.object({
   schemaVersion: z.literal(1).default(1),
@@ -137,7 +138,9 @@ function spawnPosition(spawn: SpawnEntity): Vec3 {
   return spawn.props.pose?.position ?? [spawn.props.x ?? 0, 0, spawn.props.z ?? 0];
 }
 
+/** A copy of a run. Anything else throws, so that the player is asked and his unreadable save is kept. */
 function cloneSave(state: GameSave): GameSave {
+  if (!state?.players) throw new Error('This is no save of this game');
   return structuredClone(state);
 }
 
@@ -147,7 +150,8 @@ export function createGame(): {
   /** The enemies of the editor's test arena. */
   walkers(): readonly Walker[];
   design(): LevelDesign;
-  attachPhysics(runtime: Runtime<LevelDesign, GameSave>): Promise<PhysicsHandle>;
+  /** Runs what moves by itself, jumps and the test arena, on the clock of the game. */
+  attachSteps(runtime: Pick<Runtime<LevelDesign, GameSave>, 'onStep'>): void;
   attachScene(adapter: SceneAdapter): void;
   onDesignChange(listener: (design: LevelDesign) => void): () => void;
   setSceneryAssetValidator(validate: (id: string) => boolean): void;
@@ -164,14 +168,10 @@ export function createGame(): {
   let validSceneryAsset: (id: string) => boolean = () => false;
   let isSceneryImage: (id: string) => boolean = () => false;
   let state: GameSave = { tick: 0, players: {} };
-  let physics: PhysicsHandle | undefined;
-  let initialPhysics: Uint8Array | undefined;
-  let stopPhysicsSync: (() => void) | undefined;
   let scene: SceneAdapter | undefined;
   let selectedId: string | undefined;
   let arena: Arena | undefined;
-  const bodyHandles = new Map<string, number>();
-  const stopInputs: (() => void)[] = [];
+  const stops: (() => void)[] = [];
   let camera: { mode: 'follow' | 'free'; target?: string } | undefined;
 
   const position = (id = 'player_0'): Vec3 | undefined => {
@@ -181,31 +181,16 @@ export function createGame(): {
     return spawn?.prefab === 'spawn' ? [...spawnPosition(spawn)] : undefined;
   };
 
-  const addPlayerBody = (player: PlayerState) => {
-    if (!physics || bodyHandles.has(player.id)) return;
-    const [x, y, z] = player.position;
-    const body = physics.world.createRigidBody(
-      physics.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z),
-    );
-    physics.world.createCollider(physics.rapier.ColliderDesc.capsule(0.5, 0.4), body);
-    bodyHandles.set(player.id, body.handle);
-  };
+  /** What stops everybody who walks. Put more here, and it is solid: `boxes`, `circles` or whole cells. */
+  const solids = (): Solids => ({ boxes: walls(design) });
 
-  const stepPhysics = () => {
-    if (!physics) return;
+  const fallAndLand = () => {
     for (const player of Object.values(state.players)) {
-      if (player.position[1] > PLAYER_GROUND_Y || player.velocity[1] > 0) {
-        const verticalVelocity = player.velocity[1] + GRAVITY * FIXED_DT;
-        const y = Math.max(PLAYER_GROUND_Y, player.position[1] + verticalVelocity * FIXED_DT);
-        player.position = [player.position[0], y, player.position[2]];
-        player.velocity = [player.velocity[0], y === PLAYER_GROUND_Y ? 0 : verticalVelocity, player.velocity[2]];
-      }
-      addPlayerBody(player);
-      const handle = bodyHandles.get(player.id);
-      const body = handle === undefined ? null : physics.world.getRigidBody(handle);
-      if (!body) continue;
-      const [x, y, z] = player.position;
-      body.setNextKinematicTranslation({ x, y, z });
+      if (player.position[1] <= PLAYER_GROUND_Y && player.velocity[1] <= 0) continue;
+      const verticalVelocity = player.velocity[1] + GRAVITY * FIXED_DT;
+      const y = Math.max(PLAYER_GROUND_Y, player.position[1] + verticalVelocity * FIXED_DT);
+      player.position = [player.position[0], y, player.position[2]];
+      player.velocity = [player.velocity[0], y === PLAYER_GROUND_Y ? 0 : verticalVelocity, player.velocity[2]];
     }
   };
 
@@ -219,21 +204,18 @@ export function createGame(): {
         ? cloneSave(save.data)
         : { tick: 0, players: { player_0: spawnPlayer(design, 0, 'player_0') } };
 
-      stopInputs.push(
+      stops.push(
         host.input.on('move', (value: ActionValue) => {
           if (typeof value !== 'object' || value === null || !('x' in value) || !('y' in value)) return;
           const player = state.players.player_0;
           if (!player) return;
           const speed = design.globals['player.speed'];
-          const half = playerReach(design);
           const vx = value.x * speed;
           const vz = value.y * speed;
           player.velocity = [vx, player.velocity[1], vz];
-          player.position = [
-            Math.max(-half, Math.min(half, player.position[0] + vx * FIXED_DT)),
-            player.position[1],
-            Math.max(-half, Math.min(half, player.position[2] + vz * FIXED_DT)),
-          ];
+          const [x, y, z] = player.position;
+          const to = slide({ x, y: z, radius: PLAYER_RADIUS }, { x: vx * FIXED_DT, y: vz * FIXED_DT }, solids());
+          player.position = [to.x, y, to.y];
           state.tick += 1;
         }),
         host.input.on('jump', (value: ActionValue) => {
@@ -247,6 +229,7 @@ export function createGame(): {
         player: () => state.players.player_0,
         restart: () => void (state.players.player_0 = spawnPlayer(design, 0, 'player_0')),
         globals: () => design.globals,
+        solids,
       });
 
       const instance: GameInstance<LevelDesign, GameSave> = {
@@ -254,13 +237,7 @@ export function createGame(): {
         pause() {},
         resume() {},
         dispose() {
-          for (const stop of stopInputs.splice(0)) stop();
-          stopPhysicsSync?.();
-          stopPhysicsSync = undefined;
-          physics?.dispose();
-          physics = undefined;
-          initialPhysics = undefined;
-          bodyHandles.clear();
+          for (const stop of stops.splice(0)) stop();
         },
         applyDesign(next: LevelDesign, patches: Patch[]) {
           design = structuredClone(next);
@@ -270,18 +247,8 @@ export function createGame(): {
             : 'live';
         },
         rewinds: true, // The whole simulation is in the save, so the editor can offer "Again".
-        serialize() {
-          const saved = cloneSave(state);
-          if (physics) saved.physics = Array.from(physics.snapshot());
-          return { saveSchemaVersion: 1, data: saved };
-        },
-        restore(saved: SaveData<GameSave>) {
-          const restored = cloneSave(saved.data);
-          const physicsSnapshot = restored.physics ? Uint8Array.from(restored.physics) : initialPhysics;
-          delete restored.physics;
-          state = restored;
-          if (physics && physicsSnapshot) physics.restore(physicsSnapshot);
-        },
+        serialize: () => ({ saveSchemaVersion: 1, data: cloneSave(state) }),
+        restore: (saved: SaveData<GameSave>) => void (state = cloneSave(saved.data)),
         migrate(previous: SaveData<unknown>) {
           const value = previous.data as Partial<GameSave>;
           return {
@@ -323,14 +290,9 @@ export function createGame(): {
         net: {
           spawn(playerIndex, playerId) {
             state.players[playerId] ??= spawnPlayer(design, playerIndex, playerId);
-            addPlayerBody(state.players[playerId]);
           },
           despawn(playerId) {
             delete state.players[playerId];
-            const handle = bodyHandles.get(playerId);
-            const body = handle === undefined || !physics ? null : physics.world.getRigidBody(handle);
-            if (body && physics) physics.world.removeRigidBody(body);
-            bodyHandles.delete(playerId);
           },
           snapshot: () => ({ tick: state.tick, state: cloneSave(state) }),
           applySnapshot(snapshot) {
@@ -363,19 +325,13 @@ export function createGame(): {
         designListeners.delete(listener);
       };
     },
-    async attachPhysics(runtime) {
-      stopPhysicsSync?.();
-      stopPhysicsSync = runtime.onStep(() => {
-        stepPhysics();
-        arena?.step(FIXED_DT);
-      });
-      physics = await createPhysics(runtime as Runtime<unknown, unknown>);
-      const size = design.globals['level.size'];
-      const floor = physics.world.createRigidBody(physics.rapier.RigidBodyDesc.fixed().setTranslation(0, -0.1, 0));
-      physics.world.createCollider(physics.rapier.ColliderDesc.cuboid(size / 2, 0.1, size / 2), floor);
-      for (const player of Object.values(state.players)) addPlayerBody(player);
-      initialPhysics = physics.snapshot();
-      return physics;
+    attachSteps(runtime) {
+      stops.push(
+        runtime.onStep(() => {
+          fallAndLand();
+          arena?.step(FIXED_DT);
+        }),
+      );
     },
     attachScene(adapter) {
       scene = adapter;
