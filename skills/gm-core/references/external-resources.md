@@ -469,7 +469,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [LDtk](https://github.com/deepnight/ldtk) — Level editor with editor-neutral map JSON · MIT · **reference-only** · 2026-10-24
 - RPG Maker — Fixed tileset/sheet format conventions prior art · ? · **reference-only** · 2026-11-01
 
-## Agent skills & agent tooling (52)
+## Agent skills & agent tooling (53)
 
 - [agent-sprite-forge (Sprite Forge)](https://github.com/0x0funky/agent-sprite-forge) — 2D sprite and code-art skills with scripts (two of its five are in the pack) · MIT · **in-use** · 2026-11-08 · used by gm-sprite-forge
 - [anthropics/skills](https://github.com/anthropics/skills) — Anthropic skills incl. frontend-design · Apache-2.0 · **in-use** · 2026-10-21 · used by skill evals (internal), gm-verify, gm-vfx, gm-props-procedural, gm-ui-hud
@@ -488,6 +488,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [pixelcore](https://github.com/xikhar/pixelcore) — Pixel-art agent skill; laws, palette, motion and check bands adapted · MIT · **in-use** · 2026-12-04 · used by gm-pixel-art
 - [sprite-stacking](https://github.com/danielwh2/sprite-stacking) — Four ortho pixel views carved into spinnable fake-3D slice strip · MIT · **in-use** · 2026-11-21
 - [video-to-game](https://github.com/lovisdotio/video-to-game) — Gameplay clip study and side-by-side compare scripts; fal asset guide · MIT · **in-use** · 2026-11-08 · used by gm-sprite-forge
+- [Wet Pixels](https://github.com/DeadInternetStudios/wet-pixels) — Godot stage that gives flat pixel sprites lamps, shadows, reflections, rain and snow · MIT · **in-use** · 2027-01-01 · used by gm-pixel-art
 - [@modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/typescript-sdk) — MCP SDK; optional transport exposing game manifest as tools · MIT · **available** · 2026-10-21
 - [openai/plugins game-studio](https://github.com/openai/plugins) — 9 web game skills: HUD budgets, playtest checklist, asset pipeline · MIT (declared in plugin.json; no LICENSE file) · **available** · 2026-10-24 · used by gm-verify, gm-ui-hud, gm-input, gm-pack-import
 - [android-emulator-skill](https://github.com/fluxxion82/android-emulator-skill) — adb scripts to boot, map, tap and log an Android emulator; its keyboard script skips the on-screen keyboard · MIT · **reference-only** · 2026-12-23 · read for gm-qa (v0.10.0, 036a8f9)
