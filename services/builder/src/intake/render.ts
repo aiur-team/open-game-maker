@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { REPORT_LOG_PREFIX, editorContextSection, type JobPlan, type RepairTicket } from '@ogm/contracts';
-import { schema, type Db } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { isDaemonLabel } from '@ogm/game-repo-template';
 
 type PlanTicket = JobPlan['tickets'][number];
