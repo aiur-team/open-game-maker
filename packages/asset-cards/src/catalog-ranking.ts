@@ -1,14 +1,30 @@
 import { compareIds } from './catalog-ids.js';
-import { preparedSearchRank, spreadTies, type PreparedSearchRank } from './search.js';
-import type { CatalogAsset } from './catalog.js';
+import { catalogTileImage } from './catalog-media.js';
+import { preparedSearchRank, spreadTies, wordRank, type PreparedSearchRank } from './search.js';
+import { searchTokens, type CatalogAsset } from './catalog.js';
 
-export type CatalogRank = ReturnType<typeof preparedSearchRank>;
+/** `picture`: a tile can show it, or it is a sound to play. An empty tile tells nobody what it found. */
+export type CatalogRank = ReturnType<typeof preparedSearchRank> & { picture: number };
 export type RankedCatalogAsset = { asset: CatalogAsset; rank: CatalogRank };
 const normalizedTitles = new WeakMap<CatalogAsset, string>();
 const syntheticRanks = new Map<number, CatalogRank>();
 
 export function compareCatalogRank(a: CatalogRank, b: CatalogRank): number {
-  return b.tier - a.tier || b.score - a.score || a.collection - b.collection || b.status - a.status;
+  return (
+    b.tier - a.tier || b.score - a.score || b.picture - a.picture || a.collection - b.collection || b.status - a.status
+  );
+}
+
+/** 1 when a tile can show it, or when it is a sound to play. */
+export const catalogPicture = (asset: CatalogAsset): number =>
+  Number(!!catalogTileImage(asset) || asset.kind === 'music' || asset.kind === 'sfx' || asset.kind === 'voice');
+
+const packTexts = new Map<string, string>();
+/** The words of a pack's id, with a space on both sides of each. */
+export function packText(id: string): string {
+  let text = packTexts.get(id);
+  if (text === undefined) packTexts.set(id, (text = ` ${searchTokens(id).join(' ')} `));
+  return text;
 }
 
 export function catalogRank(
@@ -18,6 +34,8 @@ export function catalogRank(
   normalized: string[],
   tokens: (text: string) => string[],
 ): CatalogRank {
+  // Without words the list keeps its stored order, which knows no pictures.
+  const picture = words.length ? catalogPicture(asset) : 0;
   const titleWords = asset.cardType === 'collection' && normalized.length > 1 ? tokens(asset.title) : [];
   const titleMatch = titleWords.length > 0 && normalized.every((word, index) => titleWords[index] === word);
   let title = normalizedTitles.get(asset);
@@ -26,15 +44,16 @@ export function catalogRank(
     normalizedTitles.set(asset, title);
   }
   if (!prepared) {
-    const score = words.length ? 1 + normalized.filter((word) => title!.includes(` ${word} `)).length * 2 : 0;
-    if (titleMatch) return { tier: 0.5, score, collection: 1, status: 2 };
-    const existing = syntheticRanks.get(score);
+    const { score } = wordRank([[3, title ?? '']], undefined, normalized, packText(asset.pack.id));
+    if (titleMatch) return { tier: 0.5, score, picture, collection: 1, status: 2 };
+    const key = score * 2 + picture / 2;
+    const existing = syntheticRanks.get(key);
     if (existing) return existing;
-    const rank = { tier: 0, score, collection: 0, status: 2 };
-    if (score <= 100) syntheticRanks.set(score, rank);
+    const rank = { tier: 0, score, picture, collection: 0, status: 2 };
+    if (score <= 100) syntheticRanks.set(key, rank);
     return rank;
   }
-  const rank = preparedSearchRank(prepared, words);
+  const rank = { ...preparedSearchRank(prepared, words, packText(asset.pack.id)), picture };
   if (titleMatch) rank.tier = 0.5;
   if (words.length && rank.score === 0) rank.score = 1;
   return rank;

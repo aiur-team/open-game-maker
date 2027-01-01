@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
+import { cataloguePacks } from '../../routes/catalogue/api';
 import type { AssetBrowserImage, AssetBrowserPackFilter } from '../glass/asset-browser/types';
 import { asBrowserItem, browserPage, inSsi, packShortLabel, type BrowseParams, type BrowserPage } from './data';
 
@@ -21,6 +22,16 @@ type Context = {
   onTagChange(tag?: string): void;
   packTitle(id: string): string | undefined;
 };
+
+/** Every pack of the catalogue, for their names. */
+export const usePacks = (user: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ['catalogue-packs', user],
+    queryFn: ({ signal }) => cataloguePacks(signal),
+    enabled,
+    staleTime: 300_000,
+    retry: false,
+  });
 
 /** The packs under the open category, with counts and pictures of what each one adds to the current view. */
 export function usePackFilter({
@@ -76,8 +87,8 @@ export function usePackFilter({
   // The server counts packs in the list's own order, and the filter keeps it (NgSoundALandscape.dc.html).
   const ids = Object.keys(counts);
   for (const id of packs) if (!ids.includes(id)) ids.push(id);
-  // An editor slot lists its assets from the top.
-  if (!(browse.path.length || browse.editorKind) || !(tagged || ids.length)) return undefined;
+  // An editor slot lists its assets from the top, and so does a search.
+  if (!(browse.path.length || browse.editorKind || browse.q) || !(tagged || ids.length)) return undefined;
   const withTag = tagged || (ids.length > 1 && !!first?.tags?.[tabletop]);
   const shorten = inSsi(browse.path);
   const total = first?.categories.length
@@ -98,7 +109,8 @@ export function usePackFilter({
     ],
     max: packLimit,
     resultCount: first && (tagged || packs.length) ? total : undefined,
-    loadImages,
+    // A search lists many packs and changes with every word: a picture for each would be a search for each.
+    loadImages: browse.q ? undefined : loadImages,
     onChange: (selected) => {
       onPacksChange(selected.filter((id) => id !== tabletop).slice(0, packLimit));
       if (selected.includes(tabletop) !== tagged) onTagChange(tagged ? undefined : tabletop);
