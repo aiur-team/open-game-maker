@@ -7,6 +7,7 @@ import { extname, isAbsolute, join, relative } from 'node:path';
 import { Hono } from 'hono';
 
 import {
+  CATALOG_SNAPSHOT_PATH,
   isGamePack,
   loadFamilies,
   FAMILIES_PATH,
@@ -19,7 +20,6 @@ import {
   type StyleFamilyApi,
 } from '@ogm/asset-cards';
 import { publishedCardStamp } from '@ogm/asset-cards/id-lookup';
-import type { BlobHash, BlobStore } from '@ogm/blob-store';
 import { loadEnv } from '@ogm/config';
 import {
   legacyStyleShowcaseSequenceSchema,
@@ -34,9 +34,10 @@ import { requirePrincipal } from '../app/principal.js';
 import { audioStyleRoutes } from './audio-styles.js';
 import { catalogAssetRoutes } from './assets.js';
 import { catalogCache, type CatalogSource } from './cache.js';
-import { productionCatalog } from './production.js';
+import { cachedCatalog, productionCatalog } from './production.js';
 import { streamMedia } from './byte-range.js';
 import { catalogMediaRoutes } from './media.js';
+import { packTileUrl } from './pack-tiles.js';
 import { lookThumbnail, lookThumbnailRoutes } from './look-thumbnails.js';
 import { catalogThumbnailRoutes } from './taxonomy-thumbnails.js';
 import { waveformCache } from './waveforms.js';
@@ -46,7 +47,6 @@ export { setRequiresPrivateRepository } from './style-collections.js';
 export const prefix = '/api/catalog';
 
 const CACHE_MS = 5 * 60_000;
-const blobHash = /^sha256:[0-9a-f]{64}$/;
 const MEDIA_MIME = new Map([
   ['.gif', 'image/gif'],
   ['.json', 'application/json'],
@@ -56,9 +56,6 @@ const MEDIA_MIME = new Map([
 
 type ShowcaseFile = { path: string; bytes: number; mime: string };
 type DiscoveredShowcase = { showcase: StyleShowcase; files: Map<string, ShowcaseFile> };
-
-/** What `gm packs index --import-previews` (OGM-067) adds to an index entry; card files never carry it. */
-type Imported = { previews?: { blob?: { thumb?: string } }; visibility?: 'private' | 'library' };
 
 function isInside(parent: string, candidate: string): boolean {
   const path = relative(parent, candidate);
@@ -255,29 +252,9 @@ async function discoverShowcase(
   };
 }
 
-/** A same-origin path only for a public collection whose imported thumb blob the store holds. */
-export async function thumbnailUrl(
-  blobStore: BlobStore,
-  card: (ResolvedCard & Imported) | undefined,
-): Promise<string | null> {
-  const hash = await thumbnailId(blobStore, card);
-  return hash ? `/blobs/sha256/${hash.slice(7)}` : null;
-}
-
-async function thumbnailId(
-  blobStore: BlobStore,
-  card: (ResolvedCard & Imported) | undefined,
-): Promise<BlobHash | null> {
-  const thumb = card?.previews?.blob?.thumb;
-  if (!card || !thumb || !blobHash.test(thumb)) return null;
-  if (card.visibility === 'private' || card.resolved.rights.audience !== 'public') return null;
-  const hash = thumb as BlobHash;
-  return (await blobStore.head(hash)) ? hash : null;
-}
-
 async function styleFamilies(
   assetsRoot: string | undefined,
-  blobStore: BlobStore,
+  catalogue: CatalogSource | undefined,
   collections: Record<string, ResolvedCard>,
 ): Promise<StyleFamilyApi[]> {
   const byPack = new Map<string, ResolvedCard>();
@@ -290,12 +267,10 @@ async function styleFamilies(
     const eligible = card && isGamePack(card);
     const cameras = eligible ? packCameras(card) : undefined;
     const settings = eligible ? packSettings(card) : undefined;
-    const thumb = await thumbnailId(blobStore, card);
     return {
       id,
       name: card?.title ?? id,
-      thumbnailId: thumb,
-      thumbnailUrl: thumb ? `/blobs/sha256/${thumb.slice(7)}` : null,
+      thumbnailUrl: assetsRoot && catalogue && card ? await packTileUrl(assetsRoot, catalogue, id, card.id) : null,
       aiGenerated: card?.generation?.method === 'ai',
       tags: tagsOfPack(id),
       ...(cameras ? { cameras } : {}),
@@ -342,7 +317,7 @@ async function styleFamilies(
     }),
   );
 }
-export function styleFamilyCache(assetsRoot: string | undefined, blobStore: BlobStore) {
+export function styleFamilyCache(assetsRoot: string | undefined, assets: () => Promise<CatalogSource | undefined>) {
   let collectionsVersion: string | undefined;
   let collections: Record<string, ResolvedCard> = {};
   const fileVersion = async (path: string) => {
@@ -355,6 +330,13 @@ export function styleFamilyCache(assetsRoot: string | undefined, blobStore: Blob
     }
   };
   const indexVersion = async () => (assetsRoot ? ((await publishedCardStamp(assetsRoot)) ?? 'missing') : 'none');
+  // The pack tiles come from the catalogue, which is published after the card index.
+  const cacheVersion = async () =>
+    [
+      await indexVersion(),
+      await fileVersion(FAMILIES_PATH),
+      assetsRoot && (await fileVersion(join(assetsRoot, CATALOG_SNAPSHOT_PATH))),
+    ].join('|');
   return staleCache(
     async () => {
       const version = await indexVersion();
@@ -364,11 +346,11 @@ export function styleFamilyCache(assetsRoot: string | undefined, blobStore: Blob
         collections = await readStyleCollections(assetsRoot, packs);
         collectionsVersion = key;
       }
-      const families = await styleFamilies(assetsRoot, blobStore, collections);
+      const families = await styleFamilies(assetsRoot, await assets(), collections);
       const body = JSON.stringify(families);
       return { body, etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"` };
     },
-    async () => `${await indexVersion()}|${await fileVersion(FAMILIES_PATH)}`,
+    cacheVersion,
     12 * 60 * 60_000,
   );
 }
@@ -405,7 +387,7 @@ export function catalogRoutes(opts: {
   return (
     new Hono<ApiBindings>()
       .get('/style-families', async (c) => {
-        styleCache ??= opts.styleCache?.() ?? styleFamilyCache(opts.assetsRoot, c.get('deps').blobStore);
+        styleCache ??= opts.styleCache?.() ?? styleFamilyCache(opts.assetsRoot, assets);
         const { value: entry, stale } = await styleCache.get();
         c.header('ETag', entry.etag);
         c.header('Cache-Control', stale ? 'private, max-age=0' : 'private, max-age=300');
@@ -432,10 +414,9 @@ export function catalogRoutes(opts: {
 const env = loadEnv('api', { OGM_ASSETS_ROOT: { kind: 'path', required: false } });
 
 let productionStyleCache: ReturnType<typeof styleFamilyCache> | undefined;
-export function warmStyleFamilies(blobStore: BlobStore): void {
-  productionStyleCache ??= styleFamilyCache(env.OGM_ASSETS_ROOT, blobStore);
+export function warmStyleFamilies(): void {
+  productionStyleCache ??= styleFamilyCache(env.OGM_ASSETS_ROOT, cachedCatalog);
   void productionStyleCache.warm().catch(() => {});
-  // Renew signed thumbnails even when nobody visits between refresh and expiry.
   setInterval(() => void productionStyleCache?.warm().catch(() => {}), 60 * 60_000).unref();
 }
 
