@@ -1,9 +1,11 @@
+import { qaFirstPlayableGame } from '@ogm/builder';
 import { schema, type Db, type Sqlite } from '@ogm/db';
 import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 
 import type { AppEvents } from '../app/events.js';
 import { isStopped } from '../costs/stops.js';
 import { getBudgetSettings, type BudgetDefaults } from '../budget/settings.js';
+import { markTerminal } from './spend-cap.js';
 import { SLOT_STATES, transition } from './state.js';
 import { creatorHoldsSlot, runnableQueue } from './creator-slot.js';
 
@@ -14,9 +16,13 @@ export type SchedulerDeps = {
   defaults: BudgetDefaults;
   now?: () => Date;
   log?: (line: Record<string, unknown>) => void;
+  /** Host file naming the one QA test game whose first-playable child may run (#3256). */
+  qaFirstPlayableFile?: string;
 };
 
 type Started = { jobId: string; gameId: string; creatorId: string };
+// A planner child that can never start: its plan stopped, or the planner finished without giving it a base (#5137).
+type Stranded = { jobId: string; terminal: 'failed' | 'cancelled'; reason: string };
 
 function hasPlannerBase(plan: string): boolean {
   try {
@@ -36,16 +42,20 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
   // Queued jobs keep their place and start once an admin turns the agents back on.
   if (isStopped(deps.db, 'agents')) return [];
   const outcome = deps.sqlite
-    .transaction((): Started[] => {
+    .transaction((): { accepted: Started[]; stranded: Stranded[] } => {
       const queued = deps.db
         .select()
         .from(schema.jobs)
         .where(
-          and(runnableQueue(deps.db), or(eq(schema.jobs.start, 'now'), lte(schema.jobs.startAt, now.toISOString()))),
+          and(
+            runnableQueue(deps.db, qaFirstPlayableGame(deps.qaFirstPlayableFile)),
+            or(eq(schema.jobs.start, 'now'), lte(schema.jobs.startAt, now.toISOString())),
+          ),
         )
         .orderBy(asc(schema.jobs.createdAt), sql`rowid`)
         .all();
       const accepted: Started[] = [];
+      const stranded: Stranded[] = [];
       const settings = getBudgetSettings(deps.db, deps.defaults);
 
       for (const row of queued) {
@@ -56,14 +66,15 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
             .from(schema.jobs)
             .where(eq(schema.jobs.id, parentMatch[1]!))
             .get();
-          if (
-            !parent ||
-            parent.state === 'failed' ||
-            parent.state === 'cancelled' ||
-            row.aiurIssueNumber === null ||
-            !hasPlannerBase(row.plan)
-          )
+          if (parent?.state === 'failed' || parent?.state === 'cancelled') {
+            stranded.push({ jobId: row.id, terminal: 'cancelled', reason: 'planner_stopped' });
             continue;
+          }
+          if (parent?.state === 'done' && !hasPlannerBase(row.plan)) {
+            stranded.push({ jobId: row.id, terminal: 'failed', reason: 'planner_base_missing' });
+            continue;
+          }
+          if (!parent || row.aiurIssueNumber === null || !hasPlannerBase(row.plan)) continue;
         }
         const held = deps.db
           .select({ id: schema.jobs.id })
@@ -91,11 +102,21 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
           accepted.push({ jobId: row.id, gameId: row.gameId, creatorId: row.creatorId });
         }
       }
-      return accepted;
+      return { accepted, stranded };
     })
     .immediate();
 
-  for (const job of outcome) {
+  for (const { jobId, terminal, reason } of outcome.stranded) {
+    if (terminal === 'failed')
+      deps.db
+        .update(schema.jobs)
+        .set({ failureReasons: JSON.stringify([reason]) })
+        .where(eq(schema.jobs.id, jobId))
+        .run();
+    markTerminal(deps, jobId, terminal);
+    deps.log?.({ event: 'planner_child_stranded', jobId, terminal, reason });
+  }
+  for (const job of outcome.accepted) {
     deps.events.emit('job.changed', {
       jobId: job.jobId,
       gameId: job.gameId,
@@ -107,7 +128,7 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
       userIds: [job.creatorId],
     });
   }
-  return outcome.map(({ jobId }) => jobId);
+  return outcome.accepted.map(({ jobId }) => jobId);
 }
 
 export function startScheduler(deps: SchedulerDeps, intervalMs = 60_000): () => void {

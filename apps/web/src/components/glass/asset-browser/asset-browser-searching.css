@@ -1,0 +1,5 @@
+/* What the words before found, until the new results are here. */
+.asset-browser-body[aria-busy='true'] > * {
+  opacity: 0.55;
+  transition: opacity 0.15s 0.1s;
+}

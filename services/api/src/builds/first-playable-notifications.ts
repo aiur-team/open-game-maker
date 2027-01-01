@@ -7,6 +7,7 @@ import { insertNotification } from '../notify/store.js';
 import { lateBuildPrefix } from './newer-build.js';
 
 // Scan completed planner children, rather than the planner or the starter build: only a tested, landed build counts.
+// The first-playable child's build is the milestone; once that child failed, the plan's next tested build is (#5138).
 // A child whose own build arrived late counts through the newer build that holds its work.
 export function createFirstPlayableNotifier(deps: AppDeps, deliver: (notification: Notification) => Promise<void>) {
   let running = false;
@@ -30,7 +31,11 @@ export function createFirstPlayableNotifier(deps: AppDeps, deliver: (notificatio
             AND substr(j.idempotency_key, 1, length(parent.id) + 9) = 'planner:' || parent.id || ':'
           JOIN games g ON g.id = b.game_id
           WHERE b.status = 'tested' AND b.artifact = 'present' AND j.state = 'done' AND g.owner_id IS NOT NULL
-            AND json_valid(j.plan) AND json_extract(j.plan, '$._firstPlayable') = 1
+            AND json_valid(j.plan) AND (json_extract(j.plan, '$._firstPlayable') = 1 OR EXISTS (
+              SELECT 1 FROM jobs first WHERE first.game_id = j.game_id AND first.state IN ('failed', 'cancelled')
+                AND substr(first.idempotency_key, 1, length(parent.id) + 9) = 'planner:' || parent.id || ':'
+                AND json_valid(first.plan) AND json_extract(first.plan, '$._firstPlayable') = 1
+            ))
           ORDER BY b.created_at, b.rowid
         `,
             )

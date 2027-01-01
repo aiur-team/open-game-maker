@@ -586,7 +586,7 @@ function anyOf<T>(one: T | undefined, many: readonly T[] | undefined): readonly 
   return many?.length ? many : one ? [one] : undefined;
 }
 
-function kindMatches(wanted: CatalogKind, actual: CatalogKind | null): boolean {
+export function kindMatches(wanted: CatalogKind, actual: CatalogKind | null): boolean {
   return wanted === actual || (wanted === 'sprite' && (actual === 'tile' || actual === 'sheet'));
 }
 

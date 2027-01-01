@@ -9,6 +9,10 @@ export function resumingTransport(memory: WizardMemory): ScopeTransport {
   let kept = memory.read<KeptDraft>('draft');
   return {
     ...scopeTransport,
+    // Stepping out of the wizard keeps its conversation for the way back; "Start over" closes it.
+    async abandonSession(gameId, sessionId) {
+      if (memory.read<KeptDraft>('draft')?.id !== sessionId) await scopeTransport.abandonSession(gameId, sessionId);
+    },
     async createSession(gameId, choices) {
       const key = JSON.stringify(choices);
       if (kept?.key === key) {
