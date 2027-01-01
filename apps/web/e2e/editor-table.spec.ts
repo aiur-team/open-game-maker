@@ -101,6 +101,10 @@ test.describe('by finger', () => {
       expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
       for (const name of ['Health', 'Damage', 'Reach', 'Coins'])
         expect((await button(page, name).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const columns = page.locator('.ogm-table-columns');
+      expect(await columns.evaluate((bar) => bar.clientHeight)).toBeLessThan(60);
+      for (const name of await columns.getByRole('button').all())
+        expect(await name.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
       for (const row of await page.locator('.ogm-table-row').all())
         expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     });

@@ -69,16 +69,15 @@
   margin: 0 10px 8px 0;
 }
 .ogm-dev-control[data-wide] > .ogm-glass-segmented.ogm-table-columns {
-  flex-wrap: nowrap;
   padding: 2px;
-  border-radius: var(--ogm-radius-pill);
+  border-radius: 27px;
 }
 .ogm-dev-control[data-wide] > .ogm-glass-segmented.ogm-table-columns > button {
-  overflow: hidden;
-  min-width: 0;
+  /* As wide as each other, until a name needs more. */
+  min-width: min-content;
   height: 48px;
+  padding: 0 4px;
   font-size: calc(14px * var(--ogm-text-scale, 1));
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ogm-table-chips {

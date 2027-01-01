@@ -412,6 +412,7 @@
 }
 .ev .set .two {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .ev .set .two > * {
