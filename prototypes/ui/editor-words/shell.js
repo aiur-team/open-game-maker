@@ -52,6 +52,8 @@ const LINES = {
   still: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
   unseen: '<path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.3 7.7A15.5 15.5 0 0 0 3 12s3.5 6 9 6a9 9 0 0 0 4-.9"/><path d="M10 10a2.8 2.8 0 0 0 4 4M4 4l16 16"/>',
 };
+/* The point button, drawn as editor-chat-shows draws it (Kevin's thumbs up, 2027-01-01). */
+LINES.point = '<path d="M10 13.500V7a1.700 1.700 0 0 1 3.400 0v4.500l4.300 1a2.300 2.300 0 0 1 1.700 2.800l-.8 3.400A3 3 0 0 1 15.700 21h-2.600a3.500 3.500 0 0 1-2.800-1.400l-3.600-4.800a1.600 1.600 0 0 1 2.400-2.100z"/><path d="M7.300 8.500a4.500 4.500 0 1 1 8.800 0"/>';
 const icon = (name, size = 20, stroke = 2) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINES[name]}</svg>`;
 
@@ -98,7 +100,7 @@ function messageBox(chips = []) {
   const chip = ({ name, img, picture }) =>
     `<span class="chip${img ? '' : ' words'}">${img ? `<img src="assets/${img}" alt=""${picture ? ' class="view"' : ''}>` : ''}<span>${name}</span><button aria-label="Remove ${name}">${icon('close', 14)}</button></span>`;
   const row = chips.length ? `<div class="chips">${chips.map(chip).join('')}</div>` : '';
-  return `<div class="cwrap rim"><div class="cin"><div class="cbox pane">${row}<div class="crow"><button class="orb sm plus" aria-label="Attach">${icon('plus', 18, 2.2)}</button><input class="in" type="text" aria-label="Message" placeholder="Ask for a change"><button class="orb sm mic" aria-label="Voice" aria-pressed="false">${icon('mic', 18)}</button></div></div></div></div>`;
+  return `<div class="cwrap rim"><div class="cin"><div class="cbox pane">${row}<div class="crow"><button class="orb sm plus" aria-label="Attach">${icon('plus', 18, 2.2)}</button><button class="orb sm point" aria-label="Point at something" aria-pressed="false">${icon('point', 20)}</button><input class="in" type="text" aria-label="Message" placeholder="Ask for a change"><button class="orb sm mic" aria-label="Voice" aria-pressed="false">${icon('mic', 18)}</button></div></div></div></div>`;
 }
 
 const CHIPS = ['Monsters', 'Items', 'Environment', 'Mechanics'];

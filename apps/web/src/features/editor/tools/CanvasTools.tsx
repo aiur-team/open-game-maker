@@ -282,7 +282,7 @@ function Surface({
   );
 }
 
-function boxStyle({ from, to }: { from: PagePoint; to: PagePoint }, stage: HTMLElement | null | undefined) {
+export function boxStyle({ from, to }: { from: PagePoint; to: PagePoint }, stage: HTMLElement | null | undefined) {
   const { left = 0, top = 0 } = stage?.getBoundingClientRect() ?? {};
   return {
     left: Math.min(from.x, to.x) - left,
