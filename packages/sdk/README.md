@@ -648,6 +648,25 @@ Mark the visible board element with `data-gm-play-area`. For reserved control ba
 
 Canvas-rendered HUD elements can participate in the play-area gate by calling `reportUiSprites(() => sprites)` from `@gm/sdk`. Return current visible sprite bounds as `{ name, left, top, width, height }` in game-frame CSS pixels; set `overlayAllowed: true` for intentional overlays. Call the returned cleanup function when the reporter is no longer active. Mark the game rendering canvas and intentional DOM overlays with `data-gm-overlay-allowed`. If the rendering canvas is fully opaque, also mark it `data-gm-opaque` so the gate can ignore elements entirely behind it.
 
+## Movement and physics
+
+`@gm/sdk/motion` moves one body against what is solid: `slide` seen from above, `fall` seen from the side. Examples:
+`skills/gm-game-feel/references/solids.md`.
+
+Bodies that push each other, stack or tumble need Rapier. It adds about 2 MB to a game, so start it only for those:
+
+```ts
+import { createPhysics } from '@gm/sdk/three';
+
+const physics = await createPhysics(runtime); // steps on the game's clock
+const { rapier, world } = physics;
+world.createCollider(rapier.ColliderDesc.cuboid(10, 0.1, 10));
+const crate = world.createRigidBody(rapier.RigidBodyDesc.dynamic().setTranslation(0, 5, 0));
+world.createCollider(rapier.ColliderDesc.cuboid(0.5, 0.5, 0.5), crate);
+```
+
+`physics.snapshot()` belongs in the save and `physics.restore(bytes)` brings it back. Call `physics.dispose()` at the end.
+
 ## Effects (Effekseer)
 
 `@gm/sdk/vfx` plays Effekseer `.efk` effects on a canvas laid over the game canvas, for Phaser (`phaserCamera`) and

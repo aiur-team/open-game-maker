@@ -103,8 +103,8 @@ function RightPanel({ onCollapse, children, section, bare, finds, headed, ...pan
 }
 
 /**
- * On a phone on its side the chips scroll away with a list that has a wide setting, such as a curve. Where that is the
- * first one the list opens scrolled to it, so all of it is in sight.
+ * On a phone on its side the chips scroll away with a list that has a wide setting, such as a curve, or settings that move
+ * each other. Where those come first the list opens scrolled to them, so all that moves is in sight.
  */
 function useLowPanel() {
   const { size, settings, category, subcategory, controls } = useEditorShell();
@@ -115,12 +115,15 @@ function useLowPanel() {
       : !settings && (subcategory?.kind === 'controls' || subcategory?.kind === 'look')
         ? (subcategory.controls as readonly string[])
         : undefined;
-  const wide = shown?.filter((id) => controls.some((control) => control.id === id && isWide(control))) ?? [];
-  const isLow = size === 'landscape' && wide.length > 0;
-  const isFirst = isLow && shown?.[0] === wide[0];
+  const isTall = (id: string) =>
+    controls.some((control) =>
+      control.id === id ? isWide(control) || control.below !== undefined : control.below?.control === id,
+    );
+  const isLow = size === 'landscape' && (shown?.some(isTall) ?? false);
+  const isFirst = isLow && isTall(shown![0]!);
   useLayoutEffect(() => {
     const box = scroll.current;
-    const list = isFirst && box?.querySelector('.set, .asked');
+    const list = isFirst && box?.querySelector('.set');
     if (box && list) box.scrollTop += list.getBoundingClientRect().top - box.getBoundingClientRect().top;
   }, [isFirst, category?.id, subcategory?.id, settings]);
   return { scroll, isLow };

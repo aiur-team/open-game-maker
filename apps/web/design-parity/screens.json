@@ -18007,10 +18007,6 @@
         "damage-taken": {
           "design": ".ctl:has([aria-label='Damage taken'])",
           "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -18403,10 +18399,6 @@
         "damage-taken": {
           "design": ".ctl:has([aria-label='Damage taken'])",
           "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -18799,10 +18791,6 @@
         "damage-taken": {
           "design": ".ctl:has([aria-label='Damage taken'])",
           "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -19195,10 +19183,6 @@
         "damage-taken": {
           "design": ".ctl:has([aria-label='Damage taken'])",
           "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -20976,10 +20960,6 @@
         "first": {
           "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
-        },
-        "kit": {
-          "design": ".said:nth-of-type(4)",
-          "live": ".ogm-board.ev .talks > section:nth-of-type(2) .said"
         }
       },
       "implementation": [
@@ -21633,236 +21613,6 @@
         "apps/web/src/components/glass/glass-editor-lines.css"
       ]
     },
-    "editor-words-gone": {
-      "source": "prototypes/ui/editor-words/design.json",
-      "page": "gone",
-      "route": "/g/cellar?mode=edit",
-      "fixture": "editor-words-gone",
-      "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844"],
-      "parts": {
-        "games": {
-          "design": ".ctop [aria-label='Games']",
-          "live": ".ogm-board.ev .ctop [aria-label='Games']"
-        },
-        "mode": {
-          "design": ".mode",
-          "live": ".ogm-board.ev .mode"
-        },
-        "resources": {
-          "design": ".res",
-          "live": ".ogm-board.ev .res"
-        },
-        "menu": {
-          "design": ".ctop [aria-label^='Menu']",
-          "live": "button[aria-label='Menu']"
-        },
-        "categories": {
-          "design": ".catnav",
-          "live": ".ogm-board.ev .catnav"
-        },
-        "undo": {
-          "design": "[aria-label='Undo']",
-          "live": ".ogm-board.ev [aria-label='Undo']"
-        },
-        "tools": {
-          "design": ".tools",
-          "live": ".ogm-board.ev .tools"
-        },
-        "path": {
-          "design": ".ab-crumbs",
-          "live": ".ogm-board.ev .ab-crumbs"
-        },
-        "panel-tools": {
-          "design": ".ab-tools",
-          "live": ".ogm-board.ev .ab-tools"
-        },
-        "groups": {
-          "design": ".chiprow",
-          "live": ".ogm-board.ev .chiprow"
-        }
-      },
-      "implementation": [
-        "apps/web/index.html",
-        "apps/web/src/app/",
-        "apps/web/src/components/Icon.tsx",
-        "apps/web/src/components/glass/",
-        "apps/web/src/features/build-chat/Chat.tsx",
-        "apps/web/src/features/editor/",
-        "apps/web/src/features/editor/settings/",
-        "apps/web/src/features/editor/slots/",
-        "apps/web/src/features/editor/shell/",
-        "apps/web/src/features/editor/tools/",
-        "apps/web/src/glass-tokens.css",
-        "apps/web/src/icons.ts",
-        "apps/web/src/main.tsx",
-        "apps/web/src/routes/game/",
-        "apps/web/src/tokens.css"
-      ],
-      "resources": [
-        "prototypes/ui/editor-words/",
-        "prototypes/ui/editor-presets/assets/",
-        "apps/web/design-parity/editor-courtyard/",
-        "apps/web/design-parity/fonts/"
-      ],
-      "own": [
-        "apps/web/src/features/editor/slots/words.tsx",
-        "apps/web/src/features/editor/words/",
-        "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
-    },
-    "editor-words-gone-landscape": {
-      "source": "prototypes/ui/editor-words/design.json",
-      "page": "gone",
-      "route": "/g/cellar?mode=edit",
-      "fixture": "editor-words-gone",
-      "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["844x390"],
-      "parts": {
-        "games": {
-          "design": ".ctop [aria-label='Games']",
-          "live": ".ogm-board.ev .ctop [aria-label='Games']"
-        },
-        "mode": {
-          "design": ".mode",
-          "live": ".ogm-board.ev .mode"
-        },
-        "resources": {
-          "design": ".res",
-          "live": ".ogm-board.ev .res"
-        },
-        "menu": {
-          "design": ".ctop [aria-label^='Menu']",
-          "live": "button[aria-label='Menu']"
-        },
-        "categories": {
-          "design": ".catnav",
-          "live": ".ogm-board.ev .catnav"
-        },
-        "undo": {
-          "design": "[aria-label='Undo']",
-          "live": ".ogm-board.ev [aria-label='Undo']"
-        },
-        "tools": {
-          "design": ".tools",
-          "live": ".ogm-board.ev .tools"
-        },
-        "path": {
-          "design": ".ab-crumbs",
-          "live": ".ogm-board.ev .ab-crumbs"
-        },
-        "panel-tools": {
-          "design": ".ab-tools",
-          "live": ".ogm-board.ev .ab-tools"
-        }
-      },
-      "implementation": [
-        "apps/web/index.html",
-        "apps/web/src/app/",
-        "apps/web/src/components/Icon.tsx",
-        "apps/web/src/components/glass/",
-        "apps/web/src/features/build-chat/Chat.tsx",
-        "apps/web/src/features/editor/",
-        "apps/web/src/features/editor/settings/",
-        "apps/web/src/features/editor/slots/",
-        "apps/web/src/features/editor/shell/",
-        "apps/web/src/features/editor/tools/",
-        "apps/web/src/glass-tokens.css",
-        "apps/web/src/icons.ts",
-        "apps/web/src/main.tsx",
-        "apps/web/src/routes/game/",
-        "apps/web/src/tokens.css"
-      ],
-      "resources": [
-        "prototypes/ui/editor-words/",
-        "prototypes/ui/editor-presets/assets/",
-        "apps/web/design-parity/editor-courtyard/",
-        "apps/web/design-parity/fonts/"
-      ],
-      "own": [
-        "apps/web/src/features/editor/slots/words.tsx",
-        "apps/web/src/features/editor/words/",
-        "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
-    },
-    "editor-words-gone-ipad": {
-      "source": "prototypes/ui/editor-words/design.json",
-      "page": "gone",
-      "route": "/g/cellar?mode=edit",
-      "fixture": "editor-words-gone",
-      "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["1180x820"],
-      "parts": {
-        "games": {
-          "design": ".ctop [aria-label='Games']",
-          "live": ".ogm-board.ev .ctop [aria-label='Games']"
-        },
-        "mode": {
-          "design": ".mode",
-          "live": ".ogm-board.ev .mode"
-        },
-        "resources": {
-          "design": ".res",
-          "live": ".ogm-board.ev .res"
-        },
-        "menu": {
-          "design": ".ctop [aria-label^='Menu']",
-          "live": "button[aria-label='Menu']"
-        },
-        "categories": {
-          "design": ".catnav",
-          "live": ".ogm-board.ev .catnav"
-        },
-        "undo": {
-          "design": "[aria-label='Undo']",
-          "live": ".ogm-board.ev [aria-label='Undo']"
-        },
-        "tools": {
-          "design": ".tools",
-          "live": ".ogm-board.ev .tools"
-        },
-        "path": {
-          "design": ".ab-crumbs",
-          "live": ".ogm-board.ev .ab-crumbs"
-        },
-        "panel-tools": {
-          "design": ".ab-tools",
-          "live": ".ogm-board.ev .ab-tools"
-        },
-        "groups": {
-          "design": ".chiprow",
-          "live": ".ogm-board.ev .chiprow"
-        }
-      },
-      "implementation": [
-        "apps/web/index.html",
-        "apps/web/src/app/",
-        "apps/web/src/components/Icon.tsx",
-        "apps/web/src/components/glass/",
-        "apps/web/src/features/build-chat/Chat.tsx",
-        "apps/web/src/features/editor/",
-        "apps/web/src/features/editor/settings/",
-        "apps/web/src/features/editor/slots/",
-        "apps/web/src/features/editor/shell/",
-        "apps/web/src/features/editor/tools/",
-        "apps/web/src/glass-tokens.css",
-        "apps/web/src/icons.ts",
-        "apps/web/src/main.tsx",
-        "apps/web/src/routes/game/",
-        "apps/web/src/tokens.css"
-      ],
-      "resources": [
-        "prototypes/ui/editor-words/",
-        "prototypes/ui/editor-presets/assets/",
-        "apps/web/design-parity/editor-courtyard/",
-        "apps/web/design-parity/fonts/"
-      ],
-      "own": [
-        "apps/web/src/features/editor/slots/words.tsx",
-        "apps/web/src/features/editor/words/",
-        "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
-    },
     "editor-words-none": {
       "source": "prototypes/ui/editor-words/design.json",
       "page": "none",
@@ -22360,6 +22110,236 @@
         "first": {
           "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-words/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/slots/words.tsx",
+        "apps/web/src/features/editor/words/",
+        "apps/web/src/components/glass/glass-editor-lines.css"
+      ]
+    },
+    "editor-words-gone": {
+      "source": "prototypes/ui/editor-words/design.json",
+      "page": "gone",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-words-gone",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-words/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/slots/words.tsx",
+        "apps/web/src/features/editor/words/",
+        "apps/web/src/components/glass/glass-editor-lines.css"
+      ]
+    },
+    "editor-words-gone-landscape": {
+      "source": "prototypes/ui/editor-words/design.json",
+      "page": "gone",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-words-gone",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/slots/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/editor-words/",
+        "prototypes/ui/editor-presets/assets/",
+        "apps/web/design-parity/editor-courtyard/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/slots/words.tsx",
+        "apps/web/src/features/editor/words/",
+        "apps/web/src/components/glass/glass-editor-lines.css"
+      ]
+    },
+    "editor-words-gone-ipad": {
+      "source": "prototypes/ui/editor-words/design.json",
+      "page": "gone",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-words-gone",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1180x820"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
         }
       },
       "implementation": [

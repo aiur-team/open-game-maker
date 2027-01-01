@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ControlDecl, EditorCategory, EditorLine } from '@ogm/contracts/browser';
+import type { ChangedLines } from '@ogm/design-log/browser';
 
 import type { GameFrameController } from '../frame';
 import { renderEditor } from '../shell/shell.testing';
@@ -42,7 +43,7 @@ afterEach(() => {
 
 async function open(
   lines: EditorLine[] = people,
-  saved: Record<string, string> = {},
+  saved: ChangedLines = {},
   label = 'Words',
   more: Record<string, unknown> = {},
 ) {
@@ -88,10 +89,10 @@ it('shows each letter in the game and saves once, when the line is left', async 
   expect(field()).toHaveFocus();
   write('Come back tom');
   write('Come back tomorrow. ');
-  await waitFor(() => expect(shown()).toEqual({ 'kit.2': 'Come back tomorrow.' }));
+  await waitFor(() => expect(shown()).toEqual({ 'kit.2': { text: 'Come back tomorrow.', speaker: 'Kit' } }));
   expect(kept()).toEqual([]);
   fireEvent.blur(field());
-  expect(kept()).toEqual([{ 'kit.2': 'Come back tomorrow.' }]);
+  expect(kept()).toEqual([{ 'kit.2': { text: 'Come back tomorrow.', speaker: 'Kit' } }]);
 });
 
 /* The whole object is written each time. */
@@ -100,7 +101,7 @@ it('keeps the lines that were changed before', async () => {
   fireEvent.click(line(/The bridge/));
   write('The bridge is back.');
   fireEvent.keyDown(field(), { key: 'Enter' });
-  expect(kept()).toEqual([{ 'kit.1': 'Warm rolls!', 'ari.1': 'The bridge is back.' }]);
+  expect(kept()).toEqual([{ 'kit.1': 'Warm rolls!', 'ari.1': { text: 'The bridge is back.', speaker: 'Ari' } }]);
   /* By the keys it goes on from there. */
   expect(screen.queryByRole('textbox', { name: 'Line' })).toBeNull();
   expect(document.activeElement).toHaveTextContent('The bridge');
@@ -154,7 +155,7 @@ it('puts back what the game fills in', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Put {name} in' }));
   expect(field()).toHaveValue('Warm rolls{name}!');
   expect(field().selectionStart).toBe(16);
-  await waitFor(() => expect(shown()).toEqual({ 'kit.1': 'Warm rolls{name}!' }));
+  await waitFor(() => expect(shown()).toEqual({ 'kit.1': { text: 'Warm rolls{name}!', speaker: 'Kit' } }));
 });
 
 it('says that the recording has the old words', async () => {

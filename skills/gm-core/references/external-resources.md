@@ -235,7 +235,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 
 ## Physics (4)
 
-- [Rapier](https://github.com/dimforge/rapier) — Physics engine for 3D scaffold and KayKit collider recipes · Apache-2.0 · **in-use** · 2026-10-21 · used by gm-genre-*, packages/sdk, gm-new-game
+- [Rapier](https://github.com/dimforge/rapier) — Physics engine for 3D bodies that push, stack or tumble, and KayKit collider recipes · Apache-2.0 · **in-use** · 2026-10-21 · used by gm-genre-*, packages/sdk, gm-new-game
 - [planck.js](https://github.com/piqnt/planck.js) — 2D Box2D physics with serializer · MIT · **available** · 2026-10-21
 - [matter-js](https://github.com/liabru/matter-js) — 2D physics, no serializer · MIT · **reference-only** · 2026-10-21
 - [r3f-skills](https://github.com/EnzeD/r3f-skills) — React Three Fiber skills; Rapier physics pitfall list · none · **reference-only** · 2026-10-24 · used by gm-genre-*

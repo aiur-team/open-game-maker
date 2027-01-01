@@ -53,6 +53,8 @@ it('keeps a changed line that the game no longer has, at the end', () => {
   const rows = lineRows(people, { 'old.1': 'Nobody crosses.' }, {});
   expect(shape(rows, '').at(-1)).toEqual(['Not in the game now', 'old.1']);
   expect(rows.at(-1)).toMatchObject({ text: 'Nobody crosses.', changed: true });
+  const [said] = lineRows([], { 'old.1': { text: 'Nobody crosses.', speaker: 'Ari' } }, {});
+  expect(said).toMatchObject({ text: 'Nobody crosses.', speaker: 'Ari', gone: true });
   /* Before the game answers, nobody knows. */
   expect(lineRows(undefined, { 'old.1': 'Nobody crosses.' }, {})).toEqual([]);
 });

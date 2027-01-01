@@ -27,6 +27,23 @@ categories are plenty. `[]` gives play and chat alone. Without the key the game 
   `editor.moments` the scenarios worth jumping to. With `rewinds: true` the creator can play the same again.
 - Transient actions stand in a chip's `actions`; implement `GameInstance.editorAction`.
 
+## Point at things
+
+A three.js game gets `pick`, `screenToWorld` and `worldToScreen` for a flat ground from one shared function. Hand the
+three to the `GameInstance`; `templates/game-3d/src/scene.ts` shows it in place.
+
+```ts
+import { editorProjection } from '@gm/sdk/three';
+
+const { pick, screenToWorld, worldToScreen } = editorProjection({
+  camera: () => camera, // asked each time, so changing cameras is fine
+  things: () => things, // Map<entity or arena id, Object3D>
+  ground: 0, // height of the ground
+});
+```
+
+Hidden things, and things out of the picture, answer `null`. Hills, and a 2D game, answer with their own code.
+
 ## A number for each level, and limits that belong together
 
 Where a number changes from level to level, lap to lap or wave to wave, declare one `curve`, not a control for each. The
@@ -55,23 +72,6 @@ creator drags its points. Each part is optional and works alone:
 - `length: { control }` needs as many numbers in `default` as that control's default says.
 - The game reads the list as saved (`fall[level - 1]`) and never has to repair it: the editor and the API keep the length,
   the shape's limits and `below` right.
-
-## Point at things
-
-A three.js game gets `pick`, `screenToWorld` and `worldToScreen` for a flat ground from one shared function. Hand the
-three to the `GameInstance`; `templates/game-3d/src/scene.ts` shows it in place.
-
-```ts
-import { editorProjection } from '@gm/sdk/three';
-
-const { pick, screenToWorld, worldToScreen } = editorProjection({
-  camera: () => camera, // asked each time, so changing cameras is fine
-  things: () => things, // Map<entity or arena id, Object3D>
-  ground: 0, // height of the ground
-});
-```
-
-Hidden things, and things out of the picture, answer `null`. Hills, and a 2D game, answer with their own code.
 
 ## The arena
 

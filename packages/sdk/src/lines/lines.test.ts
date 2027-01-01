@@ -22,6 +22,8 @@ it('says a changed line from the next moment on, and the own one after a reset',
   lines.change({ 'kit.1': 'Warm rolls, {name}!' });
   expect(lines.say('kit.1', { name: 'Kim' })).toBe('Warm rolls, Kim!');
   expect(lines.isChanged('kit.1')).toBe(true);
+  lines.change({ 'kit.1': { text: 'Rye, {name}!', speaker: 'Kit' } });
+  expect(lines.say('kit.1', { name: 'Kim' })).toBe('Rye, Kim!');
   lines.change({});
   expect(lines.say('kit.1', { name: 'Kim' })).toBe('Fresh bread, Kim!');
   expect(lines.isChanged('kit.1')).toBe(false);

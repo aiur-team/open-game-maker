@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { cleanLine, withLine, type ChangedLines } from '@ogm/design-log/browser';
+import { cleanLine, textOf, withLine, type ChangedLines } from '@ogm/design-log/browser';
 
 import { CatalogueSearch, GlassDevPanelActions } from '../../../components/glass';
 import { pushToast } from '../../../lib/notify/slice';
@@ -52,10 +52,21 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
     back.current = undefined;
   }, [open]);
 
+  /* On a low phone the panel opens at the search. Until the game has answered there is nothing to scroll past. */
+  const asked = useRef<HTMLDivElement>(null);
+  const isLow = size === 'landscape' && lines !== undefined;
+  useLayoutEffect(() => {
+    const box = isLow && asked.current?.closest('.scr');
+    if (box) box.scrollTop += asked.current!.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }, [isLow]);
+
   /** Every change is the whole set, so it starts from what the design holds at that moment. */
   const held = () => heldValues(context, sessionStore.getState().doc)[0] as ChangedLines;
-  const keep = ({ id, own }: LineRow, text: string) => {
-    const value = withLine(held(), id, text, own);
+  const keep = ({ id, own, speaker }: LineRow, text: string) => {
+    const next = withLine(held(), id, text, own, speaker);
+    /* Back at what players have it is the same entry, also where that has another speaker or none. */
+    const before = shipped[id];
+    const value = before !== undefined && textOf(before) === textOf(next[id]) ? { ...next, [id]: before } : next;
     if (isSame(value, held())) return;
     /* Nothing is changed any more: then the game has nothing of its own to save either. */
     if (isSame(value, shipped) && !list.disabled) return list.reset(control.id);
@@ -74,7 +85,7 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
   const hasOthers = declared.length > 1 || Boolean(actions?.length || presets?.length);
   return (
     <>
-      <div className="asked">
+      <div className="asked" ref={asked}>
         <CatalogueSearch
           value={words}
           onChange={setWords}
@@ -106,7 +117,11 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
             open={open?.id}
             disabled={disabled}
             onOpen={({ id }) => setOpen({ id, focus: true })}
-            onReset={(row) => keep(row, row.before)}
+            onReset={(row) => {
+              /* Its button goes, and the keys go on from the line. */
+              lineIn(row.id)?.querySelector('button')?.focus();
+              keep(row, row.before);
+            }}
           >
             {(row, by) => (
               <OpenLine
@@ -125,8 +140,10 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
         </div>
         {/* Where every list has them. One of settings below brings its own, for the texts as well. */}
         {list.changedIds.size && !hasSettings ? (
-          <div className="set">
-            <GlassDevPanelActions {...list.actions} />
+          <div className="beyond">
+            <div className="set">
+              <GlassDevPanelActions {...list.actions} />
+            </div>
           </div>
         ) : null}
         {hasOthers ? (
@@ -168,11 +185,11 @@ function OpenLine({
   const max = widget.kind === 'lines' ? widget.maxLength : 0;
   const clean = (text: unknown) => cleanLine(String(text), max);
   const draft = useDraft({
-    isSaved: (text) => isSame(withLine(held(), row.id, clean(text), row.own), held()),
+    isSaved: (text) => isSame(withLine(held(), row.id, clean(text), row.own, row.speaker), held()),
     save: (text) => keep(clean(text)),
     preview: (text) =>
       withValues(context, editor.session.doc, {
-        [context.control.id]: withLine(held(), row.id, clean(text), row.own),
+        [context.control.id]: withLine(held(), row.id, clean(text), row.own, row.speaker),
       }),
     restMs: REST_MS,
   });
