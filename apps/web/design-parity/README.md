@@ -28,10 +28,10 @@ Remove it together with the screen's last `known` entry.
 The New Game entry uses the five pictures of the Genre step that [Kevin approved on 2026-12-21](https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7919635205),
 in `prototypes/ui/new-game/`. The board `NgGenre` shows the state before that approval: on 2026-12-20 Kevin asked for the
 sword, the pickaxe and a small text area for an own genre, and on 2026-12-21 approved these pictures with Tabletop, both
-icons and the typed "Other". The pictures are the target until the board is corrected. Its eleven `known`
-entries on the phone sizes are the tiles' glass tint only: the shared tiles got their glass later (the glass edge, "glass is
-for what you press"), every other New Game step equals its board with the same tiles, and the phone layout changes no
-surface. Layout, icons, words and picks equal the pictures.
+icons and the typed "Other". The pictures are the target until the board is corrected. Its `known`
+entries at every size are the tiles' glass tint only: the shared tiles got their glass later (the glass edge, "glass is
+for what you press"), and every other New Game step equals its board with the same tiles. Layout, icons, words and picks
+equal the pictures.
 
 The fixture signs in a synthetic creator, mocks the app APIs, visits `/new`, and chooses Adventure and RPG as in the
 approved pictures. The fixture removes the initial title-screen poster
