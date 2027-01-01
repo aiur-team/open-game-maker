@@ -74,6 +74,20 @@ checkScene(doc) {
 }
 ```
 
+A new scene can start from a shape the game declares, made of its own items. The plus then offers "Empty" and the shapes
+as silhouettes, and the picked one is the scene's first step. Rooms or a bend of a track, it is the same key:
+
+```ts
+{
+  id: 'scenes', label: 'Scenes', kind: 'scenes', pool: { label: 'Track pieces' },
+  starts: {
+    tiles: { '#': 'asphalt', k: 'kerb' }, // items of this category, each with an `asset`; '.' is an empty cell
+    fields: { type: 'bend' }, // what the scene's own fields start with
+    shapes: [{ id: 'bend', label: 'Bend', rows: ['k###', 'k#..', 'k#..'] }], // up to 16 x 16
+  },
+}
+```
+
 ## Music
 
 A list control of music is a pool. Play the first pick the build carries, and nothing for an empty list or a track that

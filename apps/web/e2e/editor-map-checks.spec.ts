@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
 import { card } from './support/editor-arena';
-import { openNewScene } from './support/scene-editor';
+import { cardsOf, openNewScene, openSceneEditor } from './support/scene-editor';
 
 /* What the map says about a drawing (#4458), with a real SDK game that looks at it (fixtures/scene-game.ts). */
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -67,4 +67,38 @@ test('the cells that keep a scene out are marked while it is drawn', async ({ pa
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(reason).toBeEmpty();
   await expect.poll(() => mark(9, 7)).toBe('none');
+});
+
+/** The game's map with shapes to start from, on its chip of scenes. */
+const withStarts = () =>
+  JSON.parse(JSON.stringify(cardsOf(['floor'])), (_, value: unknown) =>
+    (value as { kind?: string } | null)?.kind === 'scenes'
+      ? {
+          ...(value as object),
+          starts: {
+            tiles: { '#': 'floor' },
+            fields: { type: 'room' },
+            shapes: [{ id: 'temple', label: 'Temple', rows: ['.###.', '.###.', '#####', '#####'] }],
+          },
+        }
+      : value,
+  ) as unknown;
+
+test('a new scene starts from a shape, and one Undo clears it (#4459)', async ({ page }, { project }) => {
+  const { call } = await openSceneEditor(page, ['floor'], { editorCategories: withStarts() });
+  const press = async (name: string) => {
+    const button = page.getByRole('button', { name, exact: true });
+    if (project.name === 'phone') await button.tap();
+    else await button.click();
+  };
+  await press('New scene');
+  await page.getByRole('textbox', { name: 'Scene name' }).fill('Old temple');
+  await press('Temple');
+  await expect(page.locator('canvas[aria-label="Map"]')).toHaveAttribute('data-view', /./u);
+  await press('Undo');
+  await press('Redo');
+  await press('Save');
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  const { doc } = await call<{ doc: { objects: object } }>('GET', '/editor/scenes/scene-1');
+  expect(Object.keys(doc.objects)).toHaveLength(16);
 });
