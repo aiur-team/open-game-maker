@@ -1,5 +1,6 @@
 import { slide, type Solids } from '@gm/sdk/motion';
 import type { ActionValue, GameInstance, GameModule, HostApi, Patch, SaveData, TargetRef, Vec3 } from '@ogm/contracts';
+import type { EditorRing } from '@ogm/contracts/game';
 import { z } from 'zod';
 
 import type { Runtime } from '@gm/sdk/core';
@@ -47,6 +48,8 @@ export interface SceneAdapter {
   pick(nx: number, ny: number): TargetRef[];
   screenToWorld(nx: number, ny: number, selected?: string, prefab?: string): Vec3 | null;
   worldToScreen(id: string): { x: number; y: number } | null;
+  /** The editor's rings, flat on the ground under the selected things (#5174). */
+  drawRings?(rings: readonly EditorRing[]): boolean;
 }
 
 export const DEFAULT_DESIGN: LevelDesign = {
@@ -262,6 +265,7 @@ export function createGame(): {
         pick: (nx, ny) => scene?.pick(nx, ny) ?? [],
         screenToWorld: (nx, ny, prefab) => scene?.screenToWorld(nx, ny, selectedId, prefab) ?? null,
         worldToScreen: (id) => scene?.worldToScreen(id) ?? null,
+        drawRings: (rings) => scene?.drawRings?.(rings) ?? false,
         playFrom: (position) => putPlayer(state.players.player_0, design, position),
         setSelection: (ids) => void (selectedId = ids[0]),
         setCamera(mode, target) {

@@ -1,4 +1,4 @@
-import { editorProjection } from '@gm/sdk/three';
+import { editorProjection, editorRings } from '@gm/sdk/three';
 import {
   BoxGeometry,
   CapsuleGeometry,
@@ -16,7 +16,7 @@ import {
 import type { GameSave, LevelDesign, SceneAdapter } from './game.js';
 import { walls } from './walls.js';
 
-export interface SceneHandle extends SceneAdapter {
+export interface SceneHandle extends Required<SceneAdapter> {
   scene: Scene;
   camera: Camera;
   setCamera(camera: Camera): void;
@@ -63,8 +63,11 @@ export function createScene(design: LevelDesign): SceneHandle {
     return found;
   };
 
+  let picture = { width: 0, height: 0 };
+  const rings = editorRings({ scene, camera: () => adapter.camera, things: entities, size: () => picture });
   const adapter: SceneHandle = {
     ...editorProjection({ camera: () => adapter.camera, things: entities }),
+    drawRings: rings.drawRings,
     scene,
     camera,
     setCamera(nextCamera) {
@@ -90,12 +93,14 @@ export function createScene(design: LevelDesign): SceneHandle {
     },
     resize(width, height) {
       if (width <= 0 || height <= 0) return;
+      picture = { width, height };
       if (adapter.camera instanceof PerspectiveCamera) {
         adapter.camera.aspect = width / height;
         adapter.camera.updateProjectionMatrix();
       }
     },
     dispose() {
+      rings.dispose();
       floor.geometry.dispose();
       for (const wall of wallMeshes) wall.geometry.dispose();
       for (const mesh of players.values()) mesh.geometry.dispose();

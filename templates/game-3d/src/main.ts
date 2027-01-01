@@ -223,6 +223,7 @@ async function start() {
           ? scenery.project(x, y)
           : sceneHandle!.screenToWorld(x, y),
       worldToScreen: (id) => scenery.screen(id) ?? sceneHandle!.worldToScreen(id),
+      drawRings: (rings) => sceneHandle!.drawRings(rings),
     });
     controller.attachSteps(runtime);
     runtime.setRenderInfoProvider(rendererHandle.info);

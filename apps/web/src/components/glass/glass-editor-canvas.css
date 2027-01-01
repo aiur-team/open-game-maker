@@ -37,6 +37,9 @@
   border-radius: 50%;
   border: 3px solid var(--acc);
   box-shadow: 0 0 18px color-mix(in srgb, var(--acc) 60%, transparent);
+  /* The ring lies on the ground around the thing: its back half is behind it (Kevin, 2027-01-01, issue 5174). A game
+     that draws the ring itself hides it behind what stands on it; over the game, only the front half shows. */
+  clip-path: inset(50% -24px -24px -24px);
 }
 .ev-canvas .ent .selring[data-locked] {
   border-color: var(--ink-2);
@@ -104,19 +107,33 @@
   border: 3px solid var(--acc);
   border-radius: 50%;
 }
-.ev-canvas .hdl.move,
-.ev-canvas .hdl.turn {
-  top: calc(50% - 10px);
-}
 .ev-canvas .hdl.move {
+  top: calc(50% - 10px);
   left: -30px;
 }
-.ev-canvas .hdl.turn {
-  right: -30px;
-}
+/* The turn handle stands on the ring, where the ring is; it rests at the middle of its front. */
 .ev-canvas .orbit {
+  --turn: 90deg;
   position: absolute;
-  inset: 0;
+  left: 8%;
+  right: 8%;
+  bottom: 0;
+  height: 34%;
+}
+.ev-canvas .hdl.turn {
+  left: calc(50% + 50% * cos(var(--turn)));
+  top: calc(50% + 50% * sin(var(--turn)));
+  width: 28px;
+  height: 28px;
+  translate: -50% -50%;
+}
+/* 44 pixels to touch around the 28 that show. */
+.ev-canvas .hdl.turn::before {
+  inset: -8px;
+}
+.ev-canvas .hdl.turn svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* The game keeps its HUD below the bar (its top padding, 50px row and an 8px gap): the host adds this to safe.top, in Edit

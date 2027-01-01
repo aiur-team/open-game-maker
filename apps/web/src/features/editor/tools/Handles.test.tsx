@@ -48,16 +48,37 @@ it('turns an arena thing with the finger, where the game says it can be turned',
   });
   act(() => editor.session().setSelection(['one']));
   const orbit = document.querySelector<HTMLElement>('.orbit')!;
-  orbit.getBoundingClientRect = () => new DOMRect(155, 369, 90, 90);
+  /* The handle is on the ring, a flat ellipse: from its front to its left end is a quarter of the way round. */
+  orbit.getBoundingClientRect = () => new DOMRect(155, 369, 90, 30);
   const finger = pointer(editor.button('Rotate'));
-  finger.down(260, 414);
-  finger.move(200, 474);
-  expect(orbit.style.rotate).toBe('90deg');
-  finger.up(200, 474);
+  finger.down(200, 399);
+  finger.move(155, 384);
+  expect(orbit.style.getPropertyValue('--turn')).toBe('180deg');
+  finger.up(155, 384);
   await settle();
   /* A quarter turn clockwise seen from above, where the game counts the other way around. */
   expect(editor.arena().layout[0]!.rotationY).toBe(270);
-  expect(orbit.style.rotate).toBe('');
+  expect(orbit.style.getPropertyValue('--turn')).toBe('');
   await editor.press('Undo');
   expect(editor.arena().layout[0]!.rotationY).toBeUndefined();
+});
+
+/* A controller takes the same way: its A button clicks the focused handle (detail 0) and its D-pad sends arrows. */
+it('turns by keys on the handle of the ring, and Escape takes the turn back', async () => {
+  const editor = await openTools({
+    placed: { one: [0.5, 0.5] },
+    manifest: { gizmos: { brute: ['rotateYaw'] } } as never,
+  });
+  act(() => editor.session().setSelection(['one']));
+  const handle = editor.button('Rotate');
+  expect(handle.closest('.orbit')).not.toBeNull();
+  fireEvent.click(handle, { detail: 0 });
+  await keys(handle, 'ArrowRight', 'ArrowRight');
+  fireEvent.click(handle, { detail: 0 });
+  await settle();
+  expect(editor.arena().layout[0]!.rotationY).toBe(330);
+  fireEvent.click(handle, { detail: 0 });
+  await keys(handle, 'ArrowRight', 'Escape');
+  await settle();
+  expect(editor.arena().layout[0]!.rotationY).toBe(330);
 });
