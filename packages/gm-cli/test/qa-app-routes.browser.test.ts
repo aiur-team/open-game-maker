@@ -18,7 +18,7 @@ const content: Record<AppRoute, string> = {
 };
 const paths: Record<AppRoute, string> = {
   activity: '/all/activity',
-  energy: '/settings/energy',
+  energy: '/settings/budget?for=me',
   review: `/${game}/review`,
 };
 /** Preview cards that start their game on a press, each ending in the given state. */

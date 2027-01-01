@@ -184,20 +184,6 @@
 .settings-icon:is(.settings-icon-resources, .settings-icon-theme) {
   color: var(--ogm-role-create);
 }
-.settings-account {
-  min-height: 68px;
-}
-.settings-account-avatar {
-  display: grid;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: var(--ogm-radius-pill);
-  color: var(--ogm-ink-dark);
-  background: var(--ogm-component-account-avatar-fill);
-  font: 700 calc(20px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-display);
-}
 .settings-name {
   display: flex;
   min-width: 0;
@@ -208,14 +194,6 @@
   min-width: 0;
   flex: 1;
   text-overflow: ellipsis;
-}
-.settings-device-list {
-  gap: 8px;
-  width: 100%;
-  max-width: 34rem;
-  grid-column: 1 / -1;
-  justify-self: center;
-  align-self: center;
 }
 .settings-device-scrim {
   display: grid;
@@ -258,12 +236,6 @@
     max-width: 1100px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
-  }
-  /* Account is one column under its centred title, as on its board. */
-  .settings-glass-content:has(> .account-body) {
-    display: flex;
-    max-width: 560px;
-    align-items: stretch;
   }
 }
 /* The page is the ground itself: no app inset around it, so safe areas are kept here. */
@@ -409,29 +381,4 @@
   font: var(--ogm-type-cap);
   letter-spacing: var(--ogm-type-cap-spacing);
   text-transform: uppercase;
-}
-/* Settings > Resources row (ticket 2158): every percentage carries its bar (SettingsModels2158.dc.html `.sm-pb`). */
-.settings-resource-bar {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 40px;
-  align-items: center;
-  gap: 8px;
-  color: var(--ogm-ink-ink-2);
-  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
-  font-variant-numeric: tabular-nums;
-}
-.settings-resource-bar > :first-child {
-  display: flex;
-  gap: 4px;
-}
-.settings-resource-bar img {
-  width: 16px;
-  height: 16px;
-  object-fit: contain;
-}
-.settings-resource-bar > :last-child {
-  text-align: right;
-}
-.settings-resource-bar > .ogm-glass-progress {
-  height: 6px;
 }

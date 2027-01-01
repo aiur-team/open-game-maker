@@ -732,7 +732,8 @@ describe('StudioMenu', () => {
     // Credits belong to each game (its pause menu), not to the studio.
     expect(screen.queryByRole('link', { name: 'Credits' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).not.toHaveClass('ogm-menu-danger');
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Versions' })).not.toBeInTheDocument();
 
     view.unmount();
@@ -1067,7 +1068,7 @@ describe('StudioMenu', () => {
   });
 
   // #854 Ask and Notify: the instance owner reaches the Executor from the menu; a reply only raises the count (#878).
-  it.each(['/all', '/games', '/admin/ui', '/g/game-1/versions', '/g/game-1/assets/scope'])(
+  it.each(['/all', '/games', '/settings/tools/ui', '/g/game-1/versions', '/g/game-1/assets/scope'])(
     'shows the pinned chat for the owner on %s',
     (path) => {
       state.session = { data: { user: { id: 'user-1' } } };

@@ -164,7 +164,7 @@ export function AdminImport() {
   if (mutation.isSuccess) {
     const path = gamePath(mutation.data.slug);
     return (
-      <AdminToolPage title="Imported" back="/admin">
+      <AdminToolPage title="Imported" back="/settings/tools">
         <ImportResult
           game={mutation.data}
           path={path}
@@ -193,7 +193,7 @@ export function AdminImport() {
 
   if (!formOpened) {
     return (
-      <AdminToolPage title="Import a game" back="/admin">
+      <AdminToolPage title="Import a game" back="/settings/tools">
         {directoryNeedsSignIn ? (
           <FreshSignIn />
         ) : (
@@ -208,7 +208,7 @@ export function AdminImport() {
   }
 
   return (
-    <AdminToolPage title="Import a game" back="/admin">
+    <AdminToolPage title="Import a game" back="/settings/tools">
       <form className="admin-import-form" onSubmit={submit} aria-busy={mutation.isPending}>
         <GlassField id="admin-import-title" label="Title">
           <GlassInput id="admin-import-title" name="title" maxLength={120} required disabled={mutation.isPending} />

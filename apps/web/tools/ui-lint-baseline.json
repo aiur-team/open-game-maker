@@ -142,10 +142,6 @@
   "apps/web/src/routes/games/Tile.tsx": {
     "own-button": 2
   },
-  "apps/web/src/routes/games/game-access.css": {
-    "backdrop-filter": 1,
-    "box-shadow": 3
-  },
   "apps/web/src/routes/games/games-list.css": {
     "box-shadow": 3
   },

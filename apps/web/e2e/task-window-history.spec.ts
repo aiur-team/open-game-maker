@@ -109,7 +109,7 @@ test('going to another page takes the window away and adds no step for Back', as
   await fromGames(page);
   // As a link or a redirect does it: the app's own navigation, with the window still open.
   await page.evaluate(() => window.__ogmHost!.navigate('/settings'));
-  await expect(page).toHaveURL(/\/settings$/u);
+  await expect(page).toHaveURL(/\/settings\/account$/u);
   await expect(taskWindow(page)).toBeHidden();
   await page.goBack();
   await expectActivity(page);

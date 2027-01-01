@@ -11,7 +11,7 @@ import type {
   ResourceGame,
 } from '@ogm/contracts/browser';
 
-import { ResourcesScreen } from './ResourcesScreen';
+import { ResourcesScreen, ResourceShares } from './ResourcesScreen';
 
 const account = vi.hoisted(() => ({ role: 'none' as 'admin' | 'none' }));
 vi.mock('../../lib/api/capability', () => ({ useCapability: () => ({ data: { platformRole: account.role } }) }));
@@ -136,11 +136,10 @@ function LocationProbe() {
   return <output data-testid="location">{pathname + search}</output>;
 }
 
-type Context = Parameters<typeof ResourcesScreen>[0];
+type Editor = Parameters<typeof ResourcesScreen>[0];
 
-function open(shown: 'games' | 'admin' | Extract<Context, { context: 'editor' }>, energy: EnergyView = view) {
-  account.role = shown === 'admin' ? 'admin' : 'none';
-  const props: Context = typeof shown === 'string' ? { context: shown } : shown;
+function open(shown: 'my-games' | 'everyone' | Editor, energy: EnergyView = view) {
+  account.role = shown === 'everyone' ? 'admin' : 'none';
   const replies: Record<string, unknown> = {
     '/energy': energy,
     '/energy/admin': adminView,
@@ -155,7 +154,7 @@ function open(shown: 'games' | 'admin' | Extract<Context, { context: 'editor' }>
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <ResourcesScreen {...props} />
+        {typeof shown === 'string' ? <ResourceShares of={shown} /> : <ResourcesScreen {...shown} />}
         <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -163,9 +162,8 @@ function open(shown: 'games' | 'admin' | Extract<Context, { context: 'editor' }>
 }
 
 describe('Resources by context (#3050)', () => {
-  it('opens from game select with the shared cards and every game, then one game split into its tasks', async () => {
-    open('games');
-    expect(screen.getByText('All games')).toBeVisible();
+  it('lists my games for Budget, then one game split into its tasks', async () => {
+    open('my-games');
     // One card combines Minerals and Gas, and gives each one's share, reset and period.
     const both = await screen.findByRole('region', { name: 'Minerals and Gas' });
     expect(both).toHaveTextContent('51%left');
@@ -200,7 +198,7 @@ describe('Resources by context (#3050)', () => {
 
   it('opens from a game’s editor with only that game: its share, its tasks and its previous work', async () => {
     const back = '/g/g_cellar?mode=edit&v=b_side';
-    open({ context: 'editor', game: { id: 'g_cellar', title: 'Goblin Cellar' }, back });
+    open({ game: { id: 'g_cellar', title: 'Goblin Cellar' }, back });
     expect(await screen.findByText('This game, this period')).toBeVisible();
     expect(screen.getByText('Goblin Cellar')).toBeVisible();
     expect(screen.getByRole('region', { name: 'Minerals and Gas' })).toHaveTextContent('Minerals 62%');
@@ -216,7 +214,7 @@ describe('Resources by context (#3050)', () => {
 
   it('scales game shares by the weekly Minerals window, not a fuller five-hour one', async () => {
     const fiveHour = { ...view.sources![0]!, id: 'claude:five_hour', usedPercent: 90 };
-    open('games', { ...view, sources: [fiveHour, ...view.sources!] });
+    open('my-games', { ...view, sources: [fiveHour, ...view.sources!] });
     // The card shows the tightest window; the rows are this week's use, so they follow the weekly 38%.
     expect(await screen.findByRole('region', { name: 'Minerals and Gas' })).toHaveTextContent('Minerals 10%');
     expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toHaveTextContent('17.7%');
@@ -225,14 +223,13 @@ describe('Resources by context (#3050)', () => {
   it('still lists the games when the energy bundle predates sources (#1217), with the balances unknown', async () => {
     const legacy: Partial<EnergyView> = { ...view };
     delete legacy.sources;
-    open('games', legacy as EnergyView);
+    open('my-games', legacy as EnergyView);
     expect(await screen.findByRole('region', { name: 'Minerals and Gas' })).toHaveTextContent('—');
     expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toBeVisible();
   });
 
   it('opens from admin with players, asset uses and sources, each with its drill-down', async () => {
-    open('admin');
-    expect(screen.getByText('Admin · all players')).toBeVisible();
+    open('everyone');
     // Admins see the Gas ledger's dollars under its card; members never fetch them.
     expect(await screen.findByText(/\$2\.00 of \$5\.00 left/)).toBeVisible();
     fireEvent.click(await screen.findByRole('button', { name: /Kit/ }));

@@ -12,7 +12,7 @@ context adds `OGM_APP_ORIGIN`, `OGM_SESSION_SECRET`, `OGM_WS_TOKEN_SECRET` and t
 `docs/ops/netlify-proxy.md`). Room lifecycle calls add `OGM_ROOMS_INTERNAL_URL` and `OGM_ROOMS_INTERNAL_SECRET`.
 Startup requires `OGM_ARTIFACT_PROOF_SECRET` in `api.env`. Use the same key in `games.env` for authenticated asset requests.
 The sign-in allow list lives in the `allowed_users` table (lowercase email, `player` / `maker` / `admin` role,
-who added it, when) and admins manage it at `/admin/users`. `OGM_ALLOWED_EMAILS` and `OGM_MAINTAINER_EMAILS` are
+who added it, when) and admins manage it at `/settings/people`. `OGM_ALLOWED_EMAILS` and `OGM_MAINTAINER_EMAILS` are
 read once, on the first start after this table exists: the allowed addresses become `maker` rows and the
 maintainers become `admin` rows. After that the database is the source of truth, so editing the env lists changes
 nothing and an empty table admits nobody (one `auth-allow-list-empty` warning at startup).

@@ -30,7 +30,6 @@ it('keeps focus in the Forks dialog opened from the edit menu', () => {
           decisions={[]}
           inbox={{ workers: [], reviews: [], commands: [], targets: [], error: false, incomplete: false }}
           gamePath="/g/g1"
-          admin={false}
           signedIn
           signingOut={false}
           actions={[]}

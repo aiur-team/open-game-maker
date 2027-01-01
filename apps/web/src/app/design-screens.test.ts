@@ -8,7 +8,7 @@ import { screenRouteObjects } from './router';
 
 type Inventory = {
   screens: Record<string, { source: string; route: string; known?: string[] }>;
-  /** Addresses with a board that is not compared yet: the boards' names. */
+  /** Addresses with a board that is not compared yet: the boards' names, or page of prototypes/ui. */
   waiting: Record<string, string[]>;
   /** Addresses nobody drew a board for, and why. */
   none: Record<string, string>;
@@ -38,11 +38,18 @@ it('lists every address of the app: tied to its design, waiting to be tied, or w
 });
 
 it('names only boards that are in the repository', () => {
-  const board = (name: string) => resolve(root, `docs/design/ux-canvas/project/${name}.dc.html`);
+  const drawn = (name: string) => {
+    const [folder, page] = name.split('#');
+    if (!page) return existsSync(resolve(root, `docs/design/ux-canvas/project/${name}.dc.html`));
+    const design = JSON.parse(readFileSync(resolve(root, folder!, 'design.json'), 'utf8')) as {
+      pages: { name: string }[];
+    };
+    return design.pages.some((one) => one.name === page);
+  };
   expect(
     Object.values(waiting)
       .flat()
-      .filter((name) => !existsSync(board(name))),
+      .filter((name) => !drawn(name)),
   ).toEqual([]);
 });
 

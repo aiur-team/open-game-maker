@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getRepoVisibilityDefault, setRepoVisibilityDefault } from '../../lib/api/auth';
 import { AccountScreen } from './AccountScreen';
 
-// The approved hierarchy board (SettingsHierarchy.dc.html) puts GitHub last in Account's Sign-in section.
+// GitHub has a section of its own on Account (the Account board).
 const account = vi.hoisted(() => ({ capability: 'creator', platformRole: 'none', name: 'Kim' }));
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'kim', name: 'Kim', email: 'kim@example.test' }, session: { id: 's1' } } }),
@@ -45,7 +45,7 @@ const open = () =>
     </QueryClientProvider>,
   );
 
-it('links to Connect GitHub from Sign-in, returning to Account, without a New games setting', async () => {
+it('links to Connect GitHub, returning to Account, without a New games setting', async () => {
   open();
   const link = await screen.findByRole('link', { name: 'Connect GitHub' });
   expect(fetcher).toHaveBeenCalledWith(
@@ -53,10 +53,8 @@ it('links to Connect GitHub from Sign-in, returning to Account, without a New ga
     expect.objectContaining({ credentials: 'include' }),
   );
   expect(link).toHaveAttribute('href', '/connect/github?next=%2Fsettings%2Faccount');
-  expect(link).toHaveTextContent('GitHubConnect');
-  // A Sign-in row: joined to Email link above it so the section reads as one card.
-  expect(link.parentElement).toBe(screen.getByRole('region', { name: 'Sign-in' }));
-  expect(link.previousElementSibling).toHaveTextContent('Email link');
+  expect(link).toHaveTextContent('Connect');
+  expect(link.parentElement).toBe(screen.getByRole('region', { name: 'GitHub' }));
   expect(screen.queryByRole('group', { name: 'New games' })).toBeNull();
 });
 

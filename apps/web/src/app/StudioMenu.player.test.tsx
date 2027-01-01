@@ -83,13 +83,7 @@ it('takes a player’s bug report on the games list', () => {
 it('keeps the creators’ rows, with Admin for an admin', () => {
   api.role = { platformRole: 'admin', capability: 'creator' };
   const { names } = openMenuAt('/all');
-  expect(names.slice(names.indexOf('Catalogue'))).toEqual([
-    'Catalogue',
-    'Report a bug',
-    'Settings',
-    'Admin',
-    'Sign out',
-  ]);
+  expect(names.slice(names.indexOf('Catalogue'))).toEqual(['Catalogue', 'Report a bug', 'Settings', 'Sign out']);
 });
 
 // The d-pad looks for the nearest control inside a focus scope; without one it wandered to the page behind the menu.

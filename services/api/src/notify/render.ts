@@ -26,7 +26,7 @@ export function render(trigger: NotificationTrigger, context: { gameTitle?: stri
       return {
         title: 'New assets arrived',
         body: `${trigger.dropId}: ${trigger.status}`,
-        url: '/admin/intake',
+        url: '/settings/tools/intake',
       };
   }
 }

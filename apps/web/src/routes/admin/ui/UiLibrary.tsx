@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<Status, string> = {
   deprecated: 'Deprecated',
 };
 
-/** /admin/ui: the UI library catalogue. Each collection has a stable link, /admin/ui#<collection>. */
+/** /settings/tools/ui: the UI library catalogue. Each collection has a stable link, /settings/tools/ui#<collection>. */
 export function UiLibrary() {
   const [backdrop, setBackdrop] = useState<Backdrop>('colour');
   const [width, setWidth] = useState<Width>('desktop');
@@ -32,7 +32,7 @@ export function UiLibrary() {
     <div className="ui-library">
       <link rel="stylesheet" href={FONT_SPECIMEN_STYLESHEET} />
       <header className="ui-library-head">
-        <GlassOrb aria-label="Back to admin" onClick={() => navigate('/admin')}>
+        <GlassOrb aria-label="Back" onClick={() => navigate('/settings/tools')}>
           <Icon name="arrowLeft" />
         </GlassOrb>
         <h1>UI library</h1>

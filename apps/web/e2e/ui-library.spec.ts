@@ -1,7 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { GAMES_PAGE } from './support/games-page';
 
 /* The UI library catalogue (core #2422) is Kevin's and the agents' place to find shared components: admin only. */
 test.use({ serviceWorkers: 'block' });
@@ -25,7 +24,7 @@ test('opens a collection from its deep link for an admin', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installMe(page, 'admin');
 
-  await page.goto('/admin/ui#forms');
+  await page.goto('/settings/tools/ui#forms');
 
   await expect(page.getByRole('heading', { name: 'UI library' })).toBeVisible(boot);
   await expect(page.getByRole('heading', { name: 'Forms' })).toBeInViewport();
@@ -35,7 +34,7 @@ test('opens a collection from its deep link for an admin', async ({ page }) => {
 test('uses the shared edge on tinted cards as well as ordinary cards', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installMe(page, 'admin');
-  await page.goto('/admin/ui#cards');
+  await page.goto('/settings/tools/ui#cards');
 
   const cards = page.getByTestId('specimen-glass-pane');
   const plain = cards.locator('.ogm-glass-pane').first();
@@ -53,7 +52,7 @@ test('keeps the catalogue behind admin access', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installMe(page, 'none');
 
-  await page.goto('/admin/ui');
+  await page.goto('/settings/tools/ui');
 
-  await expect(page).toHaveURL(GAMES_PAGE, boot);
+  await expect(page).toHaveURL(/\/settings\/account$/, boot);
 });

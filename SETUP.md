@@ -642,7 +642,7 @@ Command:
 ```sh
 # Set OGM_ALLOWED_EMAILS=<email>,<email> in api.env before the first start: those become maker rows.
 # OGM_MAINTAINER_EMAILS seeds admin rows and stays a break-glass role. After the first start,
-# add, re-role and remove users at <app-origin>/admin/users; the env lists no longer decide.
+# add, re-role and remove users at <app-origin>/settings/people; the env lists no longer decide.
 # Optional Google redirect: https://<api-host>/auth/callback/google
 # Set SMTP_URL, SMTP_FROM, GOOGLE_CLIENT_ID, and GOOGLE_CLIENT_SECRET only for the options you enable.
 ```
@@ -682,7 +682,7 @@ systemctl --user restart ogm-api
 
 Writes: `~/.config/ogm/env/api.env`
 
-Check: /admin/users shows weekly new-game limits after sign-in
+Check: /settings/people shows weekly new-game limits after sign-in
 
 ### 7.8 Choose a backup target with enough space, configure absolute data and blob roots, and run the backup and restore proof. (HAND)
 
@@ -748,7 +748,7 @@ Command:
 
 Writes: `<github-owner>/<instance-repo>/games/<gameId>`, `~/.config/ogm/env/ogm-aiur@<slug>.env`
 
-Check: /admin/builds, the game's folder in the instance repository, systemctl --user status ogm-aiur@<slug>, and /g/<gameId> all show the build
+Check: /settings/tools/builds, the game's folder in the instance repository, systemctl --user status ogm-aiur@<slug>, and /g/<gameId> all show the build
 
 Hand back to the human: On a phone, sign in at <app-origin>, agree a game scope, and confirm the aiur unit, build chat, and game appear.
 

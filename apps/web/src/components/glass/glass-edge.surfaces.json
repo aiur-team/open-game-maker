@@ -23,8 +23,6 @@
   "components/glass/glass-edge.css: .ev .res:not(.ogm-low, .ogm-out)::after",
   "components/glass/glass-edge.css: .external-game .btn:not(.ghost)::after",
   "components/glass/glass-edge.css: .external-game .orb::after",
-  "components/glass/glass-edge.css: .game-access-back::after",
-  "components/glass/glass-edge.css: .game-access-card::after",
   "components/glass/glass-edge.css: .games-screen .game-tile::after",
   "components/glass/glass-edge.css: .games-screen .game-tile::before",
   "components/glass/glass-edge.css: .games-screen .games-spotlight-media::after",

@@ -60,7 +60,6 @@ type EditMenuProps = {
   /** The game's own rows: Join, Invite, who is in the room. */
   utility?: ReactElement;
   sheet?: ReactElement | null;
-  admin: boolean;
   canCreate?: boolean;
   signedIn: boolean;
   signingOut: boolean;
@@ -95,7 +94,6 @@ export function EditMenu({
   sound,
   utility,
   sheet,
-  admin,
   canCreate = true,
   signedIn,
   signingOut,
@@ -303,7 +301,7 @@ export function EditMenu({
               }}
             />
           ) : null}
-          <AccountMenuRows {...{ admin, signedIn, signingOut, onClose, onSignOut }} />
+          <AccountMenuRows {...{ signedIn, signingOut, onClose, onSignOut }} />
         </div>
       </MenuPanel>
       {review ? (

@@ -492,9 +492,6 @@ export function StudioMenu() {
         close={close}
       />,
     );
-    if (requireAdmin(admin.data ?? null) === 'ok') {
-      circles.push(<MenuLink key="admin" label="Admin" icon="admin" to="/admin" close={close} />);
-    }
     circles.push(
       <GlassOrb
         key="sign-out"
@@ -510,14 +507,14 @@ export function StudioMenu() {
   }
 
   /** What the menu over a task's window shows too. */
-  const detail = (name: Sheet | undefined, onBugClose: () => void, gameSelect = libraryMenu) => {
+  const detail = (name: Sheet | undefined, onBugClose: () => void) => {
     if (name === 'bug')
       return controls?.bug ? (
         <MenuBugReportSheet bug={controls.bug} onBack={onBugClose} />
       ) : (
         <BugSheet draft={bugDraft} close={onBugClose} />
       );
-    return name === 'energy' && session ? <EnergyDetail close={close} gameSelect={gameSelect} /> : null;
+    return name === 'energy' && session ? <EnergyDetail close={close} /> : null;
   };
   // A report that finishes after another circle was tapped must not close that circle's sheet.
   let sheetContent = detail(sheet, () => setSheet((current) => (current === 'bug' ? undefined : current)));
@@ -680,7 +677,6 @@ export function StudioMenu() {
   const menuRows: LibraryMenuRows = {
     signedIn: Boolean(session),
     canCreate,
-    admin: requireAdmin(admin.data ?? null) === 'ok',
     signingOut,
     building: buildingJobs.length,
     catalogueState,
@@ -842,7 +838,6 @@ export function StudioMenu() {
           canCreate={
             canCreate && (!gameId || controls?.editorGameId === gameId || ownedGames.some((item) => item.id === gameId))
           }
-          admin={requireAdmin(admin.data ?? null) === 'ok'}
           signedIn={Boolean(session)}
           signingOut={signingOut}
           actions={controls?.actions ?? []}
@@ -864,7 +859,7 @@ export function StudioMenu() {
       {createPortal(
         <WindowMenu
           {...menuRows}
-          detail={(name, onBugClose) => detail(name, onBugClose, true)}
+          detail={detail}
           onRequests={() => {
             leaveWindow();
             void navigate('/all?menu=reviews', { replace: pathname === '/all' });

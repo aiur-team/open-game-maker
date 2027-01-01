@@ -37,7 +37,8 @@ export function useControllerNavigation(root: RefObject<HTMLElement | null>, ena
         return;
       }
 
-      if (target instanceof HTMLSelectElement && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      const sideways = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+      if (target instanceof HTMLSelectElement && sideways) {
         event.preventDefault();
         event.stopPropagation();
         const options = Array.from(target.options).filter((option) => !option.matches(':disabled'));
@@ -47,6 +48,15 @@ export function useControllerNavigation(root: RefObject<HTMLElement | null>, ena
           target.value = next.value;
           target.dispatchEvent(new Event('change', { bubbles: true }));
         }
+        return;
+      }
+
+      if (target instanceof HTMLInputElement && target.type === 'range' && sideways) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (forward) target.stepUp();
+        else target.stepDown();
+        target.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
 

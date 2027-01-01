@@ -76,9 +76,9 @@ for (const screen of ['settings', 'activity'] as const) {
         }),
       );
     }
-    /* Settings fits a tall viewport since Sign-in moved to Account; a short one keeps it scrolling. */
+    /* A tab can fit a tall viewport; a short one keeps it scrolling. */
     if (screen === 'settings') await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
-    await page.goto(screen === 'settings' ? '/settings' : '/all/activity?game=g_1');
+    await page.goto(screen === 'settings' ? '/settings/display' : '/all/activity?game=g_1');
     await page.evaluate(() => document.documentElement.style.setProperty('--safe-t', '44px'));
     const header = page.locator(screen === 'settings' ? '.studio-page-header' : '.activity-header');
     await expect(header).toBeVisible();

@@ -50,14 +50,13 @@ it('offers Save only once the name has changed, and sends the new name', async (
   );
 });
 
-// The Account artboard: Role, then "View the app as" offering only the roles at or below the real one.
+// The Account board: the role beside the name, then "View the app as" offering only the roles at or below the real one.
 it('lets an admin view the app as any lower role, starting on their own', () => {
   account.current = { capability: 'creator', platformRole: 'admin', name: 'Kim' };
   renderAccount();
-  const role = screen.getByRole('region', { name: 'Role' });
-  expect(role).toHaveTextContent('PlayerGame makerAdmin');
+  expect(document.querySelector('.account-profile .ogm-glass-tag')).toHaveTextContent('Admin');
   const viewAs = screen.getByRole('group', { name: 'View as' });
-  expect(within(viewAs).getByRole('button', { name: 'Game maker' })).toBeVisible();
+  expect(within(viewAs).getByRole('button', { name: 'Maker' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Player' }));
   expect(screen.getByRole('button', { name: 'Player' })).toHaveAttribute('aria-pressed', 'true');
@@ -71,17 +70,15 @@ it('offers a maker Player and Maker, and a player no lens at all', () => {
   cleanup();
   account.current = { capability: 'player', platformRole: 'none', name: 'Kim' };
   renderAccount();
-  expect(screen.getByRole('region', { name: 'Role' })).toHaveTextContent('Player');
+  expect(document.querySelector('.account-profile .ogm-glass-tag')).toHaveTextContent('Player');
   expect(screen.queryByRole('group', { name: 'View as' })).toBeNull();
 });
 
-// Account board: Account title with Back and no menu; the name heads the profile pane; Sign out closes the screen.
+// Account board: the name heads the profile pane and devices sit above Sign out.
 it('lays out the Account board from library parts, with the name editable in place (core #2423)', () => {
   account.current = { capability: 'creator', platformRole: 'none', name: 'Kim' };
   renderAccount();
-  expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'Devices' })).toBeVisible();
   const name = screen.getByRole('textbox', { name: 'Name' });
   expect(name).toHaveClass('ogm-glass-input');
   expect(name.closest('.account-profile')).toHaveClass('ogm-glass-pane');
@@ -107,11 +104,7 @@ it.each([
   renderAccount();
   const signIn = screen.getByRole('region', { name: 'Sign-in' });
   expect(await within(signIn).findByText('This phone')).toBeVisible();
-  await waitFor(() => expect(within(signIn).queryAllByRole('button', { name: /add a passkey/ })).toHaveLength(count));
-  // The board's row has no button of its own: the row adds the passkey, and its words stay the board's.
-  const row = within(signIn).getByText('Passkeys').closest('.ogm-glass-row')!;
-  expect(row).toHaveTextContent(/^PasskeysThis phone$/);
-  expect(row.tagName).toBe(count ? 'BUTTON' : 'DIV');
+  await waitFor(() => expect(within(signIn).queryAllByRole('button', { name: 'Add a passkey' })).toHaveLength(count));
   // The preview never asks whether passkey enrollment is offered.
   expect(providers).toHaveBeenCalledTimes(count);
 });

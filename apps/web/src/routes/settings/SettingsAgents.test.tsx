@@ -1,19 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useRoutes } from 'react-router';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import type { AgentSummary } from '@ogm/contracts/agents';
 
-import { loadScreens } from '../../test/load-screens';
-import { route } from './route';
-
-beforeAll(() => loadScreens(route));
+import { SettingsAgents } from './SettingsAgents';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'test-owner' } } }) }));
-vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
-vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
-vi.mock('./SettingsDevices', () => ({ SettingsDevices: () => null, SettingsDevicesRow: () => null }));
 
 const agent: AgentSummary = {
   agentId: 'agt_01JF0000000000000000000000',
@@ -29,13 +23,12 @@ const second = { ...agent, agentId: 'agt_01JF0000000000000000000001', clientName
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 
-const Routes = () => useRoutes([route]);
-function open(path = '/settings/agents') {
+function open() {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={query}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes />
+      <MemoryRouter>
+        <SettingsAgents />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -46,17 +39,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('opens from Settings and lists each agent with its computer and last use', async () => {
+it('lists each agent with its computer and last use', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => (url.endsWith('/me/agents') ? json({ agents: [agent, second] }) : json({}, 404))),
   );
-  open('/settings');
-  const link = await screen.findByRole('link', { name: 'Agents' });
-  expect(link).toHaveAccessibleDescription(/2 signed in/);
-  fireEvent.click(link);
+  open();
   const list = screen.getByRole('region', { name: 'Signed-in agents' });
-  expect(within(list).getByText('Claude Code')).toBeVisible();
+  expect(await within(list).findByText('Claude Code')).toBeVisible();
   expect(within(list).getByText(/Test laptop/)).toBeVisible();
   expect(within(list).getAllByText(/Last seen/)[0]).toHaveAttribute('datetime', agent.lastSeenAt);
 });
@@ -76,12 +66,12 @@ it('says which one is a key by its kind, so that no agent can call itself one', 
   expect(screen.getByRole('dialog')).toHaveTextContent('Every agent on Access key that uses this sign-in stops');
 });
 
-it('shows no Agents row while agents cannot sign in', async () => {
+it('says so while agents cannot sign in, and offers no key', async () => {
   const fetch = vi.fn(async () => json({ error: 'agent_sign_in_off' }, 404));
   vi.stubGlobal('fetch', fetch);
-  open('/settings');
-  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/me/agents', expect.anything()));
-  expect(screen.queryByRole('link', { name: 'Agents' })).toBeNull();
+  open();
+  expect(await screen.findByText('Agents cannot sign in here yet.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Create access key' })).toBeNull();
 });
 
 it('ends an agent after a question, and lets a failed end be tried again', async () => {

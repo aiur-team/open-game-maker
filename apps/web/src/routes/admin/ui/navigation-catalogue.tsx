@@ -1,5 +1,5 @@
 import { Icon } from '../../../components/Icon';
-import { GlassOrb, GlassPinnedFoot, GlassPinnedNav, GlassRow, GlassTag } from '../../../components/glass';
+import { GlassOrb, GlassPinnedFoot, GlassPinnedNav, GlassRow, GlassTabs, GlassTag } from '../../../components/glass';
 import type { Entry } from './catalogue';
 
 export const PINNED_NAV_ENTRY: Entry = {
@@ -57,4 +57,21 @@ export const GLASS_ROW_ENTRY: Entry = {
       </GlassRow>
     </div>
   ),
+};
+
+const TABS = [
+  { to: '/settings/account', icon: <Icon name="person" />, label: 'Account' },
+  { to: '/settings/agents', icon: <Icon name="agent" />, label: 'Agents' },
+  { to: '/settings/budget', icon: <Icon name="energy" />, label: 'Budget' },
+];
+
+export const TABS_ENTRY: Entry = {
+  id: 'glass-page-tabs',
+  name: 'GlassTabs',
+  status: 'preferred',
+  rule: 'The pages of one place, each with its own address (Settings). A strip under the title on a phone, a rail on the left on everything wider. Sections inside one page switch with GlassSegmented.',
+  importLine: "import { GlassTabs } from '../components/glass';",
+  exports: ['GlassTabs'],
+  material: 'glass',
+  demo: () => <GlassTabs label="Demo pages" tabs={TABS} />,
 };

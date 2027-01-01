@@ -54,14 +54,12 @@ test('a maker picks the account-wide model, class and effort in Settings', async
     await json(route, { value, options });
   });
 
-  await page.goto('/settings');
+  await page.goto('/settings/agents');
   const section = page.getByRole('region', { name: 'New tasks' });
   await expect(section.getByText('Codex gpt-6.1-terra · medium')).toBeVisible();
-  await expect(page.getByRole('progressbar', { name: 'Minerals and Gas left' })).toHaveAttribute('aria-valuenow', '51');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await artifactShot(page, { path: testInfo.outputPath('settings-390x844.png') });
   await section.screenshot({ path: testInfo.outputPath('section-new-tickets.png') });
-  await page.locator('[data-part="resources"]').screenshot({ path: testInfo.outputPath('row-resources.png') });
 
   await section.getByRole('button', { name: 'Claude' }).click();
   await expect(section.getByText('Claude opus-5-5 · medium')).toBeVisible();

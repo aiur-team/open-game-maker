@@ -15,14 +15,14 @@ design's CSS into the library to the library (component, CSS, a row in
 
 ## Find a component
 
-Open the catalogue at **`/admin/ui`** (admin and maintainer accounts). Each collection has a stable link to paste into a
-ticket or chat: `/admin/ui#buttons`, `#cards`, `#modals`, `#forms`, `#progress`, `#navigation`, `#chat`, `#assets`,
+Open the catalogue at **`/settings/tools/ui`** (admin and maintainer accounts). Each collection has a stable link to paste into a
+ticket or chat: `/settings/tools/ui#buttons`, `#cards`, `#modals`, `#forms`, `#progress`, `#navigation`, `#chat`, `#assets`,
 `#new-game`, and `#editor`.
 Each entry shows the component live over a colourful, a flat dark and a flat light backdrop, at phone or desktop width,
 with its import line. Register new exports in the matching collection under `apps/web/src/routes/admin/ui/`.
 `catalogue.tsx` lists all collection modules in display order. The catalogue tests check export coverage.
 
-Try an animation slot of the editor in the shared asset browser at `/admin/ui#asset-browser-slot`. Changes apply to the
+Try an animation slot of the editor in the shared asset browser at `/settings/tools/ui#asset-browser-slot`. Changes apply to the
 example only.
 
 ## Rules (the catalogue repeats them per collection)
@@ -36,7 +36,7 @@ example only.
   `GlassCurve`; the columns of a table `GlassColumns`.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
 - Lists: `GlassRow`; members and invitations: `GlassUserList` + `GlassUserRow`; sections of one screen: `GlassSegmented`.
-- Use `Icon name="edit"` for every pencil. Every Edit action is `GlassEditButton`, the yellow create-tone circle (#3406), or with `wide` the filled yellow pill beside Play on the opened game. See `/admin/ui#edit-icon`.
+- Use `Icon name="edit"` for every pencil. Every Edit action is `GlassEditButton`, the yellow create-tone circle (#3406), or with `wide` the filled yellow pill beside Play on the opened game. See `/settings/tools/ui#edit-icon`.
 - **Glass or flat.** Chrome is glass (controls, navigation, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.
   Every input box is flat too, the composer included.

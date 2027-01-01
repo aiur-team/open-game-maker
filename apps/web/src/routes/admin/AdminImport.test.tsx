@@ -41,9 +41,9 @@ function renderImport(
   );
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/admin/import']}>
+      <MemoryRouter initialEntries={['/settings/tools/import']}>
         <Routes>
-          <Route path="/admin/import" element={<AdminImport />} />
+          <Route path="/settings/tools/import" element={<AdminImport />} />
           <Route path="/registered-game" element={<h1>Registered game page</h1>} />
         </Routes>
       </MemoryRouter>
