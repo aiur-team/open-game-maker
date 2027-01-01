@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { cleanLine, withLine, type ChangedLines } from '@ogm/design-log/browser';
 
@@ -50,6 +50,14 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
     back.current = undefined;
   }, [open]);
 
+  /* On a low phone the panel opens at the search. Until the game has answered there is nothing to scroll past. */
+  const asked = useRef<HTMLDivElement>(null);
+  const isLow = size === 'landscape' && lines !== undefined;
+  useLayoutEffect(() => {
+    const box = isLow && asked.current?.closest('.scr');
+    if (box) box.scrollTop += asked.current!.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }, [isLow]);
+
   /** Every change is the whole set, so it starts from what the design holds at that moment. */
   const held = () => heldValues(context, sessionStore.getState().doc)[0] as ChangedLines;
   const keep = ({ id, own }: LineRow, text: string) => {
@@ -72,7 +80,7 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
   const hasOthers = declared.length > 1 || Boolean(actions?.length || presets?.length);
   return (
     <>
-      <div className="asked">
+      <div className="asked" ref={asked}>
         <CatalogueSearch
           value={words}
           onChange={setWords}
@@ -100,7 +108,11 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
             open={open?.id}
             disabled={disabled}
             onOpen={({ id }) => setOpen({ id, focus: true })}
-            onReset={(row) => keep(row, row.before)}
+            onReset={(row) => {
+              /* Its button goes, and the keys go on from the line. */
+              lineIn(row.id)?.querySelector('button')?.focus();
+              keep(row, row.before);
+            }}
           >
             {(row, by) => (
               <OpenLine
@@ -119,8 +131,10 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
         </div>
         {/* Where every list has them. One of settings below brings its own, for the texts as well. */}
         {list.changedIds.size && !hasSettings ? (
-          <div className="set">
-            <GlassDevPanelActions {...list.actions} />
+          <div className="beyond">
+            <div className="set">
+              <GlassDevPanelActions {...list.actions} />
+            </div>
           </div>
         ) : null}
         {hasOthers ? (

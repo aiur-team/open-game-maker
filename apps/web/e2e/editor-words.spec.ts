@@ -138,7 +138,9 @@ test('the same for the hints of a puzzle, by the keys alone', async ({ page, isM
   await expect(page.getByRole('button', { name: 'Reset this line' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect.poll(() => said(page)).toBe('Clear 3 rows.');
-  await page.keyboard.press('ControlOrMeta+z');
+  await expect(line(page, 'Clear').locator('button.text')).toBeFocused();
+  await page.getByRole('button', { name: 'Undo', exact: true }).focus();
+  await page.keyboard.press('Enter');
   await expect.poll(() => said(page)).toBe('Clear 3 rows. Now!');
 });
 

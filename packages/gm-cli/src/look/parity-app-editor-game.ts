@@ -22,6 +22,8 @@ export type BoardGame = {
   played?: Readonly<Record<number, Picture>>;
   /** What the build names in `ready.editor`; without it, what its flags say. */
   editor?: readonly string[];
+  /** What the game itself writes over its picture. */
+  over?: Readonly<Record<number, string>>;
   /** Its texts, as it answers them. */
   lines?: readonly object[];
   /** The light of the scene that runs, as the game reports it. */
@@ -58,6 +60,7 @@ const frame = ({
   played = {},
   editor,
   lines = [],
+  over = {},
   hd2d,
 }: BoardGame) => `<!doctype html><meta charset="utf-8">
 <title>Game</title>
@@ -132,6 +135,7 @@ const frame = ({
   const hello = () => port || (parent.postMessage(envelope('hello', { protocol: 1 }), app), setTimeout(hello, 100));
   addEventListener('DOMContentLoaded', () => {
     document.body.append(...[game, thing, running].filter(Boolean));
+    document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(over)}[screen.width] ?? '');
     hello();
   });
 </script>`;

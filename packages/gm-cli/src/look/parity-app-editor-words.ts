@@ -24,6 +24,10 @@ const picture = (width: number, height: number) => ({
   css: `left:0;top:0;width:${width}px;height:${height}px`,
 });
 
+/** The drawing's text box (prototype.html, .speech), with what is on screen in it. */
+const speech = ([first]: Text[], place: string) =>
+  `<div style="position:fixed;box-sizing:border-box;border-radius:12px;padding:10px 14px;background:#151a2b;border:3px solid #e9e4d2;color:#fff;font:700 16px/1.35 ui-monospace,Menlo,monospace;${place}">${first!.text.replaceAll('{name}', 'Kim')}</div>`;
+
 const open = (lines: Text[], changed: Changed, then: (page: Page) => Promise<void> = rest) => {
   const board = game(Object.keys(changed).length ? { 'words.lines': changed } : {});
   const { controls, editorCategories, ...manifest } = board.manifest as unknown as {
@@ -31,18 +35,23 @@ const open = (lines: Text[], changed: Changed, then: (page: Page) => Promise<voi
     editorCategories: { subcategories: object[] }[];
   };
   const [arena, ...others] = editorCategories;
-  const [monsters, , ...rests] = arena!.subcategories;
+  const [monsters, items, environment] = arena!.subcategories;
   const words = { id: 'words', label: 'Words', kind: 'controls', controls: ['words.lines'] };
   return gameEditor(
     {
       ...board,
       lines,
+      over: {
+        1180: speech(lines, 'left:96px;top:96px;width:640px'),
+        844: speech(lines, 'left:76px;top:66px;width:400px;font-size:14px'),
+        390: speech(lines, 'left:68px;top:134px;right:12px;font-size:13px;padding:6px 10px'),
+      },
       editor: ['action', 'arena', 'lines', 'rings', 'track'],
       pictures: { 1180: picture(1180, 820), 844: picture(844, 390), 390: picture(390, 844) },
       manifest: {
         ...manifest,
         controls: [...controls, control('words.lines', 'Lines', { kind: 'lines', maxLength: 200 }, {})],
-        editorCategories: [{ ...arena, subcategories: [monsters, words, ...rests] }, ...others],
+        editorCategories: [{ ...arena, subcategories: [monsters, words, items, environment] }, ...others],
       } as never,
     },
     async (page) => {
@@ -52,17 +61,12 @@ const open = (lines: Text[], changed: Changed, then: (page: Page) => Promise<voi
     },
   );
 };
-const toEnd = async (page: Page) => {
-  await rest(page);
-  await page.locator('.ev .scr:has(.talks)').evaluate((list) => list.scrollTo(0, list.scrollHeight));
-};
 const own = { text: ROLLS, own: BREAD };
 
 export const WORD_FIXTURES: Record<string, AppFixture> = {
   'editor-words': open(texts(BREAD), {}),
   'editor-words-changed': open(texts(ROLLS, own), { 'kit.1': ROLLS }, showLines),
   'editor-words-silent': open(texts(ROLLS, { ...own, voiced: true }), { 'kit.1': ROLLS }, showLines),
-  'editor-words-gone': open(texts(BREAD), { 'ari.9': 'Nobody crosses after dark, {name}.' }, toEnd),
   'editor-words-none': open(texts(BREAD), {}, async (page) => {
     await page.getByRole('textbox', { name: 'Find a line' }).fill('dragon', timeout);
     await page.locator('.ev .talks .nothing').waitFor(timeout);

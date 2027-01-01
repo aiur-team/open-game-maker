@@ -120,7 +120,7 @@ function useLowPanel() {
   const isFirst = isLow && shown?.[0] === wide[0];
   useLayoutEffect(() => {
     const box = scroll.current;
-    const list = isFirst && box?.querySelector('.set, .asked');
+    const list = isFirst && box?.querySelector('.set');
     if (box && list) box.scrollTop += list.getBoundingClientRect().top - box.getBoundingClientRect().top;
   }, [isFirst, category?.id, subcategory?.id, settings]);
   return { scroll, isLow };
