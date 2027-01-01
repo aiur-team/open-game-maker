@@ -118,3 +118,16 @@ it('puts a model in a scene without a layer for it, and finds the one that is th
   expect(Object.keys(put(wall.doc, pack, { x: 1, y: 2 }, 'torch')!.doc.objects)).toHaveLength(2);
   expect(put(doc, pack, { x: 4, y: 0 }, 'wall')).toBeUndefined();
 });
+
+it('copies what stands on a floor to another cell of it, and not onto its like', () => {
+  const at = (asset: string, x: number) => ({ asset, layer: 'objects', pose: { x, y: 0 } });
+  const doc: SceneDoc = {
+    ...{ schemaVersion: 1, game: 'game', scene: 'room', packAdapter: 'models-3d', hd2d: {} },
+    bounds: { width: 3, height: 1 },
+    layers: { objects: { kind: 'objects', order: 1 } },
+    objects: { a: at('floor', 0), b: at('floor', 1), c: at('floor', 2), one: at('wall', 0), two: at('wall', 1) },
+  };
+  const wall = duplicate(doc, adapter, { layer: 'objects', cell: '0,0', objectId: 'one' });
+  expect(wall.ref?.cell).toBe('2,0');
+  expect(duplicate(wall.doc, adapter, { layer: 'objects', cell: '0,0', objectId: 'one' }).ref).toBeUndefined();
+});

@@ -42,7 +42,7 @@ function standing(count) {
   return SPOTS.slice(0, count)
     .map(([left, top, size], i) => {
       const middle = size / 2 - 10;
-      const handles = count > 1 ? '' : `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl" style="right:-30px;top:${middle}px" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-6px" aria-label="Attach to the chat">${icon('message', 18)}</button>`;
+      const handles = count > 1 ? '' : `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl turn" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-6px" aria-label="Attach to the chat">${icon('message', 18)}</button>`;
       return `<div class="ent" style="left:${left}px;top:${top}px;width:${size}px;height:${size}px"><span class="selring"></span><img src="assets/${PEOPLE[i]}" alt="">${handles}</div>`;
     })
     .join('');

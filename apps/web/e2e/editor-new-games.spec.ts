@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { build } from 'vite';
 
+import type { SceneDoc } from '@ogm/contracts';
+
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
 import { frameFiles } from '../../../services/games-host/src/frame-files';
 import { card, choose, creator, middle, mode, type Point } from './support/editor-arena';
@@ -108,7 +110,8 @@ for (const name of ['game-2d', 'game-3d'])
     const hand = await creator(page, project.name === 'phone');
     await card(page, 'Walker').click();
     await hand.tap(await stage(page, 0.62, 0.42));
-    const ring = page.locator('.ev-canvas .selring');
+    /* What is selected: the template draws its ring on its own ground (#5174), the editor keeps the handles here. */
+    const ring = page.locator('.ev-canvas .ent:has(.hdl.move)');
     await expect(ring).toHaveCount(1);
     await expect(page.getByText('Could not load game assets')).toHaveCount(0);
 
@@ -190,7 +193,7 @@ test('a wall goes into the room the player stands in, and Play goes on in it (#5
   project,
 }) => {
   await openTemplate(page, 'game-3d');
-  await routeScenes(page, []);
+  const request = await routeScenes(page, []);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const game = () =>
     gameFrame(page)!.evaluate(() => {
@@ -203,7 +206,7 @@ test('a wall goes into the room the player stands in, and Play goes on in it (#5
   await expect(card(page, 'Wall')).toBeVisible();
   const before = await game();
   const hand = await creator(page, project.name === 'phone');
-  const ring = page.locator('.ev-canvas .selring');
+  const ring = page.locator('.ev-canvas .ent:has(.hdl.move)');
   await card(page, 'Wall').click();
   await hand.tap(await stage(page, 0.56, 0.36));
   await expect(ring).toHaveCount(1);
@@ -216,10 +219,25 @@ test('a wall goes into the room the player stands in, and Play goes on in it (#5
   await button('Undo').click();
   await expect(button('Redo')).toBeEnabled();
   await button('Redo').click();
+  /* A copy, which is selected then, and gone again. */
+  await page.keyboard.press('ControlOrMeta+d');
+  await page.keyboard.press('Delete');
+  await expect(ring).toHaveCount(0);
 
   await mode(page, 'Play').click();
   await expect(button('Pause')).toBeVisible();
   expect(await game()).toEqual(before);
+  /* The wall moved and its floor did not, and the copy is gone. */
+  const saved = async () => {
+    const { body } = await request('GET', '/editor/scenes/scene-1');
+    const { doc } = JSON.parse(body) as { doc?: SceneDoc };
+    return Object.entries(doc?.objects ?? {}).map(([id, { asset, pose }]) => ({ id, asset, ...pose }));
+  };
+  await expect.poll(async () => (await saved()).filter(({ asset }) => asset === 'item:wall')).toHaveLength(1);
+  const room = await saved();
+  expect(room.filter(({ id, asset, x, y }) => asset === 'item:floor' && id === `floor-${x}-${y}`)).toHaveLength(
+    13 * 13,
+  );
   await mode(page, 'Edit').click();
   await button('Places').click();
   await expect(page.getByRole('button', { name: /from the pool$/u })).toHaveCount(1);
