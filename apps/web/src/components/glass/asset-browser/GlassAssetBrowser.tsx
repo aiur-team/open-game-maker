@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiMediaProps } from '../../../lib/api/origin';
-import { CatalogueSearch } from '../CatalogueSearch';
 import { GlassToast } from '../GlassChrome';
 import { GlassSegmented } from '../GlassForms';
 import { activateGlassOnEnter } from '../activation';
@@ -101,7 +100,7 @@ export function GlassAssetBrowser({
       data-audio-layout={audioLayout || undefined}
       onKeyDown={activateGlassOnEnter}
     >
-      {(game || search) && (
+      {game && (
         <div className="asset-browser-context">
           {game && (
             <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
@@ -109,7 +108,6 @@ export function GlassAssetBrowser({
               <span>{game.name}</span>
             </span>
           )}
-          {search && <CatalogueSearch {...search} />}
           {game && (
             <GlassSegmented
               label="Which assets"
@@ -144,7 +142,7 @@ export function GlassAssetBrowser({
           <div className="asset-browser-nav">
             <AssetBrowserBreadcrumbs {...{ breadcrumbs, pathKey, surface, audioLayout }} navRef={crumbRef} />
             <AssetBrowserTools
-              {...{ packs, siblings, facet, sort, filterRef, showFilter }}
+              {...{ packs, siblings, facet, sort, filterRef, showFilter, search }}
               onFilter={() => setShowFilter(true)}
               bulk={bulk}
               onBulk={() => {

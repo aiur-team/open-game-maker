@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { isTyping, keyTarget, openModals } from '../../../lib/input';
+import { usePointing } from '../point/point-store';
 import { useEditorShell } from '../shell';
 import { PRESSED } from './hand';
 import type { CanvasThings, Held, Position } from './placed-things';
@@ -98,6 +99,8 @@ export function useCanvasKeys(things: CanvasThings, hasCursor: boolean): void {
   const press = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.altKey) return;
     if (document.documentElement.dataset.focusInput === 'gamepad') return;
+    /* Pointing from the chat is no tool: no key moves, deletes or undoes anything meanwhile (#4467). */
+    if (usePointing.getState().on) return;
     const withKey = event.ctrlKey || event.metaKey;
     /* A slider has no Undo of its own. */
     if (isTyping(event) && !(withKey && keyTarget(event)?.matches('input[type="range"]'))) return;
