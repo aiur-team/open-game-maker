@@ -1,10 +1,16 @@
 import type { SceneDoc } from '@ogm/contracts/browser';
 
 import type { Cell } from './edit';
+import { drawTrail } from './trail';
 import { cellCorners, cellWidth, type MapPack } from './pack';
 
 /** Cells to point out: what is wrong, and where the place is entered or left. */
-export type Marks = { problems?: readonly Cell[]; openings?: readonly Cell[] };
+export type Marks = {
+  problems?: readonly Cell[];
+  openings?: readonly Cell[];
+  /** A way taken, over everything. */
+  trail?: readonly (readonly [number, number])[];
+};
 type Mark = { cell: Cell; kind: 'problem' | 'opening' | 'loose'; depth: number };
 
 /** Each marked cell once, back to front. An opening that is also a problem leads nowhere. */
@@ -30,6 +36,7 @@ export function markPen(
   const waiting = marksOf(marks);
   return (depth) => {
     while (waiting[0] && waiting[0].depth < depth) drawMark(context, pack, doc, waiting.shift()!, scale, color);
+    if (depth === Infinity && marks?.trail) drawTrail(context, pack, doc, marks.trail, scale, color);
   };
 }
 
