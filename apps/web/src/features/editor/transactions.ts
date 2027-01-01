@@ -401,3 +401,8 @@ function stringArg(record: Record<string, unknown> | undefined, key: string): st
   if (typeof value !== 'string') throw new InvalidEditorIntentError(`${key} is invalid`);
   return value;
 }
+
+/** The server's build switch is a system transaction based on the new build (#3256); later edits build on that one. */
+export function buildAfter(transaction: { kind: string; baseBuildId: string }, current: string): string {
+  return transaction.kind === 'system' ? transaction.baseBuildId : current;
+}
