@@ -52,24 +52,16 @@ const show = (props: Partial<Parameters<typeof GameDetail>[0]>) =>
     </QueryClientProvider>,
   );
 
-// #3256: after New Game the card says what the new game is doing, in the job's own words, and never invents a percent.
-it('shows the running job, with a bar only for a percent the server gave', () => {
+// #1720: build progress never shows on the selected game, even while a new game's first version is being made.
+it('shows no job status for a running build', () => {
   jobs.list = [job(40)];
-  show({});
-  expect(screen.getByRole('status')).toHaveTextContent('Making your first version 40%');
-  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
-  cleanup();
-  jobs.list = [job(null)];
-  show({});
-  expect(screen.getByRole('status')).toHaveTextContent('Making your first version');
+  show({ game: { ...game, createdAt: new Date().toISOString() } });
+  expect(screen.queryByRole('status')).toBeNull();
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.getByRole('button', { name: /edit/i })).toBeEnabled();
-  cleanup();
-  jobs.list = [{ ...job(null), friendlyState: undefined, state: 'admitted' }];
-  show({});
-  expect(screen.getByRole('status')).toHaveTextContent('Waiting to start');
 });
 
+// #3256: where New Game lands, the card says what its tile says about the setup.
 it('says a setup failed and lets its owner try again', () => {
   const fetch = vi.fn<(url: RequestInfo | URL) => Promise<Response>>(async () => Response.json({}));
   vi.stubGlobal('fetch', fetch);
@@ -80,13 +72,7 @@ it('says a setup failed and lets its owner try again', () => {
   expect(fetch.mock.calls.some(([url]) => String(url).includes('/games/g1/resume'))).toBe(true);
 });
 
-it("says a maker's brand-new game is ready once nothing runs, and nothing for an older or played one", () => {
-  show({ game: { ...game, createdAt: new Date().toISOString() } });
-  expect(screen.getByRole('status')).toHaveTextContent('Ready');
-  cleanup();
-  show({ game: { ...game, createdAt: new Date().toISOString(), lastPlayedAt: new Date().toISOString() } });
-  expect(screen.queryByRole('status')).toBeNull();
-  cleanup();
-  show({});
-  expect(screen.queryByRole('status')).toBeNull();
+it('says Creating… while the setup runs', () => {
+  show({ game: { ...game, creationStatus: 'creating' } });
+  expect(screen.getByRole('status')).toHaveTextContent('Creating…');
 });

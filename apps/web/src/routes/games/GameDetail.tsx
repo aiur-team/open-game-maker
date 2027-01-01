@@ -2,18 +2,9 @@ import { apiMediaProps } from '../../lib/api/origin';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
-import {
-  closeFullscreenTrailer,
-  GlassEditButton,
-  GlassOrb,
-  GlassPlayButton,
-  GlassProgress,
-  GlassTag,
-} from '../../components/glass';
+import { closeFullscreenTrailer, GlassEditButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { RetryLine } from './RetryLine';
-import type { JobView } from './types';
 import { useResumeCreation } from './useResumeCreation';
-import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
@@ -104,13 +95,11 @@ export function detailOf(game: GameSummary): { description?: string; tags: Detai
 }
 
 /**
- * What the maker's new game is doing, right after New Game lands here (#3256): its setup, then the running job in the
- * job's own words. The bar shows only a percent the server gave.
+ * A new game's setup, as its tile says it, where New Game lands (#3256). Only creation states: build progress stays in
+ * the Builds menu (#1720).
  */
 function GameProgress({ game, owned }: { game: GameSummary; owned: boolean }) {
   const { resuming, resume } = useResumeCreation(game.id);
-  // The games list already polls the maker's active jobs; this reads the same cache.
-  const job: JobView | undefined = indexActiveJobs(useActiveJobs().data ?? []).get(game.id);
   if (game.creationStatus === 'failed' && !resuming)
     return owned ? (
       <RetryLine message="Setup failed." onRetry={resume} />
@@ -125,27 +114,7 @@ function GameProgress({ game, owned }: { game: GameSummary; owned: boolean }) {
         Creating…
       </p>
     );
-  if (!job) {
-    // The approved card keeps Play and Edit as they are; a maker's brand-new game says it is there (#3256).
-    const fresh = owned && !game.lastPlayedAt && Date.now() - Date.parse(game.createdAt) < 24 * 60 * 60 * 1000;
-    return fresh ? (
-      <p className="games-detail-status" role="status">
-        Ready
-      </p>
-    ) : null;
-  }
-  const percent = job.progressPercent;
-  // The server's own words when it gives them; otherwise the build chat's, never a raw state such as "admitted".
-  const words =
-    job.friendlyState ??
-    job.stageText ??
-    (['queued', 'admitted'].includes(job.state) ? 'Waiting to start' : 'Building…');
-  return (
-    <div className="games-detail-status" role="status">
-      <span>{percent == null ? words : `${words} ${percent}%`}</span>
-      {percent != null && <GlassProgress value={percent} label={words} />}
-    </div>
-  );
+  return null;
 }
 
 export function GameDetail({
