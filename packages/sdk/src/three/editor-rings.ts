@@ -19,8 +19,8 @@ export interface EditorRingsOptions {
   camera: () => Camera;
   /** What can be selected, by the id the editor knows it by. Asked each time. */
   things: () => ReadonlyMap<string, Object3D>;
-  /** The picture's size in CSS pixels, as the editor measures its rings. */
-  size: () => { width: number; height: number };
+  /** The picture's size in CSS pixels, as the editor measures its rings. Default: the game's whole page. */
+  size?: () => { width: number; height: number };
   /** Height of the flat ground. Default 0. */
   ground?: number;
 }
@@ -39,7 +39,13 @@ const LIFT = 0.01;
  * its back half and its front stays in sight, as the boards draw it (Kevin, 2027-01-01, #5174). Each ring is as wide in
  * the picture as the editor's own would be.
  */
-export function editorRings({ scene, camera, things, size, ground = 0 }: EditorRingsOptions): EditorRings {
+export function editorRings({
+  scene,
+  camera,
+  things,
+  size = () => ({ width: innerWidth, height: innerHeight }),
+  ground = 0,
+}: EditorRingsOptions): EditorRings {
   const drawn = new Map<string, Mesh<RingGeometry, MeshBasicMaterial>>();
   const floor = new Plane(new Vector3(0, 1, 0), -ground);
   const ray = new Raycaster();

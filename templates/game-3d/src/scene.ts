@@ -63,8 +63,7 @@ export function createScene(design: LevelDesign): SceneHandle {
     return found;
   };
 
-  let picture = { width: 0, height: 0 };
-  const rings = editorRings({ scene, camera: () => adapter.camera, things: entities, size: () => picture });
+  const rings = editorRings({ scene, camera: () => adapter.camera, things: entities });
   const adapter: SceneHandle = {
     ...editorProjection({ camera: () => adapter.camera, things: entities }),
     drawRings: rings.drawRings,
@@ -93,7 +92,6 @@ export function createScene(design: LevelDesign): SceneHandle {
     },
     resize(width, height) {
       if (width <= 0 || height <= 0) return;
-      picture = { width, height };
       if (adapter.camera instanceof PerspectiveCamera) {
         adapter.camera.aspect = width / height;
         adapter.camera.updateProjectionMatrix();
@@ -101,12 +99,8 @@ export function createScene(design: LevelDesign): SceneHandle {
     },
     dispose() {
       rings.dispose();
-      floor.geometry.dispose();
-      for (const wall of wallMeshes) wall.geometry.dispose();
-      for (const mesh of players.values()) mesh.geometry.dispose();
-      floorMaterial.dispose();
-      wallMaterial.dispose();
-      playerMaterial.dispose();
+      for (const mesh of [floor, ...wallMeshes, ...players.values()]) mesh.geometry.dispose();
+      for (const material of [floorMaterial, wallMaterial, playerMaterial]) material.dispose();
       players.clear();
     },
   };

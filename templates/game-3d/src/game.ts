@@ -1,6 +1,5 @@
 import { slide, type Solids } from '@gm/sdk/motion';
 import type { ActionValue, GameInstance, GameModule, HostApi, Patch, SaveData, TargetRef, Vec3 } from '@ogm/contracts';
-import type { EditorRing } from '@ogm/contracts/game';
 import { z } from 'zod';
 
 import type { Runtime } from '@gm/sdk/core';
@@ -48,8 +47,7 @@ export interface SceneAdapter {
   pick(nx: number, ny: number): TargetRef[];
   screenToWorld(nx: number, ny: number, selected?: string, prefab?: string): Vec3 | null;
   worldToScreen(id: string): { x: number; y: number } | null;
-  /** The editor's rings, flat on the ground under the selected things (#5174). */
-  drawRings?(rings: readonly EditorRing[]): boolean;
+  drawRings?: GameInstance<LevelDesign, GameSave>['drawRings'];
 }
 
 export const DEFAULT_DESIGN: LevelDesign = {
@@ -176,7 +174,6 @@ export function createGame(): {
   let arena: Arena | undefined;
   const stops: (() => void)[] = [];
   let camera: { mode: 'follow' | 'free'; target?: string } | undefined;
-
   const position = (id = 'player_0'): Vec3 | undefined => {
     const player = state.players[id];
     if (player) return [...player.position];
@@ -213,8 +210,7 @@ export function createGame(): {
           const player = state.players.player_0;
           if (!player) return;
           const speed = design.globals['player.speed'];
-          const vx = value.x * speed;
-          const vz = value.y * speed;
+          const [vx, vz] = [value.x * speed, value.y * speed];
           player.velocity = [vx, player.velocity[1], vz];
           const [x, y, z] = player.position;
           const to = slide({ x, y: z, radius: PLAYER_RADIUS }, { x: vx * FIXED_DT, y: vz * FIXED_DT }, solids());

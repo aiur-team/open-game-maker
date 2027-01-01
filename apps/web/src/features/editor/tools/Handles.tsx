@@ -88,8 +88,11 @@ export function MoveHandle({ carry }: { carry(from: PagePoint): Drag }) {
   );
 }
 
+/** Where the turn handle rests on the ring, from its right end down the front (glass-editor-canvas.css). */
+const REST_DEGREES = 30;
+
 /**
- * The handle on the ring: it rests at the middle of the ring's front and goes around the ring with the finger, and the
+ * The handle on the ring: it rests on the ring's front toward its right end, and goes around the ring with the finger, and the
  * thing turns with it (Kevin, 2027-01-01, #5174). The angle is taken in the ring's own proportions, so a flat ring
  * turns as evenly as a round one.
  */
@@ -138,7 +141,11 @@ export function TurnHandle({ turn }: { turn(): Held<number> }) {
     return { step: (x, y) => held.add((x + y) * STEP_DEGREES), drop: held.drop, cancel: held.cancel };
   });
   return (
-    <div ref={orbit} className="orbit" style={by ? ({ '--turn': `${90 + by}deg` } as CSSProperties) : undefined}>
+    <div
+      ref={orbit}
+      className="orbit"
+      style={by ? ({ '--turn': `${REST_DEGREES + by}deg` } as CSSProperties) : undefined}
+    >
       <GlassBoardButton className="hdl turn" aria-label="Rotate" {...press} {...grip}>
         <svg
           viewBox="0 0 24 24"

@@ -53,7 +53,7 @@ it('turns an arena thing with the finger, where the game says it can be turned',
   const finger = pointer(editor.button('Rotate'));
   finger.down(200, 399);
   finger.move(155, 384);
-  expect(orbit.style.getPropertyValue('--turn')).toBe('180deg');
+  expect(orbit.style.getPropertyValue('--turn')).toBe('120deg');
   finger.up(155, 384);
   await settle();
   /* A quarter turn clockwise seen from above, where the game counts the other way around. */

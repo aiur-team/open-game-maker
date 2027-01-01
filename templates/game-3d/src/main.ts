@@ -72,9 +72,7 @@ async function start() {
     if (cleaned) return;
     cleaned = true;
     closeStandaloneHost();
-    stopViewport?.();
-    stopPlayers?.();
-    stopScenery?.();
+    for (const stop of [stopViewport, stopPlayers, stopScenery]) stop?.();
     if (onWindowResize) window.removeEventListener('resize', onWindowResize);
     cameraRigs?.dispose();
     editorCamera?.dispose();
