@@ -315,19 +315,14 @@ test('WebKit phone: a long task history keeps its place through three older page
   }
 });
 
-// The opening and the access value are made up here. CI builds without the switch, so this runs where it is set.
-test('with Aiur’s ticket details a reader further up keeps their place through many new lines', async ({
-  page,
-}, info) => {
-  // eslint-disable-next-line no-restricted-properties
-  test.skip(process.env.VITE_AIUR_TICKET_DETAILS !== '1', 'requires a build with the ticket details switch on');
-  info.setTimeout(240_000);
-  const line = (n: number): Line => ({
-    id: `l${n}`,
-    at: new Date(Date.UTC(2026, 11, 18, 10, 0, n)).toISOString(),
-    text: `Line ${n}. ${'The jump controls were checked on the smaller phone. '.repeat(1 + (n % 3))}`,
-  });
-  const lines = Array.from({ length: 500 }, (_, index) => line(index + 1));
+const numbered = (n: number): Line => ({
+  id: `l${n}`,
+  at: new Date(Date.UTC(2026, 11, 18, 10, 0, n)).toISOString(),
+  text: `Line ${n}. ${'The jump controls were checked on the smaller phone. '.repeat(1 + (n % 3))}`,
+});
+
+/** A task read by Aiur's package. Answers with the lines asked for by exact count, which only the package does. */
+async function mockNumberedTask(page: Page, lines: Line[]) {
   const again: string[] = [];
   await mockTask(page, { generation: '1', version: 'v1', issueUrl: 'https://github.com/owner/blobs/issues/1' });
   await page.route('**/api/v1/games/*/tickets/*/conversation*', (route) => {
@@ -345,6 +340,18 @@ test('with Aiur’s ticket details a reader further up keeps their place through
       },
     });
   });
+  return again;
+}
+
+// The opening and the access value are made up here. CI builds without the switch, so these run where it is set.
+test('with Aiur’s ticket details a reader further up keeps their place through many new lines', async ({
+  page,
+}, info) => {
+  // eslint-disable-next-line no-restricted-properties
+  test.skip(process.env.VITE_AIUR_TICKET_DETAILS !== '1', 'requires a build with the ticket details switch on');
+  info.setTimeout(240_000);
+  const lines = Array.from({ length: 500 }, (_, index) => numbered(index + 1));
+  const again = await mockNumberedTask(page, lines);
   await page.goto('/all/activity?game=g_1');
   await page.getByText('Jump task', { exact: true }).first().click();
   const log = page.getByRole('dialog').first().getByRole('log');
@@ -359,7 +366,7 @@ test('with Aiur’s ticket details a reader further up keeps their place through
   const top = () => reading.evaluate((element) => element.getBoundingClientRect().top);
   const before = await top();
   for (const next of [501, 502, 503]) {
-    lines.push(line(next));
+    lines.push(numbered(next));
     await expect(shown(next)).toHaveCount(1, { timeout: 30_000 });
     expect(Math.abs((await top()) - before), `line ${next} should not move the reader`).toBeLessThan(2);
     await expect(shown(261)).toHaveCount(1);
@@ -373,4 +380,50 @@ test('with Aiur’s ticket details a reader further up keeps their place through
   expect(numbers[0]).toBeLessThanOrEqual(261);
   expect(numbers).toEqual(Array.from({ length: 504 - numbers[0]! }, (_, index) => numbers[0]! + index));
   await page.screenshot({ path: info.outputPath('reader-kept-place.png') });
+});
+
+test('with Aiur’s ticket details nothing on screen moves or goes, except a line that was taken back (#5092, #5144)', async ({
+  page,
+  isMobile,
+}, info) => {
+  // eslint-disable-next-line no-restricted-properties
+  test.skip(process.env.VITE_AIUR_TICKET_DETAILS !== '1', 'requires a build with the ticket details switch on');
+  test.skip(!isMobile, 'sets its own three sizes');
+  info.setTimeout(300_000);
+  const lines = Array.from({ length: 100 }, (_, index) => numbered(index + 1));
+  const again = await mockNumberedTask(page, lines);
+  const log = page.getByRole('dialog').first().getByRole('log');
+  const shown = (n: number) => log.getByText(new RegExp(`^Line ${n}\\. `));
+  const top = (n: number) => shown(n).evaluate((element) => element.getBoundingClientRect().top);
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+    [844, 390],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/all/activity?game=g_1');
+    await page.getByText('Jump task', { exact: true }).first().click();
+    const newest = lines.length;
+    await expect(shown(newest)).toBeInViewport();
+    // A little further up, where no earlier lines load: the newest 60 are all there is.
+    await shown(newest - 20).evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const before = await top(newest - 20);
+    for (const next of [newest + 1, newest + 2]) {
+      lines.push(numbered(next));
+      await expect(shown(next)).toHaveCount(1, { timeout: 30_000 });
+      expect(Math.abs((await top(newest - 20)) - before), `${width}x${height}: line ${next}`).toBeLessThanOrEqual(1);
+      await expect(shown(newest - 59)).toHaveCount(1);
+    }
+    await page.screenshot({ path: info.outputPath(`reading-${width}x${height}.png`) });
+  }
+  expect(again.length).toBeGreaterThan(0);
+
+  // Two lines are older than the newest page. The later one is taken back, and nothing new comes.
+  const withdrawn = lines.length - 60;
+  await expect(shown(withdrawn)).toHaveCount(1);
+  const before = await top(lines.length - 22);
+  lines.splice(withdrawn - 1, 1);
+  await expect(shown(withdrawn)).toHaveCount(0, { timeout: 90_000 });
+  await expect(shown(withdrawn - 1)).toHaveCount(1);
+  expect(Math.abs((await top(lines.length - 21)) - before), 'the withdrawal').toBeLessThanOrEqual(1);
 });

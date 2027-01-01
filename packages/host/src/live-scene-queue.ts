@@ -3,6 +3,8 @@ import type { SceneDoc } from '@ogm/contracts/browser';
 type SceneWork = {
   kind: 'scene';
   doc: SceneDoc;
+  /** The place of the running game it is for. */
+  here?: string;
   version: number;
   promise: Promise<void>;
   resolve(): void;
@@ -11,13 +13,13 @@ type SceneWork = {
 type Work = SceneWork | { kind: 'operation'; execute(): Promise<void> };
 
 /** Order scene snapshots and control operations while coalescing unsent snapshots of the same scene. */
-export function createLiveSceneQueue(send: (doc: SceneDoc) => Promise<void>) {
+export function createLiveSceneQueue(send: (doc: SceneDoc, here?: string) => Promise<void>) {
   const pending: Work[] = [];
   const failures = new Map<string, number>();
   let running: Promise<void> | undefined;
   let nextSendAt = 0;
   let version = 0;
-  const key = (doc: SceneDoc) => `${doc.game}/${doc.scene}`;
+  const key = ({ doc, here }: Pick<SceneWork, 'doc' | 'here'>) => `${doc.game}/${doc.scene}/${here ?? ''}`;
   async function drain() {
     try {
       while (pending.length) {
@@ -32,11 +34,11 @@ export function createLiveSceneQueue(send: (doc: SceneDoc) => Promise<void>) {
         }
         nextSendAt = Date.now() + 200;
         try {
-          await send(item.doc);
-          if ((failures.get(key(item.doc)) ?? 0) <= item.version) failures.delete(key(item.doc));
+          await send(item.doc, item.here);
+          if ((failures.get(key(item)) ?? 0) <= item.version) failures.delete(key(item));
           item.resolve();
         } catch (error) {
-          failures.set(key(item.doc), Math.max(failures.get(key(item.doc)) ?? 0, item.version));
+          failures.set(key(item), Math.max(failures.get(key(item)) ?? 0, item.version));
           item.reject(error);
         }
       }
@@ -45,17 +47,17 @@ export function createLiveSceneQueue(send: (doc: SceneDoc) => Promise<void>) {
       if (pending.length) running = drain();
     }
   }
-  function apply(doc: SceneDoc): Promise<void> {
+  function apply(doc: SceneDoc, here?: string): Promise<void> {
     const nextVersion = ++version;
     const latest = pending.at(-1);
-    if (latest?.kind === 'scene' && key(latest.doc) === key(doc)) {
+    if (latest?.kind === 'scene' && key(latest) === key({ doc, here })) {
       latest.doc = structuredClone(doc);
       latest.version = nextVersion;
       return latest.promise;
     }
     if (pending.length >= 8) {
       const error = new Error('Too many scene updates are waiting');
-      failures.set(key(doc), nextVersion);
+      failures.set(key({ doc, here }), nextVersion);
       return Promise.reject(error);
     }
     let resolve!: () => void;
@@ -64,7 +66,7 @@ export function createLiveSceneQueue(send: (doc: SceneDoc) => Promise<void>) {
       resolve = yes;
       reject = no;
     });
-    pending.push({ kind: 'scene', doc: structuredClone(doc), version: nextVersion, promise, resolve, reject });
+    pending.push({ kind: 'scene', doc: structuredClone(doc), here, version: nextVersion, promise, resolve, reject });
     running ??= drain();
     return promise;
   }

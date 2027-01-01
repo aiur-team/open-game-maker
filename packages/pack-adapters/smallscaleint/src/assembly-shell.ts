@@ -1,5 +1,5 @@
-import { buildingLayout, type BoundaryEdge } from '@gm/sdk/iso';
-import type { Cell } from '@gm/sdk/proc';
+import { buildingLayout } from '@gm/sdk/iso';
+import type { BoundaryEdge, Cell } from '@gm/sdk/nav';
 
 import { edgeRun } from './assembly-edge.js';
 

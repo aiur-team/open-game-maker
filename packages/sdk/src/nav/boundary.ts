@@ -1,4 +1,4 @@
-import type { Cell } from '../proc/index.js';
+import type { Cell } from './cell.js';
 
 export type CellEdge = 'xMin' | 'xMax' | 'yMin' | 'yMax';
 export interface BoundaryEdge {

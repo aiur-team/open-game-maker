@@ -111,24 +111,33 @@ def pack_order(root: Path, packs: set[str]) -> list[str]:
     return sorted(packs, key=lambda pack: (pack not in used, not allowed(pack), pack))
 
 
-def render_batch(root: Path, batch: list[tuple[Drawing, Asset]]) -> dict[str, str]:
-    """Draw one pack's models in one browser. Returns the error of each output that failed."""
-    from catalogue_stills import is_blank
-
+def render(root: Path, batch: list[tuple[Drawing, Asset]], finish: str | None = None) -> dict[str, str]:
     with tempfile.NamedTemporaryFile("w", suffix=".json") as jobs:
-        json.dump([{"path": a.source, "output": d.output, "timeoutMs": TIMEOUT_MS} for d, a in batch], jobs)
+        json.dump([{"path": a.source, "output": d.output, "timeoutMs": TIMEOUT_MS, "finish": finish} for d, a in batch], jobs)
         jobs.flush()
         run = subprocess.run(["node", str(RENDERER), "--root", str(root), "--jobs", jobs.name], capture_output=True, text=True)
     results = [json.loads(line) for line in run.stdout.splitlines()]
     if len(results) == len(batch):
-        errors = {d.output: r["error"].splitlines()[0][:300] for (d, _), r in zip(batch, results) if not r["ok"]}
-    else:  # the renderer died: what it finished is on disk
-        reason = (run.stderr.strip() or f"renderer exited {run.returncode}")[-300:]
-        errors = {d.output: reason for d, _ in batch if not (root / d.output).is_file()}
+        return {d.output: r["error"].splitlines()[0][:300] for (d, _), r in zip(batch, results) if not r["ok"]}
+    # the renderer died: what it finished is on disk
+    reason = (run.stderr.strip() or f"renderer exited {run.returncode}")[-300:]
+    return {d.output: reason for d, _ in batch if not (root / d.output).is_file()}
+
+
+def render_batch(root: Path, batch: list[tuple[Drawing, Asset]]) -> dict[str, str]:
+    """Draw one pack's models in one browser, very dark ones again in more light, then in clay. Returns the error of each that failed."""
+    from catalogue_stills import is_blank, is_dark
+
+    errors = render(root, batch)
     for drawing, _ in batch:
         if drawing.output not in errors and is_blank(root / drawing.output):
             (root / drawing.output).unlink()
             errors[drawing.output] = "the render is empty"
+    dark = [(d, a) for d, a in batch if d.output not in errors]
+    for finish, limit in (("bright", 35), ("clay", 60)):  # in more light, dark has to be clearly lighter
+        dark = [(d, a) for d, a in dark if is_dark(root / d.output, limit)]
+        if dark:
+            render(root, dark, finish)  # one that fails keeps the picture it has
     return errors
 
 
@@ -197,7 +206,7 @@ def card_edit(root: Path, asset: Asset, output: str, now: str) -> tuple[Path, st
     if card["id"] != asset.id or card.get("status") == "reviewed" or locked or (card.get("previews") or {}).get(role):
         return None
     card.setdefault("previews", {})[role] = output
-    provenance[f"previews.{role}"] = {"by": "code", "tool": TOOL, "at": now, "input": asset.source}
+    provenance[f"previews.{role}"] = {"by": "code", "tool": TOOL, "at": now, "input": asset.source[-200:]}  # a card takes no more
     return path, text, json.dumps(card, indent=2) + "\n"
 
 

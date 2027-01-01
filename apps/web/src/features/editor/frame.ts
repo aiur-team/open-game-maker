@@ -795,7 +795,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.setMode(mode);
     },
     switchLiveMode: switchLive,
-    ...frameControls(frame),
+    ...frameControls(frame, switchLive),
     setSettings: (settings) => {
       currentSettings = settings;
       sendSettings();
