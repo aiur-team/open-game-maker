@@ -43,3 +43,7 @@ export function checkSpace(space: Space): { cutOff: Cell[]; loose: Cell[] } {
     loose: openings.filter((cell) => !inside.has(key(cell))),
   };
 }
+
+/** The cells of a place written down in rows, each with its character. A space is no cell. */
+export const parseCells = (rows: readonly string[]): (Cell & { mark: string })[] =>
+  rows.flatMap((row, y) => [...row].flatMap((mark, x) => (mark === ' ' ? [] : [{ x, y, mark }])));

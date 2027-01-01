@@ -1,5 +1,6 @@
 import { boot } from '@gm/sdk/core';
-import type { GameManifest, SceneEntry, SceneFields, SceneHead } from '@ogm/contracts';
+import { checkSpace } from '@gm/sdk/nav';
+import type { GameManifest, SceneDoc, SceneEntry, SceneFields, SceneHead } from '@ogm/contracts';
 
 import { createCounterGame } from '../../../../packages/sdk/src/test/fixtures/counter-game';
 
@@ -29,6 +30,20 @@ function check({ doc }: SceneHead, fields: SceneFields) {
   if (!pieces.some(({ asset }) => asset.endsWith('/doorway'))) return { refused: 'no doorway' };
   if (pieces.length > 2 && fields.type !== 'room') return { refused: 'too big for dressing' };
   return undefined;
+}
+
+/** What is wrong with the drawing and where: the scene's own check, and floor that a hero can't get to. */
+function look(doc: SceneDoc, fields: SceneFields) {
+  const at = (...kinds: string[]) =>
+    Object.values(doc.objects).flatMap(({ asset, pose: { x, y } }) =>
+      kinds.some((kind) => asset.endsWith(`/${kind}`)) ? [{ x, y }] : [],
+    );
+  const openings = at('doorway');
+  const { refused } = check({ rev: 0, doc }, fields) ?? {};
+  if (refused) return { refused, at: at('floor', 'wall', 'pillar', 'doorway'), openings };
+  const { cutOff, loose } = checkSpace({ cells: at('floor', 'doorway'), openings });
+  if (loose.length) return { refused: 'Door not connected', at: loose, openings };
+  return cutOff.length ? { refused: 'Part of it is closed off', at: cutOff, openings } : { openings };
 }
 
 /** Its hearts stand where Goblin Cellar's do: in the top left corner, under whatever the host says is covered there. */
@@ -66,6 +81,7 @@ const runtime = await boot(
           game.shown = head.doc.scene;
           return check(head, fields);
         },
+        checkScene: look,
         tryScene(head: SceneHead, fields: SceneFields) {
           const verdict = check(head, fields);
           if (!verdict) game.room = head.doc.scene;

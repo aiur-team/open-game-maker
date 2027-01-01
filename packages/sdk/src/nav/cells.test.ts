@@ -1,23 +1,20 @@
 import { expect, it } from 'vitest';
 
 import { boundary } from './boundary.js';
-import { isNarrow, parseCells, turnCells, type Cell } from './cell.js';
+import { isNarrow, turnCells, type Cell } from './cell.js';
 import { distances } from './distances.js';
 import { findPath } from './grid.js';
-import { checkSpace } from './space.js';
+import { checkSpace, parseCells } from './space.js';
 
 const names = (cells: readonly Cell[]) => cells.map(({ x, y }) => `${x},${y}`).sort();
-const all = (drawn: Map<string, Cell[]>) => [...drawn.values()].flat();
-
-it('reads a drawing by its characters, and nothing where a space is', () => {
-  const drawn = parseCells(['#D', ' #']);
-  expect(names(drawn.get('#')!)).toEqual(['0,0', '1,1']);
-  expect(drawn.get('D')).toEqual([{ x: 1, y: 0 }]);
-  expect(drawn.has(' ')).toBe(false);
-});
 
 it('turns from x towards y, and comes back after four quarters, mirrored too', () => {
-  const cells = all(parseCells(['###', '#']));
+  const cells = [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+    { x: 2, y: 0 },
+    { x: 0, y: 1 },
+  ];
   expect(turnCells([{ x: 1, y: 0 }], 1)).toEqual([{ x: 0, y: 1 }]);
   expect(turnCells([{ x: 1, y: 0 }], -1)).toEqual([{ x: 0, y: -1 }]);
   expect(turnCells(cells, 4)).toEqual(cells);
@@ -27,14 +24,14 @@ it('turns from x towards y, and comes back after four quarters, mirrored too', (
 
 /* A hole needs its edge as much as the outside does. */
 it('gives a ring an edge outside and one round its hole', () => {
-  const ring = all(parseCells(['###', '# #', '###']));
+  const ring = parseCells(['###', '# #', '###']);
   expect(boundary(ring)).toHaveLength(12 + 4);
 });
 
 it('has no way through a corner, past what stands there, or through a closed side', () => {
-  expect(distances({ cells: all(parseCells(['# ', ' #'])) }, { x: 0, y: 0 })({ x: 1, y: 1 })).toBeUndefined();
+  expect(distances({ cells: parseCells(['# ', ' #']) }, { x: 0, y: 0 })({ x: 1, y: 1 })).toBeUndefined();
 
-  const cells = all(parseCells(['###', '###']));
+  const cells = parseCells(['###', '###']);
   const steps = distances({ cells }, { x: 0, y: 0 });
   expect([steps({ x: 0, y: 0 }), steps({ x: 2, y: 0 }), steps({ x: 2, y: 1 })]).toEqual([0, 2, 3]);
   expect(distances({ cells, blocked: [{ x: 1, y: 0 }] }, { x: 0, y: 0 })({ x: 2, y: 0 })).toBe(4);
@@ -43,7 +40,7 @@ it('has no way through a corner, past what stands there, or through a closed sid
 });
 
 it('knows nothing of cells outside the space, though it starts on a blocked one', () => {
-  const cells = all(parseCells(['###', '###']));
+  const cells = parseCells(['###', '###']);
   const steps = distances(
     {
       cells,
@@ -64,7 +61,7 @@ it('knows nothing of cells outside the space, though it starts on a blocked one'
 });
 
 it('tells a hall from a place to stand in', () => {
-  const cells = new Set(names(all(parseCells(['### ###', '#######', '### ###']))));
+  const cells = new Set(names(parseCells(['### ###', '#######', '### ###'])));
   const isOpen = (x: number, y: number) => cells.has(`${x},${y}`);
   expect(isNarrow(isOpen, { x: 3, y: 1 })).toBe(true);
   expect(isNarrow(isOpen, { x: 1, y: 1 })).toBe(false);
@@ -73,9 +70,8 @@ it('tells a hall from a place to stand in', () => {
 
 /* Another kind of game with the same questions: a race track that closes on itself, S its start line. */
 it('reads a race track: one part, narrow all round, a lap long', () => {
-  const drawn = parseCells(['#####', '#   #', '#   #', '##S##']);
-  const cells = all(drawn);
-  const start = drawn.get('S')![0]!;
+  const cells = parseCells(['#####', '#   #', '#   #', '##S##']);
+  const start = cells.find(({ mark }) => mark === 'S')!;
   expect(checkSpace({ cells, openings: [start] })).toEqual({ cutOff: [], loose: [] });
 
   const open = new Set(names(cells));

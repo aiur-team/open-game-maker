@@ -39,6 +39,16 @@ export type PlacementResult = { ok: true } | { ok: false; reason: string };
  */
 export type SceneVerdict = { refused: string } | undefined;
 
+/** What `checkScene` finds in a drawing. Cells are whole and the scene's own. */
+export type SceneFindings = {
+  /** Why the game could not use the scene, in a few words the creator understands. */
+  refused?: string;
+  /** The cells that cause it, at most 64. */
+  at?: readonly { x: number; y: number }[];
+  /** Where the game sees a way in or out, at most 16. One that is also in `at` is shown as the problem. */
+  openings?: readonly { x: number; y: number }[];
+};
+
 export interface GameModule<D, S> {
   manifest: GameManifest;
   designSchema: z.ZodType<D>;
@@ -71,6 +81,11 @@ export interface GameInstance<D, S> {
    * The host always sends `fields`; they are optional for callers from before scenes had any.
    */
   loadScene?(head: SceneHead, fields?: SceneFields): SceneVerdict;
+  /**
+   * Look at a scene that is being drawn: after each change, with the values its settings show. Quick, and only a look:
+   * it may not change what is shown, the scenes the game may use or the run. What takes longer stays in `loadScene`.
+   */
+  checkScene?(doc: SceneDoc, fields: SceneFields): SceneFindings | undefined;
   /**
    * Try it: start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player
    * in it or at its door. Called in edit mode; play follows, unless the scene is `refused`. Back in edit mode the scene

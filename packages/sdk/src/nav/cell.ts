@@ -4,20 +4,6 @@ export interface Cell {
   y: number;
 }
 
-/** Cells by the character they are drawn with, a text for each row from the top. A space is no cell. */
-export function parseCells(rows: readonly string[]): Map<string, Cell[]> {
-  const drawn = new Map<string, Cell[]>();
-  rows.forEach((row, y) =>
-    [...row].forEach((mark, x) => {
-      if (mark === ' ') return;
-      const cells = drawn.get(mark);
-      if (cells) cells.push({ x, y });
-      else drawn.set(mark, [{ x, y }]);
-    }),
-  );
-  return drawn;
-}
-
 /**
  * Cells turned by quarters round (0, 0), from x towards y, mirrored left to right before. A negative number turns the
  * other way.

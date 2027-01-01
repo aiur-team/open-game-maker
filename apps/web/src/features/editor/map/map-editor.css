@@ -69,6 +69,40 @@
   transform: translateX(-50%);
 }
 
+/* Beside the buttons, which stay where they are: on a phone its words take two lines there. */
+.map-reason {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  width: max-content;
+  max-width: calc(50vw - 50% - 14px);
+  transform: translateY(-50%);
+}
+
+.map-reason > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ogm-ground-night) 82%, transparent);
+  color: var(--orange-b);
+  font: 700 14px/1.2 var(--body);
+}
+
+.map-reason svg {
+  flex: none;
+}
+
+@media (max-width: 600px) {
+  .map-reason > span {
+    gap: 6px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+}
+
 .map-editor > .map-tray {
   position: absolute;
   z-index: 1;
@@ -225,7 +259,24 @@
   bottom: calc(var(--safe-b) + 156px);
 }
 
-/* On its side a phone has room for one row. */
+/* editor-map-checks: in the corner beside the tools, clear of the panel. */
+.edit-workspace:has(> .ogm-board.ev[data-size='desktop']) .map-topbar {
+  top: calc(var(--safe-t) + 96px);
+  left: calc(var(--safe-l) + 86px);
+  transform: none;
+}
+
+.edit-workspace:has(> .ogm-board.ev[data-size='desktop']) .map-reason {
+  max-width: calc(100vw - 100% - 530px);
+}
+
+/* On its side a phone has room for one row, and beside the panel only to the left of the buttons. */
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']) .map-reason {
+  right: calc(100% + 8px);
+  left: auto;
+  max-width: calc(50vw - 50% - var(--safe-l) - 78px);
+}
+
 .edit-workspace:has(> .ogm-board.ev[data-size='landscape']) .map-topbar {
   top: calc(var(--safe-t) + 66px);
 }

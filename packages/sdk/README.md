@@ -345,6 +345,21 @@ The hook is also the game's own check of the scene. Return nothing when the scen
 `{ refused: 'door not connected' }` for one you can show but not play: it stays a draft, out of the pool, and the creator
 reads those words on it. Throw, before replacing the current scene, only when you can't show it at all.
 
+Implement `GameInstance.checkScene(doc, fields)` to show the creator, while they draw, where the trouble is. It is asked
+once after a change and answers `{ refused, at, openings }`: the words of `loadScene`, the cells that cause them, and the
+cells where the place is entered or left. All three are optional, and an opening that is also in `at` leads nowhere. It
+only looks: what is shown, the pool and the run stay as they are, and a slow question such as "does it fit anywhere" stays
+in `loadScene`. `checkSpace` of `@gm/sdk/nav` finds what nobody can reach, for a room, a town block or a piece of track:
+
+```ts
+checkScene(doc) {
+  const { cells, blocked, openings } = readDrawing(doc); // yours: which pieces are ground, stand on it, or lead out
+  const { cutOff, loose } = checkSpace({ cells, blocked, openings });
+  if (loose.length) return { refused: 'the finish is not on the track', at: loose, openings };
+  return cutOff.length ? { refused: 'part of it is closed off', at: cutOff, openings } : { openings };
+}
+```
+
 Implement `GameInstance.tryScene(head, fields)` as well for the editor's Try it button, which only builds with the hook
 get. Start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player in it or
 at its door. It is called in edit mode and play follows, unless you return `refused`. Back in edit mode, show the scene

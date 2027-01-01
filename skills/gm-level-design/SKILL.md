@@ -52,7 +52,7 @@ Draw it as text and ask `@gm/sdk/nav`; never write another search or another lis
 import { boundary, checkSpace, distances, isNarrow, parseCells } from '@gm/sdk/nav';
 
 const drawn = parseCells(['####o##', 'D####o#', '#######', '  #    ', '  ###D ']);
-const at = (marks: string) => [...marks].flatMap((mark) => drawn.get(mark) ?? []);
+const at = (marks: string) => drawn.filter(({ mark }) => marks.includes(mark));
 const space = { cells: at('#oD'), blocked: at('o'), openings: at('D') };
 
 const edges = boundary(space.cells); // one wall, hedge or kerb for each, holes too
