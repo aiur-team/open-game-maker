@@ -56,6 +56,23 @@ creator drags its points. Each part is optional and works alone:
 - The game reads the list as saved (`fall[level - 1]`) and never has to repair it: the editor and the API keep the length,
   the shape's limits and `below` right.
 
+## Point at things
+
+A three.js game gets `pick`, `screenToWorld` and `worldToScreen` for a flat ground from one shared function. Hand the
+three to the `GameInstance`; `templates/game-3d/src/scene.ts` shows it in place.
+
+```ts
+import { editorProjection } from '@gm/sdk/three';
+
+const { pick, screenToWorld, worldToScreen } = editorProjection({
+  camera: () => camera, // asked each time, so changing cameras is fine
+  things: () => things, // Map<entity or arena id, Object3D>
+  ground: 0, // height of the ground
+});
+```
+
+Hidden things, and things out of the picture, answer `null`. Hills, and a 2D game, answer with their own code.
+
 ## The arena
 
 The host keeps the layout, the SDK the player's own run. `editorArena({ phase, layout })` is synchronous, so load ahead.
