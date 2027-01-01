@@ -1,5 +1,10 @@
 {
-  "approval": null,
+  "approval": {
+    "version": "faef03dafb32",
+    "date": "2026-12-31",
+    "words": "Approve",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438#issuecomment-8258769125"
+  },
   "code": [
     "prototype.html",
     "asset-browser.css",
@@ -106,8 +111,8 @@
   "title": "Editor: time while playing",
   "ticket": 4438,
   "source": {
-    "url": "https://github.com/aiur-team/open-game-maker/issues/4438"
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438#issuecomment-8258769125"
   },
   "date": "2026-12-27",
-  "version": "447b2b0fe58a"
+  "version": "faef03dafb32"
 }
