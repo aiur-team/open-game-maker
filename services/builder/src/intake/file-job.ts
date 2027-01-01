@@ -17,10 +17,10 @@ import { withJobDispatchLock } from './job-lock.js';
 import { creatorDefaultLabels, renderIssue, renderRepairIssue, ticketHome, usdFromMicro } from './render.js';
 import { CREATOR_LANE_LABELS, stagePlannerChild } from './stage-planner-child.js';
 import type { FileResult, IntakeAlert, IntakeDeps } from './types.js';
+import { parkedQaChild } from './qa-child.js';
 
 const DEFAULT_SWEEP_MS = 60_000;
 const SPEND_CAP_RETRY_MS = 5_000;
-
 export function createIntake(deps: IntakeDeps) {
   const now = deps.now ?? (() => new Date());
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -79,7 +79,7 @@ export function createIntake(deps: IntakeDeps) {
       .get();
     if (!found) return { skipped: 'missing' };
     const plannerChild = (found.job.idempotencyKey ?? '').startsWith('planner:');
-    const parkedPlannerChild = plannerChild && found.game.test;
+    const parkedPlannerChild = plannerChild && parkedQaChild(found.game, found.job.plan, deps.qaFirstPlayableFile);
     const queuedPlannerChild =
       plannerChild && (found.job.state === 'queued' || (parkedPlannerChild && found.job.state === 'admitted'));
     const pendingPlanner =
