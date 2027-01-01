@@ -28,7 +28,7 @@ export function usePoolRoll(
   const ask = async () => {
     const turn = ++last.current;
     const asked = pool;
-    const roll = await frame?.rollPool?.(Math.floor(Math.random() * 0x7fffffff)).catch(() => undefined);
+    const roll = await frame?.rollPool?.(Math.floor(Math.random() * 0x7fffffff))?.catch(() => undefined);
     /* An older answer, or one about another pool, is no news. */
     if (turn !== last.current || asked !== now.current) return;
     setRolled(roll && { roll, pool: asked });

@@ -299,7 +299,7 @@ function SceneRow({
       name={sceneName(scene)}
       dimmed={!onOpen || refused}
       art={
-        <span className="ab-art" style={colour && { outline: `3px solid ${colour}` }}>
+        <span className="ab-art" style={colour === undefined ? undefined : { outline: `3px solid ${colour}` }}>
           {art}
           {refused ? <Refused /> : null}
         </span>
