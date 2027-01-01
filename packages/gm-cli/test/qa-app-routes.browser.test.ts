@@ -77,7 +77,7 @@ async function run(
     if (url.pathname.endsWith('/tickets/completed')) return;
     if (url.pathname.startsWith('/api/'))
       return route.fulfill({ status: failure === 'request' ? 503 : 200, contentType: 'application/json', body: '{}' });
-    if (url.pathname !== paths[screen]) return route.fulfill({ status: 404, body: 'wrong screen' });
+    if (url.pathname + url.search !== paths[screen]) return route.fulfill({ status: 404, body: 'wrong screen' });
     const rendered =
       failure === 'preview-missing-frame'
         ? '<main class="review-screen-body"><section class="review-deck" aria-label="Preview for ticket 12">Missing frame</section></main>'
