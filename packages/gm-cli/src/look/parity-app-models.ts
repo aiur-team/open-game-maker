@@ -1,7 +1,7 @@
 /** Stand-ins for the boards' own models and sounds, which are not in the repository: the board's still, on a plane. */
 
 /** What a preview's camera sees (`AnimationStage`): its field of view, and how it stands off a cube of size 1. */
-interface View {
+export interface View {
   width: number;
   height: number;
   /** The camera's place, and the height it looks at. */
@@ -34,8 +34,17 @@ function place(view: View, x: number, y: number, away: number, angle: number): n
 /**
  * A model that shows `uv` of the picture at `box` (px) of the stage, as its board does. The picture is the resource
  * `picture`. With clips, the plane is a point until a clip plays: the camera is set before that, by the bounds alone.
+ * The clips come in groups, and the ones of a second group show the resource `picture-2` instead.
  */
-export function pictureModel(view: View, box: Box, uv: Box, away: number, angle = 0, clips: string[] = []): Uint8Array {
+export function pictureModel(
+  view: View,
+  box: Box,
+  uv: Box,
+  away: number,
+  angle = 0,
+  clips: string[][] = [],
+): Uint8Array {
+  const pictures = clips.length ? clips : [[]];
   const half = BOUNDS.map((size) => size / 2);
   const corners = [
     [box.left, box.bottom, uv.left, uv.bottom],
@@ -72,23 +81,24 @@ export function pictureModel(view: View, box: Box, uv: Box, away: number, angle 
     asset: { version: '2.0' },
     extensionsUsed: ['KHR_materials_unlit'],
     scene: 0,
-    scenes: [{ nodes: [0, 1] }],
-    nodes: [{ mesh: 0, name: 'picture', ...(clips.length && { scale: [1e-4, 1e-4, 1e-4] }) }, { mesh: 1 }],
+    scenes: [{ nodes: [...pictures.keys(), pictures.length] }],
+    nodes: [
+      ...pictures.map((_, at) => ({ mesh: at, name: 'picture', ...(clips.length && { scale: [1e-4, 1e-4, 1e-4] }) })),
+      { mesh: pictures.length },
+    ],
     meshes: [
-      { primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, material: 0 }] },
+      ...pictures.map((_, at) => ({ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, material: at }] })),
       { primitives: [{ attributes: { POSITION: 2 }, material: 0 }] },
     ],
-    materials: [
-      {
-        pbrMetallicRoughness: { baseColorTexture: { index: 0 } },
-        alphaMode: 'BLEND',
-        doubleSided: true,
-        extensions: { KHR_materials_unlit: {} },
-      },
-    ],
-    textures: [{ source: 0, sampler: 0 }],
+    materials: pictures.map((_, at) => ({
+      pbrMetallicRoughness: { baseColorTexture: { index: at } },
+      alphaMode: 'BLEND',
+      doubleSided: true,
+      extensions: { KHR_materials_unlit: {} },
+    })),
+    textures: pictures.map((_, at) => ({ source: at, sampler: 0 })),
     samplers: [{ magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 }],
-    images: [{ uri: 'picture' }],
+    images: pictures.map((_, at) => ({ uri: at ? `picture-${at + 1}` : 'picture' })),
     accessors: [
       accessor(0, 6, 'VEC3', extent),
       accessor(1, 6, 'VEC2'),
@@ -103,11 +113,13 @@ export function pictureModel(view: View, box: Box, uv: Box, away: number, angle 
     })),
     buffers: [{ byteLength: numbers.byteLength }],
     ...(clips.length && {
-      animations: clips.map((name) => ({
-        name,
-        samplers: [{ input: 3, output: 4 }],
-        channels: [{ sampler: 0, target: { node: 0, path: 'scale' } }],
-      })),
+      animations: clips.flatMap((names, node) =>
+        names.map((name) => ({
+          name,
+          samplers: [{ input: 3, output: 4 }],
+          channels: [{ sampler: 0, target: { node, path: 'scale' } }],
+        })),
+      ),
     }),
   };
   const text = JSON.stringify(scene);

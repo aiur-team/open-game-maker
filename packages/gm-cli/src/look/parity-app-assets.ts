@@ -1,5 +1,5 @@
 import type { AppFixture } from './parity-app-logo.js';
-import { ANIMATION_VIEW, barSound, MODEL_VIEW, pictureModel } from './parity-app-models.js';
+import { ANIMATION_VIEW, barSound, MODEL_VIEW, pictureModel, type View } from './parity-app-models.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -44,11 +44,16 @@ const knight = () => {
     (108 * Math.PI) / 180,
   );
 };
-/** The square still covers the whole stage, so its top and bottom are cut. */
-const swordsman = (names: string[]) => {
-  const cut = (362 - 330) / 2 / 362;
-  const stage = { left: 0, top: 0, right: 362, bottom: 330 };
-  return pictureModel(ANIMATION_VIEW, stage, { left: 0, top: cut, right: 1, bottom: 1 - cut }, 1, 0, names);
+/** The square still covers the whole stage, so two of its sides are cut. */
+const swordsman = ([width, height] = [362, 330], ...clips: string[][]) => {
+  const [x, y] = [(1 - Math.min(1, width / height)) / 2, (1 - Math.min(1, height / width)) / 2];
+  const stage = { left: 0, top: 0, right: width, bottom: height };
+  /* Two side by side: framed closer, but on a narrow stage the camera steps back until the model's width fits. */
+  const [up, back] = ANIMATION_VIEW.camera;
+  const closer = clips.length > 1 ? 0.9 / 1.3 : 1;
+  const away = back * closer * Math.max(1, (0.85 * height) / width);
+  const view: View = { ...ANIMATION_VIEW, width, height, camera: [up, away] };
+  return pictureModel(view, stage, { left: x, top: y, right: 1 - x, bottom: 1 - y }, 1, 0, clips);
 };
 /** The heights (%) of the board's bars. */
 const A_BARS = [
@@ -98,6 +103,57 @@ const clips = [
   ['Death', 2, 'c6e4ed9f5d95118a6c9765a81111f8b9'],
 ] as const;
 
+const chosenFrom = [
+  ['dusk', 'Dusk Helm', '726322b49cbb6779addc964e3cf5fdd9'],
+  ['blobs', 'Blobs VS Blocks', 'a131695640ad1f3d6bef0ab38ad78371'],
+  ['cellar', 'Goblin Cellar', 'd7b84a0c204391d925fa621718c1a90c'],
+].map(([id, title, cover]) => ({
+  id,
+  title,
+  ownerId: 'u1',
+  canPlay: true,
+  canEdit: true,
+  coverUrl: `/_blob/${cover}`,
+}));
+/** The pack's second clip on its rig. */
+const swordAttack = (
+  then: AppFixture['arrive'],
+  get: object = {},
+  model = swordsman(
+    undefined,
+    clips.map(([name]) => name),
+  ),
+): AppFixture => ({
+  head: 'h1',
+  post: {},
+  get: {
+    ...opened(
+      asset('animation', 'sword', 'Sword attack', 'Quaternius UAL', {
+        previews: { source: FILE, thumb: art('0333ae1784bf9eda4605a2ddf38e5666') },
+        sourceResources: [
+          { path: 'picture', url: art('0333ae1784bf9eda4605a2ddf38e5666') },
+          { path: 'picture-2', url: art('1523a3de94e0a1bb4eeedba56f8c29b6') },
+        ],
+        targetRigId: 'ual',
+        clips: clips.map(([name, duration_s, thumb]) => ({ name, duration_s, thumb: art(thumb) })),
+      }),
+      [adventurer('hero', 'Hero', '0f39ec62dbeca3a9f7e3dc1a6555ae49', 'ual')],
+      { [FILE]: model },
+    ),
+    ...get,
+  },
+  async arrive(page) {
+    await page.locator('.ogm-animation-clips button').nth(1).click(timeout);
+    await then(page);
+  },
+});
+const stopAt = async (page: Page, time: string) => {
+  await hold(page);
+  await page.getByRole('slider').first().fill(time, timeout);
+  await settle(page);
+  await rest(page);
+};
+
 /** One asset of each kind that has a board. */
 export const ASSET_FIXTURES: Record<string, AppFixture> = {
   'asset-model': {
@@ -144,28 +200,45 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
       await rest(page);
     },
   },
-  'asset-animation': {
-    head: 'h1',
-    post: {},
-    get: opened(
-      asset('animation', 'sword', 'Sword attack', 'Quaternius UAL', {
-        previews: { source: FILE },
-        sourceResources: [{ path: 'picture', url: art('0333ae1784bf9eda4605a2ddf38e5666') }],
-        targetRigId: 'ual',
-        clips: clips.map(([name, duration_s, thumb]) => ({ name, duration_s, thumb: art(thumb) })),
-      }),
-      [adventurer('hero', 'Hero', '0f39ec62dbeca3a9f7e3dc1a6555ae49', 'ual')],
-      { [FILE]: swordsman(clips.map(([name]) => name)) },
-    ),
-    async arrive(page) {
-      await page.locator('.ogm-animation-clips button').nth(1).click(timeout);
-      await page.getByRole('button', { name: 'Hero' }).waitFor(timeout);
-      await hold(page);
-      await page.getByRole('slider').first().fill('0.6', timeout);
-      await settle(page);
+  'asset-animation': swordAttack(async (page) => {
+    await page.getByRole('button', { name: 'Hero' }).waitFor(timeout);
+    await stopAt(page, '0.6');
+  }),
+  /* CatAnimCompare.dc.html: the open clip beside another of the pack. */
+  'asset-compare': swordAttack(
+    async (page) => {
+      await page.getByRole('button', { name: 'Compare two' }).click(timeout);
+      await page.locator('.ogm-animation-clips button').nth(2).click(timeout);
+      await stopAt(page, '0.6');
+    },
+    {},
+    swordsman([177, 290], ['Sword attack'], ['Punch jab']),
+  ),
+  /* CatFlag.dc.html: the sheet over it, with a game chosen and a note. */
+  'asset-flag': swordAttack(
+    async (page) => {
+      await stopAt(page, '0');
+      await page.getByRole('button', { name: 'Useful for a game' }).click(timeout);
+      const sheet = page.getByRole('region', { name: 'Useful for a game' });
+      await sheet.getByRole('button', { name: 'Dusk Helm' }).click(timeout);
+      await sheet
+        .getByLabel('Note')
+        .fill("Heavy swing for the hero's second combo hit. Try it at 0.8× on the knight rig.", timeout);
       await rest(page);
     },
-  },
+    {
+      '/api/v1/games': { games: chosenFrom },
+      /* The Menu button asks each game for its work. */
+      ...Object.fromEntries(
+        chosenFrom.flatMap(({ id }) => [
+          [`/api/v1/games/${id}/workers`, { workers: [] }],
+          [`/api/v1/games/${id}/review-rounds`, { rounds: [] }],
+          [`/api/v1/games/${id}/previews`, { previews: [] }],
+          [`/api/v1/games/${id}/tickets/completed`, { tickets: [] }],
+        ]),
+      ),
+    },
+  ),
   'asset-map': {
     head: 'h1',
     post: {},

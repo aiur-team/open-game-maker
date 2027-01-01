@@ -16,7 +16,6 @@
 .glass-control::after,
 .game-access-back::after,
 .game-access-card::after,
-.ogm-asset-flag::after,
 .review-screen .review-deck-thumb::after,
 .review-screen .review-deck-undo::after,
 .review-row-link::after,
@@ -30,6 +29,7 @@
 }
 /* Panes and pictures without a border: the edge lies on their own outline. */
 .ogm-board .wk.pic::after,
+.ogm-asset-flag::after,
 .ogm-glass-select[data-appearance='scope']::after,
 .ticket-workflow .pane::before,
 .games-screen .game-tile::after,
