@@ -1,6 +1,6 @@
-/* One draw from the pool, as prototypes/ui/editor-map-checks/ draws it (#4460). */
+/* One draw from the pool, as prototypes/ui/editor-map-checks/ draws it. */
 .ev .roll {
-  border-top: 1px solid rgb(242 234 214 / 0.07);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
   padding: 10px 0 8px;
 }
 .ev .roll .plan {
@@ -8,10 +8,10 @@
   width: 100%;
   max-height: 260px;
   border-radius: 12px;
-  background: #0d0c13;
+  background: var(--editor-plan);
 }
 .ev .roll .open {
-  fill: #5d607f;
+  fill: var(--editor-plan-open);
 }
 .ev .roll .end {
   fill: var(--ink);
