@@ -6995,8 +6995,7 @@
           "design": ".ab-group ~ .ab-grid > .ab-cell:nth-child(1)",
           "live": ".asset-browser-body > .asset-browser-grid > :nth-child(1)"
         }
-      },
-      "known": ["390x844 frame", "390x844 path"]
+      }
     },
     "new-game-sound": {
       "source": "docs/design/ux-canvas/project/NgSoundA.dc.html",
