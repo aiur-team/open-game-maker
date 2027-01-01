@@ -10,7 +10,6 @@ import {
   requestsIsolatedGameShell,
   WASM_THREADS_PARAM,
   type CreateJobRequest,
-  type EditorCommand,
   type Entity,
   type ReapplyReport,
   type SceneHead,
@@ -38,7 +37,7 @@ import {
   type PublishedRelease,
 } from '../../features/editor/api';
 import { manifestControls } from '../../features/editor/manifest-controls';
-import { GameEditor, usesEditorShell, type EditorBar } from '../../features/editor/GameEditor';
+import { GameEditor, usesEditorShell, type EditorBar, type GameEditorProps } from '../../features/editor/GameEditor';
 import { HintStrip } from '../../features/editor/HintStrip';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayControls } from '../../features/editor/ReplayViewer';
@@ -86,11 +85,11 @@ import type { SnapPrefs } from '../../features/editor/SnapPrefs';
 import {
   createEntityIntent,
   copyEntity,
-  createIntent,
+  commandName,
   createIntentFrom,
   createStableId,
   deleteEntityIntent,
-  type EditorIntent,
+  editRequest,
 } from '../../features/editor/transactions';
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
@@ -2263,10 +2262,12 @@ export function GameScreen({
       </div>
     </div>
   );
-  const submitIntent = (commands: readonly EditorCommand[], intent: () => EditorIntent) =>
-    requestDesignChange
-      ? requestEdit(`Apply this editor change: ${JSON.stringify(commands.length === 1 ? commands[0] : commands)}.`)
-      : void sessionStore?.getState().submit(intent());
+  const onCommands: GameEditorProps['onCommands'] = (make, label) => {
+    const state = sessionStore?.getState();
+    if (!state) return;
+    if (requestDesignChange) requestEdit(editRequest(make(state.doc)));
+    else void state.submit(createIntentFrom(state.doc, make, label));
+  };
   const editorBar: EditorBar = {
     disabled: arena.pending > 0 || openingScene || (!arena.recoveryRequired && room.snapshot?.role === 'peer'),
     onRetryArenaClose: arena.recoveryRequired ? () => arena.close(true) : undefined,
@@ -2336,14 +2337,8 @@ export function GameScreen({
         }
         onSelection={(ids) => frameRef.current?.select(ids)}
         onRequestLight={requestDesignChange && !designRequestDisabledReason ? requestLight : undefined}
-        onCommand={(command) => {
-          const label = command.op === 'invoke' ? command.command : command.control;
-          submitIntent([command], () => createIntent(sessionStore.getState().doc, [command], label));
-        }}
-        onCommands={(make, label) => {
-          const { doc } = sessionStore.getState();
-          submitIntent(make(doc), () => createIntentFrom(doc, make, label));
-        }}
+        onCommand={(command) => onCommands(() => [command], commandName(command))}
+        onCommands={onCommands}
         onTool={(tool) => {
           arena.close();
           setEditorPlaying(false);
