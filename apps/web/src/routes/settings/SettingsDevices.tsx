@@ -9,7 +9,6 @@ import { useSession } from '../../lib/api/session';
 import { type devicesQueryKey, removeDevice, renameDevice, useDevices } from '../../lib/api/devices';
 import { lastSeen } from './last-seen';
 import { SettingsDeviceActions } from './SettingsDeviceActions';
-import kit from '../glass-kit.module.css';
 
 const KIND_LABELS: Record<DeviceKind, string> = { miyoo: 'Miyoo', steamdeck: 'Steam Deck', other: 'Other device' };
 
@@ -109,7 +108,7 @@ export function SettingsDevices() {
   return (
     <>
       <section className="account-sec" aria-labelledby="account-devices" ref={listRef} tabIndex={-1}>
-        <h2 className={kit.cap} id="account-devices">
+        <h2 className="settings-cap" id="account-devices">
           Devices
         </h2>
         {session?.session?.id && <SettingsDeviceActions part="files" />}
