@@ -11,6 +11,7 @@ import { usePlaceCards, type PlaceCard } from './cards';
 import { MoreAssets } from './MoreAssets';
 import { usePlacing } from './placing';
 import { usePlaceTarget } from './target';
+import { Strewing } from './Strewing';
 import { useCardDrag } from './use-card-drag';
 
 /** The list may be scrolled down, and stays where it is when something comes in above. */
@@ -54,6 +55,7 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
         </GlassBoardButton>
       </PanelTools>
       {subcategory.brush ? <Brush /> : null}
+      <Strewing category={category} chip={subcategory} />
       {search === undefined ? null : (
         <SearchField value={search} onChange={setSearch} onClose={() => setSearch(undefined)} />
       )}

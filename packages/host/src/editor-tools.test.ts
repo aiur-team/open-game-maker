@@ -123,3 +123,13 @@ it('takes one draw from a pool, with a plan or without, and no plan it could not
   expect(takes({ ...floor, rows: ['S.x'] })).toBe(false);
   expect(takes({ ...floor, rows: Array(65).fill('.') })).toBe(false);
 });
+
+it('takes a way through a scene of at most 2,000 points', () => {
+  const takes = (many: number) =>
+    gameToHostSchema.safeParse({
+      ...{ v: 1, id: 'g-1', t: 'editor.trailed', replyTo: 'h-1' },
+      payload: { trail: { scene: 'hall', points: Array.from({ length: many }, (_, at) => [at / 10, 0.5]) } },
+    }).success;
+  expect(takes(2_000)).toBe(true);
+  expect(takes(2_001)).toBe(false);
+});

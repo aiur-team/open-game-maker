@@ -12,6 +12,7 @@ import {
   sceneCheckSchema,
   sceneLoadedSchema,
   sceneStandingSchema,
+  trailedSchema,
 } from './scene-bridge.js';
 import { SceneOpeningSchema } from './scene.js';
 
@@ -40,6 +41,8 @@ export const editorToGame = [
   envelope('editor.scene.here', z.looseObject({})),
   /** Look at the scene that is being drawn. Nothing in the game changes. */
   envelope('editor.scene.check', sceneCheckSchema),
+  /** The way through the scene that was tried last. */
+  envelope('editor.trail', z.looseObject({})),
   /** Draw once from the pool, only to show it. */
   envelope('editor.pool', z.looseObject({ seed: z.number().int().min(0).max(0x7fffffff) })),
   envelope(
@@ -89,6 +92,7 @@ export const gameToEditor = [
   envelope('editor.scene.standing', sceneStandingSchema),
   envelope('editor.scene.checked', sceneCheckedSchema),
   envelope('editor.pooled', pooledSchema),
+  envelope('editor.trailed', trailedSchema),
   envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
   envelope('editor.arenaApplied', z.looseObject({ phase: z.enum(['reset', 'close']), operationId: messageId })),
   envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
