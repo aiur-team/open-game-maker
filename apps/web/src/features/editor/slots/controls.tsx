@@ -7,11 +7,11 @@ import type { EditorPanelProps } from '../shell';
  * the header keeps its search (prototypes/ui/editor-presets).
  */
 export default function Controls({ category, subcategory }: EditorPanelProps<'controls'>) {
-  const { id, controls, actions, presets } = subcategory;
+  const { id, controls, actions, presets, dials } = subcategory;
   return (
     <>
       {category.canvas ? <SearchAssets path={[]} /> : null}
-      <SettingsList id={`${category.id}/${id}`} {...{ controls, actions, presets }} />
+      <SettingsList id={`${category.id}/${id}`} {...{ controls, actions, presets, dials }} />
     </>
   );
 }

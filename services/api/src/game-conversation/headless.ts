@@ -80,6 +80,7 @@ function scopeRules(input: Input): string[] {
             'wish you are not sure about never has a "change", also when it names a setting: answer it.',
         ]
       : []),
+    ...(input.things ? [THINGS_RULE] : []),
     'When they clearly ask to change the game (look, sound, rules, a bug)' +
       `${input.settings ? ' in a way no listed setting does' : ''}, add a "proposal" describing that work. ` +
       'The proposal starts the work at once, so in the reply say in a few plain words that you are starting on it ' +
@@ -98,14 +99,27 @@ function scopeRules(input: Input): string[] {
   ];
 }
 
+/** Placed things, which the editor changes with its own actions (#4482). */
+const THINGS_RULE =
+  'Placed things change at once too. When the new message clearly asks to colour, change a value of, remove or copy ' +
+  'placed things, add a "change" with exactly one step. Its "who" is {"marks": [1]} for selected things by their ' +
+  '"mark" ("that one", "it", "these"), {"kind": "..."} for every one of a kind, or {"tag": "..."}; if they mean one ' +
+  'thing and none is selected, it is {"ask": true}, never a guess. Then exactly one of "look": {"tint": "#rrggbb"} ' +
+  '(null for the game\'s own colour), "value": {"field": "...", and one of "to", "times", "add"} (a field in its ' +
+  '"values", or "size"), "remove": true, or "copy": {"times": 1}. A step for things is the only step of its "change".';
+
 /** Only what the rules above allow: a model shown a shape uses it, whatever the rules say. */
 function answerShapes(input: Input): string {
   const stop = (what: string) => `, or to stop ${what} {"reply": "...", "stop": true}`;
   if (input.bugReport) return '{"reply": "...", "title": "~6-word summary"}';
   if (input.replyOnly) return `{"reply": "..."}${input.running ? stop('the task') : ''}`;
-  const change = input.settings
-    ? ', for what listed settings do {"reply": "...", "change": [{"control": "...", "times": 1.15}]}'
-    : '';
+  const change =
+    (input.settings
+      ? ', for what listed settings do {"reply": "...", "change": [{"control": "...", "times": 1.15}]}'
+      : '') +
+    (input.things
+      ? ', for placed things {"reply": "...", "change": [{"who": {"marks": [1]}, "look": {"tint": "#2f6bff"}}]}'
+      : '');
   return `{"reply": "..."}${change}, for a change request {"reply": "...", ${PROPOSAL_SHAPE}}${stop('running work')}`;
 }
 
