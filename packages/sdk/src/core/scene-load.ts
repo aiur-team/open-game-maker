@@ -1,4 +1,4 @@
-import type { GameInstance } from '@ogm/contracts';
+import type { GameInstance, SceneFindings } from '@ogm/contracts';
 import { SCENE_LOADING_UNAVAILABLE, type HostToGame } from '@ogm/contracts/bridge';
 import type { SendEnvelope } from './host-api.js';
 import type { RuntimeImpl } from './runtime.js';
@@ -31,4 +31,29 @@ export function loadEditorScene<D, S>(
     return;
   }
   send('editor.scene.loaded', { ok: true, ...(refused ? { refused: refused.slice(0, 200) } : {}) }, envelope.id);
+}
+
+const whole = (cells: SceneFindings['at'], most: number) =>
+  cells?.filter(({ x, y }) => Number.isInteger(x) && Number.isInteger(y)).slice(0, most);
+
+/** Asks the game about a drawing. Nothing waits for it and nothing changes by it, so a slip in it ends nothing. */
+export function checkEditorScene<D, S>(
+  { instance, mode }: RuntimeImpl<D, S>,
+  { id, payload: { doc, fields } }: Extract<HostToGame, { t: 'editor.scene.check' }>,
+  send: SendEnvelope,
+): void {
+  const answer = (payload: object) => void send('editor.scene.checked', payload, id);
+  if (mode !== 'edit' || !instance.checkScene) return answer({ ok: false });
+  try {
+    const { refused, at, openings } = instance.checkScene(doc, fields) ?? {};
+    answer({
+      ok: true,
+      ...(refused ? { refused: refused.slice(0, 200) } : {}),
+      ...(at ? { at: whole(at, 64) } : {}),
+      ...(openings ? { openings: whole(openings, 16) } : {}),
+    });
+  } catch (error) {
+    console.error('checkScene failed', error);
+    answer({ ok: false });
+  }
 }

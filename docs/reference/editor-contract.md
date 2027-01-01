@@ -95,6 +95,7 @@ not `locked`: every save by a person stamps it. Scene schemas are strict in ever
 | `rings` | `drawRings` and `worldToScreen` | `editor.rings` |
 | `arena` | `editorArena` | `editor.arena` |
 | `scene`, `scene.try` | `loadScene`; and `tryScene` | `editor.scene.load` |
+| `scene.check` | `loadScene` and `checkScene` | `editor.scene.check` |
 | `scene.from` | `tryScene` and `playFrom` | `from` in `editor.scene.load` |
 | `action` | `editorAction` | `editor.action` |
 | `test` | `setTest` | `editor.test`; `test` in `editor.arena` |
@@ -103,7 +104,7 @@ not `locked`: every save by a person stamps it. Scene schemas are strict in ever
 | `from` | `playFrom` and `screenToWorld` | `editor.start { at: { x, y } }` |
 | `lines` | `lines` | `editor.lines` |
 
-`editor.test`, `editor.time`, `editor.mark`, `editor.start` and `editor.lines` need edit access. The first four do nothing
+`editor.test`, `editor.time`, `editor.mark`, `editor.start`, `editor.lines` and `editor.scene.check` need edit access. The first four do nothing
 in a room. The host asks through the `GameFrame` of `@gm/host`: `supports(name)`, `setTest`, `setTime`, `mark`, `startAt`
 and `lines`. The app shows the values in
 the gear of a category that fights, and in play those named in `editor.play`, and sends the whole set with the arena's `play`; it passes the other tools on with the
@@ -128,6 +129,10 @@ first screen that uses them.
   `{ music: { control, pick, missing?, vol?, loop? } | null, effects?: [{ control, pick, missing? }] }`, at most four
   times a second and only when something is new. The SDK fills it from the `slot` of `music`, `musicStems`, `play` and
   `playOneOf` (SDK README, "Editor asset slots"). A build that never sends it shows no marks.
+- **A drawing.** The app asks `checkScene` 400 ms after the last change to the open scene or its settings, one question at
+  a time, in edit only. `{ refused?, at?, openings? }`: the reason, up to 64 cells that cause it, up to 16 where the place
+  is entered or left. Cells are whole and the scene's own. It changes nothing and saving never waits for it; whether the
+  scene may be in the pool is still what `loadScene` answers. A hook that throws says nothing about the drawing.
 - **A spot.** The app has no button for it: Play in the top bar starts a game. In the arena `editor.start` is refused.
   `playFrom` gets the point `screenToWorld` gives there: stand the player on it, still, and refuse with a few words a
   creator understands.
@@ -153,4 +158,4 @@ first screen that uses them.
 ## Reserved
 
 Not built; do not use these names for anything else: message `editor.looks` with support name `looks`; support names `camera`,
-`line.show`, `scene.check`, `pool`, `trail`, `picture`; widget `attack`; `ArenaPlacement.tested`.
+`line.show`, `pool`, `trail`, `picture`; widget `attack`; `ArenaPlacement.tested`.
