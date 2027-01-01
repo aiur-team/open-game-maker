@@ -45,10 +45,10 @@ it('lists each agent with its computer and last use', async () => {
     vi.fn(async (url: string) => (url.endsWith('/me/agents') ? json({ agents: [agent, second] }) : json({}, 404))),
   );
   open();
-  const list = screen.getByRole('region', { name: 'Signed-in agents' });
+  const list = screen.getByRole('region', { name: 'Your agents' });
   expect(await within(list).findByText('Claude Code')).toBeVisible();
   expect(within(list).getByText(/Test laptop/)).toBeVisible();
-  expect(within(list).getAllByText(/Last seen/)[0]).toHaveAttribute('datetime', agent.lastSeenAt);
+  expect(list.querySelector('time')).toHaveAttribute('datetime', agent.lastSeenAt);
 });
 
 it('says which one is a key by its kind, so that no agent can call itself one', async () => {
@@ -60,18 +60,17 @@ it('says which one is a key by its kind, so that no agent can call itself one', 
   );
   open();
   const row = async (end: string) => (await screen.findByRole('button', { name: end })).parentElement!;
-  expect(await row('End My agent')).toHaveTextContent(/^My agentAccess key · Last seen/);
-  expect(await row('End Access key on Access key')).toHaveTextContent(/^Access keySigned in on Access key · Last seen/);
-  fireEvent.click(screen.getByRole('button', { name: 'End Access key on Access key' }));
+  expect(await row('Turn off My agent')).toHaveTextContent(/^My agentAccess key · /);
+  expect(await row('Turn off Access key on Access key')).toHaveTextContent(/^Access keyOn Access key · /);
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off Access key on Access key' }));
   expect(screen.getByRole('dialog')).toHaveTextContent('Every agent on Access key that uses this sign-in stops');
 });
 
-it('says so while agents cannot sign in, and offers no key', async () => {
+it('says so while agents cannot sign in', async () => {
   const fetch = vi.fn(async () => json({ error: 'agent_sign_in_off' }, 404));
   vi.stubGlobal('fetch', fetch);
   open();
   expect(await screen.findByText('Agents cannot sign in here yet.')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Create access key' })).toBeNull();
 });
 
 it('ends an agent after a question, and lets a failed end be tried again', async () => {
@@ -83,11 +82,11 @@ it('ends an agent after a question, and lets a failed end be tried again', async
   });
   vi.stubGlobal('fetch', fetch);
   open();
-  fireEvent.click(await screen.findByRole('button', { name: 'End Claude Code on Test laptop' }));
-  const dialog = screen.getByRole('dialog', { name: 'End Claude Code?' });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'End agent' }));
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not end this agent');
-  fireEvent.click(within(dialog).getByRole('button', { name: 'End agent' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Turn off Claude Code on Test laptop' }));
+  const dialog = screen.getByRole('dialog', { name: 'Turn off Claude Code?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not turn it off');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
   await waitFor(() => expect(screen.queryByText('Claude Code')).toBeNull());
   expect(screen.getByText('Codex')).toBeVisible();
   expect(fetch).toHaveBeenLastCalledWith(

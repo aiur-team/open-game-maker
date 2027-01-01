@@ -1,0 +1,34 @@
+/* The Task tab's own picker (#2158, SettingsModels2158.dc.html `.sm-ticket-pick`), above the workflow. */
+.ogm-glass-row.ticket-model {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.ticket-model-label {
+  color: var(--ogm-ink-muted);
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.ticket-model .ogm-glass-segmented {
+  flex-wrap: wrap;
+}
+/* glass.css .seg (124-125): bold, and what isn't picked is muted. */
+.ticket-model .ogm-glass-segmented > button {
+  color: var(--ogm-ink-muted);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.ticket-model .ogm-glass-segmented > button[aria-pressed='true'] {
+  color: var(--ogm-ink-dark);
+}
+.ticket-model > p {
+  margin: 0;
+}
+.ticket-model-summary {
+  color: var(--ogm-ink-ink-2);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
+}
+.ticket-model-summary b {
+  color: var(--ogm-ink-ink);
+}

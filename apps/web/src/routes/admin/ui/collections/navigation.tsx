@@ -1,7 +1,7 @@
 import { Icon } from '../../../../components/Icon';
 import { GlassOrb } from '../../../../components/glass';
 import { USER_LIST_ENTRY } from '../canvas-catalogue';
-import { GLASS_ROW_ENTRY, PINNED_NAV_ENTRY, TABS_ENTRY } from '../navigation-catalogue';
+import { GLASS_ROW_ENTRY, GRIP_ENTRY, PINNED_NAV_ENTRY, TABS_ENTRY } from '../navigation-catalogue';
 import { CONTROLLER_ENTRY } from '../controller-catalogue';
 import { POINTER_ENTRY } from '../pointer-catalogue';
 import { lib, SegmentedDemo, type Collection } from './shared';
@@ -13,6 +13,7 @@ export const NAVIGATION_COLLECTION: Collection = {
   entries: [
     PINNED_NAV_ENTRY,
     TABS_ENTRY,
+    GRIP_ENTRY,
     GLASS_ROW_ENTRY,
     USER_LIST_ENTRY,
     {

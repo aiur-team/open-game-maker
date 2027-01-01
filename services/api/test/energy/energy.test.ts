@@ -151,24 +151,6 @@ describe('energy routes', () => {
     });
   });
 
-  it('keeps each player their own preference', async () => {
-    const { app } = await makeApp(worked());
-    const saved = await app.request('/api/v1/energy/preference', {
-      method: 'PUT',
-      ...json(ids.creator, { preference: 'save' }),
-    });
-    expect(saved.status).toBe(200);
-    expect(await saved.json()).toMatchObject({ preference: 'save' });
-    const mine = await (await app.request('/api/v1/energy', { headers: asUser(ids.creator) })).json();
-    const theirs = await (await app.request('/api/v1/energy', { headers: asUser(ids.other) })).json();
-    expect([mine.preference, theirs.preference]).toEqual(['save', 'balanced']);
-    const bad = await app.request('/api/v1/energy/preference', {
-      method: 'PUT',
-      ...json(ids.creator, { preference: 'max' }),
-    });
-    expect(bad.status).toBe(400);
-  });
-
   it('shows costs and sets limits for a platform admin only', async () => {
     const { app } = await makeApp(worked());
     // A game owner is not an instance admin: the pool is shared by every account.

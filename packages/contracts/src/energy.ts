@@ -203,8 +203,6 @@ export const EnergyAdminView = EnergyView.extend({
   ),
 }).strict();
 
-export const EnergyPreferenceUpdate = z.object({ preference: EnergyPreference }).strict();
-
 // POST /api/v1/energy/reminders: notify the creator at the reset a refusal named, with the refused request (#2255).
 export const EnergyReminderRequest = z
   .object({
@@ -240,6 +238,5 @@ export const energySchemas = {
   'energy.admin-view.v2': EnergyAdminView,
   'energy.limits.v1': EnergyLimits,
   'energy.caps.v1': EnergyCapsUpdate,
-  'energy.preference.v1': EnergyPreferenceUpdate,
   'energy.reminder.v1': EnergyReminderRequest,
 } satisfies Record<string, z.ZodType>;

@@ -39,6 +39,12 @@ export const OGM_COSTS_ENV_NAMES: readonly EnvName[] = [
     doc: "the paid services an admin stopped, written by the API for this host's deploy scripts, image broker and worker launcher",
   },
   {
+    name: 'OGM_AGENT_RULES_FILE',
+    unit: 'shared',
+    kind: 'path',
+    doc: "how new tasks get their agent, written by the API for this host's worker launcher",
+  },
+  {
     name: 'OGM_ASSET_CDN_REPORT',
     unit: 'api',
     kind: 'path',

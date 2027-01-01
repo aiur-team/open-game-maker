@@ -203,10 +203,6 @@
 .resource-icon-openrouter {
   color: var(--ogm-role-focus);
 }
-.settings-row.resource-quality {
-  flex-direction: column;
-  align-items: stretch;
-}
 .energy-history .admin-toggle-row > .ogm-glass-segmented {
   flex: 0 0 160px;
 }

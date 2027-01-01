@@ -29,6 +29,7 @@ export {
   GlassTag,
   GlassToast,
 } from './GlassChrome';
+export { GlassGrip } from './GlassGrip';
 export { GlassTabs, type GlassTab } from './GlassTabs';
 export { GlassBoardButton, GlassBoardInput } from './GlassBoard';
 export { GlassDialog } from './GlassDialog';
