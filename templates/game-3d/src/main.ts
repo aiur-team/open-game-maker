@@ -224,8 +224,7 @@ async function start() {
           : sceneHandle!.screenToWorld(x, y),
       worldToScreen: (id) => scenery.screen(id) ?? sceneHandle!.worldToScreen(id),
     });
-    document.documentElement.dataset.bootStage = 'physics';
-    await controller.attachPhysics(runtime);
+    controller.attachSteps(runtime);
     runtime.setRenderInfoProvider(rendererHandle.info);
 
     const resize = (width: number, height: number, dpr: number) => {
