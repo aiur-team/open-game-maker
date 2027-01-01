@@ -5,12 +5,14 @@ import { GlassAssetChip, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { readChatAssets, removeChatAssets, stageChatAssets, useChatAssets } from './asset-draft';
 import { ComposerAssetDrawer, type ComposerAssetGame } from './ComposerAssetDrawer';
-import { removeContextPart, useContextChips } from './context-draft';
+import { startPointing, stopPointing, unpoint, usePointing } from '../editor/point/point-store';
+import { removeContextPart, useContextChips, usePointOffer } from './context-draft';
 import { useKeptMessage } from './message-draft';
 
 const slotStyles = `
   slot[name='asset-tags'] { display:contents; }
   slot[name='asset-send'] { display:none; }
+  slot[name='asset-point'] { display:contents; }
   :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-live], [data-live-call])) .send:disabled { display:none; }
   :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-live], [data-live-call])) .send:disabled + slot[name='asset-send'] { display:contents; }
   ::slotted([slot='asset-send']) { order:5; }
@@ -40,6 +42,8 @@ export function ComposerAssetInput({
   useFittedHeight(composer);
   const [open, setOpen] = useState(false);
   const [sendingTagsOnly, setSendingTagsOnly] = useState(false);
+  const point = usePointOffer(draftKey);
+  const pointing = usePointing((state) => state.on);
 
   useLayoutEffect(() => {
     defineComposer();
@@ -55,6 +59,9 @@ export function ComposerAssetInput({
     const send = document.createElement('slot');
     send.name = 'asset-send';
     shadow.querySelector('[part="send"]')?.after(send);
+    const pointSlot = document.createElement('slot');
+    pointSlot.name = 'asset-point';
+    shadow.querySelector('[part="attach"]')?.after(pointSlot);
     shadow.append(style);
 
     const attach = shadow.querySelector<HTMLButtonElement>('[part="attach"]');
@@ -84,6 +91,7 @@ export function ComposerAssetInput({
       style.remove();
       tags.remove();
       send.remove();
+      pointSlot.remove();
     };
   }, [composer, draftOnly, attachmentsEnabled]);
 
@@ -139,12 +147,13 @@ export function ComposerAssetInput({
           <div className="composer-asset-tags" slot="asset-tags">
             {showContext && (
               <div role="group" aria-label="From the editor">
-                {chips.map(({ part, label, image }) => (
+                {chips.map(({ part, label, image, no }) => (
                   <GlassAssetChip
-                    key={part}
+                    key={`${part}${no ?? ''}`}
                     label={label}
                     image={image}
-                    onRemove={() => removeContextPart(draftKey, part)}
+                    no={no}
+                    onRemove={() => (part === 'pointed' ? unpoint(no) : removeContextPart(draftKey, part))}
                   />
                 ))}
               </div>
@@ -164,6 +173,17 @@ export function ComposerAssetInput({
               </div>
             )}
           </div>
+        ),
+        point && !draftOnly && (
+          <GlassOrb
+            slot="asset-point"
+            aria-label="Point at something"
+            pressed={pointing}
+            size="sm"
+            onClick={() => (pointing ? stopPointing() : startPointing(point.hold))}
+          >
+            <Icon name="pointer" />
+          </GlassOrb>
         ),
         showTags && (
           <GlassOrb

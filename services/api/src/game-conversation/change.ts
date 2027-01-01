@@ -79,7 +79,11 @@ export function fitThings(context: EditorContext, wanted: unknown): OfferedThing
   const parsed = ThingStep.safeParse(withoutBlanks(first));
   if (more.length || !parsed.success) return undefined;
   const step = parsed.data;
-  const { names = {}, selected = [] } = context;
+  const { names = {} } = context;
+  /* What was pointed at carries the numbers where there is any (#4467); a spot or an id-less thing is no thing to change. */
+  const selected = (context.pointed ?? context.selected ?? []).flatMap((each) =>
+    'id' in each && each.id !== undefined ? [{ ...each, id: each.id }] : [],
+  );
   const who = step.who ?? { kind: step.place!.item };
   const nearMark = step.near?.marks[0];
   const nearId = selected.find((each) => each.mark === nearMark)?.id;

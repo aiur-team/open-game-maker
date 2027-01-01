@@ -15,7 +15,7 @@ import {
 } from './asset-draft';
 
 /** What of the editor can be taken off a message: the selection, the changes and the test fights. */
-export type ContextPart = 'selected' | 'changes' | 'play';
+export type ContextPart = 'selected' | 'changes' | 'play' | 'pointed';
 export type ContextChip = {
   part: ContextPart;
   label: string;
@@ -24,6 +24,8 @@ export type ContextChip = {
   asset?: string;
   /** Changes when the part does. A part that was taken off is back then. */
   state: string;
+  /** A thing pointed at in the game carries its number; an area of them carries none (#4467). */
+  no?: number;
 };
 type Offer = {
   chips: readonly ContextChip[];
@@ -31,6 +33,8 @@ type Offer = {
   read(without: ReadonlySet<ContextPart>): EditorContext;
   /** The editor whose settings the chat can change. */
   editor?: ChangeEditor;
+  /** The running game can be pointed at from the message box, until the message goes. */
+  point?: { hold?: () => (resume: boolean) => void; sent(): void };
 };
 type Removed = Partial<Record<ContextPart, string>>;
 
@@ -63,6 +67,8 @@ export function offerContext(key: string, offer: Offer): () => void {
 /** The open editor of this chat, for a change of its settings. */
 export const changeEditor = (key: string | undefined) =>
   key === undefined ? undefined : offers.getState()[key]?.editor;
+/** How the message box points at the running game, when it can. */
+export const usePointOffer = (key: string) => offers((state) => state[key]?.point);
 export const useChangeEditor = (key: string | undefined) =>
   offers((state) => (key === undefined ? undefined : state[key]?.editor));
 
@@ -107,7 +113,10 @@ export function takeContext(key: string | undefined): {
   const without = new Set(offer.chips.filter((chip) => isOff(removed, chip)).map(({ part }) => part));
   return {
     context: offer.read(without),
-    goes: () => removals.setState({ [key]: undefined }),
+    goes: () => {
+      removals.setState({ [key]: undefined });
+      offer.point?.sent();
+    },
     putBack: () => removals.setState((state) => ({ [key]: { ...removed, ...state[key] } })),
   };
 }

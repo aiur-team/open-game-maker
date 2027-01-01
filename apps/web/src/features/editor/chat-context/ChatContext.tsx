@@ -8,8 +8,17 @@ import { useOpenMap } from '../map/open-map';
 import { useThing } from '../place/attach';
 import { sceneWork, useSceneWork } from '../scenes/scene-work';
 import { useEditorShell } from '../shell';
+import { clearPointing, usePointing } from '../point/point-store';
 import { usePlacedThings } from '../tools/placed-things';
-import { buildContext, changedValues, contextParts, RECENT_MS, type ContextSource, type SceneStep } from './build';
+import {
+  buildContext,
+  changedValues,
+  contextParts,
+  kindName,
+  RECENT_MS,
+  type ContextSource,
+  type SceneStep,
+} from './build';
 import { usePlayRecord } from './use-play-record';
 
 const MAX_STEPS = 20;
@@ -68,7 +77,15 @@ function chipsOf(
 ): readonly ContextChip[] {
   const { selected, changed, recent, play } = contextParts(source, Date.now());
   const chips: ContextChip[] = [];
-  const [one] = selected;
+  const { points = [], area } = source.pointing ?? {};
+  const named = (point: (typeof points)[number]) =>
+    'spot' in point ? 'Spot' : (point.name ?? kindName(source.shell, point.kind) ?? point.kind);
+  if (area) chips.push({ part: 'pointed', label: `Area, ${many(points.length, 'thing', 'things')}`, state: 'area' });
+  else
+    points.forEach((point, index) =>
+      chips.push({ part: 'pointed', no: index + 1, label: named(point), state: JSON.stringify(point) }),
+    );
+  const [one] = points.length ? [] : selected;
   if (one) {
     const only = selected.length === 1;
     chips.push({
@@ -112,6 +129,8 @@ export function ChatContext() {
   const { selection, thing: find } = placed;
   const sceneSteps = useSceneSteps(gameId, map);
   const play = usePlayRecord(arena, frame);
+  const points = usePointing((pointing) => pointing.points);
+  const area = usePointing((pointing) => pointing.area);
   const [now, expire] = useReducer((times: number) => times + 1, 0);
   const compared = useMemo(
     () =>
@@ -124,7 +143,7 @@ export function ChatContext() {
   const known = useRef<ContextSource['changed']>([]);
   if (compared) known.current = compared;
   const source: ContextSource = {
-    ...{ shell, selection, sceneSteps, changed: known.current, play },
+    ...{ shell, selection, sceneSteps, changed: known.current, play, pointing: { points, area } },
     map: map === undefined ? undefined : sceneWork(gameId, map).drawing?.history.present,
   };
   const latest = useRef(source);
@@ -149,14 +168,16 @@ export function ChatContext() {
     const history = { depth, undo: () => live.current.undo() };
     return { controls, sessionStore, next, things: () => live.current.placed, history };
   }, [isTrial, controls, sessionStore, next, gameId]);
+  const point = useMemo(() => (frame ? { hold: frame.holdPause, sent: clearPointing } : undefined), [frame]);
   useEffect(() => {
     if (chatKey === undefined) return;
     return offerContext(chatKey, {
       chips: JSON.parse(chips) as ContextChip[],
       read: (without) => buildContext(latest.current, Date.now(), without),
       editor: settings,
+      point,
     });
-  }, [chatKey, chips, settings]);
+  }, [chatKey, chips, settings, point]);
 
   /* A step stops being recent by itself. */
   const steps = session.steps;

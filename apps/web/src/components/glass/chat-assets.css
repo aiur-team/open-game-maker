@@ -84,3 +84,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A thing pointed at in the game keeps its number (prototypes/ui/editor-chat-shows, `.chip .no`). */
+.ogm-glass-asset-chip-no {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--ogm-role-working);
+  color: var(--ogm-ink-dark);
+  font: 800 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body, inherit);
+}

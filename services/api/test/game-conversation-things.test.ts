@@ -61,6 +61,21 @@ it('puts copies beside another selected thing by its id', async () => {
   expect((await send({ things: true, context: two })).change).toMatchObject([{ ids: ['p2'], nearId: 'door' }]);
 });
 
+// #4467: "make 1 like 2" about things pointed at in the running game: the numbers are the pointed ones.
+it('reads a mark from what was pointed at, which the prompt calls "this"', async () => {
+  const pointed = {
+    ...{ v: 1, rev: 0, build: ids.build, mode: 'edit' },
+    pointed: [
+      { mark: 1, spot: [2, 0, 3], screen: [0.25, 0.5] },
+      { mark: 2, canvas: 'arena', id: 'p7', kind: 'imp' },
+    ],
+    names: { imp: 'Imp' },
+  };
+  const { run, send } = await setup([{ who: { marks: [2] }, remove: true }]);
+  expect((await send({ things: true, context: pointed })).change).toMatchObject([{ ids: ['p7'], label: 'Imp' }]);
+  expect(run.mock.calls[0]![0]).toContain('mean "pointed" where there is one');
+});
+
 it('keeps nothing for a mark that was not selected, or for a step beside another', async () => {
   expect((await (await setup([{ who: { marks: [2] }, remove: true }])).send({ things: true })).change).toEqual([]);
   expect(
