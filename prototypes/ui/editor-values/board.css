@@ -1,0 +1,49 @@
+/* Layout of the new parts, on the approved boards' styles. Copied into every editor-* folder. */
+body{margin:0;background:#0f0e16}
+/* A name takes two lines at most; a longer one is cut. */
+.ev .ctl>.n{display:flex;align-items:center;gap:8px}
+.ev .ctl>.n .name{min-width:0}
+.ev .ctl>.n .w{padding-bottom:2px;margin-bottom:-2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;hyphens:auto}
+.ev .ctl.sw>.n{flex:1;width:auto;min-width:0}
+.ev .ctl>.n small{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 12px/1.1 var(--body);color:var(--acc)}
+.ev .ctl>.v{white-space:nowrap}
+.ev .ctl>.mini-reset{position:relative;margin:0 -4px 0 -6px}
+.ev .three{display:flex;gap:8px}
+.ev .three .btn{flex:1 1 auto;padding:0 10px;font-size:15px;white-space:nowrap}
+/* Compare is held: the list shows the saved values, in the blue of what is chosen. */
+.ev .btn.holding{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));border-color:transparent;color:#fff;box-shadow:inset 0 0 0 2px var(--acc)}
+.ev .ctl.chg.was{background:color-mix(in srgb,var(--acc) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 50%,transparent)}
+.ev .ctl.chg.was::before{background:var(--acc)}
+.ev .ctl.chg.was>.v{color:var(--acc)}
+.ev .naming{display:flex;gap:8px;margin-top:3px}
+.ev .naming .input{flex:1;min-width:0;box-shadow:0 0 0 3px var(--acc)}
+/* 44 px to touch where the drawn control is smaller. */
+.ev :is(.mini-reset,.switch,.chip>button,.orb.sm,.navx,.hdl,.mode>button,.ctl .seg>button,.finding .fb)::before,
+.ev .ab-tools .gb::after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;translate:-50% -50%}
+.ev :is(.switch)::before{width:60px}
+.ev :is(.navx,.mode>button,.ctl .seg>button,.finding .fb){position:relative}
+.ev .ctl .seg>button::before{width:100%}
+.ev .chip>button{position:relative}
+.ev .stepper{display:flex;align-items:center;margin-left:auto}
+.ev .stepper button{width:44px;height:44px;flex:none;border:0;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;color:var(--ink)}
+.ev .stepper b{min-width:34px;text-align:center;font:700 14px/1 var(--display);font-variant-numeric:tabular-nums}
+.ev .ctl:has(.stepper){padding-top:0;padding-bottom:0;padding-right:4px}
+.ev button:disabled{opacity:.4}
+.ev .ctl.off{opacity:.45}
+.ev .selring.red{border-color:var(--red);box-shadow:0 0 18px color-mix(in srgb,var(--red) 60%,transparent)}
+.ev .selring.locked{border-color:var(--ink-2);border-style:dashed;box-shadow:none}
+.ev .mark{position:absolute;left:50%;bottom:-12px;translate:-50% 0;min-width:26px;height:26px;padding:0 7px;border-radius:13px;display:grid;place-items:center;background:rgba(15,14,22,.86);color:var(--ink);font:800 14px/1 var(--body);box-shadow:inset 0 0 0 2px var(--acc)}
+.ev .selring.red~.mark{box-shadow:inset 0 0 0 2px var(--red)}
+.ev .selring.locked~.mark{box-shadow:inset 0 0 0 2px var(--ink-2)}
+/* One thing's values under the cards on a wide screen, as on V2CellarArenaDesktop: two rows of cards stay whole. */
+.ev .rp .sect{flex:none;max-height:max((100vh - 170px)*.48,100vh - 547px)}
+.ev .hd .title{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:44px;border:0;padding:0;background:none;color:var(--ink);font:600 18px/1.2 var(--display);text-align:left}
+.ev .hd .title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .hd .title svg{flex:none;color:var(--muted)}
+.ev .drawer .hd,.ev .rp>.hd{display:flex;align-items:center;gap:8px;padding:0 10px 4px 16px;flex:none}
+.ev .set>.seg{flex:none;padding:3px}
+.ev .set>.seg button{height:44px}
+.ev .thirds{display:flex;gap:8px}
+.ev .thirds .btn{flex:1;padding:0 8px;gap:6px;font-size:15px}
+.ev .thirds .btn[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));border-color:transparent;color:#fff;box-shadow:inset 0 0 0 2px var(--acc)}
+.ev .btn.danger-ink{color:var(--red-ink)}

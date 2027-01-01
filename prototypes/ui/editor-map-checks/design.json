@@ -1,0 +1,138 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "scene.js",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "closed",
+      "shows": "Cells nobody can reach are marked, with the reason once",
+      "at": "?state=closed",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "doors",
+      "shows": "A good room: only its doors are marked",
+      "at": "?state=doors",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "door",
+      "shows": "A door that leads nowhere",
+      "at": "?state=door",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "starts",
+      "shows": "The plus offers room shapes",
+      "at": "?state=starts",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "roll",
+      "shows": "A rolled floor: your scenes in color, and what the pool lacks",
+      "at": "?state=roll",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "roll-none",
+      "shows": "A rolled floor without one of your scenes",
+      "at": "?state=roll-none",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "trail",
+      "shows": "The way you walked at the last try",
+      "at": "?state=trail",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "dress-bare",
+      "shows": "Dressing at 0",
+      "at": "?state=dress-bare",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "dress",
+      "shows": "Dressing at 40, with Reshuffle",
+      "at": "?state=dress",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "dress-full",
+      "shows": "Dressing at 100; the piece placed by hand stays",
+      "at": "?state=dress-full",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "closed-long",
+      "shows": "The reason in German",
+      "at": "?state=closed&long",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "starts-long",
+      "shows": "Long German names",
+      "at": "?state=starts&long",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: what the map says about a room",
+  "ticket": 4449,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449"
+  },
+  "date": "2026-12-31",
+  "version": "1c99179a5605"
+}
