@@ -126,7 +126,6 @@
   --aqua-b: #6fd6b4;
   --settings-row-border: #69517d;
   --settings-row: #49365e;
-  --settings-slider-outline: #19b7b0;
   --orange: #e87522;
   --orange-b: #ff9133;
   --option-shooter: hsl(0 72% 66%);
@@ -253,6 +252,7 @@
      opacity), and the cell outlines drawn on its canvas. */
   --map-backdrop: radial-gradient(ellipse at 50% 38%, #2a2738, #15131d 70%);
   --map-dots: rgb(242 234 214 / 0.0875);
+  --map-ink: #15131d;
   --map-empty: rgb(255 255 255 / 0.12);
   --map-hover: rgb(255 255 255 / 0.7);
   --map-select: #ffc43a;

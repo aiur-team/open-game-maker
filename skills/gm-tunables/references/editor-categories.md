@@ -14,7 +14,7 @@ categories are plenty. `[]` gives play and chat alone. Without the key the game 
 | place pieces or scenery in the level | `assets`, category `canvas: 'level'` | `items`, or `catalogue: {}` for approved assets; `screenToWorld`, `worldToScreen`, `pick`, `validatePlacement` |
 | place enemies and fight them | `assets`, `canvas: 'arena'` | the same, `editorArena`, and `fields` for the stats of one |
 | pick a fight | `test` | `items`, `fields`, `editorArena` |
-| build floors or rooms | `scenes`, `canvas: 'scene'` | `loadScene`, `tryScene` |
+| build floors or rooms | `scenes`, `canvas: 'scene'` | `loadScene`, `tryScene`; [`checkScene`](#drawn-scenes) marks what is wrong |
 | change numbers, colours or music | `controls` | ids of `controls` |
 | change light and camera | `look` | the controls of its scene looks |
 
@@ -40,6 +40,20 @@ The host keeps the layout, the SDK the player's own run. `editorArena({ phase, l
 - An entry's `data` holds its `fields`. Check it like any input: an older layout may hold anything.
 - Report each try with `attemptStart` and `attemptEnd` (`@gm/sdk/analytics`), a lost one too, and start the fight over.
 - To let the creator turn things, list `rotateYaw` for them in `gizmos` and use `rotationY`, in degrees.
+
+## Drawn scenes
+
+`loadScene` refuses a scene in your words, `checkScene(doc, fields)` shows where, while it is drawn. Ways and closed
+corners are `checkSpace` of `@gm/sdk/nav`, whatever the cells are: a room, a street, a track.
+
+```ts
+checkScene(doc) {
+  const { cells, blocked, openings } = readDrawing(doc); // yours: which pieces are ground, stand on it, or lead out
+  const { cutOff, loose } = checkSpace({ cells, blocked, openings });
+  if (loose.length) return { refused: 'the finish is not on the track', at: loose, openings };
+  return cutOff.length ? { refused: 'part of it is closed off', at: cutOff, openings } : { openings };
+}
+```
 
 ## Music
 
