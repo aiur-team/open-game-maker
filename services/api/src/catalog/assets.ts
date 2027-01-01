@@ -23,10 +23,10 @@ import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
 import { parseAssetListQuery } from './asset-list-query.js';
-import { assetResponse, audioCover, editorTileAsset, packCover, tileAsset } from './asset-response.js';
+import { assetResponse, audioCover, editorTileAsset, foundIn, packCover, tileAsset } from './asset-response.js';
 import { browsePlayback } from './browse-media.js';
 import { catalogueUsageCount, listedUsage, type ListedUsage } from './usage.js';
-import { audioRole, type waveformCache } from './waveforms.js';
+import { audioRole, waveformNow, type waveformCache } from './waveforms.js';
 
 const browserId = z.string().min(1).max(500);
 const browserRequest = z.strictObject({
@@ -183,6 +183,7 @@ export function catalogAssetRoutes(
             packs: facets.pack,
             tags: facets.tag,
             categories,
+            ...(body.q && body.results ? { found: foundIn(browser) } : {}),
             assets:
               body.facetsOnly || (categories.length && !body.results)
                 ? []
@@ -268,12 +269,7 @@ export function catalogAssetRoutes(
       if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
       const asset = audioAsset(source, c.req.param('id'));
       if (!asset || !waveforms) return c.json({ error: 'not_found' }, 404);
-      const result = await Promise.race([
-        waveforms
-          .get(asset, source)
-          .then((peaks) => (peaks ? { peaks } : { pending: true as const, retryAfterMs: 60_000 })),
-        new Promise<{ pending: true }>((resolve) => setTimeout(() => resolve({ pending: true }), 1000)),
-      ]);
+      const result = await waveformNow(waveforms, asset, source);
       return c.json(result, 'pending' in result ? 202 : 200);
     })
     .get('/assets/:id', async (c) => {

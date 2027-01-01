@@ -1,4 +1,4 @@
-import { arenaDeclares } from '@ogm/contracts/browser';
+import { arenaDeclares, type SceneDoc, type SceneFields, type SceneFindings } from '@ogm/contracts/browser';
 import type { EditorLine, PlacementResult } from '@ogm/contracts/game';
 
 import type { HostBridge, ReadyPayload } from './bridge.js';
@@ -40,6 +40,8 @@ export interface EditorTools {
   lines(ids?: readonly string[]): Promise<EditorLine[]> | undefined;
   /** Shows a line in the game that stands still for its editor. */
   showLine(id: string): Promise<PlacementResult> | undefined;
+  /** What the game finds in a drawing; undefined where it could not look. */
+  checkScene(doc: SceneDoc, fields: SceneFields): Promise<SceneFindings | undefined> | undefined;
 }
 
 /** `changed` hears of what makes a replay of this run impossible. */
@@ -72,5 +74,11 @@ export function editorTools(bridge: HostBridge, changed: () => void): EditorTool
         ? bridge.ask('editor.lines', ids ? { ids: [...ids] } : {}, 'editor.linesFound').then(({ lines }) => lines)
         : undefined,
     showLine: (id) => (supports('line.show') ? bridge.ask('editor.line.show', { id }, 'editor.line.shown') : undefined),
+    checkScene: (doc, fields) =>
+      supports('scene.check')
+        ? bridge
+            .ask('editor.scene.check', { doc, fields }, 'editor.scene.checked', 3_000)
+            .then((answer) => (answer.ok ? (answer as SceneFindings) : undefined))
+        : undefined,
   };
 }

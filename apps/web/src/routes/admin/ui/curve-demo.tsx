@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { moveCurve } from '@ogm/design-log/browser';
 
-import { curvePoint, GlassCurve, GlassDevControl } from '../../../components/glass';
+import { curvePoint, GlassColumns, GlassCurve, GlassDevControl } from '../../../components/glass';
 
 const normal = [48, 38, 28, 20, 14];
 
@@ -29,4 +29,11 @@ export function CurveDemo() {
       />
     </GlassDevControl>
   );
+}
+
+const columns = ['Health', 'Damage', 'Speed', 'Reach', 'Coins'].map((label) => ({ value: label, label }));
+
+export function ColumnsDemo({ count }: { count: number }) {
+  const [value, setValue] = useState('Health');
+  return <GlassColumns label="Enemies" options={columns.slice(0, count)} {...{ value }} onValueChange={setValue} />;
 }

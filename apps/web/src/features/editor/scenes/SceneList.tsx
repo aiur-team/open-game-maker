@@ -265,8 +265,8 @@ function SceneRow({
   const work = useSceneWork(gameId, scene.id);
   const blank = useBlank(gameId, scene, work, onOpen !== undefined);
   /* One only just started is a plain draft (V2SceneNew.dc.html). It needs a reason once it should be in the pool. */
-  const why = blank && !scene.inPool ? undefined : refusedNow(scene.refused, scene, work);
-  const refused = onOpen !== undefined && why !== undefined && why === scene.refused;
+  const why = note !== undefined || (blank && !scene.inPool) ? undefined : refusedNow(scene.refused, scene, work);
+  const refused = why !== undefined && (why === scene.refused || why === work.found?.refused);
   const art = blank ? null : <ScenePicture gameId={gameId} scene={scene} fallback={refused ? null : picture} />;
   return (
     <GlassEditorTrack

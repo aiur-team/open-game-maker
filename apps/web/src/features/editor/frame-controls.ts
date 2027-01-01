@@ -20,6 +20,7 @@ export type FrameControlSource = {
   startAt?: GameFrame['startAt'];
   lines?: GameFrame['lines'];
   showLine?: GameFrame['showLine'];
+  checkScene?: GameFrame['checkScene'];
   on?: GameFrame['on'];
 };
 
@@ -50,6 +51,8 @@ export type FrameControls = {
   lines?: GameFrame['lines'];
   /** Shows one of them where a player reads it. Only in edit mode. */
   showLine?: GameFrame['showLine'];
+  /** What the game finds in a scene as it is drawn now. */
+  checkScene?: GameFrame['checkScene'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -72,6 +75,7 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     startAt: frame.startAt,
     lines: frame.lines,
     showLine: frame.showLine,
+    checkScene: frame.checkScene,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

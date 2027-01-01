@@ -104,23 +104,25 @@ function RightPanel({ onCollapse, children, section, bare, finds, headed, ...pan
 
 /**
  * On a phone on its side the chips scroll away with a list that has a wide setting, such as a curve, or settings that move
- * each other. Where those come first the list opens scrolled to them, so all that moves is in sight.
+ * each other, as with a dial. Where those come first the list opens scrolled to them, so all that moves is in sight.
  */
 function useLowPanel() {
   const { size, settings, category, subcategory, controls } = useEditorShell();
   const scroll = useRef<HTMLDivElement>(null);
-  const shown =
+  const list =
     settings === 'category'
-      ? category?.settings?.controls
+      ? category?.settings
       : !settings && (subcategory?.kind === 'controls' || subcategory?.kind === 'look')
-        ? (subcategory.controls as readonly string[])
+        ? subcategory
         : undefined;
+  const shown = list?.controls as readonly string[] | undefined;
+  const hasDials = (list?.dials as readonly unknown[] | undefined)?.length;
   const isTall = (id: string) =>
     controls.some((control) =>
       control.id === id ? isWide(control) || control.below !== undefined : control.below?.control === id,
     );
-  const isLow = size === 'landscape' && (shown?.some(isTall) ?? false);
-  const isFirst = isLow && isTall(shown![0]!);
+  const isLow = size === 'landscape' && Boolean(hasDials || shown?.some(isTall));
+  const isFirst = isLow && Boolean(hasDials || isTall(shown![0]!));
   useLayoutEffect(() => {
     const box = scroll.current;
     const list = isFirst && box?.querySelector('.set');

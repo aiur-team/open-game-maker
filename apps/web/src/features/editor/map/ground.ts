@@ -1,6 +1,7 @@
 import type { SceneDoc } from '@ogm/contracts/browser';
 
-import type { MapPack } from './pack';
+import type { Cell } from './edit';
+import { cellCorners, type MapPack } from './pack';
 
 /** The least room between two dots, on the screen. */
 const DOTS_PX = 12;
@@ -26,4 +27,25 @@ export function drawGround(
       const point = corner(x, y);
       context.fillRect(point.x - dot.width / 2, point.y - dot.height / 2, dot.width, dot.height);
     }
+}
+
+/** The path of a cell's edge. */
+export function cellShape(context: CanvasRenderingContext2D, pack: MapPack, doc: SceneDoc, cell: Cell) {
+  context.beginPath();
+  for (const { x, y } of cellCorners(pack, doc, cell)) context.lineTo(x, y);
+  context.closePath();
+}
+
+export function outlineCell(
+  context: CanvasRenderingContext2D,
+  pack: MapPack,
+  doc: SceneDoc,
+  cell: Cell,
+  scale: number,
+  color: string,
+) {
+  cellShape(context, pack, doc, cell);
+  context.lineWidth = 3 / scale;
+  context.strokeStyle = color;
+  context.stroke();
 }
