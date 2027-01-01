@@ -682,7 +682,7 @@ systemctl --user restart ogm-api
 
 Writes: `~/.config/ogm/env/api.env`
 
-Check: /settings/people shows weekly new-game limits after sign-in
+Check: /settings/people lists the invited people after sign-in
 
 ### 7.8 Choose a backup target with enough space, configure absolute data and blob roots, and run the backup and restore proof. (HAND)
 

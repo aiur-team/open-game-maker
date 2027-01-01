@@ -96,6 +96,7 @@ not `locked`: every save by a person stamps it. Scene schemas are strict in ever
 | `arena` | `editorArena` | `editor.arena` |
 | `scene`, `scene.try` | `loadScene`; and `tryScene` | `editor.scene.load` |
 | `scene.check` | `loadScene` and `checkScene` | `editor.scene.check` |
+| `pool` | `loadScene` and `rollPool` | `editor.pool` |
 | `scene.from` | `tryScene` and `playFrom` | `from` in `editor.scene.load` |
 | `scene.here` | `sceneHere`, `liveEdit` and the capability `live-edit` | `editor.scene.here`; `here` in `scene.apply` |
 | `action` | `editorAction` | `editor.action` |
@@ -156,6 +157,9 @@ first screen that uses them.
   a time, in edit only. `{ refused?, at?, openings? }`: the reason, up to 64 cells that cause it, up to 16 where the place
   is entered or left. Cells are whole and the scene's own. It changes nothing and saving never waits for it; whether the
   scene may be in the pool is still what `loadScene` answers. A hook that throws says nothing about the drawing.
+- **One draw.** `rollPool(seed)` answers what a new run would pick from the pool: `{ label, rows?, scenes: [{ id, cells? }],
+  gaps? }`. `rows` is its plan, up to 64 x 64: `#` closed, `.` open, `S` start, `E` end, a space nothing. Without rows the
+  app names the scenes. `gaps` are up to 4 things the pool lacks, in the game's words. The run and its random numbers stay.
 - **A spot.** The app has no button for it: Play in the top bar starts a game. In the arena `editor.start` is refused.
   `playFrom` gets the point `screenToWorld` gives there: stand the player on it, still, and refuse with a few words a
   creator understands.
@@ -182,4 +186,4 @@ first screen that uses them.
 ## Reserved
 
 Not built; do not use these names for anything else: message `editor.looks` with support name `looks`; support names `camera`,
-`pool`, `trail`, `picture`; widget `attack`; `ArenaPlacement.tested`.
+`trail`, `picture`; widget `attack`; `ArenaPlacement.tested`.
