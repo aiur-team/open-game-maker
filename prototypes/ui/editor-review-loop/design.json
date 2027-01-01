@@ -5,7 +5,7 @@
     "url": "https://github.com/its-everdred/open-game-maker/issues/3327"
   },
   "date": "2026-12-30",
-  "version": "668d758235dd",
+  "version": "0c7767c5efb4",
   "approval": null,
   "code": [
     "../../../docs/design/ux-canvas/project/EditorReviewLoop.dc.html"

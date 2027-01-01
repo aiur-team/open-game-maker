@@ -108,7 +108,8 @@ for (const name of ['game-2d', 'game-3d'])
     const hand = await creator(page, project.name === 'phone');
     await card(page, 'Walker').click();
     await hand.tap(await stage(page, 0.62, 0.42));
-    const ring = page.locator('.ev-canvas .selring');
+    /* What is selected: the template draws its ring on its own ground (#5174), the editor keeps the handles here. */
+    const ring = page.locator('.ev-canvas .ent:has(.hdl.move)');
     await expect(ring).toHaveCount(1);
     await expect(page.getByText('Could not load game assets')).toHaveCount(0);
 

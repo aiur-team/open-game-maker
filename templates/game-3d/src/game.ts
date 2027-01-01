@@ -42,6 +42,7 @@ export interface SceneAdapter {
   pick(nx: number, ny: number): TargetRef[];
   screenToWorld(nx: number, ny: number, selected?: string, prefab?: string): Vec3 | null;
   worldToScreen(id: string): { x: number; y: number } | null;
+  drawRings?: GameInstance<LevelDesign, GameSave>['drawRings'];
 }
 
 export const DEFAULT_DESIGN: LevelDesign = {
@@ -116,7 +117,6 @@ export function createGame(): {
   let arena: Arena | undefined;
   const stops: (() => void)[] = [];
   let camera: { mode: 'follow' | 'free'; target?: string } | undefined;
-
   const position = (id = 'player_0'): Vec3 | undefined => {
     const player = state.players[id];
     return player && [...player.position];
@@ -153,8 +153,7 @@ export function createGame(): {
           const player = state.players.player_0;
           if (!player) return;
           const speed = design.globals['player.speed'];
-          const vx = value.x * speed;
-          const vz = value.y * speed;
+          const [vx, vz] = [value.x * speed, value.y * speed];
           player.velocity = [vx, player.velocity[1], vz];
           const [x, y, z] = player.position;
           const to = slide({ x, y: z, radius: PLAYER_RADIUS }, { x: vx * FIXED_DT, y: vz * FIXED_DT }, solids());
@@ -205,6 +204,7 @@ export function createGame(): {
         pick: (nx, ny) => scene?.pick(nx, ny) ?? [],
         screenToWorld: (nx, ny, prefab) => scene?.screenToWorld(nx, ny, selectedId, prefab) ?? null,
         worldToScreen: (id) => scene?.worldToScreen(id) ?? null,
+        drawRings: (rings) => scene?.drawRings?.(rings) ?? false,
         playFrom: (position) => putPlayer(state.players.player_0, places.plan(), position),
         setSelection: (ids) => void (selectedId = ids[0]),
         setCamera(mode, target) {

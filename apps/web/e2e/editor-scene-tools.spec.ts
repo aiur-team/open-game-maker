@@ -44,10 +44,14 @@ test('Select moves and turns the pieces of a scene, and Undo takes each step bac
   await button(page, 'Redo').click();
   expect(await saved()).toEqual([floor, wall(8, 9)]);
 
-  /* The handle at its right goes around it to below. */
+  /* The handle on the ring goes a quarter of the way round it, clockwise, from where it rests (#5174). */
   await hand.tap(await cell(8, 9));
-  const [handle, around] = [await middle(button(page, 'Rotate')), await middle(page.locator('.ev-canvas .orbit'))];
-  await hand.drag(handle, { x: around.x, y: around.y + handle.x - around.x });
+  const ring = (await page.locator('.ev-canvas .orbit').boundingBox())!;
+  const on = (degrees: number) => ({
+    x: ring.x + (ring.width / 2) * (1 + Math.cos((degrees * Math.PI) / 180)),
+    y: ring.y + (ring.height / 2) * (1 + Math.sin((degrees * Math.PI) / 180)),
+  });
+  await hand.drag(await middle(button(page, 'Rotate')), on(120));
   expect(await saved()).toEqual([floor, wall(8, 9, 270)]);
 
   /* The mouse draws a box around both, from empty ground, and one drag onto Trash deletes them as one step. A finger
