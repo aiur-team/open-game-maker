@@ -97,7 +97,9 @@ const refusal = (plan: Plan) => {
   return refused === undefined ? undefined : { refused };
 };
 
+/** A copy of a run. Anything else throws, so that the player is asked and his unreadable save is kept. */
 function cloneSave(state: GameSave): GameSave {
+  if (!state?.players) throw new Error('This is no save of this game');
   return structuredClone(state);
 }
 
