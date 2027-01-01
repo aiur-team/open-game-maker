@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { ControlDecl, EditorCommand } from '@ogm/contracts/browser';
+import type { ControlDecl, DesignDoc, EditorCommand } from '@ogm/contracts/browser';
 
 import type { GameFrameController } from '../frame';
 import { panelChanges } from '../panel-changes';
@@ -9,7 +9,7 @@ import { revertPanel } from '../panel-revert';
 import type { EditorSessionState } from '../session';
 import { renderEditor } from '../shell/shell.testing';
 import Settings from '../slots/settings';
-import { createIntent } from '../transactions';
+import { createIntent, createIntentFrom, replayIntent } from '../transactions';
 
 const declare = (id: string, label: string, widget: unknown, value: unknown, extra = {}) =>
   ({ id, label, scope: 'global', path: `/globals/${id}`, widget, default: value, ...extra }) as unknown as ControlDecl;
@@ -51,6 +51,7 @@ function open(controls: ControlDecl[], globals: Record<string, unknown> = {}, mo
     void label;
     take(commands);
   });
+  const doc = () => editor.sessionStore.getState().doc;
   const editor = renderEditor({
     categories: [
       {
@@ -64,7 +65,7 @@ function open(controls: ControlDecl[], globals: Record<string, unknown> = {}, mo
     session: { doc: { schemaVersion: 1, globals, entities: {} } as never },
     defaults,
     frame: { applyDesign, state: () => ({}) } as unknown as GameFrameController,
-    onCommands,
+    onCommands: (make: (now: DesignDoc) => readonly EditorCommand[], label: string) => onCommands(make(doc()), label),
     ...more,
   });
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -201,4 +202,53 @@ it('puts a length back together with its curve, and a curve back at the length t
     'rules.fall': [48, 38, 28, 20, 14, 14, 14],
   });
   expect(await revert('rules.levels', 'rules.fall', 'rules.start')).toEqual({});
+});
+
+/* The server saves edits one after the other. The second was made while the first still waited. */
+it('works out again what moves along when the design has moved on', () => {
+  const sent = vi.fn();
+  open(adventure, {}, { onCommands: sent });
+  move('Least', 30);
+  fireEvent.blur(slider('Least'));
+  const [make] = sent.mock.lastCall as [(doc: DesignDoc) => EditorCommand[]];
+  const design = (globals: object) => ({ schemaVersion: 1, globals, entities: {} }) as never;
+  expect(make(design({}))).toEqual([set('run.least', 30)]);
+  const intent = createIntentFrom(design({}), make, 'Least');
+  expect(replayIntent(intent, design({ 'run.most': 10 })).doc.globals).toEqual({ 'run.least': 30, 'run.most': 30 });
+});
+
+it('keeps a drag to its own finger and its own point', () => {
+  const { onCommands } = open(adventure);
+  const down = (pointerId: number) => ({ ...point(1, 4), pointerId });
+  fireEvent.pointerDown(plot(), down(1));
+  fireEvent.pointerMove(plot(), { ...down(1), clientY: 39 });
+  fireEvent.pointerDown(slider('Most'), { pointerId: 2 });
+  fireEvent.pointerUp(slider('Most'), { pointerId: 2 });
+  expect(onCommands).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Next Door' }));
+  expect(onCommands.mock.calls).toEqual([[[set('run.foes', [2, 7, 7, 7])], 'Foes']]);
+  fireEvent.pointerMove(plot(), { ...down(1), clientY: 20 });
+  fireEvent.pointerUp(plot(), { pointerId: 1 });
+  expect(onCommands).toHaveBeenCalledOnce();
+});
+
+/* Losing it saves, so a pause in the drag would be a second step for Undo. */
+it('leaves the focus where it is when the plot is pressed', () => {
+  open(adventure);
+  expect(fireEvent.mouseDown(plot())).toBe(false);
+});
+
+/* The server's reset for counted things takes only resets, and refuses a length without its curve. */
+it('puts the curve back with its length when things go back too', async () => {
+  const globals = { 'rules.levels': 7, 'rules.fall': [48, 38, 28, 20, 14, 14, 14] };
+  const doc = { schemaVersion: 1, globals, entities: {} } as never;
+  const shipped = { schemaVersion: 1, globals: {}, entities: {} } as never;
+  const { changed } = panelChanges({ controls: puzzle, doc, shipped, selectedIds: [] });
+  const resetInstances = vi.fn();
+  const structural = { controlId: 'x.count', prefab: 'x', entityIds: ['e'] } as never;
+  const changes = changed.map((change) => ({ ...change, structural }));
+  await revertPanel({ doc, resetInstances } as unknown as EditorSessionState, changes, undefined, puzzle);
+  expect(resetInstances.mock.lastCall![0].resets).toEqual(
+    ['rules.levels', 'rules.fall'].map((control) => ({ op: 'reset', control, targets: 'global' })),
+  );
 });

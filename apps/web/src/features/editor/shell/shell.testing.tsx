@@ -143,7 +143,7 @@ export function renderEditor({
     onInstanceCount: vi.fn(),
     defaults: doc,
     /* A test that only counts the changes needs no second spy. */
-    onCommands: (commands) => commands.forEach((command) => shell.onCommand(command)),
+    onCommands: (make) => make(sessionStore.getState().doc).forEach((command) => shell.onCommand(command)),
     ...props,
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, queryFn: () => ({ sources: [] }) } } });
