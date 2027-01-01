@@ -9,7 +9,6 @@ import type { EnergyView } from '@ogm/contracts/browser';
 import type { WorkerReview } from '../features/worker-builds/useWorkerReviews';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
 import { enterReportText } from '../features/game-menu/bug-report.testing';
-
 import { useDeckDraft, useReviewDraft } from '../features/commands-inbox/drafts';
 import { GameMenuProvider, useGameMenu, useGameMenuControls, type GameMenuControls } from './GameMenu';
 import { StudioMenu } from './StudioMenu';
@@ -17,6 +16,7 @@ import { BLOBS, CASTLE, FOREIGN, VERDICT_OPTIONS, roundFixture, taskFixture } fr
 import { foreignReview } from './task-fixtures.testing';
 import { queryClient } from './query';
 import { notifyState, pushUpdate, scopedUpdates, setUpdateOwner } from '../lib/notify/slice';
+import '../test/all-windows';
 
 function TestStudioMenu() {
   return (

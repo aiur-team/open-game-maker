@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { GlassButton, GlassRow } from '../../components/glass/Glass';
-import { gameAccessKey } from '../../features/game-menu/family/GameTools';
+import { gameAccessKey } from '../../features/game-menu/family/game-access';
 import { adminRequest } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
 

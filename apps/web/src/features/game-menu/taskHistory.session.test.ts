@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { taskHistory } from './taskHistory';
 import { readSessionCommands, rememberScopedAnswer, scopedAnswerKey } from '../worker-builds/useAnsweredReviews';
-import { buildAnswerRows, commandKey } from '../worker-builds/ReviewInboxAnswers';
+import { buildAnswerRows, commandKey } from '../worker-builds/answer-rows';
 
 const command = {
   game_id: 'g',

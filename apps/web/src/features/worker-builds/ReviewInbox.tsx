@@ -18,8 +18,8 @@ import { sameDecisionLineage } from './useHistorySending';
 import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
 import { commandConversation, reviewConversation } from './review-conversation-target';
+import { ReviewInboxAnswers } from './ReviewInboxAnswers';
 import {
-  ReviewInboxAnswers,
   buildAnswerRows,
   commandIsAnswered,
   isReviewOf,
@@ -27,7 +27,7 @@ import {
   commandKey,
   commandLineageKey,
   sentSummary,
-} from './ReviewInboxAnswers';
+} from './answer-rows';
 import { useSharedReviewDraft } from './review-drafts';
 import { commandReviewKey, ownReviewKey, workerReviewKey } from './review-row-key';
 import { shownReviewKey } from './shown-review-key';
@@ -43,7 +43,7 @@ import {
   type SentReview,
   type SessionAnsweredCommand,
 } from './useAnsweredReviews';
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 import '../build-chat/conversation-modal.css';
 import '../commands-inbox/review-deck.css';
 import '../commands-inbox/review-glass.css';

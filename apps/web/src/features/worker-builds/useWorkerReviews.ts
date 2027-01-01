@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { unread } from '../../routes/admin/last-answer';
-import type { Preview } from '../../routes/review/PreviewReviews';
+import type { Preview } from '../../routes/review/previews';
 import type { Round } from '../../routes/review/RoundReviews';
 import type { CreatorCommand, TaskItem } from '@ogm/contracts/browser';
 import { useTaskReviewHistory } from './useTaskReviewHistory';

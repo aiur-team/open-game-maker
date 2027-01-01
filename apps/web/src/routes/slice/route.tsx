@@ -1,6 +1,8 @@
 import type { ScreenRoute } from '../../app/screen';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
-import { SliceScreen } from './SliceScreen';
+import { lazyScreen } from '../../app/lazy-screen';
+
+const SliceScreen = lazyScreen(() => import('./SliceScreen'), 'SliceScreen');
 
 // Retain the play tap before opening the same game shell for direct links and embedded cards.
 function SliceEntry() {

@@ -8,7 +8,7 @@ import { adminKeys } from '../admin/api';
 import { GamesScreen } from './GamesScreen';
 import type { GameSummary } from './types';
 import { rememberModerationGame } from './useModerationDirectory';
-
+import '../../test/all-windows';
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'moderator' }, session: { id: 'session' } } }),
 }));

@@ -4,12 +4,12 @@ import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 
 import { GlassButton, GlassMenuItem, GlassOrb, GlassRow } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import type { WorkerBuild } from '../worker-builds/BuildTracker';
+import type { WorkerBuild } from '../worker-builds/worker-build';
 import type { ReviewCommand, ReviewTarget } from '../worker-builds/review-command';
-import { ReviewInbox } from '../worker-builds/ReviewInbox';
+import { GameTool, ReviewInbox } from '../../app/windows';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import type { AnsweredScope } from '../worker-builds/useAnsweredReviews';
-import { GameTool, GameToolTiles, type ToolGame } from './family/GameTools';
+import { GameToolTiles, type ToolGame } from './family/GameTools';
 import { MenuPanel, MenuShade } from './family/MenuPanel';
 import { MenuActions } from './family/MenuActions';
 import { AccountMenuRows, MENU_LOOKS, MenuRow } from './family/MenuRow';

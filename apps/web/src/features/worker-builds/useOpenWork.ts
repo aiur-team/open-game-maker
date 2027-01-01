@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { orDenied } from '../../routes/admin/last-answer';
 import { readList } from '../../lib/api/read-list';
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 
 type OpenWork = {
   gameId: string;

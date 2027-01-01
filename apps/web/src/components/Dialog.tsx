@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import { dialogOpener } from './dialog-opener';
+
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
@@ -53,7 +55,7 @@ export function Dialog({
 }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLElement>(null);
-  const invokerRef = useRef<HTMLElement | null>(document.activeElement as HTMLElement | null);
+  const invokerRef = useRef<HTMLElement | null>(dialogOpener());
   const returnFocusRef = useRef(returnFocus);
 
   useEffect(() => {

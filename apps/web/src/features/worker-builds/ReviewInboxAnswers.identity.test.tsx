@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { command } from './command-review-fixture';
-import { buildAnswerRows, ReviewInboxAnswers } from './ReviewInboxAnswers';
+import { buildAnswerRows } from './answer-rows';
+import { ReviewInboxAnswers } from './ReviewInboxAnswers';
 
 it('shows each ticket’s own choice when decision IDs and versions are reused', () => {
   const first = { ...command, ticket: '1', title: 'First ticket' };

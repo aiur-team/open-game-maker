@@ -3,7 +3,6 @@ import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-
 import { enterComposerText } from '../features/build-chat/composer.testing';
 import { openConversation, useConversation } from '../features/build-chat/conversation';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
@@ -12,6 +11,7 @@ import { closeThread, openThread } from '../features/executor-thread/thread';
 import { GameMenuProvider } from './GameMenu';
 import { queryClient } from './query';
 import { StudioMenu } from './StudioMenu';
+import '../test/all-windows';
 
 vi.mock('@ogm/voice-client', async (original) => ({
   ...(await original<typeof import('@ogm/voice-client')>()),

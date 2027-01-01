@@ -6,6 +6,7 @@ import type { TicketConversation } from '../worker-builds/TicketConversation';
 import { useOpenWork, withOpenWork } from '../worker-builds/useOpenWork';
 import { RequestWorkRows } from './RequestWorkRows';
 import { picturedTickets } from './taskScopes';
+import '../../test/all-windows';
 
 vi.mock('../worker-builds/TicketConversation', () => ({
   TicketConversation: ({ ticket }: Parameters<typeof TicketConversation>[0]) => (

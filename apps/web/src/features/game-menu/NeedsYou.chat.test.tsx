@@ -7,6 +7,7 @@ import { command as fixture } from '../worker-builds/command-review-fixture';
 import type { ConversationTarget } from '../worker-builds/TicketConversation';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { NeedsYou } from './NeedsYou';
+import '../../test/all-windows';
 
 vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),

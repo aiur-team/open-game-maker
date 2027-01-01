@@ -5,6 +5,7 @@ import type { AnsweredCommand, SentReview, SessionAnsweredCommand } from '../wor
 import type { PastTicket } from '../worker-builds/usePastTickets';
 import type { Ticket } from './useTaskImages';
 import { NeedsYou } from './NeedsYou';
+import '../../test/all-windows';
 
 /* Kevin 2026-12-22, on the requests inside the editor: "Keep only the active requests and the active test tasks open, but
    give the user a button … so that they can expand the list to include finished tasks." */

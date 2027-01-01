@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { GlassUserList } from '../../../components/glass';
-import { usePreviews } from '../../../routes/review/PreviewReviews';
+import { usePreviews } from '../../../routes/review/previews';
 import { versionDay } from './version-day';
 import { VersionRow } from './VersionRow';
 import './versions-tool.css';

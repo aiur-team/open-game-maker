@@ -2,7 +2,7 @@ import type { projectActivity } from '@aiur/build-activity-board/selection';
 import { useEffect, useState } from 'react';
 
 import { workerBucket } from '../../routes/activity/useActivityGames';
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 
 /** Aiur's list of what is running, in place of today's (#4809). Off unless the build sets it to 1. */
 export function aiurRunningWorkEnabled(): boolean {

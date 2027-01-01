@@ -1,6 +1,6 @@
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 import { commandSource, targetSource } from '../worker-builds/review-command';
-import type { WorkerBuild } from '../worker-builds/BuildTracker';
+import type { WorkerBuild } from '../worker-builds/worker-build';
 import type { ReviewCard } from './model';
 import type { Ticket } from './useTaskImages';
 

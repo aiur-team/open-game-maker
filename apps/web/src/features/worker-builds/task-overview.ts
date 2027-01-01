@@ -1,6 +1,6 @@
 import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
 import type { GlassTicketTone } from '../../components/glass';
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 import type { TicketDetailView } from './TicketDetail';
 import { currentStep, workflowPercent, type WorkflowStage } from './WorkflowProgress';
 

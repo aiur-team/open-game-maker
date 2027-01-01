@@ -32,11 +32,10 @@ import { openConversation } from '../features/build-chat/conversation';
 import { ownerAnswerScope } from '../features/worker-builds/useAnsweredReviews';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
 import { budgetPauseLabel } from '../features/build-chat/job-status';
-import { DecisionDeck } from '../features/commands-inbox/DecisionDeck';
 import { useOwnedDecisionDeck } from '../features/commands-inbox/useOwnedDecisionDeck';
 import { useCreatorCommands } from '../features/commands-inbox/commands';
-import { QuestionSession } from '../features/commands-inbox/QuestionSession';
-import { ExecutorThread } from '../features/executor-thread/ExecutorThread';
+/* Before ChatBar: this order is the order of their styles. */
+import { BuildPanel, DecisionDeck, ExecutorThread, QuestionSession, useCreatorWindows } from './menu-windows';
 import { ChatBar } from '../features/chat-bar/ChatBar';
 import { useDock } from '../features/build-chat/dock';
 import {
@@ -60,7 +59,6 @@ import { hidesChatBar } from './screen';
 import { useSignOut } from './useSignOut';
 import { VolumeCircle } from './VolumeCircle';
 import { WindowMenu } from './WindowMenu';
-import { BuildPanel } from '../features/worker-builds/BuildTracker';
 import { useWorkers } from '../features/worker-builds/useWorkers';
 import { leaveWindow, useWindowMenu } from '../features/worker-builds/window-menu';
 import { commandSource, readOnlyGameIds } from '../features/worker-builds/review-command';
@@ -135,7 +133,7 @@ export function StudioMenu() {
   const reviewViewKey = `${creatorId ?? 'signed-out'}:${session?.session?.id ?? 'no-session'}:${adminReviewGames.data ? 'all' : 'own'}:${admin.data?.capability ?? 'unknown'}:${admin.data?.commandOwner ?? 'unknown'}`;
   const reviewPrincipal = fullMenu && session ? creatorId : undefined;
   const gamesForCovers = useGames(reviewPrincipal ? 'creator' : undefined);
-  const canCreate = reviewPrincipal !== undefined;
+  const canCreate = useCreatorWindows(open, reviewPrincipal);
   const actionPrincipal = admin.data?.platformRole === 'qa' ? undefined : reviewPrincipal;
   const builds = useMyJobs(Boolean(actionPrincipal));
   const visibleJobs = useMemo(() => (actionPrincipal ? builds.jobs : []), [actionPrincipal, builds.jobs]);

@@ -8,8 +8,9 @@ import {
   type PlaceholderLook,
 } from '../../components/glass';
 import { useNearViewport } from '../../lib/useNearViewport';
-import { TicketConversation, type ConversationTarget } from '../worker-builds/TicketConversation';
-import type { WorkerBuild } from '../worker-builds/BuildTracker';
+import { TicketConversation } from '../../app/windows';
+import type { ConversationTarget } from '../worker-builds/review-conversation-target';
+import type { WorkerBuild } from '../worker-builds/worker-build';
 import type { PastTicket } from '../worker-builds/usePastTickets';
 import { workerStatus } from '../worker-builds/worker-status';
 import type { TaskScope, TaskContext } from './taskScopes';

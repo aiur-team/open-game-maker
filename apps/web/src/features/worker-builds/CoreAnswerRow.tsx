@@ -2,7 +2,7 @@ import { DecisionRow } from './ConversationReviewRows';
 import { HistoryCommandCard } from './HistoryCommandCard';
 import { choiceLabel } from './decision-choice';
 import { commandReviewKey } from './review-row-key';
-import { commandCardDraft } from './command-card-adapter';
+import { commandCardDraft } from './command-card-facts';
 import { reviewOutcome } from './review-card-model';
 import { decisionImage, optionImage } from './ticket-thread';
 import { useReviewLayout } from './TicketReviewLayout';
