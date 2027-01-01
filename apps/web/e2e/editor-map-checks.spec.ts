@@ -52,20 +52,21 @@ test('the cells that keep a scene out are marked while it is drawn', async ({ pa
   await expect(reason).toHaveRole('status');
   await expect.poll(() => mark(7, 7)).toBe('orange');
 
+  await tap('Doorway', 9, 8);
+  await expect(reason).toHaveText('Part of it is closed off');
+  await expect.poll(() => mark(7, 7)).toBe('orange');
+  await expect.poll(() => mark(9, 8)).toBe('green');
+  expect(await saved(), 'a refused drawing is saved all the same').toHaveLength(2);
+  await expect(reason).toHaveText('Part of it is closed off');
+
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(reason).toHaveText('no doorway');
+  await expect.poll(() => mark(9, 8)).toBe('none');
+
   await tap('Doorway', 7, 8);
   await expect(reason).toBeEmpty();
   await expect.poll(() => mark(7, 8)).toBe('green');
   await expect.poll(() => mark(7, 7)).toBe('none');
-
-  await tap('Floor', 9, 7);
-  await expect(reason).toHaveText('Part of it is closed off');
-  await expect.poll(() => mark(9, 7)).toBe('orange');
-  expect(await saved(), 'a refused drawing is saved all the same').toHaveLength(3);
-  await expect(reason).toHaveText('Part of it is closed off');
-
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(reason).toBeEmpty();
-  await expect.poll(() => mark(9, 7)).toBe('none');
 });
 
 /** The game's map with shapes to start from, on its chip of scenes. */

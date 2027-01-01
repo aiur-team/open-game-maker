@@ -50,12 +50,15 @@ test('a scene’s row says what is on its canvas, also before it is saved', asyn
   await page.mouse.click(x, y);
   await expect(button(page, 'Save')).toBeEnabled();
   await scenes.click();
-  await expect(row).toContainText('Draft: not checked yet');
+  /* The game looks at the drawing itself (#4458), so the creator need not save to hear what is missing. */
+  await expect(row).toContainText('Draft: no doorway');
+  await expect(button(page, 'Save')).toBeEnabled();
 
   await button(page, 'Undo').click();
   await expect(note).toHaveText('Draft');
   await button(page, 'Redo').click();
   await button(page, 'Save').click();
+  await expect(button(page, 'Saved')).toBeVisible();
   await expect(row).toContainText('Draft: no doorway');
 });
 
