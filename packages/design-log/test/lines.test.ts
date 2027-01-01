@@ -50,6 +50,20 @@ it.each(['  Look up. ', 'a\nb', 'x'.repeat(50), `${'x'.repeat(19)} y`, '\n\n'])(
   },
 );
 
+/* Who said it is kept for when the build no longer has the line. A value without it is as valid. */
+it.each([
+  [{ text: 'Look up.', speaker: 'Kit' }, undefined],
+  [{ text: 'Look up.' }, undefined],
+  [{ text: ' Look', speaker: 'Kit' }, 'range'],
+  [{ text: 'Look', speaker: '' }, 'range'],
+  [{ text: 'Look', speaker: 'x'.repeat(81) }, 'range'],
+  [{ speaker: 'Kit' }, 'type'],
+  [{ text: 'Look', speaker: 3 }, 'type'],
+  [{ text: 'Look', id: 'b' }, 'type'],
+])('takes a line with who says it: %j', (line, reason) => {
+  expect(validateValue(decl, { l: line })).toEqual(reason ? { ok: false, reason } : { ok: true });
+});
+
 it('finds each place the game fills in once', () => {
   expect(tokensOf('{name}, take {count} to {name}. { } {}')).toEqual(['{name}', '{count}']);
   expect(tokensOf('Nothing here')).toEqual([]);
