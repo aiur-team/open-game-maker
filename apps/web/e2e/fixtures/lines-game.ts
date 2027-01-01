@@ -33,7 +33,7 @@ const game: GameModule<Design, never> = {
   controls: manifest.controls,
   async mount(host, design) {
     const use = ({ globals }: Design) => {
-      lines.change(globals?.['words.lines']);
+      lines.change(globals?.lines);
       draw();
     };
     use(design);

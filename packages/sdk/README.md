@@ -97,7 +97,8 @@ const lines = createLines([
 
 // controls: { id: 'words.lines', label: 'Lines', scope: 'global', path: '/globals/lines',
 //             widget: { kind: 'lines', maxLength: 90 }, default: {} }
-lines.change(design.globals['words.lines']); // in mount and in applyDesign, then draw the open text again
+// the value is at the control's `path`; do this in mount and in applyDesign, then draw the open text again
+lines.change(design.globals.lines);
 box.textContent = lines.say('town.baker.1', { name: player.name });
 if (!lines.isChanged('town.baker.1')) playRecording('town.baker.1');
 
