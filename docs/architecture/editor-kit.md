@@ -36,7 +36,7 @@ race track. If the second needs a change in the logic or the view, the cut is wr
 
 | Part | Job | Users now |
 | --- | --- | --- |
-| Controls, presets, test values, compare | one value, seen and heard at once, with Undo | all templates and games |
+| Controls, presets, test values, compare | one value, seen and heard at once, with Undo | 2D and 3D template, Goblin Cellar, Blobs, The House of Loki |
 | Place, move, turn, copy, name, tag, find | the same actions on every placed thing | 2D and 3D template, Goblin Cellar |
 | Arena | a layout for a test that never reaches the save | 2D and 3D template, Goblin Cellar, Blobs |
 | Map scenes and their pool | draw, try, keep, draw at random | Goblin Cellar only, until the 3D template has rooms |
