@@ -64,6 +64,10 @@ it('shows the running job, with a bar only for a percent the server gave', () =>
   expect(screen.getByRole('status')).toHaveTextContent('Making your first version');
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.getByRole('button', { name: /edit/i })).toBeEnabled();
+  cleanup();
+  jobs.list = [{ ...job(null), friendlyState: undefined, state: 'admitted' }];
+  show({});
+  expect(screen.getByRole('status')).toHaveTextContent('Waiting to start');
 });
 
 it('says a setup failed and lets its owner try again', () => {

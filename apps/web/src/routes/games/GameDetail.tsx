@@ -11,7 +11,6 @@ import {
   GlassTag,
 } from '../../components/glass';
 import { RetryLine } from './RetryLine';
-import { jobLabel } from './Tile';
 import type { JobView } from './types';
 import { useResumeCreation } from './useResumeCreation';
 import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
@@ -136,10 +135,15 @@ function GameProgress({ game, owned }: { game: GameSummary; owned: boolean }) {
     ) : null;
   }
   const percent = job.progressPercent;
+  // The server's own words when it gives them; otherwise the build chat's, never a raw state such as "admitted".
+  const words =
+    job.friendlyState ??
+    job.stageText ??
+    (['queued', 'admitted'].includes(job.state) ? 'Waiting to start' : 'Building…');
   return (
     <div className="games-detail-status" role="status">
-      <span>{jobLabel(job)}</span>
-      {percent != null && <GlassProgress value={percent} label={jobLabel(job)} />}
+      <span>{percent == null ? words : `${words} ${percent}%`}</span>
+      {percent != null && <GlassProgress value={percent} label={words} />}
     </div>
   );
 }
