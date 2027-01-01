@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { host, renderGame } from './GameScreen.test.fixture';
+import '../../test/loaded-editor';
 
 /* Editor v2 opens the arena with its category (#3016), so a creator can be in it without having asked for it. */
 

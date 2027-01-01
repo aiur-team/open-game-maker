@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { editorApi, host, renderGame } from './GameScreen.preview.test.fixture';
+import '../../test/loaded-editor';
 
 it('keeps an external preview and chat free of invented editing tools', async () => {
   editorApi.getDesignSnapshot.mockResolvedValue({

@@ -36,6 +36,7 @@ import { route as gameRoute } from './route';
 import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
 import * as playRecording from './recordPlay';
+import '../../test/loaded-editor';
 
 it('loads the scene selected from the real editor chips into the mounted game', async () => {
   mapEditor.real = true;

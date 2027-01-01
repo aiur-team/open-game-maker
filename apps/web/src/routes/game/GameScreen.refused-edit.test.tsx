@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { testCategories, testControls } from '../../features/editor/shell/shell.testing';
 import { dismissToast, notifyState } from '../../lib/notify/slice';
 import { editorApi, host, renderGame } from './GameScreen.test.fixture';
+import '../../test/loaded-editor';
 
 const doc = (speed?: number) => ({
   schemaVersion: 1,
