@@ -61,12 +61,18 @@ const open = (lines: Text[], changed: Changed, then: (page: Page) => Promise<voi
     },
   );
 };
+/** The drawing is scrolled to its end. */
+const toEnd = async (page: Page) => {
+  await rest(page);
+  await page.locator('.ev .scr:has(.talks)').evaluate((list) => list.scrollTo(0, list.scrollHeight));
+};
 const own = { text: ROLLS, own: BREAD };
 
 export const WORD_FIXTURES: Record<string, AppFixture> = {
   'editor-words': open(texts(BREAD), {}),
   'editor-words-changed': open(texts(ROLLS, own), { 'kit.1': ROLLS }, showLines),
   'editor-words-silent': open(texts(ROLLS, { ...own, voiced: true }), { 'kit.1': ROLLS }, showLines),
+  'editor-words-gone': open(texts(BREAD), { 'ari.9': 'Nobody crosses after dark, {name}.' }, toEnd),
   'editor-words-none': open(texts(BREAD), {}, async (page) => {
     await page.getByRole('textbox', { name: 'Find a line' }).fill('dragon', timeout);
     await page.locator('.ev .talks .nothing').waitFor(timeout);
