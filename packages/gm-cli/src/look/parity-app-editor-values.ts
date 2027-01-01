@@ -73,9 +73,20 @@ const picture = (width: number, height: number) => ({
   css: `left:0;top:0;width:${width}px;height:${height}px`,
 });
 
-const open = (own: Setting[], globals: object, then: (page: Page) => Promise<void>) => {
+/** The names on the drawing with long words. */
+const LONG: Record<string, string> = {
+  'hero.hearts': 'Lebenspunkte des Helden',
+  'hero.damagetaken': 'Schadensverringerung',
+};
+
+const open = (
+  own: Setting[],
+  globals: object,
+  then: (page: Page) => Promise<void>,
+  names: Record<string, string> = {},
+) => {
   const board = game(globals) as ReturnType<typeof game> & {
-    manifest: { controls: object[]; editorCategories: { settings?: object }[] };
+    manifest: { controls: { id: string }[]; editorCategories: { settings?: object }[] };
   };
   const [arena, ...others] = board.manifest.editorCategories;
   return gameEditor(
@@ -89,7 +100,10 @@ const open = (own: Setting[], globals: object, then: (page: Page) => Promise<voi
       },
       manifest: {
         ...board.manifest,
-        controls: [...board.manifest.controls, ...own],
+        controls: [
+          ...board.manifest.controls.map((one) => ({ ...one, ...(one.id in names && { label: names[one.id] }) })),
+          ...own,
+        ],
         editorCategories: [{ ...arena, settings: { controls: [...own, ...hero].map(({ id }) => id) } }, ...others],
       } as never,
     },
@@ -134,7 +148,7 @@ export const VALUE_FIXTURES: Record<string, AppFixture> = {
     pick(6, 15),
   ),
   'editor-table-one': open([chest('Chests', 'Health potion')], {}, async () => {}),
-  'editor-table-long': open([chest('Inhalt der Schatztruhen', 'Heiltrank der Genesung')], {}, async () => {}),
+  'editor-table-long': open([chest('Inhalt der Schatztruhen', 'Heiltrank der Genesung')], {}, async () => {}, LONG),
   'editor-table-two': open(
     [enemies('Health', 'Speed')],
     {

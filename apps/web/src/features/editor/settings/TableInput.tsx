@@ -95,6 +95,7 @@ function Cell({
           aria-label={name}
           aria-valuetext={part || unit ? text : undefined}
           {...{ min, max, step, disabled }}
+          changed={false}
           value={Number(value)}
           onChange={({ currentTarget: { valueAsNumber: next } }) =>
             onMove(at, share && next === 0 && isLastShare(rows, at, key) ? step : next)
@@ -107,6 +108,7 @@ function Cell({
   if (widget.kind === 'choice')
     return (
       <GlassSelect
+        appearance="row"
         aria-label={name}
         value={String(value)}
         disabled={disabled}

@@ -19571,10 +19571,6 @@
         "hearts": {
           "design": ".ctl:has([aria-label='Hearts'])",
           "live": ".ogm-dev-control:has([aria-label='Hearts'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -19959,10 +19955,6 @@
         "hearts": {
           "design": ".ctl:has([aria-label='Hearts'])",
           "live": ".ogm-dev-control:has([aria-label='Hearts'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -20359,10 +20351,6 @@
         "hearts": {
           "design": ".ctl:has([aria-label='Hearts'])",
           "live": ".ogm-dev-control:has([aria-label='Hearts'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -20755,10 +20743,6 @@
         "hearts": {
           "design": ".ctl:has([aria-label='Hearts'])",
           "live": ".ogm-dev-control:has([aria-label='Hearts'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -21137,12 +21121,8 @@
           "live": ".ogm-table-row:last-child"
         },
         "hearts": {
-          "design": ".ctl:has([aria-label='Hearts'])",
-          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
+          "design": ".ctl:has([aria-label='Lebenspunkte des Helden'])",
+          "live": ".ogm-dev-control:has([aria-label='Lebenspunkte des Helden'])"
         }
       },
       "implementation": [
@@ -21317,12 +21297,12 @@
           "live": ".ogm-table-row:last-child"
         },
         "hearts": {
-          "design": ".ctl:has([aria-label='Hearts'])",
-          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+          "design": ".ctl:has([aria-label='Lebenspunkte des Helden'])",
+          "live": ".ogm-dev-control:has([aria-label='Lebenspunkte des Helden'])"
         },
         "damage-taken": {
-          "design": ".ctl:has([aria-label='Damage taken'])",
-          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+          "design": ".ctl:has([aria-label='Schadensverringerung'])",
+          "live": ".ogm-dev-control:has([aria-label='Schadensverringerung'])"
         },
         "ending": {
           "design": ".three",
@@ -21419,12 +21399,12 @@
           "live": ".ogm-table-row:last-child"
         },
         "hearts": {
-          "design": ".ctl:has([aria-label='Hearts'])",
-          "live": ".ogm-dev-control:has([aria-label='Hearts'])"
+          "design": ".ctl:has([aria-label='Lebenspunkte des Helden'])",
+          "live": ".ogm-dev-control:has([aria-label='Lebenspunkte des Helden'])"
         },
         "damage-taken": {
-          "design": ".ctl:has([aria-label='Damage taken'])",
-          "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
+          "design": ".ctl:has([aria-label='Schadensverringerung'])",
+          "live": ".ogm-dev-control:has([aria-label='Schadensverringerung'])"
         },
         "ending": {
           "design": ".three",
