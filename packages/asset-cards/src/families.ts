@@ -103,7 +103,8 @@ export type StyleFamilyApi = {
 export type CatalogPackApi = {
   id: string;
   name: string;
-  thumbnailId: string | null;
+  /** Where the app fetches the pack's tile; null when nothing in the pack has a picture. */
+  thumbnailUrl: string | null;
   aiGenerated: boolean;
   cameras?: string[];
   settings?: string[];
