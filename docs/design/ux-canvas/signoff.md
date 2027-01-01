@@ -292,3 +292,18 @@ V2PlaceEdit and the values on V2CellarArenaDesktop follow `prototypes/ui/editor-
 ## The arena's settings (#4442, 2026-12-31)
 
 V2SettingsArena, its Landscape and V2SettingsMap follow `prototypes/ui/editor-presets`, which the creator [approved](https://github.com/aiur-team/open-game-maker/issues/4442#issuecomment-8258470774) on 2026-12-31: a changed value has its arrow beside it, Reset layout, Clear all, Load layout and Save layout stand in two rows, and Revert, Compare and Save as default in one. In the arena Snap and Grid are a scroll away under them.
+
+## 2027-01-01: the point button in the editor's message box
+
+Kevin's card answer of 2027-01-01 05:25Z gave a thumbs up to "Point at two things, say make 1 like 2" on
+`prototypes/ui/editor-chat-shows` (version 8ce9c826caa3). That board puts a point button ("Point at something") in the
+message box of every editor screen, beside the plus. The older editor drawings predate it, so it is drawn into them
+now; nothing else on them changed (a render before and after differs only in the message box row).
+
+- `ChatComposer` draws the button when an artboard sets `point`, after the plus, or after the close button during a call.
+  The 33 editor boards that import it (Arena, Place, Scene, Sound and Tuning, with their landscape and desktop views,
+  AgentChat and VoiceLive) set it. Chats outside the editor do not.
+- `prototypes/ui/editor-chat-context`, `editor-properties` and `editor-time` draw it in their own message box. Their
+  version changes; Kevin's approvals stay with the versions he approved.
+- During a call the row reads [x][point], as the call state of editor-chat-shows draws it. That state was not on his
+  card: it goes on his next list card once it is live.
