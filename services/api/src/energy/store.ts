@@ -42,6 +42,14 @@ export function readPreference(db: Db, userId: string): EnergyPreference {
   );
 }
 
+export function writePreference(db: Db, userId: string, preference: EnergyPreference, now: Date): void {
+  const values = { preference, updatedAt: now.toISOString() };
+  db.insert(schema.energyPreferences)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: schema.energyPreferences.userId, set: values })
+    .run();
+}
+
 export function readCaps(db: Db): EnergyCaps {
   const caps = emptyCaps();
   for (const row of db.select().from(schema.energyCaps).all()) {

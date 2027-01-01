@@ -1,7 +1,13 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 
-import { AgentRules, EnergyCapsUpdate, EnergyLimits, EnergyReminderRequest } from '@ogm/contracts';
+import {
+  AgentRules,
+  EnergyCapsUpdate,
+  EnergyLimits,
+  EnergyPreferenceUpdate,
+  EnergyReminderRequest,
+} from '@ogm/contracts';
 import { authorize } from '@ogm/policy';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
@@ -11,11 +17,11 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { listCurrentGameEditorGames } from '../games/authorize.js';
 import { adminResources, memberResources } from './contexts.js';
-import { readAgentRules, saveAgentRules } from './agent-rules.js';
+import { launcherAsks, readAgentRules, saveAgentRules } from './agent-rules.js';
 import { scheduleEnergyReminder } from './reminders.js';
 import { readHistory } from './samples.js';
 import { readEnergySnapshot } from './source.js';
-import { readPreference, writeCaps, writeLimits } from './store.js';
+import { readPreference, writeCaps, writeLimits, writePreference } from './store.js';
 import { adminView, playerView } from './view.js';
 import { weeklyJobs } from '../budget/weekly-jobs.js';
 
@@ -33,10 +39,10 @@ async function admin(c: Context<ApiBindings>, userId: string) {
   return adminView(await snapshot(c), readPreference(db, userId), readHistory(db, now));
 }
 
-async function creatorView(c: Context<ApiBindings>, userId: string) {
+async function creatorView(c: Context<ApiBindings>, userId: string, preference: Parameters<typeof playerView>[1]) {
   const deps = c.get('deps');
   const weekly = weeklyJobs(deps.db, userId, new Date(), deps.config.resetZoneDefault);
-  const view = playerView(await snapshot(c), readPreference(deps.db, userId));
+  const view = playerView(await snapshot(c), preference);
   return {
     ...view,
     weeklyJobs: {
@@ -58,7 +64,7 @@ function platformAdmin(c: Context<ApiBindings>) {
 const routes = new Hono<ApiBindings>()
   .get('/', async (c) => {
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
-    return c.json(await creatorView(c, actor.userId));
+    return c.json(await creatorView(c, actor.userId, readPreference(c.get('deps').db, actor.userId)));
   })
   // Resources from game select and from admin (#3050): usage shares by game, player and asset use.
   .get('/resources', async (c) => {
@@ -79,6 +85,13 @@ const routes = new Hono<ApiBindings>()
     c.header('Cache-Control', 'private, no-store');
     return c.json(await adminResources(deps, { principal, headers: c.req.raw.headers }, readings, now));
   })
+  .put('/preference', async (c) => {
+    const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
+    const { preference } = await parseBody(c, EnergyPreferenceUpdate);
+    const { db } = c.get('deps');
+    writePreference(db, actor.userId, preference, new Date());
+    return c.json(await creatorView(c, actor.userId, preference));
+  })
   .get('/admin', async (c) => {
     const actor = platformAdmin(c);
     return c.json(await admin(c, actor.userId));
@@ -97,17 +110,18 @@ const routes = new Hono<ApiBindings>()
     writeCaps(c.get('deps').db, caps, new Date());
     return c.json(await admin(c, actor.userId));
   })
-  // How every new task gets its agent (#5123): one set of rules for the whole app.
+  // How every new task gets its agent (#5123): one set of rules for the whole app, or null where nothing follows them.
   .get('/agent-rules', (c) => {
     platformAdmin(c);
     c.header('Cache-Control', 'private, no-store');
-    return c.json(readAgentRules(c.get('deps').db));
+    const { db, registry } = c.get('deps');
+    return c.json(launcherAsks(registry.agentRulesFile) ? readAgentRules(db) : null);
   })
   .put('/agent-rules', async (c) => {
     platformAdmin(c);
     const rules = await parseBody(c, AgentRules);
     const { db, registry } = c.get('deps');
-    if (!registry.agentRulesFile) throw new HttpError(503, 'agent_rules_unavailable');
+    if (!launcherAsks(registry.agentRulesFile)) throw new HttpError(503, 'agent_rules_unavailable');
     saveAgentRules(db, rules, registry.agentRulesFile);
     return c.json(rules);
   })

@@ -121,7 +121,13 @@ patch --batch --forward --fuzz=0 "$launcher.new" ops/patches/codex-launch-agent-
 bash -n "$launcher.new" && chmod --reference="$launcher" "$launcher.new" && mv "$launcher.new" "$launcher"
 ```
 
-`codex-launch.sh --dry-run core <ticket>` then prints a `rules:` line once an admin has saved a change.
+Test the patched copy before the `mv`: `bash "$launcher.new" --dry-run core <ticket>` starts nothing. Without saved rules
+its command is the same as that of `"$launcher" --dry-run core <ticket>`; once an admin has saved a change it also prints a
+`rules:` line. To try rules nobody saved, put them in a file and set `OGM_AGENT_RULES_FILE` to it for that one command.
+
+The first task the patched launcher starts leaves `agent-rules.json.launcher` beside the rules; a dry run does not. The app
+shows New tasks only when that mark is there, so the page never offers rules that nothing follows. Remove the mark if you put an
+unpatched launcher back.
 
 ### App work while Aiur is paused
 
