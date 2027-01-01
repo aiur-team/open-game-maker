@@ -76,23 +76,18 @@ export async function forkGame(
   };
   // The registry row has to exist first: the commit service reads the new game's folder from it.
   deps.db.insert(schema.games).values(game).run();
-  const { sha, repository, saves } = await copySource(
-    deps,
-    runtime,
-    {
-      kind: 'create_game',
-      gameId,
-      slug,
-      templateRef: deps.config.gameTemplateRef,
-      visibility: input.visibility,
-      from: {
-        gameId: sourceGame.id,
-        sha: source.foldSha,
-        ...(sourceGame.copyTerms?.copies === 'allowed' ? { copyAllowed: true } : {}),
-      },
+  const { sha, repository, saves } = await copySource(deps, runtime, sourceGame.githubPath, {
+    kind: 'create_game',
+    gameId,
+    slug,
+    templateRef: deps.config.gameTemplateRef,
+    visibility: input.visibility,
+    from: {
+      gameId: sourceGame.id,
+      sha: source.foldSha,
+      ...(sourceGame.copyTerms?.copies === 'allowed' ? { copyAllowed: true } : {}),
     },
-    sourceGame.githubPath,
-  );
+  });
   const build: typeof schema.builds.$inferInsert = {
     id: buildId,
     gameId,

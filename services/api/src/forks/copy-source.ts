@@ -59,8 +59,8 @@ async function inheritGrants(deps: AppDeps, { slug, from }: CreateOp, sourcePath
 export async function copySource(
   deps: AppDeps,
   runtime: ReleaseRuntime,
-  operation: CreateOp,
   sourcePath: string | null,
+  operation: CreateOp,
 ) {
   const row = eq(schema.games.id, operation.gameId);
   let result: Awaited<ReturnType<typeof executeFork>>;
