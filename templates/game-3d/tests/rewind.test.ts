@@ -22,3 +22,13 @@ it('goes back to the exact moment and goes on from it the same way, for "Again" 
   expect(run(120).data.players.player_0!.position[0]).toBeLessThan(later.data.players.player_0!.position[0]);
   instance.dispose();
 });
+
+/* The player is asked about a save that can't be opened, but only when the game says so by throwing. */
+it('throws on a save it cannot read, and leaves the run as it is', async () => {
+  const { instance } = await running();
+  const before = instance.serialize();
+  for (const data of [null, {}])
+    expect(() => instance.restore({ saveSchemaVersion: 1, data } as never)).toThrow('no save of this game');
+  expect(instance.serialize()).toEqual(before);
+  instance.dispose();
+});
