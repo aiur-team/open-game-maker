@@ -210,7 +210,7 @@ export async function renderJobs({
           .map((part) => encodeURIComponent(part))
           .join('/')}`;
         const measured = await withTimeout(
-          page.evaluate((url) => globalThis.renderModel(url), assetUrl),
+          page.evaluate(([url, finish]) => globalThis.renderModel(url, finish), [assetUrl, job.finish]),
           job.timeoutMs ?? timeoutMs,
         );
         const drawn = await page.evaluate(() => globalThis.document.querySelector('canvas').toDataURL('image/png'));

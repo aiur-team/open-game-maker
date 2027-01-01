@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 
+import { GlassButton } from '../glass';
 import { categoryTitle } from '../glass/asset-browser/category-title';
 import type { AssetBrowserFacet } from '../glass/asset-browser/types';
 import { type BrowseParams, type BrowserPage } from './data';
@@ -42,3 +43,15 @@ export const foundIn = (
         })),
       }
     : undefined;
+
+/** An empty list; one of a game's allowed assets leads to all of them. */
+export const NoAssets = ({ onAll }: { onAll?: () => void }) => (
+  <p>
+    No assets found.{' '}
+    {onAll && (
+      <GlassButton size="sm" onClick={onAll}>
+        Browse all
+      </GlassButton>
+    )}
+  </p>
+);

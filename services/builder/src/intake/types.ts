@@ -9,7 +9,7 @@ export type FileResult =
   | { filed: true; issues: number[] }
   | { deferred: 'capacity' | 'github' | 'aiur' | 'triage' | 'stopped' }
   | { skipped: string }
-  | { failed: 'preflight'; reasons: string[] };
+  | { failed: 'preflight' | 'github'; reasons: string[] };
 
 export type IntakeAlert = {
   code: 'preflight_failed' | 'github_failed' | 'spend_cap_failed' | 'nudge_failed' | 'sweep_failed';

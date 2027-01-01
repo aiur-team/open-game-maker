@@ -58,20 +58,29 @@ function tableProblem(widget: Kind<'table'>, rows: unknown, own: unknown): Reaso
 
 const LINE_BREAK = /[\n\r\u2028\u2029]/;
 
-/** Only the lines a person changed. A line the game no longer has is kept: a later build may have it again. */
+/**
+ * Only the lines a person changed, each a text or a text with who says it. A line the game no longer has is kept: a later
+ * build may have it again.
+ */
 function linesProblem(widget: Kind<'lines'>, value: unknown): Reason | undefined {
   if (!isRecord(value)) return 'type';
   const lines = Object.entries(value);
-  if (!lines.every(([, text]) => typeof text === 'string')) return 'type';
-  const isLine = ([id, text]: [string, unknown]) =>
-    id.length > 0 &&
-    id.length <= 120 &&
-    typeof text === 'string' &&
-    text === text.trim() &&
-    text.length > 0 &&
-    text.length <= widget.maxLength &&
-    !LINE_BREAK.test(text);
-  return lines.length <= 1000 && lines.every(isLine) ? undefined : 'range';
+  const problems = lines.map(([id, line]): Reason | undefined => {
+    const { text, speaker, ...others } = isRecord(line) ? line : { text: line, speaker: undefined };
+    if (typeof text !== 'string' || Object.keys(others).length) return 'type';
+    if (speaker !== undefined && typeof speaker !== 'string') return 'type';
+    const isLine =
+      id.length > 0 &&
+      id.length <= 120 &&
+      text === text.trim() &&
+      text.length > 0 &&
+      text.length <= widget.maxLength &&
+      !LINE_BREAK.test(text) &&
+      (speaker === undefined || (speaker.length > 0 && speaker.length <= 80));
+    return isLine ? undefined : 'range';
+  });
+  if (problems.includes('type')) return 'type';
+  return lines.length <= 1000 && !problems.includes('range') ? undefined : 'range';
 }
 
 const MAX_LIGHTS = 40;

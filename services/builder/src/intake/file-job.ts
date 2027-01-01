@@ -12,7 +12,7 @@ import { PARENT_LABEL, PARENT_TICKET_KEY, parentIssueFor, type ParentIssue } fro
 import { createFeatureRoleRouter } from './feature-role-routing.js';
 import { PLANNER_TICKET_KEY, pinPlannerTicketLimit, plannerIssue } from './planner-issue.js';
 import { dependencyOrder } from './plan-order.js';
-import { recordPreflightFailure } from './preflight-failure.js';
+import { gateNotLifted, recordPreflightFailure } from './preflight-failure.js';
 import { withJobDispatchLock } from './job-lock.js';
 import { creatorDefaultLabels, renderIssue, renderRepairIssue, ticketHome, usdFromMicro } from './render.js';
 import { CREATOR_LANE_LABELS, stagePlannerChild } from './stage-planner-child.js';
@@ -516,7 +516,7 @@ export function createIntake(deps: IntakeDeps) {
           await deps.issues.unblockBy(repo, row.issueNumber, planner.parent);
         } catch (error) {
           await notify({ code: 'github_failed', jobId, reasons: [message(error)] });
-          return { deferred: 'github' };
+          return gateNotLifted(deps, found.job, now(), message(error));
         }
       }
 
