@@ -103,12 +103,13 @@ export function carry(
   };
   const land = async () => {
     const spot = lead && (place(lead.id) ?? framePoint(compareRoot, at));
+    const before = useCanvasView.getState().places;
     if (!spot || !(await landAt(spot, by))) return false;
-    /* Their rings stay where they were let go until the game says where the things are. */
+    /* Their rings stay where they were let go until the game says where the things are. It may have done so already. */
     const places = new Map(useCanvasView.getState().places);
     for (const id of ids) {
-      const old = places.get(id);
-      if (old) places.set(id, movedPlace(compareRoot, old, by));
+      const old = before.get(id);
+      if (old && places.get(id) === old) places.set(id, movedPlace(compareRoot, old, by));
     }
     useCanvasView.setState({ places });
     return true;
