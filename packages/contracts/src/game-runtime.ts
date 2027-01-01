@@ -184,6 +184,12 @@ export interface GameInstance<D, S> {
    * is said now, so with the changes of the `lines` control.
    */
   lines?(ids?: readonly string[]): EditorLine[];
+  /**
+   * Show this line where a player reads it, as it is said now, or say in a few words why not. Called in edit mode. It is a
+   * look at the text and nothing more: no step of the story, no reward, nothing in the save. Put back what was there when
+   * play goes on.
+   */
+  showLine?(id: string): PlacementResult;
   setSelection?(ids: string[]): void;
   /** Bridge `editor.camera`; throws for an unknown `target`. */
   setCamera?(mode: 'follow' | 'free', target?: string): void;

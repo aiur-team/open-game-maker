@@ -22,6 +22,7 @@ export type FrameControlSource = {
   mark?: GameFrame['mark'];
   startAt?: GameFrame['startAt'];
   lines?: GameFrame['lines'];
+  showLine?: GameFrame['showLine'];
   checkScene?: GameFrame['checkScene'];
   rollPool?: GameFrame['rollPool'];
   on?: GameFrame['on'];
@@ -56,6 +57,8 @@ export type FrameControls = {
   startAt?: GameFrame['startAt'];
   /** Every text a player can read, or those with these ids. */
   lines?: GameFrame['lines'];
+  /** Shows one of them where a player reads it. Only in edit mode. */
+  showLine?: GameFrame['showLine'];
   /** What the game finds in a scene as it is drawn now. */
   checkScene?: GameFrame['checkScene'];
   /** One draw from the scenes the game picks from by chance. */
@@ -90,6 +93,7 @@ export function frameControls(frame: FrameControlSource, switched = () => Promis
     mark: frame.mark,
     startAt: frame.startAt,
     lines: frame.lines,
+    showLine: frame.showLine,
     checkScene: frame.checkScene,
     rollPool: frame.rollPool,
     controlInput:

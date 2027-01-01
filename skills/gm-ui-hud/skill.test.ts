@@ -99,6 +99,7 @@ const sdkExports = {
     rewinds: 1,
     playFrom: 1,
     lines: 1,
+    showLine: 1,
   } satisfies Record<keyof GameInstance<unknown, unknown>, 1>,
 };
 

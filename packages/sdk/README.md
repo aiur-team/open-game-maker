@@ -116,6 +116,22 @@ if (!lines.isChanged('town.baker.1')) playRecording('town.baker.1');
 lines: (ids) => lines.list(ids, dialog.openIds());
 ```
 
+Two more hooks are optional. With `pick`, a tap on a person, a sign or a radio shows what it says; with `showLine`, a
+button shows any line without playing up to it.
+
+```ts
+// what stands at this point of the frame, with the ids of its lines; `worldToScreen('npc:baker')` puts the ring under it
+pick: (x, y) => [{ id: 'npc:baker', kind: 'entity', prefab: 'baker', name: 'Baker', lines: ['town.baker.1'] }],
+// edit mode only: a look at the text, no step of the story and nothing in the save; gone again when play goes on
+showLine(id) {
+  dialog.look(lines.say(id));
+  return { ok: true }; // or { ok: false, reason: 'Not on this map' }
+},
+```
+
+A three.js game adds them to the shared answer of `editorProjection` (`@gm/sdk/three`):
+`pick: (x, y) => view.pick(x, y).map((thing) => ({ ...thing, name: nameOf(thing.id), lines: linesOf(thing.id) }))`.
+
 `maxLength` is the longest text the smallest box holds. A text is never HTML: draw it as text. Keep the ids when the
 words or the code move, or a creator's change no longer finds its line; the editor then lists it under "Not in the game
 now". Where `{name}` has no value it stays as written. Undo, limits, the search and the keyboard are the editor's.
