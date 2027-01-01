@@ -252,3 +252,22 @@ it('puts the curve back with its length when things go back too', async () => {
     ['rules.levels', 'rules.fall'].map((control) => ({ op: 'reset', control, targets: 'global' })),
   );
 });
+
+/* A curve is saved whole. On a slow connection the second point must not take back the first. */
+it('keeps a point that still waits for the server when the next one is dragged', () => {
+  const sent: unknown[] = [];
+  const editor = open(
+    adventure,
+    {},
+    {
+      onCommands: (make: (doc: DesignDoc) => EditorCommand[]) => sent.push(make(editor.sessionStore.getState().doc)),
+    },
+  );
+  act(() => editor.sessionStore.setState({ saved: 'saving' }));
+  editor.update();
+  move('Foes, Door 1', 3);
+  fireEvent.click(screen.getByRole('button', { name: 'Next Door' }));
+  move('Foes, Door 2', 5);
+  fireEvent.blur(slider('Foes, Door 2'));
+  expect(sent).toEqual([[set('run.foes', [3, 4, 5, 6])], [set('run.foes', [3, 5, 5, 6])]]);
+});

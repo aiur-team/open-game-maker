@@ -91,6 +91,12 @@ export function createIntent(
   };
 }
 
+export const commandName = (command: EditorCommand) => (command.op === 'invoke' ? command.command : command.control);
+
+/** What an agent is asked for where a creator cannot save the change. */
+export const editRequest = (commands: readonly EditorCommand[]) =>
+  `Apply this editor change: ${JSON.stringify(commands.length === 1 ? commands[0] : commands)}.`;
+
 /** An edit that works out its commands from the design, and does so again when the design has moved on before it is saved. */
 export function createIntentFrom(
   doc: DesignDoc,
