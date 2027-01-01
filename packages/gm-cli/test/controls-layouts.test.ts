@@ -243,3 +243,29 @@ it('keeps a named exception in the report as known, without failing the check (#
     expect.stringContaining('left holds attack'),
   ]);
 }, 90_000);
+
+it('gives slotted buttons of a sided tap set their diamond place, apart from the edge rows (#4927)', () => {
+  const row = (action: string, side: string) => button(action, { side });
+  const play = {
+    layout: 'tap',
+    buttons: [row('left', 'left'), row('right', 'left'), row('attack', 'right'), row('map', 'right')],
+  };
+  const menu = {
+    layout: 'tap',
+    buttonLayout: 'diamond',
+    buttons: [
+      row('left', 'left'),
+      row('right', 'left'),
+      button('back', { slot: 'top' }),
+      button('confirm', { slot: 'right' }),
+    ],
+  };
+  const { sets, shared } = plan({ gameplay: play, menu });
+  expect(sets.find(({ set }) => set === 'menu')!.buttons).toEqual([
+    { action: 'left', place: 'left edge 1' },
+    { action: 'right', place: 'left edge 2' },
+    { action: 'back', place: 'top' },
+    { action: 'confirm', place: 'right' },
+  ]);
+  expect(shared).toEqual([]);
+});
