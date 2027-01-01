@@ -132,6 +132,7 @@ export function openEditor({
   validatePlacement = vi.fn(async () => ({ ok: true as const })),
   scene,
   holds,
+  game,
   slots = { assets: AssetCards, layers: [PlaceLayer] },
   ...props
 }: Parameters<typeof renderEditor>[0] & {
@@ -140,6 +141,8 @@ export function openEditor({
   scene?: string;
   /** What a build that draws held things answers with; without it the game is an older one. */
   holds?: Pick<GameFrameController, 'holdThing' | 'releaseThing'>;
+  /** What else the running build answers. */
+  game?: Partial<GameFrameController>;
 } = {}) {
   usePlacing.setState({}, true);
   const stage = document.createElement('div');
@@ -160,6 +163,7 @@ export function openEditor({
     project,
     validatePlacement,
     ...(holds ? { drawsHeld: () => true, ...holds } : {}),
+    ...game,
   };
   const controller = frame as unknown as GameFrameController;
   // The shell's own helper makes its props; the arena is a hook, so it lives in the tree around the shell.

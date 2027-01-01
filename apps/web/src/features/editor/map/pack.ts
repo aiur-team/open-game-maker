@@ -10,7 +10,7 @@ import {
 import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type ScenePackAdapter } from '@ogm/contracts/browser';
 import { modelPack } from './model-pack';
 
-import type { Cell, TileRef } from './edit';
+import type { Cell, SceneRules, TileRef } from './edit';
 
 export type Point = { x: number; y: number };
 export type Sprites = Record<string, { facings: Record<string, string>; model?: string }>;
@@ -21,7 +21,7 @@ export type SceneDrawPiece = SpriteDrawPiece & { rotation?: number };
  * editor itself knows no pack; a scene opens only when its `packAdapter` has an entry here.
  */
 export type MapPack = {
-  adapter: ScenePackAdapter;
+  adapter: SceneRules;
   /** Visible pieces back to front, positioned in map pixels. */
   draw(doc: SceneDoc): SceneDrawPiece[];
   extent(doc: SceneDoc): { left: number; top: number; width: number; height: number };
