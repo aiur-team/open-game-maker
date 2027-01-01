@@ -8,7 +8,6 @@ import type {
   PointerControls,
   RigInputMapping,
 } from '@ogm/contracts/input';
-
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
 import { ControlAreas } from './control-areas.js';
@@ -160,10 +159,9 @@ export class TouchOverlay {
     const was = this.layout;
     if (layout === was) return was;
     this.deactivate(true);
-    const menuChanged = (this.layout === 'menu') !== (layout === 'menu');
     style.placeLayer(this.options.layer, (this.layout = layout));
     /* Whether the stick floats depends on `menu`, so entering or leaving it re-renders even without declared sets. */
-    if (this.inputs.controls || this.inputs.touchGroups || menuChanged) this.render();
+    if (this.inputs.controls || this.inputs.touchGroups || was === 'menu' || layout === 'menu') this.render();
     else {
       style.applyLayout(this.outsideMenu, this.layout);
       this.refreshVisibility();
