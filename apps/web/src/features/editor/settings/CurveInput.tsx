@@ -15,10 +15,9 @@ type CurveWidget = Extract<ControlDecl['widget'], { kind: 'curve' }>;
 export function CurveInput({ context, disabled, shipped, ...frame }: SettingRowProps) {
   const { control } = context;
   const { axis, first = 1, min, max, step, unit = '', shape } = control.widget as CurveWidget;
-  const { draft, move, settle, row } = useLinkedDraft(context);
+  const { draft, base, move, settle, row } = useLinkedDraft(context);
   const [picked, setPicked] = useState(0);
-  const saved = context.value as number[];
-  const values = ((frame.compared ?? draft)?.value as number[] | undefined) ?? saved;
+  const values = ((frame.compared ?? draft)?.value as number[] | undefined) ?? (context.value as number[]);
   const at = Math.min(picked, values.length - 1);
   /* It may follow another setting for its length, and has then no change of its own. */
   const normal = (fittedCurve(control, shipped, values) ?? shipped) as number[] | undefined;
@@ -41,7 +40,7 @@ export function CurveInput({ context, disabled, shipped, ...frame }: SettingRowP
           settle();
           setPicked(next);
         }}
-        onMove={(next) => move(moveCurve(saved, at, next, shape))}
+        onMove={(next) => move(moveCurve(base as number[], at, next, shape))}
       />
     </SettingFrame>
   );

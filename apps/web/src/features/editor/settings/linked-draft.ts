@@ -46,7 +46,7 @@ export function useLinkedDraft(context: ControlContext, restMs?: number) {
      of a drag can't be judged. */
   const isLive = (id: string) => ((id === control.id ? control : other(id))?.applies ?? 'live') === 'live';
 
-  const { draft, move, pick, settle, row } = useDraft({
+  const { draft, sent, move, pick, settle, row } = useDraft({
     isSaved: (value) => Object.entries(along(value)).every((change) => isHeld(change)),
     isShown: (value) => isSame(context.value, value),
     save: (value) => editor.onCommands((design) => commands(design, value), control.label),
@@ -87,6 +87,8 @@ export function useLinkedDraft(context: ControlContext, restMs?: number) {
   return {
     /** What to show in place of the saved value. */
     draft: draft ?? pulled,
+    /** What a new step counts from: a list is saved whole, so it must not leave out a change that still waits. */
+    base: sent ? sent.value : context.value,
     /** Where it came from, while another setting moves it. */
     was: !draft && pulled && !isSame(pulled.value, context.value) ? context.value : undefined,
     move: (value: unknown) => move(held(value)),

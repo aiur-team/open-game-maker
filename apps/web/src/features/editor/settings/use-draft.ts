@@ -107,6 +107,8 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
   return {
     /** What to show in place of the saved value. */
     draft: step ?? sent,
+    /** What is on its way to the design, which does not hold it yet while an earlier save waits. */
+    sent,
     /** One step of a drag, a held key or typing. */
     move(value: unknown) {
       setStep({ value });
