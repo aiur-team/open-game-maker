@@ -227,11 +227,11 @@ export const ASSETS_COLLECTION: Collection = {
     EDITOR_SHAPES_ENTRY,
     {
       id: 'asset-previews',
-      name: 'AnimationPreview, AudioPreview, MapPreview, ModelPreview, SheetPreview',
+      name: 'AnimationPreview, AssetPicture, AudioPreview, MapPreview, ModelPreview, SheetPreview',
       status: 'use',
-      rule: 'Map previews include a minimap. Animation previews show clip poses and offer a rig switch when a compatible character is available.',
-      importLine: lib('AnimationPreview', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'),
-      exports: ['AnimationPreview', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'],
+      rule: 'AssetPicture shows a plain picture, and its fallback when the file cannot be had. Map previews include a minimap. Animation previews show clip poses and offer a rig switch when a compatible character is available.',
+      importLine: lib('AnimationPreview', 'AssetPicture', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'),
+      exports: ['AnimationPreview', 'AssetPicture', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'],
       material: 'flat',
     },
     {

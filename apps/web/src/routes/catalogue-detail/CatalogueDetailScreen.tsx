@@ -4,12 +4,16 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { asBrowserItem } from '../../components/asset-browser/data';
 import {
   AnimationPreview,
+  AssetPicture,
   AudioPreview,
   CatalogueDetail,
+  GlassRow,
   MapPreview,
   ModelPreview,
   SheetPreview,
+  UsedInBadge,
 } from '../../components/glass';
+import { AUTO_LOAD_BYTES } from '../../components/glass/catalogue/use-audio-tracks';
 import { assetLicence } from '../catalogue/CatalogueScreen';
 import {
   audioSource,
@@ -21,20 +25,41 @@ import {
 } from '../catalogue/api';
 import { idleClip, playableAnimations } from '../catalogue/idle-clip';
 import { useAnimationRigs } from './use-animation-rigs';
+import { useWaveform } from './use-waveform';
 import { FlagForGame } from './FlagForGame';
 
 const audioKinds = new Set(['music', 'sfx', 'voice']);
+const pictureFormats = new Set(['png', 'webp', 'jpg', 'jpeg', 'gif', 'svg', 'avif']);
 const emptyFilters = { q: '', kind: '', style: '', pack: '', license: '', rights: '' };
 
-export function CatalogueDetailScreen({
-  assetIdOverride,
-  onBack,
-  onSelectAsset,
-}: {
+/** The words of a title without its number: `Footstep carpet 003` is a footstep on carpet. */
+const wordsOf = (title = '') => title.replace(/\d+/g, ' ').trim().replace(/\s+/g, ' ');
+/** A footstep is compared with footsteps, not with whatever sound comes first. */
+async function soundsLike(words: string, filters: typeof emptyFilters, signal: AbortSignal) {
+  const same = words ? await cataloguePage({ ...filters, q: words }, null, signal) : undefined;
+  return same && same.assets.length > 1 ? same : cataloguePage(filters, null, signal);
+}
+
+function UsedIn({ places }: { places: Asset['usedIn'] }) {
+  return (
+    <>
+      <UsedInBadge count={places.length} unit="place" />
+      {places.map((place) => (
+        <GlassRow key={`${place.file}:${place.line}`}>{place.file}</GlassRow>
+      ))}
+    </>
+  );
+}
+
+interface Props {
   assetIdOverride?: string;
   onBack?: () => void;
   onSelectAsset?: (id: string) => void;
-} = {}) {
+  /** The slug of the game it was opened from: the page also lists where that game uses it. */
+  game?: string;
+}
+
+export function CatalogueDetailScreen({ assetIdOverride, onBack, onSelectAsset, game }: Props = {}) {
   const { assetId: routeAssetId = '' } = useParams();
   const assetId = assetIdOverride ?? routeAssetId;
   const [search] = useSearchParams();
@@ -69,9 +94,11 @@ export function CatalogueDetailScreen({
   // An audio collection card (a playlist or pack) has no sound of its own; it plays its pack's sounds.
   const collectionPack =
     asset.data?.cardType === 'collection' && audioKind === kind && !audioSource(asset.data) ? asset.data.pack.id : '';
+  const peaks = useWaveform(asset.data);
+  const alike = kind === 'sfx' && audioKind === kind && !collectionPack ? wordsOf(asset.data?.title) : '';
   const alternatives = useQuery({
-    queryKey: ['catalogue-audio-alternatives', audioKind, collectionPack],
-    queryFn: ({ signal }) => cataloguePage({ ...emptyFilters, kind: audioKind, pack: collectionPack }, null, signal),
+    queryKey: ['catalogue-audio-alternatives', audioKind, collectionPack, alike],
+    queryFn: ({ signal }) => soundsLike(alike, { ...emptyFilters, kind: audioKind, pack: collectionPack }, signal),
     enabled: audioKinds.has(kind),
   });
   const models = useQuery({
@@ -98,7 +125,11 @@ export function CatalogueDetailScreen({
   if (!asset.data) return <p role="alert">Could not load the asset.</p>;
   const item = asset.data;
   const source = catalogueMediaUrl(item.previews.source);
-  const image = catalogueMediaUrl(item.previews.sheet) ?? previewUrl(item);
+  const big = (item.original?.bytes ?? 0) > AUTO_LOAD_BYTES;
+  const tile = catalogueMediaUrl(item.tile);
+  // A plain picture is its own preview; a big one, or a file the browser cannot draw, shows as its tile.
+  const drawn = source && !big && pictureFormats.has(item.original?.format ?? '') ? source : undefined;
+  const image = catalogueMediaUrl(item.previews.sheet) ?? previewUrl(item) ?? drawn ?? tile;
   const availableAudio = (alternatives.data?.assets ?? []).filter((entry) => audioSource(entry));
   const firstAudio = audioKind === kind && !collectionPack ? (audioSource(item) ? item : undefined) : availableAudio[0];
   const requestedAudio =
@@ -111,6 +142,12 @@ export function CatalogueDetailScreen({
     title: entry.title,
     pack: entry.pack.title,
     duration: entry.durationSeconds,
+    peaks: entry.waveform?.peaks,
+    ...(entry === item && {
+      peaks,
+      // The size is the original's; a clip or loop of it is short.
+      bytes: entry.previews.loop || entry.previews.clip ? undefined : item.original?.bytes,
+    }),
   });
   const sheet = item.sprite?.sheet;
   const screenshots = [
@@ -122,7 +159,11 @@ export function CatalogueDetailScreen({
     ),
   ];
   const [animation] = playableAnimations(item.sprite);
-  let player = image ? <img src={image} alt={item.title} /> : <p>Preview unavailable</p>;
+  let player = image ? (
+    <AssetPicture src={image} fallback={tile} title={item.title} pixel={asBrowserItem(item).imageMode === 'pixel'} />
+  ) : (
+    <p>Preview unavailable</p>
+  );
   // Only rendered video packs carry a portrait clip; most collection clips are OGG audio samples, not video.
   const phoneClip = item.cardType === 'collection' ? catalogueMediaUrl(item.previews.phone) : undefined;
   const collectionClip = phoneClip ? catalogueMediaUrl(item.previews.clip) : undefined;
@@ -160,6 +201,9 @@ export function CatalogueDetailScreen({
         title={item.title}
         resources={resources}
         idle={idle}
+        poster={previewUrl(item) ?? tile}
+        format={item.original?.format}
+        bytes={item.original?.bytes}
         related={[item, ...(models.data?.assets ?? []).filter((entry) => entry.id !== item.id)].map((entry) => ({
           id: entry.id,
           title: entry.title,
@@ -180,7 +224,8 @@ export function CatalogueDetailScreen({
   else if (kind === 'map' && (source || image))
     player = (
       <MapPreview
-        source={(source ?? image)!}
+        source={(big ? (tile ?? image ?? source) : (source ?? image))!}
+        original={big ? source : undefined}
         title={item.title}
         pack={item.pack.title}
         license={assetLicence(item) === 'Reference' ? 'Reference' : undefined}
@@ -250,7 +295,10 @@ export function CatalogueDetailScreen({
       }
     >
       {player}
-      {flagging === assetId && <FlagForGame asset={asBrowserItem(item)} onClose={() => setFlagging(undefined)} />}
+      {game && <UsedIn places={item.usedIn.filter((place) => place.game === game)} />}
+      {flagging === assetId && (
+        <FlagForGame asset={{ ...asBrowserItem(item), image: tile ?? image }} onClose={() => setFlagging(undefined)} />
+      )}
     </CatalogueDetail>
   );
 }
