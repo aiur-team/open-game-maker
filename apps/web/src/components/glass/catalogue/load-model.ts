@@ -16,6 +16,15 @@ export function withoutStandIns(scene: THREE.Object3D): void {
   if (extra.length < meshes.length) for (const mesh of extra) mesh.removeFromParent();
 }
 
+/** Some exports let a whole material glow pure white, which hides its picture. */
+export function withoutFalseGlow(scene: THREE.Object3D): void {
+  scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    for (const material of [object.material].flat() as Partial<THREE.MeshStandardMaterial>[])
+      if (material.emissive?.getHex() === 0xffffff && !material.emissiveMap) material.emissive.set(0);
+  });
+}
+
 /** A picture that never came would paint its part black: leave it out and show the shape in a neutral finish. */
 export function withoutMissingPictures(scene: THREE.Object3D): void {
   scene.traverse((object) => {
@@ -41,6 +50,7 @@ export async function loadModel(
   if (format !== 'fbx' && format !== 'obj') {
     const model = await gltf.loadAsync(url);
     withoutStandIns(model.scene);
+    withoutFalseGlow(model.scene);
     return model;
   }
   const loader =

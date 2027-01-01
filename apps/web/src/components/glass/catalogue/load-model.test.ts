@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { withoutMissingPictures, withoutStandIns } from './load-model';
+import { withoutFalseGlow, withoutMissingPictures, withoutStandIns } from './load-model';
 
 it('shows a part whose picture is missing in a neutral finish, and leaves the others alone', () => {
   const bare = new THREE.MeshPhongMaterial({ color: 0x000000, map: new THREE.Texture() });
@@ -32,4 +32,12 @@ it('keeps a model that is nothing but a shell', () => {
   const shell = named('Wall_Collision');
   withoutStandIns(named('Scene', shell));
   expect(shell.parent).not.toBeNull();
+});
+
+it('switches off a pure white glow that hides the picture, and keeps a real one', () => {
+  const washed = new THREE.MeshStandardMaterial({ emissive: 0xffffff });
+  const lamp = new THREE.MeshStandardMaterial({ emissive: 0xffffff, emissiveMap: new THREE.Texture() });
+  const ember = new THREE.MeshStandardMaterial({ emissive: 0xff4400 });
+  withoutFalseGlow(new THREE.Mesh(new THREE.BoxGeometry(), [washed, lamp, ember]));
+  expect([washed, lamp, ember].map(({ emissive }) => emissive.getHex())).toEqual([0, 0xffffff, 0xff4400]);
 });

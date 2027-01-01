@@ -233,6 +233,11 @@
         camera.updateProjectionMatrix();
       }
 
+      /* Some exports let a whole material glow pure white, which hides its picture. */
+      function unlit(material) {
+        if (material.emissive?.getHex() === 0xffffff && !material.emissiveMap) material.emissive.set(0);
+      }
+
       /* finish: 'bright' for a model too dark to see, 'clay' for one that is black itself. */
       window.renderModel = async (url, finish) => {
         disposeCurrent();
@@ -240,7 +245,7 @@
         current = gltf.scene;
         const meshes = [];
         current.traverse((part) => part.isMesh && meshes.push(part));
-        withoutStandIns(meshes);
+        for (const mesh of withoutStandIns(meshes)) for (const material of materialList(mesh.material)) unlit(material);
         scene.add(current);
         current.updateMatrixWorld(true);
 
