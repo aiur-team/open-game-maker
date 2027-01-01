@@ -12,3 +12,7 @@
 .new-style-still > .new-style-no-picture {
   padding-inline: 60px;
 }
+/* The chosen pack wears the selected look tile's 3 px accent ring (look-tile.css `.look.on .im`), issue 5181. */
+.new-style-set[aria-pressed='true'] {
+  outline: 3px solid var(--acc);
+}

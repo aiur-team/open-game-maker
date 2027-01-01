@@ -41,6 +41,7 @@ export function FamilyStep({
       key={family.id}
       family={family}
       selected={picked?.id === family.id}
+      pack={picked?.id === family.id ? picked.setLabel : undefined}
       suggestedBy={suggestedBy}
       catalogRevision={catalogRevision}
       onOpen={() => onOpen(family.id)}
@@ -51,12 +52,15 @@ export function FamilyStep({
 function LookChoice({
   family,
   selected,
+  pack,
   suggestedBy,
   catalogRevision,
   onOpen,
 }: {
   family: PickerFamily;
   selected: boolean;
+  /** The chosen pack of the chosen style (#5181). */
+  pack?: string;
   suggestedBy?: Option;
   catalogRevision: number;
   onOpen(): void;
@@ -69,7 +73,7 @@ function LookChoice({
       data-style-family={family.id}
       label={family.label}
       aria-label={family.label}
-      aria-description={packCountLabel}
+      aria-description={pack ? `${pack}, ${packCountLabel}` : packCountLabel}
       art={
         <>
           {failure?.image === image && failure.revision === catalogRevision ? (

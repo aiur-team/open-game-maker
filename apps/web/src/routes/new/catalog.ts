@@ -138,7 +138,9 @@ export function pickedLook(families: CatalogFamily[], selected?: string, preferr
         candidate.creationChoice &&
         (candidate.id === canonicalStyleFamily(selected) || candidate.sets.some((set) => set.id === selected)),
     );
-  return family && { id: family.id, label: familyLabel(family) };
+  // Any family's sets, not setsForFamily: a set need not name its picker families.
+  const set = family && families.flatMap((owner) => owner.sets).find((choice) => choice.id === selected);
+  return family && { id: family.id, label: familyLabel(family), setLabel: set?.label };
 }
 
 function familyLabel(family: CatalogFamily): string {
