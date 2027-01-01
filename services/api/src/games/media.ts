@@ -10,6 +10,7 @@ import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
 import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
+import { gameRow } from './games.js';
 import { completeBuildTrailerFile } from './main-trailer.js';
 import { publishedMedia } from './published-card.js';
 
@@ -201,10 +202,9 @@ export async function gameMedia(
     entries.push(
       ...(await Promise.all(
         branches.slice(index, index + 8).map(async ({ gameId, buildId: visibleBuildId, draftBuildId }) => {
-          const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-          const releaseBuildId = currentPublishedBuild(deps, gameId);
+          const game = gameRow(deps.db, gameId);
           const owner = !!viewer && !!game && canAccessDraft(deps, game, viewer.principal);
-          const buildId = viewer ? (owner ? draftBuildId : releaseBuildId) : visibleBuildId;
+          const buildId = viewer ? (owner ? draftBuildId : currentPublishedBuild(deps, gameId)) : visibleBuildId;
           if (!buildId) return [gameId, {}] as const;
           let directory: string;
           try {

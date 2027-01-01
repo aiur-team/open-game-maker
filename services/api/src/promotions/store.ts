@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { schema, type Db } from '@ogm/db';
 import { and, desc, eq, sql } from 'drizzle-orm';
 
+import { prepared } from '../app/prepared.js';
 import { filesHash } from '../input-checks/record.js';
 import type { PromotionBundle } from './bundle.js';
 
@@ -28,14 +29,18 @@ export function promotionResponse(row: PromotionSummary) {
   };
 }
 
-export function livePromotion(db: Db, gameId: string): PromotionSummary | undefined {
-  return db
+const liveQuery = prepared((db: Db) =>
+  db
     .select(summary)
     .from(schema.gamePromotions)
-    .where(eq(schema.gamePromotions.gameId, gameId))
+    .where(eq(schema.gamePromotions.gameId, sql.placeholder('gameId')))
     .orderBy(desc(schema.gamePromotions.seq))
     .limit(1)
-    .get();
+    .prepare(),
+);
+
+export function livePromotion(db: Db, gameId: string): PromotionSummary | undefined {
+  return liveQuery(db).get({ gameId });
 }
 
 /** Newest first. */
