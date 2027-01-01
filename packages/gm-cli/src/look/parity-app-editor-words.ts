@@ -24,7 +24,14 @@ const picture = (width: number, height: number) => ({
   css: `left:0;top:0;width:${width}px;height:${height}px`,
 });
 
-const open = (lines: Text[], changed: Changed, then: (page: Page) => Promise<void> = rest) => {
+const FULL = 'Warm rolls, {name}! Take two, the road to the mill is long and the night comes early.';
+/** The line on screen, being written. */
+const write = async (page: Page) => {
+  await page.locator('.ev .one > button').first().click(timeout);
+  await page.locator('.ev .one textarea').waitFor(timeout);
+};
+
+const open = (lines: Text[], changed: Changed, then: (page: Page) => Promise<void> = rest, maxLength = 200) => {
   const board = game(Object.keys(changed).length ? { 'words.lines': changed } : {});
   const { controls, editorCategories, ...manifest } = board.manifest as unknown as {
     controls: object[];
@@ -37,11 +44,11 @@ const open = (lines: Text[], changed: Changed, then: (page: Page) => Promise<voi
     {
       ...board,
       lines,
-      editor: ['action', 'arena', 'lines', 'rings', 'track'],
+      editor: ['action', 'arena', 'line.show', 'lines', 'rings', 'track'],
       pictures: { 1180: picture(1180, 820), 844: picture(844, 390), 390: picture(390, 844) },
       manifest: {
         ...manifest,
-        controls: [...controls, control('words.lines', 'Lines', { kind: 'lines', maxLength: 200 }, {})],
+        controls: [...controls, control('words.lines', 'Lines', { kind: 'lines', maxLength }, {})],
         editorCategories: [{ ...arena, subcategories: [monsters, words, ...rests] }, ...others],
       } as never,
     },
@@ -68,6 +75,29 @@ export const WORD_FIXTURES: Record<string, AppFixture> = {
     await page.locator('.ev .talks .nothing').waitFor(timeout);
     await rest(page);
   }),
+  'editor-words-open': open(texts(ROLLS, own), { 'kit.1': ROLLS }, async (page) => {
+    await write(page);
+    await showOpen(page);
+  }),
+  'editor-words-limit': open(
+    texts(FULL, { text: FULL, own: BREAD }),
+    { 'kit.1': FULL },
+    async (page) => {
+      await write(page);
+      await showOpen(page);
+    },
+    FULL.length,
+  ),
+  'editor-words-narrowed': open(
+    texts(BREAD),
+    {},
+    async (page) => {
+      await page.locator('.ev .who').getByRole('button', { name: 'Kit', exact: true }).click(timeout);
+      await page.locator('.ev .one textarea').waitFor(timeout);
+      await showLines(page);
+    },
+    200,
+  ),
   'editor-words-long': open(
     [...texts(LONG), { id: 'guard.1', text: 'Halt.', speaker: 'Die Wächterin am Nordtor' }],
     {},
@@ -77,6 +107,14 @@ export const WORD_FIXTURES: Record<string, AppFixture> = {
 /** On a low phone the drawing is scrolled to the lines. */
 async function showLines(page: Page) {
   await rest(page);
+  await toLines(page);
+}
+/** The same while the field keeps the focus, as on the drawing. */
+async function showOpen(page: Page) {
+  await page.mouse.move(0, 0);
+  await toLines(page);
+}
+async function toLines(page: Page) {
   if (page.viewportSize()!.height > 400) return;
   await page.locator('.ev .scr:has(.talks)').evaluate((list) => {
     const lines = list.querySelector('.talks')!;
