@@ -119,6 +119,9 @@ showLine(id) {
 },
 ```
 
+A three.js game adds them to the shared answer of `editorProjection` (`@gm/sdk/three`):
+`pick: (x, y) => view.pick(x, y).map((thing) => ({ ...thing, name: nameOf(thing.id), lines: linesOf(thing.id) }))`.
+
 `maxLength` is the longest text the smallest box holds. A text is never HTML: draw it as text. Keep the ids when the
 words or the code move, or a creator's change no longer finds its line; the editor then lists it under "Not in the game
 now". Where `{name}` has no value it stays as written. Undo, limits, the search and the keyboard are the editor's.

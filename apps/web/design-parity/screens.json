@@ -22444,7 +22444,7 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "open": {
@@ -22531,7 +22531,7 @@
           "live": ".ogm-board.ev .ab-tools"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "open": {
@@ -22626,7 +22626,7 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "open": {
@@ -22721,7 +22721,7 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "open": {
@@ -22808,7 +22808,7 @@
           "live": ".ogm-board.ev .ab-tools"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "open": {
@@ -22903,7 +22903,7 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "open": {
@@ -22998,7 +22998,7 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "open": {
@@ -23085,7 +23085,7 @@
           "live": ".ogm-board.ev .ab-tools"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "open": {
@@ -23180,7 +23180,7 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "open": {
