@@ -16,8 +16,9 @@ export function renderRedirects(appOrigin) {
     `/auth/*  ${appOrigin}/auth/:splat  302!`,
     `/api/*  ${appOrigin}/api/:splat  302!`,
     `/docs  /docs/index.html  200`,
-    // The agent page answers here itself (status 200), so a client that follows no redirect reads it too.
-    `/agent  ${appOrigin}/agent.md  200!`,
+    // Sent on, not fetched by Netlify: Cloudflare answers Netlify's servers with a browser challenge (#5062).
+    `/agent  ${appOrigin}/agent.md  302!`,
+    `/agent.md  ${appOrigin}/agent.md  302!`,
     `/:slug  ${appOrigin}/play/:slug  302`,
     '',
   ].join('\n');
