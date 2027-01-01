@@ -71,7 +71,7 @@ it('shows the running job, with a bar only for a percent the server gave', () =>
 });
 
 it('says a setup failed and lets its owner try again', () => {
-  const fetch = vi.fn(async (_url: RequestInfo | URL) => Response.json({}));
+  const fetch = vi.fn<(url: RequestInfo | URL) => Promise<Response>>(async () => Response.json({}));
   vi.stubGlobal('fetch', fetch);
   show({ game: { ...game, creationStatus: 'failed' } });
   expect(screen.getByRole('alert')).toHaveTextContent('Setup failed.');
