@@ -172,7 +172,7 @@ const startsSchema = z.looseObject({
   tiles: z.record(z.string().regex(/^[^.\s]$/u), id),
   /** What the new scene's fields start with. */
   fields: z.record(z.string(), z.unknown()).optional(),
-  shapes: listOf(z.looseObject({ id, label, rows: z.array(z.string().min(1)).min(1) }), 15),
+  shapes: listOf(z.looseObject({ id, label, rows: z.array(z.string().min(1)).min(1) }), 24),
 });
 export type EditorStarts = z.infer<typeof startsSchema>;
 
