@@ -79,7 +79,7 @@ it('keeps the change with the value the message was sent with, and asks the mode
   expect(await (await send()).json()).toEqual(turn);
   expect(run).toHaveBeenCalledOnce();
   const history = await (await app.request(`${path}?branch=main`, { headers: asUser(creator.userId) })).json();
-  expect(history).toMatchObject({ takes: ['context', 'changes'], messages: [turn] });
+  expect(history).toMatchObject({ takes: ['context', 'changes', 'things'], messages: [turn] });
 });
 
 // Each of these would write something the game never offered, or read one wish in two ways.
