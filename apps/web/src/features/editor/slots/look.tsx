@@ -10,7 +10,7 @@ import { useEditorShell, type EditorPanelProps } from '../shell';
  */
 export default function Look({ category, subcategory }: EditorPanelProps<'look'>) {
   const { controls: all, editor, scene } = useEditorShell();
-  const { id, controls, actions, presets } = subcategory;
+  const { id, controls, actions, presets, dials } = subcategory;
   /* A map scene lies over the running one, whose light would change unseen. */
   const light = scene === undefined ? lightOf(all, editor.frame?.state().hd2d) : undefined;
   return (
@@ -18,7 +18,7 @@ export default function Look({ category, subcategory }: EditorPanelProps<'look'>
       {category.canvas ? <SearchAssets path={[]} /> : null}
       <SettingsList
         id={`${category.id}/${id}`}
-        {...{ controls, actions, presets }}
+        {...{ controls, actions, presets, dials }}
         look={{
           light,
           rows: (list, compare) =>
