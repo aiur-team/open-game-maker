@@ -41,7 +41,8 @@ test('the cells that keep a scene out are marked while it is drawn', async ({ pa
   };
   const mark = async (x: number, y: number) => {
     const [middle, next] = [await cell(x, y), await cell(x + 1, y)];
-    return markAt(page, { ...middle, reach: (next.x - middle.x) * 0.8 });
+    /* Wide enough for the arch of a door, and short of the one in the cell before it. */
+    return markAt(page, { ...middle, reach: (next.x - middle.x) * 0.5 });
   };
   const reason = page.locator('.map-reason');
 

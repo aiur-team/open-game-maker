@@ -80,6 +80,8 @@
 }
 
 .map-reason > span {
+  /* Only text: what lies under it can still be pressed. */
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 8px;
