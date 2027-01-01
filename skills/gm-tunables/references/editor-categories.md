@@ -71,6 +71,18 @@ as silhouettes, and the picked one is the scene's first step. Rooms or a bend of
 }
 ```
 
+`scatter` on an `assets` chip adds a slider from bare to full that strews the chip's own items over the open scene, and a
+button for another arrangement. They stand on the items named in `on`, mostly along the edge; ways, narrow passages and the
+cells at `openings` of `checkScene` stay free. Each is an ordinary piece of the scene with `props.scattered`, until the
+creator moves, turns or changes it: then it is theirs. Only scenes of models have it.
+
+```ts
+{ id: 'crypt', label: 'Crypt', kind: 'assets', items: crypt, scatter: { label: 'Dressing', on: ['floor'] } }
+{ id: 'green', label: 'Trees and stones', kind: 'assets', items: trees, scatter: { label: 'Greenery', on: ['verge'] } }
+```
+
+A game can do the same at run time: `scatterOpen({ cells, blocked, openings }, palette, amount, seed)` of `@gm/sdk/proc`.
+
 `rollPool(seed)` lets the creator see where the scenes of the pool turn up, without playing. It draws once as a new run
 would and answers what came out; a game without a plan leaves `rows` out:
 

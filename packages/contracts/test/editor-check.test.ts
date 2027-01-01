@@ -180,6 +180,40 @@ describe('the shapes a new scene starts from', () => {
   });
 });
 
+describe('what a chip strews over a scene', () => {
+  /* Furniture in a room, and trees and stones beside a street. */
+  const chips = (scatter: object, more: object = {}) => [
+    {
+      ...{ id: 'map', label: 'Map', icon: 'map-folded', canvas: 'scene', ...more },
+      subcategories: [
+        {
+          ...{ id: 'ground', label: 'Ground', kind: 'assets' },
+          items: [
+            { id: 'floor', label: 'Floor', asset: 't3:pack/floor' },
+            { id: 'verge', label: 'Verge', asset: 't3:pack/verge' },
+            { id: 'hole', label: 'Hole' },
+          ],
+        },
+        {
+          ...{ id: 'things', label: 'Things', kind: 'assets', scatter },
+          items: [{ id: 'tree', label: 'Tree', asset: 't3:pack/tree' }],
+        },
+      ],
+    },
+  ];
+  const wrong = (scatter: object, more?: object) =>
+    found(check({ controls: [], editorCategories: chips(scatter, more) }));
+  const at = 'scatter-invalid editorCategories.0.subcategories.1.scatter';
+
+  it('stands on items of its category, in a map scene', () => {
+    expect(wrong({ label: 'Dressing', on: ['floor'] })).toEqual([]);
+    expect(wrong({ label: 'Greenery', on: ['verge'] })).toEqual([]);
+    expect(wrong({ label: 'Dressing', on: ['hole'] })).toEqual([at]);
+    expect(wrong({ label: 'Dressing', on: ['tree'] })).toEqual([at]);
+    expect(wrong({ label: 'Dressing', on: ['floor'] }, { canvas: 'arena' })).toEqual([at]);
+  });
+});
+
 describe('the light of 2D scenes', () => {
   const light = (id: string) => ({
     id,

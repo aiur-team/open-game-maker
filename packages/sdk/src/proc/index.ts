@@ -8,4 +8,5 @@ export {
   type NoiseType,
   type OctaveOptions,
 } from './noise.js';
+export { scatterOpen } from './scatter-open.js';
 export { scatter, scatterFootprints, type Cell, type ScatterRules } from './scatter.js';

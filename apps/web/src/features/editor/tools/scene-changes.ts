@@ -32,7 +32,7 @@ import {
 type Changed = { doc: SceneDoc; refs: readonly TileRef[] };
 
 /** The ways to change a scene, each as one step on it as it is by then. */
-function stepsOf(gameId: string, scene: string) {
+export function stepsOf(gameId: string, scene: string) {
   const change = (make: (now: SceneDoc) => Changed | undefined, sound: Parameters<typeof editorSfx>[0]) => {
     const { drawing } = sceneWork(gameId, scene);
     const next = drawing && make(drawing.history.present);

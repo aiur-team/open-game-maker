@@ -255,6 +255,32 @@ function checkStarts({ categories, report }: Declared): void {
   );
 }
 
+/** What a chip strews, and what that stands on. */
+function checkScatter({ categories, report }: Declared): void {
+  categories.forEach((category, index) => {
+    const drawn = new Set(editorItems(category).flatMap(({ id, asset }) => (asset === undefined ? [] : [id])));
+    category.subcategories.forEach((entry, at) => {
+      const path = `editorCategories.${index}.subcategories.${at}`;
+      const chips = entry.kind === 'group' ? entry.subcategories : [entry];
+      chips.forEach((chip, place) => {
+        if (chip.kind !== 'assets' || !chip.scatter) return;
+        const { on } = chip.scatter;
+        const wrong = (message: string) =>
+          report(
+            `${path}${entry.kind === 'group' ? `.subcategories.${place}` : ''}.scatter`,
+            'scatter-invalid',
+            message,
+          );
+        const unknown = on.find((item) => !drawn.has(item));
+        if (category.canvas !== 'scene') wrong('Only a map scene can be strewn');
+        else if (unknown !== undefined) wrong(`${unknown} is no item of this category with an asset`);
+        else if (!chip.items?.some(({ id }) => drawn.has(id) && !on.includes(id)))
+          wrong(`${chip.label} has no item with an asset to strew`);
+      });
+    });
+  });
+}
+
 function checkTests({ editor, byId, report }: Declared): void {
   editor.test?.forEach((value, index) => {
     const path = `editor.test.${index}`;
@@ -341,6 +367,7 @@ export function editorProblems(manifest: unknown, controls: unknown): EditorProb
   checkPanels(declared, panels);
   checkFields(declared);
   checkStarts(declared);
+  checkScatter(declared);
   checkTests(declared);
   checkPlay(declared, new Set(panels.flatMap(({ actions }) => actions?.map(({ id }) => id) ?? [])));
   checkTags(declared, source);
