@@ -81,6 +81,7 @@ export const editorMessages = new Set<HostToGame['t']>([
   'editor.scene.here',
   'editor.scene.check',
   'editor.pool',
+  'editor.trail',
   'editor.arena',
   'editor.test',
   'editor.time',

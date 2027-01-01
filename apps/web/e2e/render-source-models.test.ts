@@ -136,6 +136,23 @@ describe('model source renderer', () => {
     expect(Math.max(green!, blue!)).toBeLessThan(red! / 2);
   }, 60_000);
 
+  it('leaves the collision shell and the lower-detail copies out of a glTF', async () => {
+    const corners = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer).toString('base64');
+    const root = await library({
+      'flower.gltf': JSON.stringify({
+        asset: { version: '2.0' },
+        scene: 0,
+        scenes: [{ nodes: [0, 1, 2] }],
+        nodes: ['Flower_ConvexHulls', 'Flower_LOD0', 'Flower_LOD1'].map((name) => ({ name, mesh: 0 })),
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+        buffers: [{ uri: `data:application/octet-stream;base64,${corners}`, byteLength: 36 }],
+        bufferViews: [{ buffer: 0, byteLength: 36 }],
+        accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
+      }),
+    });
+    expect(await render(root, 'flower.gltf')).toMatchObject({ ok: true, analysis: { triangles: 1 } });
+  }, 60_000);
+
   it('draws the plain shape, not a black one, when the picture is nowhere in the pack', async () => {
     const root = await library({ 'FBX/crate.fbx': crateFbx() });
     expect(await render(root, 'FBX/crate.fbx')).toMatchObject({ ok: true });
