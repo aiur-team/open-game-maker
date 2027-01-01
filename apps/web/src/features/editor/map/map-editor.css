@@ -88,7 +88,7 @@
   border-radius: 18px;
   background: color-mix(in srgb, var(--ogm-ground-night) 82%, transparent);
   color: var(--orange-b);
-  font: 700 14px/1.2 var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.2 var(--body);
 }
 
 .map-reason svg {
@@ -99,7 +99,7 @@
   .map-reason > span {
     gap: 6px;
     padding: 6px 8px;
-    font-size: 13px;
+    font-size: calc(13px * var(--ogm-text-scale, 1));
   }
 }
 
