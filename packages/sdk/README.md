@@ -84,6 +84,9 @@ calls `applyDesign`. Each figure needs one line where it is made:
   `sprite.texture.key` names the recoloured copy while a colour is on, and copies go when colours change: give an
   afterimage the sheet's own key. `createPhaserGame` hands the looks to the scenes; a game that makes its own
   `Phaser.Game` sets `gm.looks` in its registry to `runtime.looks`.
+- One placed thing's own colour: pass its `tint` (`thingOf(placement).tint` from `@ogm/contracts`) in `who`, for
+  example `bindLookSprite(actor.sprite, { asset, tint })`. It wins over its kind's and group's. Bind again when it
+  changes.
 
 The colour replaces hue and keeps light and dark, so a green goblin turns a clean blue. The API must know the control
 before a game that declares it is published: it refuses every edit of a build with a control it does not know.

@@ -28,7 +28,7 @@ function slugOf(id: string): string {
   return id.replace(/^t\d:/, '').replace(/@.*$/, '');
 }
 
-/** The trees that hold a collection's bytes: pack originals and extracted files, or the whole inspiration dir, plus variants. */
+/** The trees that hold a collection's bytes: pack originals, extracted files and drawn previews, or the whole inspiration dir, plus variants. */
 function rootsOf(root: string, collection: ResolvedCard): string[] {
   const slug = slugOf(collection.id);
   const derived = join(root, 'derived', slug);
@@ -36,7 +36,8 @@ function rootsOf(root: string, collection: ResolvedCard): string[] {
     return [join(root, 'inspiration', slug), derived];
   }
   const version = collection.collection_info?.version ?? '';
-  return [join(root, 'packs', slug, version, 'originals'), join(root, 'packs', slug, version, 'extracted'), derived];
+  const pack = join(root, 'packs', slug);
+  return [join(pack, version, 'originals'), join(pack, version, 'extracted'), join(pack, 'thumbnails'), derived];
 }
 
 /** Preview bucket keys of the collection card and every asset card in it (C3 §7: previews inherit rights). */
@@ -133,6 +134,7 @@ export async function buildBlocklist(
 
   const hashOne = async (abs: string, rel: string, size: number, mtimeMs: number): Promise<void> => {
     if (size === 0) return;
+    if (cache[rel]) return; // a preview in thumbnails/ that a card names too
     const hit = oldCache[rel];
     let sha: string;
     if (hit && hit.size === size && hit.mtimeMs === mtimeMs) {
