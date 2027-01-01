@@ -370,7 +370,6 @@ export function AssetBrowser({
         label: labels.get(id) ?? packTitle(id) ?? titleOf(id),
         onClick: () => open(path.slice(0, index + 1)),
       }))
-      // New Game's board names every level under Assets (Assets › Visual › Pixel Art); elsewhere the path starts at the root.
       .slice(surface === 'newgame' ? 0 : Math.max(0, rootPath.length - 1)),
   ];
   const tracks: AssetBrowserItem[] = [];
