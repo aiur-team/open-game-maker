@@ -120,16 +120,14 @@ done
       env: {
         PATH: [dir, '/usr/local/bin', '/usr/bin', '/bin'].join(delimiter),
         RUNNER_TEMP: dir,
-        SCREENS: JSON.stringify(
-          ['sign-in', 'game-page-landscape', 'settings'].map((screen) => ({ app: true, screen })),
-        ),
+        SCREENS: JSON.stringify(['sign-in', 'game-page-landscape', 'games'].map((screen) => ({ app: true, screen }))),
       },
       encoding: 'utf8',
     });
     expect(run.status, run.stderr).toBe(0);
     expect(readFileSync(join(dir, 'compared'), 'utf8').trim().split('\n').sort()).toEqual([
       'game-page-landscape 844x390',
-      'settings 390x844',
+      'games 390x844',
       'sign-in 390x844',
     ]);
   } finally {
