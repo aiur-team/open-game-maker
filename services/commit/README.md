@@ -169,7 +169,7 @@ install -m 600 services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-
 | `GITHUB_APP_CLIENT_SECRET` | the App's OAuth client secret; exchanged for the user token that proves ownership |
 | `OGM_GITHUB_WEBHOOK_SECRET` | optional, see Events |
 | `OGM_BUILDER_BOT_LOGIN` | same as `api.env`; invited to the instance repository with push |
-| `OGM_REPOSITORY_CREATE_TOKEN` | optional, not before #5000 is deployed; a personal account's token that may create repositories, see [above](#a-repository-for-each-new-game) |
+| `OGM_REPOSITORY_CREATE_TOKEN` | optional; a personal account's token that may create repositories, see [above](#a-repository-for-each-new-game) |
 
 Existing installations must add `OGM_ASSETS_ROOT` to `ogm-commit.env` and restart the unit before publishing games
 with vendored assets. It must point to the complete host library. A game may commit an `assets.inventory.json` generated

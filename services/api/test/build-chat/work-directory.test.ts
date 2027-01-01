@@ -20,9 +20,9 @@ it('names the work runner ticket of an app-filed job, and none for an aiur one',
       createdAt: NOW,
     })
     .run();
-  for (const [id, issue] of [
-    ['j_work', 142],
-    ['j_aiur', 143],
+  for (const [id, issue, backend] of [
+    ['j_work', 142, 'github'],
+    ['j_aiur', 143, 'aiur'],
   ] as const)
     deps.db
       .insert(schema.jobs)
@@ -39,16 +39,13 @@ it('names the work runner ticket of an app-filed job, and none for an aiur one',
         plan: '{}',
         reservation: '{"amountMicroUsd":500000,"sizeClass":"small","confidence":"low"}',
         hardCapMicroUsd: 500_000,
+        backend,
         aiurRepo: 'owner/game',
         aiurIssueNumber: issue,
         createdAt: NOW,
         updatedAt: NOW,
       })
       .run();
-  deps.db
-    .insert(schema.workEvents)
-    .values({ repo: 'owner/game', issue: 142, kind: 'ticket.queued', at: NOW, detail: '{}' })
-    .run();
 
   const directory = createChatJobDirectory(deps.db);
   expect(await directory.get('j_work')).toMatchObject({ aiur: null, work: { repo: 'owner/game', issue: 142 } });

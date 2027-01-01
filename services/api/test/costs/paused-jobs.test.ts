@@ -72,6 +72,14 @@ describe('running builds when an admin stops the agents', () => {
     expect(job().state).toBe('running');
   });
 
+  it('stops the worker of a runner job whose queueing event was lost in a restart (#3444)', async () => {
+    const { deps, stop, sync, pause } = setup();
+    deps.db.delete(schema.workEvents).run();
+    stop();
+    await sync();
+    expect(pause).toHaveBeenCalledTimes(1);
+  });
+
   it('starts nothing again for a build that was cancelled meanwhile', async () => {
     const { deps, stop, resume, sync, runner, noted } = setup();
     stop();

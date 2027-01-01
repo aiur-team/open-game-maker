@@ -69,6 +69,7 @@ export function VersionsTool({
 }) {
   const versions = useVersions(gameId);
   const [wanted, setWanted] = useState(view.step);
+  const [fromPress, setFromPress] = useState(false);
   const [title, setTitle] = useState('Versions');
   const rows = useRows(versions, view);
   const busy = useRef(false);
@@ -78,6 +79,7 @@ export function VersionsTool({
 
   const show = useCallback((step: VersionsStep | undefined) => {
     setWanted(step);
+    setFromPress(true);
     told.current?.(step);
   }, []);
   const onBusy = useCallback((value: boolean) => {
@@ -95,7 +97,7 @@ export function VersionsTool({
       show(undefined);
     },
   };
-  const step = stepContent(versions, wanted, props, { onStep: show, onLeave: () => onLeave?.() });
+  const step = stepContent(versions, wanted, props, { fromPress, onStep: show, onLeave: () => onLeave?.() });
   const inStep = step !== undefined;
   useStepPlace(list, inStep);
   /* What cannot be shown now must not open by itself later. */
@@ -132,7 +134,7 @@ function stepContent(
   versions: Versions,
   step: VersionsStep | undefined,
   props: StepProps,
-  { onStep, onLeave }: { onStep(step: VersionsStep): void; onLeave(): void },
+  { fromPress, onStep, onLeave }: { fromPress: boolean; onStep(step: VersionsStep): void; onLeave(): void },
 ) {
   const { game, owner, eligible, history, settled, branches } = versions;
   if (step === undefined || !settled || !game || !owner) return undefined;
@@ -142,7 +144,9 @@ function stepContent(
     ) : undefined;
   if (step.kind === 'rollback') {
     const release = history.find(({ id }, index) => index > 0 && id === step.release);
-    return release ? <VersionsRollback key={release.id} {...props} release={release} /> : undefined;
+    return release ? (
+      <VersionsRollback key={release.id} {...props} release={release} fromPress={fromPress} />
+    ) : undefined;
   }
   return <VersionsMerge {...props} merge={step} branches={branches} onStep={onStep} onLeave={onLeave} />;
 }

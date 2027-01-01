@@ -82,6 +82,7 @@ async function fileFeature(withDefault: boolean) {
   };
   const intake = createIntake({
     db,
+    backend: 'aiur',
     fleet: {
       ensureDaemon: vi.fn(async () => ({
         status: 'running' as const,

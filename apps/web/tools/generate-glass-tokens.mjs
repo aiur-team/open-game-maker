@@ -3,7 +3,7 @@ import { fileURLToPath, URL } from 'node:url';
 import console from 'node:console';
 import process from 'node:process';
 import { format, resolveConfig } from 'prettier';
-import { pixelRows } from './pixel-rows.mjs';
+import { edgeParts, pixelRows } from './pixel-rows.mjs';
 
 const source = new URL('../../../docs/design/ogm-glass/tokens.json', import.meta.url);
 const destination = new URL('../src/glass-tokens.css', import.meta.url);
@@ -126,7 +126,10 @@ const pixelEdges = [
 ];
 const pixelEdge = (density) =>
   `@media (resolution: ${density}dppx) {\n${pixelEdges
-    .map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${pixelRows(rim, density)};\n}`)
+    .map(([selector, rim]) => {
+      const { top, bottom, sides } = edgeParts(rim, density);
+      return `${selector} {\n  --ogm-component-rim: ${pixelRows(rim, density)};\n  --ogm-component-rim-top: ${top};\n  --ogm-component-rim-bottom: ${bottom};\n  --ogm-component-rim-sides: ${sides};\n}`;
+    })
     .join('\n')}\n}`;
 const edgeOutput = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n@supports (background: -webkit-named-image(i)) {\n${pixelEdge(2)}\n${pixelEdge(3)}\n}\n`,
