@@ -86,7 +86,7 @@
   min-height: 36px;
   padding: 6px 14px 6px 10px;
   border-radius: 18px;
-  background: rgb(15 14 22 / 0.82);
+  background: color-mix(in srgb, var(--ogm-ground-night) 82%, transparent);
   color: var(--orange-b);
   font: 700 14px/1.2 var(--body);
 }
