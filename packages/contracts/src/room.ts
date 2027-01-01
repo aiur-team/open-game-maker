@@ -99,6 +99,8 @@ export const RoomGrantSchema = z
     deviceId: id.optional(),
     /* An agent's grant names the agent, so that ending it also ends its connections (#4691). */
     agentId: id.optional(),
+    /* The user may edit the game now, so the room passes him the changes of its design themselves. */
+    edits: z.literal(true).optional(),
   })
   .refine((grant) => grant.deviceId === undefined || grant.buildId !== undefined, {
     message: 'a device grant names its build',

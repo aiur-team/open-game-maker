@@ -11,6 +11,10 @@
     "./names": {
       "types": "./dist/names.d.ts",
       "default": "./dist/names.js"
+    },
+    "./checkout-git": {
+      "types": "./dist/checkout-git.d.ts",
+      "default": "./dist/checkout-git.js"
     }
   },
   "bin": {

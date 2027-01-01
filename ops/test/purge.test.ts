@@ -20,6 +20,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { namePrograms } from './purge-programs.ts';
+
 const purge = fileURLToPath(new URL('../bin/ogm-purge', import.meta.url));
 const cli = fileURLToPath(new URL('../purge/cli.ts', import.meta.url));
 const sha = (p: string): string => createHash('sha256').update(readFileSync(p)).digest('hex');
@@ -203,4 +205,15 @@ test('a nested repository, a changed tracked file and an unreadable git keep or 
   assert.match(scratch, /^OK .* files=3 /mu);
   rmSync(join(ws, '.git'), { recursive: true });
   assert.match(runCli('dry'), /^KEEP .* (git cannot check it|git top level is)/mu);
+});
+
+test('no program that the settings of a workspace name is started', () => {
+  writeFileSync(join(ws, 'README.md'), 'local edit\n');
+  git(ws, 'commit', '-qam', 'local only');
+  writeFileSync(join(ws, 'README.md'), 'edited after\n');
+  const ran = namePrograms(ws, join(tmp, 'programs'));
+  assert.match(runCli('run'), /^OK .* files=1 bytes=13 patches=1$/mu);
+  assert.deepEqual(ran(), []);
+  spawnSync('git', ['-C', ws, 'status'], { env: gitEnv });
+  assert.ok(ran().includes('clean'), 'plain git does start them');
 });

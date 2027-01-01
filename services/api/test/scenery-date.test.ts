@@ -26,9 +26,11 @@ function checkout() {
 it("waits for a slow git, and gives no date instead of the checkout's when it takes too long (#5078)", async () => {
   const [slow, stuck] = [checkout(), checkout()];
   const answer = 'sleep 3; echo 2026-11-01T00:00:00Z';
+  // The file is the one of HEAD, so its date is the commit's.
+  const same = `*' ls-tree '*) printf '100644 blob abc123\\tscenery.json\\n' ;; *' hash-object '*) echo abc123 ;;`;
   writeFileSync(
     join(slow, 'git'),
-    `#!/bin/sh\ncase "$*" in *${stuck}*' log '*) exec sleep 60 ;; *' log '*) ${answer} ;; esac\n`,
+    `#!/bin/sh\ncase "$*" in *${stuck}*' log '*) exec sleep 60 ;; *' log '*) ${answer} ;; ${same} esac\n`,
     { mode: 0o755 },
   );
   vi.stubEnv('PATH', `${slow}:/usr/bin:/bin`);

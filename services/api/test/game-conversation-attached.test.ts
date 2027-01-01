@@ -57,12 +57,19 @@ it('gives the agent the attached ids and what the editor has open', async () => 
   expect(await history.json()).toMatchObject({ takes: ['context'] });
 });
 
+it('takes a message whose words name a file of a game of its sender', async () => {
+  const { send } = await setup();
+  const message = 'Put t3:forest/model/oak and t3:cellar/model/urn beside the house';
+  expect((await send({ requestId: 'a', message })).status).toBe(200);
+});
+
 it("refuses another owner's game file, stores no turn and asks no agent", async () => {
   const { deps, answer, send } = await setup();
   for (const message of [
     attached('t3:secret/model/idol'),
     `Reply to [1]\n> Which?\n\n${attached('map/a/b', 't3:secret/model/idol')}`,
     `${attached('map/a/b')}\n\n${attached('t3:secret/model/idol')}`,
+    'Put t3:secret/model/idol beside the house',
   ]) {
     const response = await send({ requestId: 'refused', message });
     expect(response.status).toBe(422);

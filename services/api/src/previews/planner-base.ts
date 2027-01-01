@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { readGit, sameAsHead } from '@ogm/config/checkout-git';
 import { DecisionInventory, duplicateDecisionQuestions } from '@ogm/contracts';
 
 const exec = promisify(execFile);
@@ -34,26 +35,13 @@ export function plannerBaseVerifier(token: string, fetcher: typeof fetch = fetch
     try {
       const options = { encoding: 'utf8' as const, timeout: 15_000, maxBuffer: 4096 };
       const [head, branch] = await Promise.all([
-        exec('git', ['-C', workspace, 'rev-parse', 'HEAD'], options),
-        exec('git', ['-C', workspace, 'symbolic-ref', '--short', 'HEAD'], options),
+        readGit(workspace, ['rev-parse', 'HEAD'], options),
+        readGit(workspace, ['symbolic-ref', '--short', 'HEAD'], options),
       ]);
       if (head.stdout.trim() !== base.sha || branch.stdout.trim() !== base.branch) return false;
       await exec('git', ['check-ref-format', '--branch', base.branch], options);
-      const status = await exec(
-        'git',
-        [
-          '-C',
-          workspace,
-          'status',
-          '--porcelain',
-          '--untracked-files=all',
-          '--',
-          `games/${slug}/docs/decisions.json`,
-          `games/${slug}/design/decisions.json`,
-        ],
-        options,
-      );
-      if (status.stdout.trim() !== '') return false;
+      for (const folder of ['docs', 'design'])
+        if (!(await sameAsHead(workspace, `games/${slug}/${folder}/decisions.json`, options))) return false;
       const headers = {
         accept: 'application/vnd.github+json',
         authorization: `token ${token}`,
