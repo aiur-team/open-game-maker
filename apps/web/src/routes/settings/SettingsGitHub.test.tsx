@@ -19,7 +19,7 @@ vi.mock('../../lib/api/capability', () => ({
 let github: () => Response;
 const fetcher = vi.fn(async (url: string) => {
   if (url.endsWith('/github/connection')) return github();
-  return Response.json([]);
+  return Response.json(url.endsWith('/me/devices') ? { devices: [] } : []);
 });
 beforeEach(() => {
   account.capability = 'creator';
