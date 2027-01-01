@@ -265,10 +265,10 @@ export function buildContext(source: ContextSource, now: number, without: Readon
   const { headRev, buildId } = sessionStore.getState();
   const parts = contextParts(source, now);
   /* Pointing is the later, clearer act: its numbers are the ones the words use, and "this" is what was pointed at. */
-  const points = source.pointing?.points ?? [];
+  const { points = [], area } = source.pointing ?? {};
   const pointed = points.map((point, index) => {
-    const { name, ...said } = point;
-    void name; // the game's words go in `names`, never beside an id
+    const { name, at, ...said } = point;
+    void [name, at]; // the game's words go in `names`, never beside an id; the time only picks the sentence
     return { mark: index + 1, ...said };
   });
   const chosen = without.has('selected') || points.length ? [] : parts.selected;
@@ -293,7 +293,7 @@ export function buildContext(source: ContextSource, now: number, without: Readon
     ...{ v: 1, rev: headRev, build: buildId, mode: playing ? 'play' : 'edit', panel },
     scene: source.map ? EditorContext.shape.scene.safeParse(scene).data : undefined,
     ...{ selected, changed, recent, play, names },
-    ...(pointed.length ? { pointed, area: source.pointing?.area } : {}),
+    ...(pointed.length ? { pointed, area: area && { screen: area.screen, inside: area.inside } } : {}),
     clipped: parts.unsaid || undefined,
   });
 }
