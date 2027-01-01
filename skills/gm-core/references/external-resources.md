@@ -148,7 +148,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - SDXL + pixel LoRA + ControlNet (local) — Local diffusion pixel sprite generation · OpenRAIL++ · **rejected (weak consistency, CPU too slow)** · 2026-11-19
 - [Stability image API (Core/Ultra)](https://docs.stability.ai/pricing) — Paid image generation API · ? · **rejected (trains on inputs by default, no advantage over OpenAI)** · 2026-10-21
 
-## 3D & render (55)
+## 3D & render (58)
 
 - [Blender](https://www.blender.org) — Headless 3D render rig for sprite rebuilds · GPL · **in-use** · 2026-11-19 · used by gm-sprite-forge, gm-3d
 - [fal.ai (TRELLIS image-to-3D)](https://fal.ai) — Hosted generation API; TRELLIS image-to-3D ~$0.02/model · ? · **in-use** · 2026-11-20 · used by gm-sprite-forge
@@ -178,6 +178,8 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [TerminalSkills blender-scripting](https://github.com/TerminalSkills/skills) — Headless Blender 5.x CLI scripting skill · Apache-2.0 · **available** · 2026-10-24 · used by gm-pack-import
 - [Tripo (fal)](https://fal.ai/models/tripo3d/h3.1/multiview-to-3d) — Image-to-3D; AnyKit's hard-surface pick · ? · **available** · 2026-11-20 · used by gm-sprite-forge
 - [TripoSR](https://github.com/VAST-AI-Research/TripoSR) — CPU image-to-3D mesh · MIT · **available** · 2026-11-19
+- [camera-controls](https://github.com/yomotsu/camera-controls) — Smooth three.js camera: damped orbit, dolly, follow, fit to box, collision · MIT · **available** · 2026-12-31
+- [EZ-Tree](https://github.com/dgreenheck/ez-tree) — Procedural three.js trees with seed, presets and GLB export; pack trees first, its bark and leaf textures look realistic beside low-poly packs · MIT · **available** · 2026-12-31
 - [CozyClay](https://github.com/HaD0Yun/CozyClay) — Browser scene blockout, posing, camera planning · AGPL-3.0 · **reference-only** · 2026-12-14
 - [Draco](https://github.com/google/draco) — Mesh compression; slower decode than meshopt · Apache-2.0 · **reference-only** · 2026-10-31
 - [glTF Tutorials (Khronos skins)](https://github.com/KhronosGroup/glTF-Tutorials) — glTF skinning tutorial · ? · **reference-only** · 2026-12-02 · used by gm-3d
@@ -186,6 +188,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [Poly Haven API](https://github.com/Poly-Haven/Public-API) — CC0 models/textures/HDRIs API · CC0 assets (API terms conflict) · **reference-only** · 2026-10-24
 - [ryzomblend](https://sourceforge.net/projects/ryzomblend/) — Blender conversion tools for Ryzom MMO art · ? · **reference-only** · 2026-11-26
 - [Lume](https://github.com/lume/lume) — GPU 3D HTML custom elements on three.js · MIT · **reference-only** · 2026-12-15 · ethanm876 thread (three.js and @gm/sdk/three cover it)
+- [Spark](https://github.com/sparkjsdev/spark) — Gaussian splat renderer for three.js, real captured places; measure on a phone before any use · MIT · **reference-only** · 2026-12-31
 - [Blender MCP (ahujasid)](https://github.com/ahujasid/blender-mcp) — LLM-driven Blender modelling over MCP, sandbox only · MIT · **punted** · 2026-10-21 · used by gm-pack-import, gm-kitbash-3d
 - [Blender official MCP server](https://www.blender.org/lab/mcp-server/) — Blender's own MCP server; runs LLM code unguarded · ? · **punted** · 2026-10-21
 - [Jiggle Physics (Blender add-on)](https://github.com/naelstrof/blender-jiggle-physics) — Bone jiggle physics for robes, capes, hair · GPL-3.0 · **punted** · 2026-11-24
@@ -206,7 +209,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [Tripo](https://www.tripo3d.ai) — Paid text/image-to-3D API and CLI · ? · **rejected (paid API)** · 2026-10-21
 - [VibeCAD gltf-transform skill](https://github.com/rawwerks/VibeCAD) — Thin gltf-transform CLI skill, CAD oriented · MIT · **rejected (thin; write our own)** · 2026-10-24
 
-## VFX (10)
+## VFX (11)
 
 - [aura-clash-ui](https://github.com/finktheartist/aura-clash-ui) — Anime WebGL2 fire/beam-clash UI shader, vendored into Blobs · MIT · **in-use** · 2026-12-01 · used by Blobs (attack bar fire)
 - [Effekseer for WebGL](https://github.com/effekseer/EffekseerForWebGL) — Particle effect runtime behind @gm/sdk/vfx (1.80.8, vendored) · MIT · **in-use** · 2026-11-24 · used by gm-vfx, Dusk Helm (arena), Goblin Cellar (fire)
@@ -218,8 +221,9 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [xprite-phase](https://github.com/rhinoc/xprite-phase) — Crisp per-pixel weather/weathering, palette-preserving relight (npm @xprite/phase) · MIT · **available** · 2026-11-29
 - [GameFeelings](https://www.gamefeelings.net/) — Tagged gameplay and HUD clips. Link the references; keep footage out of builds, captures and training · proprietary · **reference-only** · 2026-12-16 · gm-game-feel, gm-ui-hud, #3183 · [Hatsumei Robo Battle](https://www.gamefeelings.net/clip/4280d8a4da4a19ba8f12) · feedback: "i like the direction of the COMBO! but its still flat and we should stick to a single design. you can have different numbers of combo make the style grow more intense but it should still be cohesive. also don’t hide until combo complete" (2026-12-16, card pr-look-core-3183-arms)
 - [Pixel Composer](https://github.com/Ttanasart-pt/Pixel-Composer) — Node-based pixel-art VFX/animation tool; technique reference (153 gallery effects) · MIT source, paid binaries · **reference-only** · 2026-11-26 · used by Open-Games #1044
+- [WebGL Fluid Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) — Real-time 2D fluid in WebGL, smoke and ink technique; no changes since 2024 · MIT · **reference-only** · 2026-12-31
 
-## Shaders (6)
+## Shaders (7)
 
 - [glsl-studies](https://github.com/gokayfem/glsl-studies) — 307 WebGL2 GLSL studies (cloth, fur, terrain, optics) with previews · MIT · **available** · 2026-11-29
 - [LutLight2D](https://github.com/NullTale/LutLight2D) — Unity 2D lighting snapped to a palette LUT; technique ports to a Phaser shader · MIT · **reference-only** · 2026-12-01 · used by Dusk Helm (on hold)
@@ -227,6 +231,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [MiniMax shader-dev](https://github.com/MiniMax-AI/skills) — ShaderToy-style GLSL technique library skill · MIT · **reference-only** · 2026-10-24 · used by gm-vfx
 - [threejs-psx-shader](https://github.com/lferreira457/threejs-psx-shader) — PSX-style retro shader for three.js · MIT · **reference-only** · 2026-10-21
 - [webgpu-claude-skill](https://github.com/dgreenheck/webgpu-claude-skill) — WebGPU three.js TSL skill: post, toon, compute · none · **reference-only** · 2026-10-24 · used by gm-vfx
+- [LYGIA](https://github.com/patriciogonzalezvivo/lygia) — Large GLSL/WGSL shader function library (water, lighting, noise) · Prosperity 3.0, noncommercial only; study, don't ship · **reference-only** · 2026-12-31
 
 ## Physics (4)
 
@@ -449,7 +454,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - Moli (lexmount/moli) — Browser agent · ? · **rejected (new and hyped; Playwright stays)** · 2026-10-21
 - [openai/skills playwright-interactive](https://github.com/openai/skills) — Interactive Playwright skill requiring sandbox disabled · Apache-2.0 · **rejected (requires sandbox disabled)** · 2026-10-24 · used by gm-verify, gm-sprites-2d, gm-dialogue-narration
 
-## Maps & levels (11)
+## Maps & levels (12)
 
 - [Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) — Structured VTT map tags, local inference · Apache-2.0 · **preferred** · 2026-12-20 · #3493 arm C, approved; feedback: "much more details descriptions but viaduct exchange seems to have failed, didnt include any for many labels. best if we can figure out what happened and fix" (2026-12-20); 6 images, 4,550.7 s, 6,492 input / 2,379 output tokens, 4,523 MiB peak RSS, $0. Completion validation and retries in #3516.
 - [CLIP ViT-L/14](https://huggingface.co/openai/clip-vit-large-patch14) — Quick local VTT tag fallback · MIT · **preferred** · 2026-12-20 · #3493 arm A, approved (no note); 6 images, 125.0 s, 2,076 MiB peak RSS, $0.
@@ -459,6 +464,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [Tiled](https://www.mapeditor.org) — Map editor; Tiled JSON chosen as adapter map format · GPL editor / BSD-2 libtiled · **available** · 2026-10-24
 - [Wave Function Collapse (mxgmn) + JS port](https://github.com/mxgmn/WaveFunctionCollapse) — Tile procgen by constraint propagation · MIT · **available** · 2026-10-24
 - [Konva](https://github.com/konvajs/konva) — Canvas scene graph with drag, transform and export for editor-mode 2D layouts · MIT · **available** · 2026-12-15 · ethanm876 thread
+- [ProceduralTerrains](https://github.com/ZyFou/ProceduralTerrains) — three.js mountains and terrain generator; under 1,000 stars, so name the exception · MIT · **available** · 2026-12-31
 - Bevy tile/asset crates (bevy_ecs_tilemap, bevy_ecs_ldtk, bevy_asset_loader) — Format/source adapter crates; closest analogue to pack adapters · ? · **reference-only** · 2026-11-01
 - [LDtk](https://github.com/deepnight/ldtk) — Level editor with editor-neutral map JSON · MIT · **reference-only** · 2026-10-24
 - RPG Maker — Fixed tileset/sheet format conventions prior art · ? · **reference-only** · 2026-11-01
@@ -519,7 +525,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - token-optimizer — Agent token reduction tool · custom · **rejected (custom non-permissive licence)** · 2026-10-21
 - [vercel-labs/agent-skills web-design-guidelines](https://github.com/vercel-labs/agent-skills) — Web design guidelines skill (unpinned remote fetch) · ? · **rejected (fetches mutable remote rules)** · 2026-10-21
 
-## Other (engines, infra, libraries) (99)
+## Other (engines, infra, libraries) (100)
 
 - [Better Auth](https://github.com/better-auth/better-auth) — Auth library chosen for the app · MIT · **in-use** · 2026-10-21 · used by apps/web
 - [Butano](https://github.com/GValiente/butano) — GBA C++ engine House of Loki is built with · zlib · **in-use** · 2026-12-01 · used by game:house-of-loki
@@ -581,6 +587,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [symphony-ts (community ports)](https://github.com/OasAIStudio/symphony-ts) — TypeScript ports of Symphony · ? · **reference-only** · 2026-11-29
 - [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) — Rust kanban for coding agents · ? · **reference-only** · 2026-11-29
 - [Workbox](https://developer.chrome.com/docs/workbox) — Service worker caching library · MIT · **reference-only** · 2026-11-02
+- [Trystero](https://github.com/dmotz/trystero) — Serverless peer-to-peer rooms; shows players each other's IP address, and our rooms service covers the need · MIT · **reference-only** · 2026-12-31
 - Automerge — CRDT for collaborative editing · ? · **punted** · 2026-10-21
 - [CheerpJ](https://cheerpj.com) — Java-in-browser runtime (deprecated Mindustry web path) · ? · **punted** · 2026-11-26
 - [Emscripten](https://emscripten.org) — C/C++ to WASM toolchain for browser game ports · MIT · **punted** · 2026-11-26
