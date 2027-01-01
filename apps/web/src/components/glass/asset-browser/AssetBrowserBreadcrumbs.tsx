@@ -29,10 +29,14 @@ export function AssetBrowserBreadcrumbs({
   breadcrumbs,
   navRef,
   pathKey,
+  surface,
+  audioLayout,
 }: {
   breadcrumbs: GlassAssetBrowserProps['breadcrumbs'];
   navRef: Ref<HTMLElement>;
   pathKey: string;
+  surface: GlassAssetBrowserProps['surface'];
+  audioLayout: GlassAssetBrowserProps['audioLayout'];
 }) {
   const middleCrumb = breadcrumbs.length > 3 ? breadcrumbs.length - 3 : 0;
   return (
@@ -55,7 +59,7 @@ export function AssetBrowserBreadcrumbs({
             onFocus={revealFocusedBreadcrumb}
             onKeyDown={scrollLongBreadcrumb}
           >
-            {index === 0 && <CatalogueIcon name="grid" size={16} />}
+            {index === 0 && homeIcon(surface, audioLayout) && <CatalogueIcon name="grid" size={16} />}
             {index > 0 && index === middleCrumb && (
               <span className="asset-browser-crumb-short" aria-hidden="true">
                 <CatalogueIcon name="more" size={16} />
@@ -78,4 +82,9 @@ export function AssetBrowserBreadcrumbs({
       ))}
     </nav>
   );
+}
+
+/** The Catalogue's and New Game sound's boards draw a grid before Assets; New Game's Assets (ABNewGame) does not. */
+function homeIcon(surface: GlassAssetBrowserProps['surface'], audioLayout: boolean | undefined): boolean {
+  return surface !== 'newgame' || !!audioLayout;
 }
