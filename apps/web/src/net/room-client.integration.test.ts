@@ -213,7 +213,7 @@ describe('RoomClient with GameRoom', () => {
 });
 
 async function grant(roomId: string, userId: string, role: 'owner' | 'player'): Promise<string> {
-  return signGrant({ sub: userId, roomId, gameId: pin.gameId, role, name: userId }, grantSecret);
+  return signGrant({ sub: userId, roomId, gameId: pin.gameId, role, name: userId, edits: true }, grantSecret);
 }
 
 function transaction(rev: number, patches: Patch[]): DesignTx {

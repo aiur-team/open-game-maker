@@ -24,6 +24,14 @@
   border: 2px solid color-mix(in srgb, var(--ogm-ink-ink) 40%, transparent);
   background: transparent;
 }
+.asset-browser-pack-check.ogm-glass-checkbox > input:checked::after {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: var(--catalogue-on-blue);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+  transform: none;
+}
 .asset-browser-pack-check.ogm-glass-checkbox > span {
   flex: 1;
   min-width: 0;
@@ -144,6 +152,7 @@
 
 .asset-browser-filter-scrim.ogm-glass-scrim {
   z-index: calc(var(--ogm-component-overlay-z) + 1);
+  background: color-mix(in srgb, var(--ogm-ground-night) 55%, transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -180,9 +189,17 @@
   width: 40px;
   height: 40px;
 }
+/* The rail's own chips (asset-browser.css). */
 .asset-browser-filter-sheet .asset-browser-facets {
   flex-wrap: wrap;
+  gap: 6px;
   padding: 0;
+}
+.asset-browser-filter-sheet .asset-browser-facets > svg {
+  display: none;
+}
+.asset-browser-filter-sheet .asset-browser-facets .ogm-glass-button {
+  min-height: 34px;
 }
 .asset-browser-filter-list {
   min-height: 0;
@@ -223,14 +240,14 @@
   color: var(--ogm-ink-muted);
   font: 700 calc(14px * var(--ogm-text-scale, 1))/1.4 var(--ogm-font-body);
 }
-.asset-browser-filter-empty [data-layout='rail'] {
+:is(.asset-browser-filter-empty, .catalogue-pack) > [data-layout='rail'] {
   display: none;
 }
 @container (min-width: 650px) {
-  .asset-browser-filter-empty [data-layout='rail'] {
+  :is(.asset-browser-filter-empty, .catalogue-pack) > [data-layout='rail'] {
     display: inline;
   }
-  .asset-browser-filter-empty [data-layout='sheet'] {
+  :is(.asset-browser-filter-empty, .catalogue-pack) > [data-layout='sheet'] {
     display: none;
   }
 }

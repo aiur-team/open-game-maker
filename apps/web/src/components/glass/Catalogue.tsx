@@ -70,7 +70,7 @@ export function CatalogueTileFrame({
   ...button
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   media: ReactNode;
   /** Set where a tap leads to more tiles. */
   opens?: boolean;

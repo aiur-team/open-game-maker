@@ -3,6 +3,7 @@ import { GlassButton, GlassOrb, GlassPane } from './Glass';
 import { GlassControlReset } from './GlassForms';
 import { GlassEditorPickIcon, type EditorPickId } from './GlassEditorPickIcon';
 import './glass-dev-panel.css';
+import './glass-curve.css';
 
 type DevPanelActionsProps = {
   onRevert(): void;
@@ -168,6 +169,7 @@ export function GlassDevControl({
   changed = false,
   compared,
   reset,
+  wide,
   children,
 }: {
   label: string;
@@ -179,17 +181,37 @@ export function GlassDevControl({
   /** It shows the saved value in place of the changed one for now. */
   compared?: boolean;
   reset?: ComponentProps<typeof GlassControlReset>;
+  /** The name and the way back stand on a line of their own, with what is picked and its value; the input is under it. */
+  wide?: { at?: string; value?: string };
   children: ReactNode;
 }) {
+  const state = { 'data-changed': changed || undefined, 'data-compared': compared || undefined };
+  const back = changed && !compared && reset ? <GlassControlReset {...reset} /> : null;
+  const name = (
+    <span className="ogm-dev-control-label">
+      {wide ? <b>{label}</b> : label}
+      {note ? <small>{note}</small> : null}
+    </span>
+  );
+  if (wide)
+    return (
+      <div className="ogm-dev-control" data-wide="true" {...state}>
+        <div className="ogm-dev-control-first">
+          {icon}
+          {name}
+          {wide.at === undefined ? null : <span className="ogm-dev-control-at">{wide.at}</span>}
+          {wide.value === undefined ? null : <span className="ogm-dev-control-value">{wide.value}</span>}
+          {back}
+        </div>
+        {children}
+      </div>
+    );
   return (
-    <div className="ogm-dev-control" data-changed={changed || undefined} data-compared={compared || undefined}>
+    <div className="ogm-dev-control" {...state}>
       {icon}
-      <span className="ogm-dev-control-label">
-        {label}
-        {note ? <small>{note}</small> : null}
-      </span>
+      {name}
       {children}
-      {changed && !compared && reset && <GlassControlReset {...reset} />}
+      {back}
     </div>
   );
 }

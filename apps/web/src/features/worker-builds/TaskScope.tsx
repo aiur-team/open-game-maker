@@ -54,7 +54,7 @@ export function useTaskLog() {
   const reading = layout.tab === 'chat';
   return {
     logClassName: 'build-chat-messages thread history-thread',
-    firstKey: reading ? `${history.loadingOlder}:${messages[0]?.id}` : undefined,
+    firstKey: reading ? `${messages[0]?.id}` : undefined,
     latestRequest: layout.latestRequest,
     jumpTarget: reading && !thread.settling && layout.jump ? layout.sourceId(layout.jump) : undefined,
     onJumpResolved: layout.clearJump,

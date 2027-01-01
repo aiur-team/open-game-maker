@@ -16,7 +16,7 @@ const T2 = { key: 'T2', title: 'Add the harbour', skills: [], dependsOn: ['T1'],
 const plan = (tickets: unknown[], title = 'Lantern Bay') =>
   JSON.stringify({ title, summary: 'Relight the harbour.', scope: { included: [], excluded: [] }, tickets });
 
-function setup(tickets: unknown[] = [T1, T2]) {
+function setup(tickets: unknown[] = [T1, T2], kind: 'new_game' | 'feature' = 'new_game') {
   const { sqlite, db } = openDb(':memory:');
   migrate({ sqlite });
   db.insert(schema.games)
@@ -39,7 +39,7 @@ function setup(tickets: unknown[] = [T1, T2]) {
       gameId: 'g_1',
       branchId: 'main',
       creatorId: 'u_1',
-      kind: 'new_game',
+      kind,
       complexity: 3,
       state: 'admitted',
       worker: 'external',
@@ -219,4 +219,32 @@ it.each([
   const t = setup(tickets);
   expect(await t.intake.fileJob('j_1')).toEqual({ failed: 'preflight', reasons: [expect.stringContaining(reason)] });
   expect(t.github.issues.size).toBe(0);
+});
+
+// #5036: the steps of a plan for a game that exists can have their tickets already, and those belong to someone.
+it('files a plan for a game that exists beside the tickets it points at, and a start request queues none of it', async () => {
+  const old = { key: 'OLD', issue: 1, skills: [], dependsOn: ['T1'], acceptanceCriteria: [] };
+  const t = setup([old, T1, { ...T2, dependsOn: ['T1', 'OLD'] }], 'feature');
+  await t.github.client.create(REPO, { title: 'Paint the pier', body: 'Blue.', labels: ['agent:queued'] });
+  const before = structuredClone(t.github.issues.get(1));
+
+  expect(await t.intake.fileJob('j_1')).toEqual({ filed: true, issues: [2, 3, 4] });
+  expect(t.github.issues.size).toBe(4);
+  expect(t.github.issues.get(1)).toEqual(before);
+  // Not recorded as this plan's own, so stopping the plan cannot close it.
+  expect(t.rows().map(({ key, issueNumber }) => [key, issueNumber])).toEqual([
+    ['new-game', 2],
+    ['T1', 3],
+    ['T2', 4],
+  ]);
+  expect(t.links.get(4)).toEqual([3, 1]);
+  expect(t.github.issues.get(2)).toMatchObject({ title: 'Lantern Bay' });
+  for (const issue of [2, 3, 4]) {
+    const labels = () => t.github.issues.get(issue)!.labels;
+    expect(labels()).toContain(EXTERNAL_WORKER_LABEL);
+    expect(labels()).not.toContain('request:new-game');
+    expect(await t.runner.start({ repo: REPO, issue }, `try-${issue}`)).toMatchObject({ applied: false });
+    expect(queueLabels(labels())).toEqual([]);
+  }
+  expect(t.wake).not.toHaveBeenCalled();
 });

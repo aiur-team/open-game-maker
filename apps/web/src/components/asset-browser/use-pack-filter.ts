@@ -2,15 +2,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import type { AssetBrowserImage, AssetBrowserPackFilter } from '../glass/asset-browser/types';
-import { asBrowserItem, browserPage, type BrowseParams, type BrowserPage } from './data';
+import { asBrowserItem, browserPage, inSsi, packShortLabel, type BrowseParams, type BrowserPage } from './data';
 
 const tabletop = 'use:tabletop';
 /** The catalogue API accepts at most this many packs in one request. */
 const packLimit = 50;
 const previewLimit = 2;
-
-/** Inside the SSI style its packs drop the style's own name, which the breadcrumb already gives. */
-export const packShortLabel = (title: string) => title.replace(/^SSI\s+/i, '').replace(/\s*\(smallscale\s?int\)$/i, '');
 
 type Context = {
   user?: string;
@@ -82,7 +79,7 @@ export function usePackFilter({
   // An editor slot lists its assets from the top.
   if (!(browse.path.length || browse.editorKind) || !(tagged || ids.length)) return undefined;
   const withTag = tagged || (ids.length > 1 && !!first?.tags?.[tabletop]);
-  const shorten = browse.path.includes('smallscaleint');
+  const shorten = inSsi(browse.path);
   const total = first?.categories.length
     ? first.categories.reduce((sum, { count }) => sum + count, 0)
     : Object.values(first?.packs ?? {}).reduce((sum, count) => sum + count, 0);

@@ -26,8 +26,10 @@ export function runnableQueue(db: Db) {
 // A budget release does not prove every ticket in a job has stopped.
 export function hasUnfinishedTickets(db: Db) {
   // New Game parent issues are handed to the Executor and do not run a worker.
+  // Nobody here works on the tickets of an outside agent's plan.
   return and(
     ne(schema.jobs.kind, 'new_game'),
+    eq(schema.jobs.worker, 'studio'),
     exists(
       db
         .select({ key: schema.jobTickets.key })

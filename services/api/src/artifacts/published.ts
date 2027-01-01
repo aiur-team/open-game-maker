@@ -1,3 +1,6 @@
+import type { Sqlite } from '@ogm/db';
+
+import { prepared } from '../app/prepared.js';
 import type { AppDeps } from '../app/types.js';
 import { buildHistory } from '../design/snapshot.js';
 import { closedByFileGrants } from '../games/file-grants.js';
@@ -28,34 +31,31 @@ export function publishedBuilds(deps: AppDeps): PublishedBuild[] {
     .all(releaseCheckPrefix);
 }
 
-function mainBuild(deps: AppDeps, gameId: string) {
-  return deps.sqlite
-    .prepare<[string, string], { build_id: string }>(
-      `
+const mainBuildQuery = prepared((sqlite: Sqlite) =>
+  sqlite.prepare<[string, string], { build_id: string }>(`
     SELECT b.id AS build_id FROM games g
     JOIN branches br ON br.game_id = g.id AND br.name = 'main'
     JOIN builds b ON b.id = br.latest_build_id AND b.game_id = g.id
     WHERE g.id = ? AND g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
       AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id AND m.value = 'failed')
-  `,
-    )
-    .get(gameId, releaseCheckPrefix);
-}
+  `),
+);
 
-function releasedBuild(deps: AppDeps, gameId: string) {
-  return deps.sqlite
-    .prepare<[string, string], { build_id: string; release_id: string; visibility: string }>(
-      `
+const mainBuild = (deps: AppDeps, gameId: string) => mainBuildQuery(deps.sqlite).get(gameId, releaseCheckPrefix);
+
+const releasedBuildQuery = prepared((sqlite: Sqlite) =>
+  sqlite.prepare<[string, string], { build_id: string; release_id: string; visibility: string }>(`
     SELECT b.id AS build_id, r.id AS release_id, g.visibility FROM games g
     JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id
     JOIN builds b ON b.id = r.build_id AND b.game_id = g.id
     JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = b.id
     WHERE g.id = ? AND g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
       AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id AND m.value = 'failed')
-  `,
-    )
-    .get(gameId, releaseCheckPrefix);
-}
+  `),
+);
+
+const releasedBuild = (deps: AppDeps, gameId: string) =>
+  releasedBuildQuery(deps.sqlite).get(gameId, releaseCheckPrefix);
 
 /** Whether people who did not make this build may play it: it passed the input check (#4531), or was released. */
 const openToPlayers = (deps: AppDeps, gameId: string, buildId: string): boolean =>

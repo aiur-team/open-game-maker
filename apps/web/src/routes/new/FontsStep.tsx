@@ -97,7 +97,10 @@ export function FontsStep({
       onSkip={onSkip}
       onNext={onNext}
       preview={
-        <FontsBoardPreview sample={sample} image={background} sampleStyle={fontStyle(textFamily, value.gameText)} />
+        // Without fonts the sample has nothing to show, and its empty frame read as broken (#3256).
+        fonts.isError && !assets?.length ? null : (
+          <FontsBoardPreview sample={sample} image={background} sampleStyle={fontStyle(textFamily, value.gameText)} />
+        )
       }
     >
       {fonts.isPending && !assets?.length ? (

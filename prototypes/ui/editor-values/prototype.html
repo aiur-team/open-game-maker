@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Values</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+/* The wide row: name and reset on the first line, its input under it. */
+.ev .ctl.tall{flex-direction:column;align-items:stretch;gap:0;padding:0 4px 4px 14px;flex:none}
+.ev .ctl.tall::before{top:22px}
+.ev .first{display:flex;align-items:center;gap:10px;min-height:44px;padding-right:6px}
+.ev .first .n{flex:1;min-width:0;font:700 14px/1.1 var(--body);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;hyphens:auto}
+.ev .first .at{font:700 13px/1 var(--body);color:var(--muted);white-space:nowrap}
+.ev .first .v{min-width:22px;text-align:right;font:700 16px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
+.ev .chg>.first .v{color:var(--yellow)}
+.ev .first .mini-reset{position:relative;margin:0 -2px 0 -4px}
+/* The curve. One surface for the finger; the slider under it is the exact way. */
+.ev .plot{display:block;width:calc(100% - 10px);height:132px;border-radius:12px;background:rgba(15,14,22,.45);touch-action:none}
+.ev .plot text{font:700 11px/1 var(--body);fill:var(--muted);text-anchor:middle}
+.ev .exact{display:flex;align-items:center;min-height:48px;margin-left:-10px}
+.ev .exact .slider{flex:1;margin:0 10px}
+.ev .exact>button{width:48px;height:48px;flex:none;border:0;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;color:var(--ink)}
+/* A table: one column at a time, a row per line. */
+.ev .lines{padding-right:6px}
+.ev .lines .ln{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--rule)}
+.ev .lines .ln>.n{width:96px;flex:none;font:700 14px/1.1 var(--body);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;hyphens:auto}
+.ev .lines .ln .slider{flex:1}
+.ev .lines .ln .v{width:42px;text-align:right;font:700 14px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.ev .lines .ln.chg .v{color:var(--yellow)}
+.ev .lines .pick1{flex:1;display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 4px 0 14px;border:0;background:transparent;color:var(--ink);font:700 15px/1 var(--body);text-align:left}
+.ev .lines .pick1 svg{color:var(--muted)}
+.ev .lines .chg .pick1{color:var(--yellow)}
+.ev .cols{margin:0 10px 8px 0}
+.ev .cols.seg{padding:2px}
+.ev .cols.seg button{height:48px;font-size:14px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .cols.many{display:flex;flex-wrap:wrap;gap:0 4px}
+.ev .cols.many button{flex:1 1 auto;min-width:48px;height:48px;padding:0;border:0;background:none}
+.ev .cols.many span{display:grid;place-items:center;height:36px;padding:0 3px;border-radius:18px;border:1px solid var(--rule);color:var(--ink-2);font:700 13px/1 var(--body)}
+.ev .cols.many [aria-pressed="true"] span{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));border-color:transparent;color:#fff;box-shadow:inset 0 0 0 2px var(--acc)}
+/* The arrow that puts a value back: 48 px to touch. */
+.g.ev.cat .mini-reset.mini-reset::before{width:48px;height:48px}
+/* The game stays in sight above the drawer. */
+.ev .drawer{max-height:506px}
+/* A dial has no number. Off its line its thumb is hollow. */
+.ev .hollow .track b{display:none}
+.ev .hollow .track i{background:#2a2636;box-shadow:inset 0 0 0 3px #fff,0 2px 8px rgba(0,0,0,.4)}
+/* What the finger holds, and where a value that had to move came from. */
+.ev .holding .track i{box-shadow:0 0 0 7px rgba(255,255,255,.22),0 2px 8px rgba(0,0,0,.4)}
+.ev .track .was{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px dashed var(--ink-2)}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script src="scene.js"></script>
+<script>
+/* ?state=curve|curve-picked|curve-changed|curve-long|table-one|table-two|table-five|table-choice|dial|dial-off|linked; &long is German. */
+const de = LONG || state === 'curve-long';
+const first = (name, { at = '', value = '', changed } = {}) =>
+  `<div class="first"><span class="n">${name}</span>${at ? `<span class="at">${at}</span>` : ''}${value !== '' ? `<span class="v">${value}</span>` : ''}${changed ? reset(name) : ''}</div>`;
+const bar = (label, value, at, more = '') =>
+  `<div class="slider"><div class="track" role="slider" aria-label="${label}" aria-valuenow="${value}" tabindex="0"><b style="width:${at}%"></b>${more}<i style="left:${at}%"></i></div></div>`;
+
+const curveRow = ({ name, axis, min, max, now, normal, at }) => {
+  const changed = now.join() !== normal.join();
+  return `<div class="ctl tall${changed ? ' chg' : ''}" data-curve='${JSON.stringify({ min, max, now, normal, at })}'>${first(name, { at: `${axis} ${at + 1}`, value: now[at], changed })}<svg class="plot" aria-hidden="true"></svg><div class="exact"><button aria-label="${axis} before" ${at ? '' : 'disabled'}>${icon('left', 20)}</button>${bar(`${name}, ${axis} ${at + 1}`, now[at], ((now[at] - min) / (max - min)) * 100)}<button aria-label="Next ${axis}" ${at < now.length - 1 ? '' : 'disabled'}>${icon('right', 20)}</button></div></div>`;
+};
+/** The plot is drawn at its own size, so its points stay round. */
+function plotCurve(row) {
+  const { min, max, now, normal, at } = JSON.parse(row.dataset.curve);
+  const plot = row.querySelector('.plot');
+  const { width, height } = plot.getBoundingClientRect();
+  const step = (width - 20) / now.length;
+  const x = (i) => 10 + step * (i + 0.5);
+  const y = (value) => height - 24 - ((value - min) / (max - min)) * (height - 40);
+  const way = (values) => values.map((value, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('');
+  const changed = now.join() !== normal.join();
+  const colour = changed ? 'var(--yellow)' : 'var(--green)';
+  plot.innerHTML = `<rect x="${x(at) - step / 2}" y="0" width="${step}" height="${height}" rx="6" fill="rgba(242,234,214,.1)"></rect>${changed ? `<path d="${way(normal)}" fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"></path>` : ''}<path d="${way(now)}" fill="none" stroke="${colour}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>${now.map((value, i) => (i === at ? '' : `<circle cx="${x(i)}" cy="${y(value)}" r="4.5" fill="${colour}"></circle>`)).join('')}<circle cx="${x(at)}" cy="${y(now[at])}" r="10" fill="#fff"></circle>${[0, now.length - 1].map((i) => `<text x="${x(i)}" y="${height - 7}">${i + 1}</text>`).join('')}`;
+}
+const GOBLINS = { name: de ? 'Goblins je Stockwerk' : 'Goblins', axis: de ? 'Stockwerk' : 'Floor', min: 1, max: 14, normal: [2, 4, 5, 6, 7, 8, 9, 10, 11] };
+
+const tableRow = ({ name, columns = [], open, lines, changed }) => {
+  const choose = columns.length > 4
+    ? `<div class="cols many" role="group" aria-label="${name}">${columns.map((one) => `<button aria-pressed="${one === open}"><span>${one}</span></button>`).join('')}</div>`
+    : columns.length > 1
+      ? `<div class="cols seg" role="group" aria-label="${name}">${columns.map((one) => `<button aria-pressed="${one === open}">${one}</button>`).join('')}</div>`
+      : '';
+  return `<div class="ctl tall${changed ? ' chg' : ''}">${first(name, { changed })}${choose}<div class="lines">${lines.join('')}</div></div>`;
+};
+const line = (name, value, at, changed) => `<div class="ln${changed ? ' chg' : ''}"><span class="n">${name}</span>${bar(name, value, at)}<span class="v">${value}</span></div>`;
+const choice = (name, value, changed) => `<div class="ln${changed ? ' chg' : ''}"><span class="n">${name}</span><button class="pick1" aria-haspopup="listbox" aria-label="${name}: ${value}">${value}${icon('down', 18)}</button></div>`;
+const ENEMIES = ['Scout', 'Brute', de ? 'Goblinhäuptling' : 'Chief', 'Archer', 'Shaman'];
+const column = (values, max, unit = '', moved = -1) => ENEMIES.map((name, i) => line(name, `${values[i]}${unit}`, (values[i] / max) * 100, i === moved));
+
+const dialRow = (at, off) => `<div class="ctl${off ? ' hollow' : ''}">${named(de ? 'Nachsichtigkeit' : 'Mercy')}<div class="slider"><div class="track" role="slider" aria-label="Mercy" aria-valuenow="${at / 5}" ${off ? 'aria-valuetext="Off its line"' : ''} tabindex="0"><b style="width:${at}%"></b><i style="left:${at}%"></i></div></div></div>`;
+const linkedRow = (label, value, at, { holding, was } = {}) =>
+  `<div class="ctl chg${holding ? ' holding' : ''}">${named(label)}${bar(label, value, at, was == null ? '' : `<span class="was" style="left:${was}%"></span>`)}<span class="v">${value}</span>${reset(label)}</div>`;
+
+const rest = hero();
+const BOARDS = {
+  curve: [curveRow({ ...GOBLINS, now: GOBLINS.normal, at: 0 }), ...rest],
+  'curve-picked': [curveRow({ ...GOBLINS, now: GOBLINS.normal, at: 4 }), ...rest],
+  'curve-changed': [curveRow({ ...GOBLINS, now: [2, 4, 5, 10, 10, 10, 10, 10, 11], at: 3 }), ...rest],
+  'curve-long': [curveRow({ name: 'Fallgeschwindigkeit der Blöcke', axis: 'Level', min: 1, max: 60, normal: [48, 43, 38, 33, 28, 24, 20, 17, 14, 11, 9, 7, 6, 5, 4], now: [48, 43, 38, 33, 28, 24, 12, 12, 12, 11, 9, 7, 6, 5, 4], at: 6 }), ...rest],
+  'table-one': [tableRow({ name: de ? 'Inhalt der Schatztruhen' : 'Chests', lines: [['Health potion', 20, 20], ['Fire potion', 40, 40], ['Food', 40, 40], ['Coins', 0, 0]].map(([name, share, at]) => line(de && name === 'Health potion' ? 'Heiltrank der Genesung' : name, `${share}%`, at)) }), ...rest],
+  'table-two': [tableRow({ name: 'Enemies', columns: ['Health', 'Speed'], open: 'Health', changed: true, lines: column([2, 9, 12, 3, 4], 14, '', 1) }), ...rest],
+  'table-five': [tableRow({ name: 'Enemies', columns: ['Health', 'Damage', 'Speed', 'Reach', 'Coins'], open: 'Speed', lines: column([1.4, 0.8, 1, 1.1, 0.9], 2, '×') }), ...rest],
+  'table-choice': [tableRow({ name: 'Bosses', changed: true, lines: ['Warlord', 'Reaver', 'Brute', 'Marksman', 'Blademaster'].map((name, i) => choice(`Boss ${i + 1}`, name, i === 1 || i === 2)) }), ...rest],
+  dial: [dialRow(50), ...rest],
+  'dial-off': [dialRow(50, true), ...hero({ hearts: 8 })],
+  linked: [linkedRow('Floors', 4, 37, { holding: true }), linkedRow('Start floor', 4, 37, { was: 62 }), ...rest],
+};
+screen({
+  over: courtyard(figure('brute', 4, 2) + figure('hero', 3, 4) + figure('scout', 5, 4)),
+  section: panel(panelHead({ open: 'Settings' }) + list(...(BOARDS[state] ?? BOARDS.curve), saveButtons({ changed: !['curve', 'curve-picked', 'table-one', 'table-five', 'dial'].includes(state) })), { width: 340 }),
+});
+/* A low phone: the chips scroll away with the list, so the plot and its slider are both in sight. */
+if (!wide && !upright) {
+  document.querySelector('.scr').prepend(document.querySelector('.chiprow'));
+  document.querySelectorAll('.plot').forEach((plot) => (plot.style.height = '96px'));
+  reveal('.set');
+}
+document.querySelectorAll('[data-curve]').forEach(plotCurve);
+</script>
+</body>
+</html>

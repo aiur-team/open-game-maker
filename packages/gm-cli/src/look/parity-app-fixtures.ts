@@ -13,6 +13,8 @@ import { ARENA_FIXTURES } from './parity-app-editor-arena.js';
 import { EDITOR_REVIEW_FIXTURES } from './parity-app-editor-review.js';
 import { OTHER_FIXTURES } from './parity-app-editor-other.js';
 import { LIST_FIXTURES } from './parity-app-editor-lists.js';
+import { VALUE_FIXTURES } from './parity-app-editor-values.js';
+import { LOOK_FIXTURES } from './parity-app-editor-look.js';
 import { PLACE_FIXTURES } from './parity-app-editor-place.js';
 import { SCENE_FIXTURES } from './parity-app-editor-scenes.js';
 import { LIBRARY_FIXTURES } from './parity-app-library.js';
@@ -41,6 +43,8 @@ const FIXTURES: Record<string, AppFixture> = {
   ...EDITOR_REVIEW_FIXTURES,
   ...OTHER_FIXTURES,
   ...LIST_FIXTURES,
+  ...VALUE_FIXTURES,
+  ...LOOK_FIXTURES,
   ...PLACE_FIXTURES,
   ...SCENE_FIXTURES,
   ...TICKET_FIXTURES,

@@ -14,6 +14,14 @@ export const SCENE_POOL_FILE = 'scene-pool.v1.json';
 export const MAX_POOL_BYTES = 2 * 1024 * 1024;
 const MAX_POOL_SCENES = 1000;
 
+/** The pool file of a published build, or undefined when it has none. */
+export async function packagedPool(directory: string): Promise<string | undefined> {
+  return readFile(join(directory, SCENE_POOL_FILE), 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+}
+
 /** The scenes a build brings itself: ones its repository approved, or a fork's from its original. */
 async function builtPool(path: string, owners: ReadonlySet<string>): Promise<ScenePool['scenes']> {
   const info = await stat(path).catch((error: NodeJS.ErrnoException) => {

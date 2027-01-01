@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 
+import type { DesignDoc, EditorCommand } from '@ogm/contracts/browser';
+
 import { EditorChrome, type EditorChromeProps } from './EditorChrome';
 import type { GameFrameController } from './frame';
 import type { EditorSessionState } from './session';
@@ -25,6 +27,8 @@ export type GameEditorProps = EditorChromeProps & {
   bar: EditorBar;
   frame?: GameFrameController;
   sessionStore: StoreApi<EditorSessionState>;
+  /** Several changes as one step for Undo. They are worked out from the design, which may have moved on until they are saved. */
+  onCommands(make: (doc: DesignDoc) => readonly EditorCommand[], label: string): void;
   /** The arena surface and entity handles over the running game. */
   canvas?: ReactNode;
 };

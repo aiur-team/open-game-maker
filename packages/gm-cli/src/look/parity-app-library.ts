@@ -172,25 +172,29 @@ const category = (id: string, label: string, count: number, packs: number) => ({
 const level = (trail: object[], categories: object[], assets: object[] = []) => ({
   trail,
   categories,
-  packs: Object.fromEntries((assets as typeof monsters).map(({ pack }) => [pack.id, 1])),
+  packs: (assets as typeof monsters).reduce<Record<string, number>>(
+    (counts, { pack }) => ({ ...counts, [pack.id]: (counts[pack.id] ?? 0) + 1 }),
+    {},
+  ),
   assets,
   nextCursor: null,
 });
-const way = [
+const toThem = [
   ['visual', 'Visual'],
   ['pixel', 'Pixel art'],
   ['ssi', 'SSI'],
   ['monsters', 'Monsters'],
 ] as const;
-const steps = way.map(([id, label]) => ({ id, label }));
+type Way = readonly (readonly [id: string, label: string])[];
 type Browse = { path: string[]; packs?: string[] };
 const browsing =
-  (all: typeof monsters) =>
+  (all: typeof monsters, way: Way = toThem) =>
   ({ path, packs }: Browse) => {
+    const steps = way.map(([id, label]) => ({ id, label }));
     const assets = all.filter(({ pack }) => !packs?.length || packs.includes(pack.id));
     const next = way[path.length];
     if (!next) return level(steps, [], assets);
-    const beside = next[0] === 'monsters' ? ['Characters', 'Monsters', 'Environment', 'Items'] : [next[1]];
+    const beside = path.length === 3 ? ['Characters', 'Monsters', 'Environment', 'Items'] : [next[1]];
     const categories = beside.map((label) =>
       category(label === next[1] ? next[0] : label.toLowerCase(), label, assets.length, 2),
     );
@@ -263,15 +267,17 @@ const away = async (page: Page) => {
   await page.mouse.move(195, 700);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 };
-const toMonsters = (screen: string) => async (page: Page) => {
-  for (const [, label] of way)
-    await page
-      .locator(screen)
-      .getByRole('button', { name: new RegExp(`^${label}`, 'iu') })
-      .last()
-      .click(timeout);
-  await showing('Warrior')(page);
-};
+const toMonsters =
+  (screen: string, way: Way = toThem, last = 'Warrior') =>
+  async (page: Page) => {
+    for (const [, label] of way)
+      await page
+        .locator(screen)
+        .getByRole('button', { name: new RegExp(`^${label}`, 'iu') })
+        .last()
+        .click(timeout);
+    await showing(last)(page);
+  };
 const allowed = {
   ...catalogue,
   ...allowing,
@@ -294,6 +300,28 @@ const rating = {
     dislikes: [{ id: 'ssi-berserker', source: 'catalogue', at: '2026-12-20T10:00:00.000Z' }],
   },
 };
+
+/** ABCatalogueFilters.dc.html: the characters of one style, from four packs. */
+const characters = [
+  asset('ssi-knight-hd', 'Knight', 'SSI 2D HD Character Knight', '0f39ec62dbeca3a9f7e3dc1a6555ae49'),
+  asset('ssi-player', 'Player', 'SSI Fantasy Tileset Isometric', '5e13d91aba568994ed4a0c4657ed2c51'),
+  asset('ssi-knight2d', 'Knight', 'SSI 2D Character Knight', '62744318cc9e5f96146b4960a68e452a'),
+  asset('ssi-spearman', 'Spearman', 'SSI 2D Character Pack 2', '2f990f2e76e5e08942d756e1a93294e8'),
+  asset('ssi-shaman', 'Shaman', 'SSI 2D Character Pack 2', 'be6decd04f7619f238e27410fe00f9cd'),
+];
+const toCharacters: Way = [...toThem.slice(0, 2), ['smallscaleint', 'SSI'], ['characters', 'Characters']];
+const ofPacks = { ...catalogue, '/api/catalog/packs': { packs: characters.map(({ pack }) => pack) } };
+const filtering = (pack?: string): AppFixture => ({
+  head: 'h1',
+  post: { '/api/catalog/browser': browsing(characters, toCharacters) },
+  get: ofPacks,
+  async arrive(page) {
+    await toMonsters('.catalogue-screen', toCharacters, 'Shaman')(page);
+    await page.getByRole('button', { name: /^Filter/u }).click(timeout);
+    if (pack) await page.getByRole('checkbox', { name: pack }).click(timeout);
+    await away(page);
+  },
+});
 
 /** The resources, the assets and an imported game's source. */
 export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
@@ -353,6 +381,22 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
       await page.getByRole('button', { name: 'Select several' }).click(timeout);
       for (const name of ['Warrior', 'Enemy 1'])
         await page.getByRole('checkbox', { name: new RegExp(name, 'u') }).click(timeout);
+      await away(page);
+    },
+  },
+  'catalogue-filter': filtering(),
+  'catalogue-filter-chosen': filtering('2D Character Pack 2'),
+  'catalogue-packs': {
+    head: 'h1',
+    post: { '/api/catalog/browser': browsing(characters, toCharacters) },
+    get: {
+      ...ofPacks,
+      ...allowing,
+      '/api/v1/games/dusk/assets/allowlist': { assets: [{ id: 'ssi-player' }, { id: 'ssi-knight2d' }] },
+    },
+    async arrive(page) {
+      await page.getByRole('button', { name: 'All assets' }).click(timeout);
+      await toMonsters('.catalogue-screen', toCharacters, 'Shaman')(page);
       await away(page);
     },
   },

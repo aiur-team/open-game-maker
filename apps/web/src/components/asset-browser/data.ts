@@ -124,10 +124,15 @@ const audioKinds = new Set(['music', 'sfx', 'voice']);
 /** Kinds whose own page plays or turns them; any other plain picture is seen in full from its rating window. */
 const pageKinds = new Set([...audioKinds, 'model', 'animation', 'map']);
 
+/** Inside the SSI style its packs drop the style's own name, which the breadcrumb already gives. */
+export const packShortLabel = (title: string) => title.replace(/^SSI\s+/i, '').replace(/\s*\(smallscale\s?int\)$/i, '');
+export const inSsi = (path: readonly string[]) => path.includes('smallscaleint');
+
 export function asBrowserItem(
   asset: Asset,
   approved?: BrowserAllowed,
   dislikes?: ReadonlyMap<string, AssetDislike>,
+  path: readonly string[] = [],
 ): AssetBrowserItem {
   const dislike = approved?.ids.includes(asset.id) ? undefined : dislikes?.get(asset.id);
   const allowed = isAllowed(approved, { id: asset.id, packId: asset.pack.id });
@@ -138,6 +143,7 @@ export function asBrowserItem(
     name: asset.title,
     kind: asset.kind ?? undefined,
     pack: asset.pack.title,
+    packShort: inSsi(path) ? packShortLabel(asset.pack.title) : undefined,
     packId: asset.pack.id,
     image: previewUrl(asset),
     imageMode: audio ? 'cover' : ['sprite', 'sheet', 'tile'].includes(asset.kind ?? '') ? 'pixel' : 'contain',

@@ -23,6 +23,24 @@ type LogProps = {
   onNearTop?(): void;
 };
 
+/** The row at the top of what the reader sees, and how far below the log's top edge it stands. */
+type Place = { row: Element; top: number };
+const topOf = (row: Element, list: Element) => row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+
+function placeIn(list: Element, rows: Element = list): Place | undefined {
+  for (const row of rows.children) {
+    // A task's rows stand in a wrapper that has no box of its own.
+    if (!row.getClientRects().length) {
+      const place = placeIn(list, row);
+      if (place) return place;
+      continue;
+    }
+    const top = topOf(row, list);
+    if (top + row.clientHeight > 0) return { row, top };
+  }
+  return undefined;
+}
+
 /** A chat's log and message bar. On a task the log follows the task's thread and its open request folds over the bar. */
 export function Conversation({
   children,
@@ -75,7 +93,7 @@ export function Conversation({
   const [away, setAway] = useState(false);
   const lastLatestRequest = useRef(latestRequest);
 
-  const last = useRef({ height: 0, view: 0, first: firstKey });
+  const last = useRef({ height: 0, view: 0, first: firstKey, place: undefined as Place | undefined });
 
   const input = useRef(-Infinity);
 
@@ -95,6 +113,7 @@ export function Conversation({
     top.current = list.scrollTop;
     last.current.height = list.scrollHeight;
     last.current.view = list.clientHeight;
+    last.current.place = last.current.first === undefined ? undefined : placeIn(list);
   };
 
   // Keep the latest message in view while leaving readers free to scroll back; lines added above keep their place.
@@ -108,9 +127,13 @@ export function Conversation({
       setAway(false);
     }
     if (pinned.current) list.scrollTop = list.scrollHeight;
-    else if (firstKey !== last.current.first) list.scrollTop += list.scrollHeight - last.current.height;
-    leftAt(list);
+    else if (firstKey !== last.current.first) {
+      // The list's height also changes below the reader: a new line, or the one that says earlier messages are loading.
+      const { place, height } = last.current;
+      list.scrollTop += place?.row.isConnected ? topOf(place.row, list) - place.top : list.scrollHeight - height;
+    }
     last.current.first = firstKey;
+    leftAt(list);
     if (onNearTop && list.scrollHeight <= list.clientHeight) onNearTop();
   });
   useLayoutEffect(() => {

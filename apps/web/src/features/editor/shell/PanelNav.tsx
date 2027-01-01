@@ -1,7 +1,8 @@
-import type { ReactNode, RefCallback } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type RefCallback } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { ThingHead } from '../properties/ThingHead';
+import { isWide } from '../settings/control-inputs';
 import { useEditorShell, type EditorCrumb } from './context';
 import { Crumbs } from './Crumbs';
 import { EditorIcon } from './icons';
@@ -69,11 +70,19 @@ function Drawer({ collapsed, onCollapse, children, bare, finds, ...panel }: Pane
 
 function RightPanel({ onCollapse, children, section, bare, finds, ...panel }: PanelNavProps) {
   const { thing, openProperties } = useEditorShell();
+  const { scroll, isLow } = useLowPanel();
   return (
     <section className="pane strong rp" data-editor-nav="right" aria-label="Catalogue">
       <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
-      {bare ? null : <Chips {...panel} />}
-      {bare && finds ? children : <div className="scr">{children}</div>}
+      {bare || isLow ? null : <Chips {...panel} />}
+      {bare && finds ? (
+        children
+      ) : (
+        <div className="scr" ref={scroll}>
+          {isLow && !bare ? <Chips {...panel} /> : null}
+          {children}
+        </div>
+      )}
       {section ? (
         <div className={finds ? 'sect fill' : 'sect'}>
           {thing ? (
@@ -89,6 +98,33 @@ function RightPanel({ onCollapse, children, section, bare, finds, ...panel }: Pa
       ) : null}
     </section>
   );
+}
+
+/**
+ * On a phone on its side the chips scroll away with a list that has a wide setting, such as a curve, or settings that move
+ * each other. Where those come first the list opens scrolled to them, so all that moves is in sight.
+ */
+function useLowPanel() {
+  const { size, settings, category, subcategory, controls } = useEditorShell();
+  const scroll = useRef<HTMLDivElement>(null);
+  const shown =
+    settings === 'category'
+      ? category?.settings?.controls
+      : !settings && (subcategory?.kind === 'controls' || subcategory?.kind === 'look')
+        ? (subcategory.controls as readonly string[])
+        : undefined;
+  const isTall = (id: string) =>
+    controls.some((control) =>
+      control.id === id ? isWide(control) || control.below !== undefined : control.below?.control === id,
+    );
+  const isLow = size === 'landscape' && (shown?.some(isTall) ?? false);
+  const isFirst = isLow && isTall(shown![0]!);
+  useLayoutEffect(() => {
+    const box = scroll.current;
+    const list = isFirst && box?.querySelector('.set');
+    if (box && list) box.scrollTop += list.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }, [isFirst, category?.id, subcategory?.id, settings]);
+  return { scroll, isLow };
 }
 
 /** The right panel folded to its icons (V2NavCollapsedLandscape). */

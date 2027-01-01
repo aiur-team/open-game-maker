@@ -16,6 +16,7 @@ i-frames, cancels, player bias) live in `gm-combat`; this skill owns the feedbac
 | hits feel weak, no impact | tiered hit-stop, white flash, directional knockback, trauma shake, debris, two-layer hit sound | [feedback tiers](references/feedback-tiers.md) |
 | floaty, slow jump | shorter time to apex, higher fall gravity, jump cut on release | [controls feel](references/controls-feel.md) |
 | slippery, sluggish, stiff | ground acceleration and deceleration, turn boost, air control | [controls feel](references/controls-feel.md) |
+| walks through a wall, a placed thing stops nobody, falls through a platform | `slide` and `fall` of `@gm/sdk/motion` | [solid things](references/solids.md) |
 | missed my jump, ate my input | coyote time, input buffer, corner correction | [controls feel](references/controls-feel.md) |
 | dizzy or twitchy camera, can't see ahead | camera deadzone, look-ahead, exponential smoothing | [camera and motion](references/camera-and-motion.md) |
 | 3D camera goes through walls, split screen, everybody in one picture | orbit with a wall check, one rig per player, group framing | [3D cameras](references/camera-3d.md) |

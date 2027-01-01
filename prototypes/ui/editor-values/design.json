@@ -1,0 +1,167 @@
+{
+  "approval": {
+    "version": "9bdac817bca9",
+    "date": "2026-12-31",
+    "words": "Likes: A number per floor: bend the line; Many enemies: change one value at a time; One slider, “Mercy”, moves several numbers at once; Lower one number, and its limit pulls the other along",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449#issuecomment-8273953976"
+  },
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "scene.js",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "curve",
+      "shows": "A curve as it opens, its first point picked",
+      "at": "?state=curve",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "curve-picked",
+      "shows": "Another point picked; nothing changed",
+      "at": "?state=curve-picked",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "curve-changed",
+      "shows": "A point raised: the later ones moved along, the dashed line is the shipped curve",
+      "at": "?state=curve-changed",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "curve-long",
+      "shows": "15 points and a long German name",
+      "at": "?state=curve-long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "table-one",
+      "shows": "One column: each row shows its share",
+      "at": "?state=table-one",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "table-two",
+      "shows": "Two columns, one value changed",
+      "at": "?state=table-two",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "table-five",
+      "shows": "Five columns",
+      "at": "?state=table-five",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "table-choice",
+      "shows": "Rows with a choice instead of a number",
+      "at": "?state=table-choice",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "table-long",
+      "shows": "Long German names",
+      "at": "?state=table-one&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "dial",
+      "shows": "A dial on its line, above the values it moves",
+      "at": "?state=dial",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "dial-off",
+      "shows": "A value was changed by hand: the dial is off its line",
+      "at": "?state=dial-off",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "linked",
+      "shows": "The first slider is held; the second had to move along",
+      "at": "?state=linked",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    }
+  ],
+  "title": "Editor: tables, curves and values that move together",
+  "ticket": 4449,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449"
+  },
+  "date": "2026-12-31",
+  "version": "9bdac817bca9"
+}

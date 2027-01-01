@@ -1,6 +1,5 @@
 // Trusted repository hook: fetch a planner child's pinned checkpoint and private answers through its workspace grant.
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import {
   constants,
   closeSync,
@@ -15,6 +14,10 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { checkOutCommit, fetchOrigin, fileStatus, readGitSync, tryReadGit, type ReadArgs } from '../../packages/config/src/checkout-git.ts';
+
+/** As much as a checkout of a large repository may say. */
+const GIT_LIMIT = { maxBuffer: 64 * 1024 * 1024 };
 
 export async function bootstrapPlanner(workspace: string, ticket: string, game: string, token: string): Promise<void> {
   const context = join(workspace, '.gm/context');
@@ -52,7 +55,8 @@ export async function bootstrapPlanner(workspace: string, ticket: string, game: 
   try {
     if (readlinkSync(contextPath) !== context || readlinkSync(previewPath) !== preview)
       throw new Error('unsafe workspace context');
-    const sha = execFileSync('git', ['-C', workspace, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const git = (...args: ReadArgs) => readGitSync(workspace, args, GIT_LIMIT).trim();
+    const sha = git('rev-parse', 'HEAD');
     writeFileSync(
       pending,
       JSON.stringify({
@@ -106,25 +110,18 @@ export async function bootstrapPlanner(workspace: string, ticket: string, game: 
       !/^[a-f0-9]{40}$/.test(pinned)
     )
       throw new Error('invalid planner checkpoint');
-    const git = (...args: string[]) =>
-      execFileSync('git', ['-C', workspace, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-    let contains = false;
-    try {
-      git('merge-base', '--is-ancestor', pinned, 'HEAD');
-      contains = true;
-    } catch {
-      /* Fetch and check only in a fresh workspace. */
-    }
-    if (!contains) {
+    if (!tryReadGit(workspace, ['merge-base', '--is-ancestor', pinned, 'HEAD'], GIT_LIMIT).ok) {
+      const status = fileStatus(workspace, ['--porcelain', '--untracked-files=no'], GIT_LIMIT);
       if (
-        git('status', '--porcelain', '--untracked-files=no') ||
+        !status.ok ||
+        status.out.length ||
         git('rev-parse', 'HEAD') !== git('rev-parse', `origin/${process.env.THIS_BASE_BRANCH ?? 'main'}`)
       )
         throw new Error('planner checkpoint requires a fresh workspace');
-      git('fetch', '--no-tags', 'origin', `refs/heads/${branch}`);
-      git('merge-base', '--is-ancestor', pinned, 'FETCH_HEAD');
-      const currentBranch = git('symbolic-ref', '--short', 'HEAD');
-      git('checkout', '-B', currentBranch, pinned);
+      const [tip] = await fetchOrigin(workspace, branch, GIT_LIMIT);
+      git('merge-base', '--is-ancestor', pinned, tip ?? '');
+      git('symbolic-ref', '--short', 'HEAD'); // it is on a branch
+      checkOutCommit(workspace, pinned, GIT_LIMIT);
     }
     if (readlinkSync(contextPath) !== context) throw new Error('unsafe workspace context');
     const temp = join(contextPath, `.planner-answers-${name}.tmp`);

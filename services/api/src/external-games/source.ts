@@ -2,18 +2,24 @@ import { projectImportRunView } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { sql } from 'drizzle-orm';
 
+import { prepared } from '../app/prepared.js';
 import type { GameRow } from '../games/games.js';
 import { committedImportSource } from './checkout.js';
+
+const importsQuery = prepared((db: Db) =>
+  db
+    .select({ view: schema.gameImports.view })
+    .from(schema.gameImports)
+    .where(sql`json_extract(${schema.gameImports.view}, '$.gameId') = ${sql.placeholder('gameId')}`)
+    .prepare(),
+);
 
 /** An import receipt is tied to both the game and its registered repository. */
 export function recordedSource(db: Db, game: GameRow) {
   if (!game.githubOwner || !game.githubRepo) return undefined;
   const repository = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
-  const matches = db
-    .select({ view: schema.gameImports.view })
-    .from(schema.gameImports)
-    .where(sql`json_extract(${schema.gameImports.view}, '$.gameId') = ${game.id}`)
-    .all()
+  const matches = importsQuery(db)
+    .all({ gameId: game.id })
     .map(({ view }) => projectImportRunView(view))
     .filter((run) => run.target.repository.toLowerCase() === repository && run.source.revision !== undefined);
   if (matches.length !== 1) return undefined;

@@ -85,6 +85,8 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'published-design': prod,
   // Moments of the live version, kept and opened on prod at the studio's addresses (#3738).
   'published-moments': prod,
+  // The scenes that came with a version, at the addresses of the studio's `scenes` (#3681).
+  'published-scenes': prod,
   qa: studio,
   releases: both,
   reports: both,

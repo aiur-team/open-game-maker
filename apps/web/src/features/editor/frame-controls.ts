@@ -6,7 +6,7 @@ type Modality = GameFrame['overlay']['modality'];
 
 export type FrameControlSource = {
   iframe?: HTMLIFrameElement;
-  overlay?: Pick<GameFrame['overlay'], 'focusPointer'> & Partial<Pick<GameFrame['overlay'], 'modality'>>;
+  overlay?: Pick<GameFrame['overlay'], 'focusPointer'> & Partial<Pick<GameFrame['overlay'], 'modality' | 'setLayout'>>;
   inputProfile?: GameFrame['inputProfile'];
   track?: GameFrame['track'];
   drawsHeld?: GameFrame['drawsHeld'];
