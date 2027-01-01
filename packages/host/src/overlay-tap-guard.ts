@@ -4,10 +4,12 @@ export const TAP_GUARD_MS = 500;
 /**
  * A player tapping a button keeps tapping its spot for a moment after the game changes its set. When another action
  * has taken that spot, such a tap was meant for the old button: it presses nothing (5 of 5 rounds at 0.3 s, #4927).
- * Within one set a spot keeps its action, so only a change of set can trigger this.
+ * Only a button that is gone (a new set, or hidden by one) counts, and only on the same screen: a turn moves every button.
  */
 export function guardReplacedTaps(layer: HTMLElement, now: () => number = () => performance.now()): () => void {
-  let recent: { action: string; box: DOMRect; at: number }[] = [];
+  let recent: { action: string; box: DOMRect; at: number; button: HTMLElement; screen: string }[] = [];
+  const screen = () => `${innerWidth}x${innerHeight}`;
+  const gone = (button: HTMLElement) => !button.isConnected || button.checkVisibility?.() === false;
   const buttonOf = (event: Event) => (event.target as Element | null)?.closest?.<HTMLElement>('[data-action]');
   const note = (event: Event) => {
     const button = buttonOf(event);
@@ -16,7 +18,10 @@ export function guardReplacedTaps(layer: HTMLElement, now: () => number = () => 
     const box = button.getBoundingClientRect();
     /* A button that is not laid out cannot be under a finger. */
     if (box.width > 0 && box.height > 0)
-      recent = [...recent.filter((touch) => touch.action !== action), { action, box, at: now() }];
+      recent = [
+        ...recent.filter((touch) => touch.action !== action),
+        { action, box, at: now(), button, screen: screen() },
+      ];
   };
   const onDown = (event: PointerEvent) => {
     const action = buttonOf(event)?.dataset.action;
@@ -25,8 +30,14 @@ export function guardReplacedTaps(layer: HTMLElement, now: () => number = () => 
     recent = recent.filter((touch) => at - touch.at <= TAP_GUARD_MS);
     const { clientX: x, clientY: y } = event;
     const replaced = recent.some(
-      ({ action: former, box }) =>
-        former !== action && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+      ({ action: former, box, button, screen: seen }) =>
+        former !== action &&
+        seen === screen() &&
+        gone(button) &&
+        x >= box.left &&
+        x <= box.right &&
+        y >= box.top &&
+        y <= box.bottom,
     );
     if (!replaced) return note(event);
     event.preventDefault();

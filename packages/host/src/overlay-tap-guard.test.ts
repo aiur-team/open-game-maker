@@ -32,7 +32,7 @@ function setUp() {
       button.dispatchEvent(Object.assign(event, { pointerId: 1, clientX: 330, clientY: 730 }));
     }
   };
-  return { show, tap, pressed };
+  return { show, tap, pressed, layer };
 }
 
 describe('guardReplacedTaps', () => {
@@ -52,6 +52,25 @@ describe('guardReplacedTaps', () => {
     expect(pressed).toEqual(['attack']);
     tap(3_000);
     expect(pressed).toEqual(['attack', 'back']);
+  });
+
+  it('holds back nothing while the button that was tapped is still there, as after a turn of the screen', () => {
+    const { tap, pressed, layer } = setUp();
+    const add = (action: string) => {
+      const button = document.createElement('button');
+      button.dataset.action = action;
+      button.addEventListener('pointerdown', () => pressed.push(action));
+      layer.append(button);
+      return button;
+    };
+    add('jump');
+    tap(1_000);
+    /* The turn moved "run" onto the spot where "jump" was; "jump" is still there elsewhere. */
+    const run = add('run');
+    run.dispatchEvent(
+      Object.assign(new Event('pointerdown', { bubbles: true }), { pointerId: 2, clientX: 330, clientY: 730 }),
+    );
+    expect(pressed).toEqual(['jump', 'run']);
   });
 
   it('never holds back quick taps on the same button', () => {
