@@ -12,7 +12,12 @@ export const declare = (id: string, label: string, widget: unknown, value: unkno
   ({ id, label, scope: 'global', path: `/globals/${id}`, widget, default: value, ...extra }) as unknown as ControlDecl;
 
 /** The editor with the settings of a game open. A change is in the design at once. */
-export function open(controls: ControlDecl[], globals: Record<string, unknown> = {}, more: object = {}) {
+export function open(
+  controls: ControlDecl[],
+  globals: Record<string, unknown> = {},
+  more: object = {},
+  list: object = {},
+) {
   const applyDesign = vi.fn();
   const defaults = { schemaVersion: 1, globals: {}, entities: {} } as never;
   const take = (commands: readonly EditorCommand[], baseValues = {}) => {
@@ -31,7 +36,7 @@ export function open(controls: ControlDecl[], globals: Record<string, unknown> =
       {
         ...{ id: 'rules', label: 'Rules', icon: 'dice' },
         subcategories: [{ id: 'none', label: 'None', kind: 'controls', controls: [] }],
-        settings: { controls: controls.map(({ id }) => id) },
+        settings: { controls: controls.map(({ id }) => id), ...list },
       },
     ] as never,
     manifest: { controls } as never,
