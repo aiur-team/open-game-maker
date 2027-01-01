@@ -9,7 +9,6 @@ import {
   addPlayer,
   applyInput,
   createSimulation,
-  GROUND_Y,
   platformsFromDesign,
   restoreSimulation,
   serializeSimulation,
