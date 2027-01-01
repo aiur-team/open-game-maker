@@ -6,7 +6,6 @@ import {
   AnimationPreview,
   AssetPicture,
   AudioPreview,
-  AUTO_LOAD_BYTES,
   CatalogueDetail,
   GlassRow,
   MapPreview,
@@ -14,6 +13,7 @@ import {
   SheetPreview,
   UsedInBadge,
 } from '../../components/glass';
+import { AUTO_LOAD_BYTES } from '../../components/glass/catalogue/use-audio-tracks';
 import { assetLicence } from '../catalogue/CatalogueScreen';
 import {
   audioSource,

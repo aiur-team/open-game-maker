@@ -50,7 +50,7 @@ export const NoAssets = ({ onAll }: { onAll?: () => void }) => (
     No assets found.{' '}
     {onAll && (
       <GlassButton size="sm" onClick={onAll}>
-        All assets
+        Browse all
       </GlassButton>
     )}
   </p>

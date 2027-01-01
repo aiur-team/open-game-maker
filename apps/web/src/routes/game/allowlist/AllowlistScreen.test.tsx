@@ -95,7 +95,7 @@ it('opens the shared browser in Allowed scope and opens an asset with where this
 it('leads to all assets when the game allows none yet', async () => {
   visit('/g/game/assets', false, undefined, undefined, []);
   const empty = await screen.findByText('No assets found.', {}, { timeout: 15_000 });
-  fireEvent.click(within(empty).getByRole('button', { name: 'All assets' }));
+  fireEvent.click(within(empty).getByRole('button', { name: 'Browse all' }));
   expect(screen.getByRole('button', { name: 'All assets', pressed: true })).toBeVisible();
 });
 
