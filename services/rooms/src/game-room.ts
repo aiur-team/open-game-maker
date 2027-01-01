@@ -418,7 +418,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         const result = validateDesignTx(message.tx, this.state.pin);
         if (!result.ok) return this.drop(client, message.t);
         this.state.lastRev = Math.max(this.state.lastRev, result.tx.rev);
-        this.broadcast(message.t, { tx: result.tx }, { except: client });
+        /* Who may not edit hears only that there is a newer revision, as when the host leaves the changes out. */
+        for (const peer of this.clients)
+          if (peer !== client)
+            peer.send(message.t, { tx: clientGrant(peer).edits ? result.tx : { ...result.tx, patches: [] } });
         for (const peer of this.clients) this.lastSeenRev.set(clientGrant(peer).sub, result.tx.rev);
         return;
       }

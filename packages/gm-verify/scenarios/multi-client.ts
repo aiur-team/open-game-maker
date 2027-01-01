@@ -613,7 +613,7 @@ export async function runMultiClient(options: MultiClientOptions): Promise<Multi
       return ((await response.json()) as { roomId: string }).roomId;
     };
     const grant = (roomId: string, who: (typeof SEATS)[number], role: 'owner' | 'player') =>
-      signGrant({ ...who, roomId, gameId: PIN.gameId, role }, grantSecret);
+      signGrant({ ...who, roomId, gameId: PIN.gameId, role, edits: true }, grantSecret);
     const joinArgs = (roomId: string, token: string) => ({
       roomsUrl,
       roomId,

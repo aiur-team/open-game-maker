@@ -344,7 +344,7 @@ export async function runTwoClient(options: TwoClientOptions): Promise<TwoClient
       return ((await response.json()) as { roomId: string }).roomId;
     };
     const grant = (roomId: string, who: typeof OWNER, role: 'owner' | 'player') =>
-      signGrant({ ...who, roomId, gameId: PIN.gameId, role }, grantSecret);
+      signGrant({ ...who, roomId, gameId: PIN.gameId, role, edits: true }, grantSecret);
     const joinArgs = (roomId: string, token: string): JoinArgs => ({
       roomsUrl,
       roomId,
