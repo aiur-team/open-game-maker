@@ -114,6 +114,12 @@ function AccessTool({ gameId, ownerId, page = false }: { gameId: string; ownerId
       api(`${accessPath(gameId)}/${encodeURIComponent(email)}`, { method: 'PUT', json: { access } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: gameAccessKey(gameId) }),
   });
+  const withdraw = useMutation({
+    mutationFn: (email: string) =>
+      api(`/games/${encodeURIComponent(gameId)}/invited/${encodeURIComponent(email)}`, { method: 'DELETE' }),
+    // Also after a refusal: the invitation may have been opened meanwhile.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: gameAccessKey(gameId) }),
+  });
   const people = users.data?.users ?? [];
   const owner = people.find((user) => user.userId === ownerId);
   const members = people.filter((user) => user.userId !== null && user.userId !== ownerId);
@@ -181,13 +187,30 @@ function AccessTool({ gameId, ownerId, page = false }: { gameId: string; ownerId
           <GlassUserList label="Invited" material={material}>
             {invited.map(accessRow)}
             {unopened.map((email) => (
-              <GlassUserRow key={email} name={email} role="invited" detail="Invited · Player" />
+              <GlassUserRow
+                key={email}
+                name={email}
+                role="invited"
+                detail="Invited · Player"
+                action={
+                  <GlassButton
+                    size="sm"
+                    tone="ghost"
+                    aria-label={`Cancel the invitation of ${email}`}
+                    disabled={withdraw.isPending}
+                    onClick={() => withdraw.mutate(email)}
+                  >
+                    Cancel
+                  </GlassButton>
+                }
+              />
             ))}
           </GlassUserList>
         </section>
       ) : null}
       {users.isSuccess ? <InviteByEmail key={gameId} gameId={gameId} /> : null}
       {update.isError ? <p role="alert">Couldn’t change access.</p> : null}
+      {withdraw.isError ? <p role="alert">Couldn’t cancel the invitation.</p> : null}
     </>
   );
 

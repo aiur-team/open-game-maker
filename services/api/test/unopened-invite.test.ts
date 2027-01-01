@@ -151,6 +151,24 @@ describe('the people a game was offered to by email, in its access list (#3967)'
     expect(await access(world)).toEqual({ status: 200, invited: [], listed: 1 });
   });
 
+  it('lets the owner take an open invitation back, and nobody else', async () => {
+    const world = await setup();
+    const { token } = await world.invite({ email: 'Friend@example.com' });
+    await world.invite();
+    await world.invite({ email: stranger.email });
+    const { app } = await makeApp(world.deps);
+    const withdraw = async (by: TestUser) => {
+      const request = { method: 'DELETE', headers: asUser(by.userId) };
+      return (await app.request(`/api/v1/games/g-1/invited/${encodeURIComponent(friend.email)}`, request)).status;
+    };
+    expect(await withdraw(stranger)).toBe(404);
+    expect(await access(world)).toMatchObject({ invited: [friend.email, stranger.email] });
+    expect(await withdraw(host)).toBe(204);
+    expect(await access(world)).toMatchObject({ invited: [stranger.email] });
+    await expect(acceptInvitation(world.deps, token, friend.userId)).rejects.toThrow();
+    expect(await withdraw(host)).toBe(404);
+  });
+
   it.each<[string, (world: World) => unknown]>([
     ['the invitation is for another game', ({ invite }) => invite({ gameId: 'g-2' })],
     ['it is only for a room of the game', ({ inviteToRoom }) => inviteToRoom()],
