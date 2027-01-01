@@ -2,7 +2,14 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
-import { EditorContext, type ChangedValue, type ChatAttachment, type OfferedStep } from '@ogm/contracts';
+import {
+  EditorContext,
+  type ChangedThings,
+  type ChangedValue,
+  type ChatAttachment,
+  type OfferedStep,
+  type OfferedThingStep,
+} from '@ogm/contracts';
 import type { z } from 'zod';
 
 import type { ConversationAnswer, WorkProposal } from './adapter.js';
@@ -64,7 +71,7 @@ export function saveAnswer(
   id: string,
   answer: z.output<typeof ConversationAnswer>,
   canStartWork: boolean,
-  change?: OfferedStep[],
+  change?: (OfferedStep | OfferedThingStep)[],
 ): Turn {
   db.update(turns)
     .set({
@@ -171,7 +178,7 @@ export function chargeTurn(db: Db, id: string, microUsd: number): void {
 }
 
 /** What the sending page made of the turn's change. The first report stays. */
-export function saveChanged(db: Db, thread: Thread, id: string, changed: ChangedValue[]): Turn {
+export function saveChanged(db: Db, thread: Thread, id: string, changed: (ChangedValue | ChangedThings)[]): Turn {
   db.update(turns)
     .set({ changedJson: JSON.stringify(changed) })
     .where(and(inThread(thread), eq(turns.id, id), isNotNull(turns.changeJson), isNull(turns.changedJson)))
@@ -247,8 +254,8 @@ export function presentTurn(
     proposal: turn.proposalJson
       ? (JSON.parse(turn.proposalJson) as z.output<typeof ConversationAnswer>['proposal'])
       : null,
-    change: turn.changeJson ? (JSON.parse(turn.changeJson) as OfferedStep[]) : null,
-    changed: turn.changedJson ? (JSON.parse(turn.changedJson) as ChangedValue[]) : null,
+    change: turn.changeJson ? (JSON.parse(turn.changeJson) as (OfferedStep | OfferedThingStep)[]) : null,
+    changed: turn.changedJson ? (JSON.parse(turn.changedJson) as (ChangedValue | ChangedThings)[]) : null,
     jobId: turn.jobId,
     admissionError: turn.admissionError,
     stopJobId: turn.stopJobId,
