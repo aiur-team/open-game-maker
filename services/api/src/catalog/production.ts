@@ -7,7 +7,8 @@ import { catalogCache } from './cache.js';
 import { warmThumbnailList } from './taxonomy-thumbnails.js';
 
 const env = loadEnv('api', { OGM_ASSETS_ROOT: { kind: 'path', required: false } });
-const cachedCatalog = catalogCache(env.OGM_ASSETS_ROOT);
+/** Waits for the catalogue however long it takes to open: for work whose result is kept. */
+export const cachedCatalog = catalogCache(env.OGM_ASSETS_ROOT);
 
 // Bound the request wait if the publication is on slow storage.
 export async function productionCatalog() {

@@ -3640,6 +3640,10 @@
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
       "parts": {
+        "turn": {
+          "design": ".hdl[aria-label='Rotate']",
+          "live": ".ev-canvas .hdl.turn"
+        },
         "name": {
           "design": ".rp .sect .hd",
           "live": ".ogm-board.ev .rp .sect .hd"

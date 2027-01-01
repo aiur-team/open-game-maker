@@ -19,7 +19,7 @@
           {
             "id": "smallscaleint-knight",
             "name": "Knight",
-            "thumbnailId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "thumbnailUrl": "/blobs/sha256/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             "compatibleWith": []
           }
         ],
@@ -162,7 +162,7 @@
           {
             "id": "pixel-town",
             "name": "Pixel Town",
-            "thumbnailId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "thumbnailUrl": "/blobs/sha256/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "compatibleWith": []
           }
         ]
@@ -189,7 +189,7 @@
           {
             "id": "chunky",
             "name": "Chunky",
-            "thumbnailId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "thumbnailUrl": "/blobs/sha256/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
             "compatibleWith": []
           }
         ]

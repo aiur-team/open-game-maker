@@ -42,7 +42,7 @@ function familyRecords() {
   const families = JSON.parse(
     readFileSync(new URL('../../../packages/asset-cards/data/style-families.json', import.meta.url), 'utf8'),
   ) as RegistryFamily[];
-  const pack = (id: string) => ({ id, name: id, thumbnailId: null, aiGenerated: false });
+  const pack = (id: string) => ({ id, name: id, thumbnailUrl: null, aiGenerated: false });
   return families.map((family) => ({
     ...family,
     creationChoice: family.creation_choice,

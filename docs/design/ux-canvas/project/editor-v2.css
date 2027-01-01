@@ -71,6 +71,10 @@
 .ev .ent .selring{position:absolute;left:8%;right:8%;bottom:0;height:34%;border-radius:50%;border:3px solid var(--acc);box-shadow:0 0 18px color-mix(in srgb,var(--acc) 60%,transparent)}
 .ev .hdl{position:absolute;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:0;padding:0;background:var(--acc);color:var(--acc-ink);box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .ev .hdl.msg{background:rgba(15,14,22,.75);color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc),0 4px 12px rgba(0,0,0,.4)}
+/* The ring lies on the ground: its back half is behind the thing, and the turn handle stands on its front (creator 2027-01-01, issue 5174). */
+.ev .ent .selring{clip-path:inset(50% -24px -24px -24px)}
+.ev .hdl.turn{left:86.4%;top:91.5%;translate:-50% -50%;width:28px;height:28px}
+.ev .hdl.turn svg{width:16px;height:16px}
 .ev .paint{position:absolute;z-index:2;pointer-events:none}
 .ev .blank{position:absolute;z-index:1;inset:0;background:radial-gradient(ellipse at 50% 38%,#2a2738,#15131d 70%)}
 .ev .grid-iso{position:absolute;z-index:1;opacity:.35;background-image:linear-gradient(30deg,rgba(242,234,214,.25) 1px,transparent 1px),linear-gradient(150deg,rgba(242,234,214,.25) 1px,transparent 1px);background-size:56px 32px}

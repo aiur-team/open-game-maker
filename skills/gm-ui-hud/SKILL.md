@@ -21,7 +21,7 @@ On-screen controller buttons are the host's too (preference `controller-layer`):
 
 Derive the HUD from game state as a `HudModel` per player: a flat record of strings, numbers, and booleans. Every game implements `MultiplayerHooks.hud`; a single-player game returns player 0's model, and in multiplayer each model
 leaves out every other player's private fields. Render the HUD from that model each frame, not from scattered
-gameplay calls, so the same model drives the screen, tests, and spectators. Keep HUD text in the design doc's strings. The editor takes the HUD away: mark its DOM root `data-gm-hud`; a canvas HUD draws nothing while `runtime.mode` is `edit` (`packages/sdk/README.md`, "HUD in the editor").
+gameplay calls, so the same model drives the screen, tests, and spectators. Keep HUD text in the design doc's strings. While edited, the HUD shows only in the room the editor's bars leave (`viewport.hud`), or not at all: mark its DOM root `data-gm-hud` and the SDK moves it there; a canvas HUD draws nothing while `runtime.mode` is `edit` (`packages/sdk/README.md`, "HUD in the editor").
 
 ## Layout
 

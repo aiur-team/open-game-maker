@@ -2,7 +2,6 @@ import { apiUrl } from '../../lib/api/origin';
 import { useQuery } from '@tanstack/react-query';
 import type { StyleShowcase } from '@ogm/contracts';
 import { NEW_GAME_KINDS, canonicalStyleFamily } from '@ogm/contracts/browser';
-import { blobUrl } from '../../lib/blob-url';
 
 export type CatalogPack = {
   id: string;
@@ -223,22 +222,13 @@ function choiceFor(family: CatalogFamily, set: CatalogSet): StyleChoice {
 async function fetchStyleFamilies(): Promise<CatalogFamily[]> {
   const response = await fetch(apiUrl('/api/catalog/style-families'), { credentials: 'include' });
   if (!response.ok) throw new Error(`catalog ${response.status}`);
-  type ApiPack = Omit<CatalogPack, 'thumbnailUrl'> & { thumbnailId: string | null };
-  type ApiFamily = Omit<CatalogFamily, 'packs' | 'sets'> & {
-    packs: ApiPack[];
-    sets: (Omit<CatalogSet, 'packs'> & { packs: ApiPack[] })[];
-  };
-  const toPack = ({ thumbnailId, ...pack }: ApiPack): CatalogPack => ({
+  const toPack = (pack: CatalogPack): CatalogPack => ({
     ...pack,
-    thumbnailUrl: thumbnailBlobUrl(thumbnailId),
+    thumbnailUrl: pack.thumbnailUrl && apiUrl(pack.thumbnailUrl),
   });
-  return ((await response.json()) as ApiFamily[]).map((family) => ({
+  return ((await response.json()) as CatalogFamily[]).map((family) => ({
     ...family,
     packs: family.packs.map(toPack),
     sets: family.sets.map((set) => ({ ...set, packs: set.packs.map(toPack) })),
   }));
-}
-
-export function thumbnailBlobUrl(id: string | null): string | null {
-  return blobUrl(id) ?? null;
 }
