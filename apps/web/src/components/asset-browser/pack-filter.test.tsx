@@ -132,12 +132,14 @@ it('pictures each pack from its own matches in the open category', async () => {
   });
 });
 
-it('shows an album cover once, not stacked on itself', async () => {
+// A pack of two or more is two covers, one picture twice when it has one (Kevin, 2027-01-01, #5174).
+it('stacks an album of two tracks as its cover twice', async () => {
   serve([asset('intro', 'album', 'music', 'cover'), asset('outro', 'album', 'music', 'cover')]);
   browse(['audio', 'music', 'chiptune']);
   const sheet = await openSheet();
   const row = sheet.getByRole('checkbox', { name: 'Chip Album' }).closest('label')!;
-  await waitFor(() => expect(row.querySelectorAll('img')).toHaveLength(1));
+  await waitFor(() => expect(row.querySelectorAll('img')).toHaveLength(2));
+  expect(new Set([...row.querySelectorAll('img')].map((img) => img.getAttribute('src'))).size).toBe(1);
 });
 
 it('applies tabletop assets beside the packs and explains an empty result', async () => {
