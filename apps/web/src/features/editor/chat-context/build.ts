@@ -21,6 +21,7 @@ import { isLocal } from '../session-history';
 import type { EditStep } from '../session-steps';
 import type { EditorShell } from '../shell';
 import { cardLabel } from '../tools/placed-things';
+import type { Point, PointArea } from '../point/point-store';
 import type { PlayRecord } from './use-play-record';
 
 type Selected = NonNullable<EditorContext['selected']>[number];
@@ -37,6 +38,8 @@ export type ContextSource = {
   sceneSteps: readonly SceneStep[];
   changed: readonly Changed[];
   play?: PlayRecord;
+  /** What is pointed at in the running game (#4467). */
+  pointing?: { points: readonly Point[]; area?: PointArea };
 };
 
 /** A change is recent for this long. */
@@ -59,7 +62,7 @@ function toValue(value: unknown, isOption: boolean): ContextValue {
 const isDeclared = (control: ControlDecl | undefined) => control !== undefined && control.widget.kind !== 'text';
 
 /** What the game itself calls a kind of thing. Never a name that a person typed. */
-function kindName(shell: EditorShell, kind: string): string | undefined {
+export function kindName(shell: EditorShell, kind: string): string | undefined {
   const { categories, editor } = shell;
   const art = kind.replace(/^scenery:/u, '');
   return (
@@ -261,7 +264,15 @@ export function buildContext(source: ContextSource, now: number, without: Readon
   const { category, controls, playing, scene, sessionStore, subcategory } = shell;
   const { headRev, buildId } = sessionStore.getState();
   const parts = contextParts(source, now);
-  const selected = without.has('selected') ? [] : parts.selected.map((thing, index) => ({ mark: index + 1, ...thing }));
+  /* Pointing is the later, clearer act: its numbers are the ones the words use, and "this" is what was pointed at. */
+  const { points = [], area } = source.pointing ?? {};
+  const pointed = points.map((point, index) => {
+    const { name, at, ...said } = point;
+    void [name, at]; // the game's words go in `names`, never beside an id; the time only picks the sentence
+    return { mark: index + 1, ...said };
+  });
+  const chosen = without.has('selected') || points.length ? [] : parts.selected;
+  const selected = chosen.map((thing, index) => ({ mark: index + 1, ...thing }));
   const [changed, recent] = without.has('changes') ? [[], []] : [parts.changed, parts.recent];
   const play = without.has('play') ? undefined : parts.play;
   const names: Record<string, string> = {};
@@ -275,12 +286,14 @@ export function buildContext(source: ContextSource, now: number, without: Readon
     ...Object.keys({ ...play?.things, ...play?.lostTo }),
   ];
   for (const kind of kinds) if (kind) name(kind, kindName(shell, kind));
+  for (const point of points) if ('kind' in point) name(point.kind, point.name ?? kindName(shell, point.kind));
   for (const { control } of [...changed, ...recent]) name(control, controls.find(({ id }) => id === control)?.label);
   const panel = EditorContext.shape.panel.safeParse([category?.id, subcategory?.id].filter(Boolean).join('/')).data;
   return fitContext({
     ...{ v: 1, rev: headRev, build: buildId, mode: playing ? 'play' : 'edit', panel },
     scene: source.map ? EditorContext.shape.scene.safeParse(scene).data : undefined,
     ...{ selected, changed, recent, play, names },
+    ...(pointed.length ? { pointed, area: area && { screen: area.screen, inside: area.inside } } : {}),
     clipped: parts.unsaid || undefined,
   });
 }

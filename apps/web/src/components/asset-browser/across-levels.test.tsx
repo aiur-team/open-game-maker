@@ -179,6 +179,7 @@ it('finds the category of what a search selected, and lets go of only that', slo
   stubTree(library);
   open();
   await press('Select several');
+  await press('Search');
   const field = screen.getByRole('textbox', { name: /^Search/ });
   fireEvent.change(field, { target: { value: 'tree' } });
   await press('Select all of Pixel');
@@ -291,6 +292,7 @@ it('knows in a search what a large category already holds', slow, async () => {
   await press('Select several');
   await press('Select all of Crowd');
   await count(101);
+  await press('Search');
   const field = screen.getByRole('textbox', { name: /^Search/ });
   // Peasant 2, 12, 20 to 29 and so on, with one tree.
   fireEvent.change(field, { target: { value: '2' } });

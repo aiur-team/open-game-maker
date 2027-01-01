@@ -27,6 +27,27 @@ const Selected = z.strictObject({
   at: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]).optional(),
   values: z.record(ContextToken, ContextValue).optional(),
 });
+const Unit = z.number().min(0).max(1);
+const Mark = z.number().int().min(1).max(12);
+/**
+ * What the person pointed at in the running game, numbered as they did (#4467). A thing the game named by itself
+ * (`by: 'game'`) keeps its id only when it is a token; a spot is where the tap met the world, if anywhere.
+ */
+const Pointed = z.union([
+  z.strictObject({
+    mark: Mark,
+    canvas: Canvas,
+    id: ContextToken.optional(),
+    kind: ContextToken,
+    by: z.literal('game').optional(),
+  }),
+  z.strictObject({
+    mark: Mark,
+    spot: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]).nullable(),
+    screen: z.tuple([Unit, Unit]),
+  }),
+]);
+export type EditorPointed = z.output<typeof Pointed>;
 const Changed = z.strictObject({
   control: ContextToken,
   target: ContextToken.optional(),
@@ -76,6 +97,9 @@ export const EditorContext = z
       .optional(),
     scene: SceneIdSchema.optional(),
     selected: z.array(Selected).min(1).max(MAX_SELECTED).optional(),
+    pointed: z.array(Pointed).min(1).max(MAX_SELECTED).optional(),
+    /** A box drawn round things: they are in `pointed`. */
+    area: z.strictObject({ screen: z.tuple([Unit, Unit, Unit, Unit]), inside: Count.max(MAX_SELECTED) }).optional(),
     changed: z.array(Changed).min(1).max(MAX_CHANGED).optional(),
     /** The newest first. */
     recent: z.array(Step).min(1).max(MAX_RECENT).optional(),

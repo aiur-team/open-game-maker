@@ -4,6 +4,7 @@ import { RequestChatButton } from './request-row-actions';
 import { roundCardItems } from '../../routes/review/round-card-adapter';
 import type { Round } from '../../routes/review/RoundReviews';
 import { ReviewCard, type ReviewCardDraft, type ReviewCardItem } from './ReviewCard';
+import { aiurRequestsEnabled, readAnswer } from './request-review';
 import { useReviewLayout } from './TicketReviewLayout';
 import type { ReviewVerdict } from '../../components/glass/GlassReviewCard';
 
@@ -72,6 +73,23 @@ function historicalReview(
   answer: ReviewCardDraft;
   outcome?: ReviewVerdict;
 } {
+  const read = entry && aiurRequestsEnabled() && readAnswer(entry);
+  if (read)
+    return {
+      items: read.cards.map(({ id, label }) => ({ id, label, ...(id === entry.option_id && image ? { image } : {}) })),
+      answer: {
+        votes: Object.fromEntries(
+          read.cards.flatMap(({ id, rating, note: said }) =>
+            rating
+              ? [[id, rating === 'like' ? 'up' : said?.startsWith('Needs changes') ? 'changes' : 'down'] as const]
+              : [],
+          ),
+        ),
+        notes: Object.fromEntries(read.cards.flatMap(({ id, note: said }) => (said ? [[id, said]] : []))),
+        note: read.notes ?? '',
+        again: false,
+      },
+    };
   if (entry) {
     const items = [...entry.likes, ...entry.dislikes].map(({ option_id, label }) => ({
       id: option_id,

@@ -150,21 +150,23 @@ export function sceneChanges(
         return { doc: next, refs: selection };
       }, 'setting');
     },
-    copy(units) {
+    copy(units, { times = 1, near } = {}) {
       const refs: TileRef[] = [];
+      const [beside] = near === undefined ? [] : refsOf([near]);
       change((now) => {
         let next = now;
-        for (const ref of refsOf(units)) {
-          const copied = duplicate(next, adapter, ref);
-          if (!copied.ref) return undefined;
-          next = copied.doc;
-          refs.push(copied.ref);
-        }
+        for (let time = 0; time < times; time++)
+          for (const ref of refsOf(units)) {
+            const copied = duplicate(next, adapter, ref, beside);
+            if (!copied.ref) return undefined;
+            next = copied.doc;
+            refs.push(copied.ref);
+          }
         const free = unlockedCopies(refs.map((ref) => tileAt(next, ref)!));
         for (const [index, ref] of refs.entries()) next = withPiece(next, ref, () => free[index] as never);
         return { doc: next, refs };
       }, 'drop');
-      if (refs.length < units.length) sayNoRoom();
+      if (refs.length < units.length * times) sayNoRoom();
     },
   };
 }

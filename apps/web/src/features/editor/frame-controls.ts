@@ -24,6 +24,7 @@ export type FrameControlSource = {
   lines?: GameFrame['lines'];
   showLine?: GameFrame['showLine'];
   checkScene?: GameFrame['checkScene'];
+  rollPool?: GameFrame['rollPool'];
   on?: GameFrame['on'];
 };
 
@@ -60,6 +61,8 @@ export type FrameControls = {
   showLine?: GameFrame['showLine'];
   /** What the game finds in a scene as it is drawn now. */
   checkScene?: GameFrame['checkScene'];
+  /** One draw from the scenes the game picks from by chance. */
+  rollPool?: GameFrame['rollPool'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -92,6 +95,7 @@ export function frameControls(frame: FrameControlSource, switched = () => Promis
     lines: frame.lines,
     showLine: frame.showLine,
     checkScene: frame.checkScene,
+    rollPool: frame.rollPool,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

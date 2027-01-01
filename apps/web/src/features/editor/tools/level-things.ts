@@ -188,13 +188,21 @@ function made(doc: DesignDoc, id: string, { facing, thing, data }: Own, name: st
 }
 
 /** Offers the poses beside these things where the game takes copies of them, the nearest first, until one is taken. */
-async function besideThem(shell: EditorShell, things: readonly Entity[], take: (poses: readonly Pose[]) => boolean) {
+async function besideThem(
+  shell: EditorShell,
+  things: readonly Entity[],
+  take: (sets: readonly (readonly Pose[])[]) => boolean,
+  { times = 1, near }: { times?: number; near?: Entity } = {},
+) {
   const { compareRoot, frame } = shell.editor;
   const { left = 0, top = 0, width = 0, height = 0 } = compareRoot?.getBoundingClientRect() ?? {};
   const [first] = things;
   if (!first || !frame) return;
-  const drag = dragged(shell, first, { x: left + width / 2, y: top + height / 2 });
+  const anchor = near ?? first;
+  const drag = dragged(shell, anchor, { x: left + width / 2, y: top + height / 2 });
   const from = entityPose(first.props).position;
+  /* Each set of copies has a spot of its own, free of the others. */
+  const sets: Pose[][] = [];
   for (const by of around(shell.size)) {
     const to = await drag(by);
     if (!to) continue;
@@ -205,8 +213,23 @@ async function besideThem(shell: EditorShell, things: readonly Entity[], take: (
     const answers = await Promise.all(
       things.map(({ prefab }, index) => frame.validatePlacement(prefab, poses[index]!)),
     );
-    if (answers.every(({ ok }) => ok) && take(poses)) return;
+    const spots = poses.map(({ position }) => position);
+    if (
+      !answers.every(({ ok }) => ok) ||
+      isTaken(
+        spots,
+        sets.flat().map(({ position }) => position),
+      )
+    )
+      continue;
+    sets.push(poses);
+    if (sets.length < times) continue;
+    if (take(sets)) return;
+    /* Taken in the meantime: look further. */
+    sets.length = 0;
   }
+  /* Fewer than asked for: those there is room for, and say so. */
+  if (sets.length) take(sets);
   sayNoRoom();
 }
 
@@ -247,36 +270,44 @@ function levelChanges(
       const changed = chain(session.doc, ids, (now, id) => made(now, id, change, nameOf(id)));
       return { doc: changed.at(-1)?.doc ?? session.doc, patches: changed.flatMap(({ patches }) => patches) };
     },
-    copy(ids) {
+    copy(ids, { times, near } = {}) {
       const things = ids.flatMap((id) => designOf(shell).entities[id] ?? []);
       const label = `Copied ${things[0] && labelOf(shell, things[0].prefab)}`;
-      void besideThem(shell, things, (poses) => {
-        if (sessionStore.getState().readOnly) return true;
-        let doc = designOf(shell);
-        /* What was placed since it was asked for counts too. */
-        const spots = Object.values(doc.entities).map(({ props }) => entityPose(props).position);
-        if (
-          isTaken(
-            poses.map(({ position }) => position),
-            spots,
+      const anchor = near === undefined ? undefined : designOf(shell).entities[near];
+      void besideThem(
+        shell,
+        things,
+        (sets) => {
+          if (sessionStore.getState().readOnly) return true;
+          let doc = designOf(shell);
+          /* What was placed since it was asked for counts too. */
+          const spots = Object.values(doc.entities).map(({ props }) => entityPose(props).position);
+          if (
+            isTaken(
+              sets.flat().map(({ position }) => position),
+              spots,
+            )
           )
-        )
-          return false;
-        const copies = unlockedCopies(things.map((thing) => copyEntity(thing, createStableId('e_'))));
-        for (const [index, copy] of copies.entries()) {
-          copy.props.pose = poses[index];
-        }
-        const intents = copies.map((copy) => {
-          const intent = createEntityIntent(doc, copy, label);
-          ({ doc } = intent);
-          return intent;
-        });
-        void save(shell, intents, label);
-        const made = copies.map(({ id }) => id);
-        sessionStore.getState().setSelection(made);
-        frame?.select(made);
-        return true;
-      });
+            return false;
+          const copies = sets.flatMap((poses) =>
+            unlockedCopies(things.map((thing) => copyEntity(thing, createStableId('e_')))).map((copy, index) => {
+              copy.props.pose = poses[index];
+              return copy;
+            }),
+          );
+          const intents = copies.map((copy) => {
+            const intent = createEntityIntent(doc, copy, label);
+            ({ doc } = intent);
+            return intent;
+          });
+          void save(shell, intents, label);
+          const made = copies.map(({ id }) => id);
+          sessionStore.getState().setSelection(made);
+          frame?.select(made);
+          return true;
+        },
+        { times, near: anchor },
+      );
     },
   };
 }

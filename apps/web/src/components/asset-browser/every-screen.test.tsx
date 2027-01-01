@@ -132,9 +132,23 @@ it.each(screens.slice(1))(
       expect(screen.queryByRole('textbox', { name: /^Search/ })).toBeNull();
       fireEvent.click(all);
     }
+    // The browser's own search starts as a magnifying glass beside Select several and opens to the field, in it
+    // (#5174). The catalogue and New Game's sound step keep the field their screen shows.
+    const own = !/catalogue|New Game/.test(name);
+    if (own) fireEvent.click(await screen.findByRole('button', { name: 'Search' }, { timeout: 5000 }));
     const field = await screen.findByRole('textbox', { name: /^Search/ }, { timeout: 5000 });
     fireEvent.change(field, { target: { value: 'forest' } });
     await waitFor(() => expect(pages).toContainEqual(expect.objectContaining({ q: 'forest' })), { timeout: 5000 });
+    if (own) {
+      expect(field).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Dictate' })).toBeInTheDocument();
+      // The X empties it and closes it.
+      fireEvent.click(screen.getByRole('button', { name: 'Close the search' }));
+      expect(screen.queryByRole('textbox', { name: /^Search/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+      expect(screen.getByRole('textbox', { name: /^Search/ })).toHaveValue('');
+      fireEvent.change(screen.getByRole('textbox', { name: /^Search/ }), { target: { value: 'forest' } });
+    }
     if (!ownList) return;
     // The search nobody can see any more does not thin out the game's own list.
     fireEvent.click(screen.getByRole('button', { name: 'Allowed' }));

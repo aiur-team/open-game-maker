@@ -7,6 +7,7 @@ import { applyChange, undoChange, type ChangeEditor } from '../editor/chat-chang
 import { applyThings } from '../editor/chat-change/apply-things';
 import { changeLine, onlyAsks, spokenLine } from '../editor/chat-change/decide';
 import { changeEditor } from './context-draft';
+import { chosen, whichOne } from './which-one';
 import type { GameConversationTurn } from './game-conversation-turns';
 import type { threadPaths } from './game-conversation-paths';
 
@@ -117,6 +118,9 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
     canChange: () => Boolean(store.getState().takesChanges && changeEditor(settingsKey)),
     /** Whether it can also say that this page changes placed things (#4482). */
     canThings: () => Boolean(store.getState().takesThings && changeEditor(settingsKey)?.things),
+    /** The things "Which one?" offers, and the step made for the one that was tapped. */
+    whichOne: (turn: GameConversationTurn) => whichOne(changeEditor(settingsKey), turn),
+    choose: (turn: GameConversationTurn, id: string) => make(chosen(turn, id), true),
     /** Whether the top bar's Undo would take back just this turn's step for placed things. */
     canUndoThings: (turn: GameConversationTurn) => Boolean(thingsUndo(changeEditor(settingsKey), turn)),
     /** Only for the answer to a message this page has just sent. */
