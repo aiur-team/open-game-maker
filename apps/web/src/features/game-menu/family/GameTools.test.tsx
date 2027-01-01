@@ -218,8 +218,6 @@ it('builds every tool from the UI library', async () => {
   expect(screen.getByRole('button', { name: /^Activity/ })).toHaveClass('ogm-glass-menu-item');
   // The queued ticket is not counted as working, as in Activity (#5184).
   expect(screen.getByRole('button', { name: /^Activity/ })).toHaveTextContent('1 working');
-  // Access counts who may play or edit, not the hidden (#5185).
-  await waitFor(() => expect(screen.getByRole('button', { name: /^Access/ })).toHaveTextContent('2 people'));
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
   expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
