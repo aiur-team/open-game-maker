@@ -76,13 +76,13 @@ for (const screen of ['settings', 'activity'] as const) {
         }),
       );
     }
-    /* Settings fits a tall viewport since Sign-in moved to Account; a short one keeps it scrolling. */
-    if (screen === 'settings') await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
-    await page.goto(screen === 'settings' ? '/settings' : '/all/activity?game=g_1');
+    await page.goto(screen === 'settings' ? '/settings/display' : '/all/activity?game=g_1');
     await page.evaluate(() => document.documentElement.style.setProperty('--safe-t', '44px'));
     const header = page.locator(screen === 'settings' ? '.studio-page-header' : '.activity-header');
     await expect(header).toBeVisible();
     await expect(header).toHaveClass(/ogm-pinned-nav/);
+    /* A tab can fit the whole window; a longer one scrolls. */
+    if (screen === 'settings') await page.addStyleTag({ content: '.settings-shell { min-height: 1600px; }' });
     if (screen === 'activity') await expect(page.getByText('Forest task 1', { exact: true })).toBeVisible();
     const initial = await header.boundingBox();
     await page.evaluate(() => window.scrollTo(0, 280));

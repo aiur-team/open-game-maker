@@ -6,7 +6,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { route as source } from '../routes/external-game/route';
 import { LiveScreen } from '../routes/live/LiveScreen';
 import { route as notFound } from '../routes/not-found/route';
-import { ResourcesRoute } from '../routes/settings/ResourcesRoute';
 import { collectScreenRoutes } from './router';
 import type { ScreenRoute } from './screen';
 
@@ -19,7 +18,6 @@ vi.mock('../lib/api/capability', async (original) => ({
 vi.mock('../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'u1' } }, isPending: false }) }));
 vi.mock('../lib/notify', () => ({ Toasts: () => null, useNotificationFeed: () => undefined }));
 vi.mock('../features/build-chat/BuildChatDock', () => ({ BuildChatDock: () => null }));
-vi.mock('../features/energy/EnergyScreen', () => ({ EnergyScreen: () => <h1>Resources</h1> }));
 vi.mock('../routes/external-game/ExternalGameScreen', () => ({ ExternalGameScreen: () => <h1>Source</h1> }));
 vi.mock('./StudioMenu', () => ({ StudioMenu: () => <button type="button">Menu</button> }));
 
@@ -38,8 +36,6 @@ function open(path: string, capability: 'player' | 'creator') {
     games: { route: heading('/all', 'Games') },
     catalogue: { route: heading('/all/catalogue', 'Catalogue') },
     asset: { route: heading('/all/catalogue/asset/:assetId', 'Asset') },
-    settings: { route: heading('/settings', 'Settings') },
-    energy: { route: { path: '/settings/energy', element: <ResourcesRoute />, chrome: 'app', auth: 'none' } },
     source: { route: { ...source, auth: 'none' } },
     notFound: { route: notFound },
   });
@@ -56,7 +52,6 @@ it.each(['player', 'creator'] as const)('shows a %s an app page for an unknown a
 it.each([
   ['/all/catalogue', 'Games', 'Catalogue'],
   ['/all/catalogue/asset/a%3Ab', 'Games', 'Asset'],
-  ['/settings/energy', 'Settings', 'Resources'],
   ['/all/game/g1/source', 'Games', 'Source'],
 ])('sends a player from %s to %s and leaves a maker there', async (path, away, maker) => {
   open(path, 'player');

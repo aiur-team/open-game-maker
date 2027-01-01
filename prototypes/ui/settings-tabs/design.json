@@ -1,0 +1,202 @@
+{
+  "approval": {
+    "version": "77198cd24e84",
+    "date": "2027-01-01",
+    "words": "ship it and implement in the app",
+    "url": "https://github.com/its-everdred/open-game-maker/issues/5123#issuecomment-8283191150"
+  },
+  "code": [
+    "prototype.html",
+    "AccountDesktop.dc.html",
+    "BudgetAll.dc.html",
+    "BudgetAllDesktop.dc.html",
+    "BudgetEmpty.dc.html",
+    "BudgetMakerDesktop.dc.html",
+    "BudgetMine.dc.html",
+    "BudgetProvider.dc.html",
+    "BudgetStop.dc.html",
+    "BudgetTablet.dc.html",
+    "Display.dc.html",
+    "DisplayDesktop.dc.html",
+    "LargeText.dc.html",
+    "MakerAccount.dc.html",
+    "MakerBudget.dc.html",
+    "Menu.dc.html",
+    "MenuPlayer.dc.html",
+    "PlayerAccount.dc.html",
+    "Tools.dc.html",
+    "ToolsDesktop.dc.html",
+    "glass.css",
+    "settings.css"
+  ],
+  "pages": [
+    {
+      "name": "account",
+      "shows": "Account, an admin",
+      "code": "prototype.html",
+      "sizes": [
+        "390x960"
+      ]
+    },
+    {
+      "name": "account-desktop",
+      "shows": "Account, an admin",
+      "code": "AccountDesktop.dc.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "account-player",
+      "shows": "Account, a player",
+      "code": "PlayerAccount.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "account-maker",
+      "shows": "Account, a maker",
+      "code": "MakerAccount.dc.html",
+      "sizes": [
+        "390x960"
+      ]
+    },
+    {
+      "name": "display",
+      "shows": "Display",
+      "code": "Display.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "display-desktop",
+      "shows": "Display",
+      "code": "DisplayDesktop.dc.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "budget-everyone",
+      "shows": "Budget, everyone",
+      "code": "BudgetAll.dc.html",
+      "sizes": [
+        "390x1760"
+      ]
+    },
+    {
+      "name": "budget-everyone-desktop",
+      "shows": "Budget, everyone",
+      "code": "BudgetAllDesktop.dc.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "budget-everyone-tablet",
+      "shows": "Budget, everyone",
+      "code": "BudgetTablet.dc.html",
+      "sizes": [
+        "820x1180"
+      ]
+    },
+    {
+      "name": "budget-yours",
+      "shows": "Budget, yours",
+      "code": "BudgetMine.dc.html",
+      "sizes": [
+        "390x960"
+      ]
+    },
+    {
+      "name": "budget-maker",
+      "shows": "Budget, a maker",
+      "code": "MakerBudget.dc.html",
+      "sizes": [
+        "390x880"
+      ]
+    },
+    {
+      "name": "budget-maker-desktop",
+      "shows": "Budget, a maker",
+      "code": "BudgetMakerDesktop.dc.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "budget-empty",
+      "shows": "Budget, no games yet",
+      "code": "BudgetEmpty.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "budget-service",
+      "shows": "One service",
+      "code": "BudgetProvider.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "budget-stop",
+      "shows": "Stop all",
+      "code": "BudgetStop.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "tools",
+      "shows": "Tools",
+      "code": "Tools.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "tools-desktop",
+      "shows": "Tools",
+      "code": "ToolsDesktop.dc.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "large-text",
+      "shows": "Six tabs, text at 150 %",
+      "code": "LargeText.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "menu",
+      "shows": "Menu, a maker or an admin",
+      "code": "Menu.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "menu-player",
+      "shows": "Menu, a player",
+      "code": "MenuPlayer.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Settings: one place, six tabs",
+  "ticket": 5123,
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/5123"
+  },
+  "date": "2027-01-01",
+  "version": "77198cd24e84",
+  "note": "The Agents and People boards changed after this approval and come with their own."
+}

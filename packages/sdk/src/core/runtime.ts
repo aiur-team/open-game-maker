@@ -1,6 +1,6 @@
 import type { ActionFrame, ActionValue, GameInstance, GameToHost, GmTestHooks, HostApi } from '@ogm/contracts';
 
-import { hideHudWhileEditing, markMode } from './hud-away.js';
+import { hudWhileEditing, type HudWhileEditing } from './hud-away.js';
 import { FixedClock, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
@@ -99,6 +99,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private netController: NetController | undefined;
   private sender: SendEnvelope | undefined;
   private disposed = false;
+  private readonly hud: HudWhileEditing;
   readonly send: RuntimeSender = (type: string, payload: unknown) => {
     if (!this.sender) throw new Error('runtime sender is unavailable');
     this.sender(type, payload);
@@ -118,7 +119,8 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.clock = clock;
     this.rng = rng;
     this.currentMode = mode;
-    this.cleanupCallbacks.add(hideHudWhileEditing(mode));
+    this.hud = hudWhileEditing(mode, host.viewport);
+    this.cleanupCallbacks.add(() => this.hud.dispose());
     this.cleanupCallbacks.add(
       host.settings.onChange((settings) => {
         if (JSON.stringify(this.keyboardBindings) === JSON.stringify(settings.keyboardBindings)) return;
@@ -129,10 +131,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.clock.onStep((_dt, frames) => {
       this.collectInput(frames);
       this.netController?.beforeStep(this.clock.tick, frames);
-      if (this.netController && !this.netController.stepLocally) {
-        this.netController.handleLocalFrames(frames);
-        return;
-      }
+      if (this.netController && !this.netController.stepLocally) return this.netController.handleLocalFrames(frames);
       this.host.dispatchInput(frames);
       for (const listener of this.stepListeners) listener(this.clock.dt, frames);
       this.netController?.afterStep(this.clock.tick);
@@ -161,7 +160,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   setMode(mode: GameMode): void {
     this.currentMode = mode;
-    markMode(mode);
+    this.hud.setMode(mode);
   }
 
   onFrame(callback: FrameListener): () => void {

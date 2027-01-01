@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { GlassRow, GlassSegmented } from '../../components/glass';
 import { useRepoVisibilityPreference } from '../../features/settings/useRepoVisibilityPreference';
 import { getGitHubStatus, GITHUB_UNAVAILABLE, type GitHubStatus } from '../../lib/api/auth';
+import kit from '../glass-kit.module.css';
 
 const visibilityOptions = [
   {
@@ -91,38 +92,41 @@ export function SettingsGitHub() {
         <path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.7 9.7 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z" />
       </svg>
       <div className="account-grow">
-        <div className="account-t">GitHub</div>
-        {detail && <div className="account-s">{detail}</div>}
+        <div className="account-t">{detail || 'Connect'}</div>
       </div>
     </>
   );
 
-  /* A row that leads nowhere is no link. */
-  if (connection?.available === false) return <div className="ogm-glass-row">{what}</div>;
-
-  /* SettingsHierarchy.dc.html line 79: GitHub is the last Sign-in row on Account. */
   return (
-    <>
-      <Link
-        className="ogm-glass-row"
-        to="/connect/github?next=%2Fsettings%2Faccount"
-        aria-label={label}
-        onKeyDown={keepEnter}
-      >
-        {what}
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          aria-hidden="true"
+    <section className="account-sec" aria-labelledby="account-github">
+      <h2 className={kit.cap} id="account-github">
+        GitHub
+      </h2>
+      {/* A row that leads nowhere is no link. */}
+      {connection?.available === false ? (
+        <div className="ogm-glass-row">{what}</div>
+      ) : (
+        <Link
+          className="ogm-glass-row"
+          to="/connect/github?next=%2Fsettings%2Faccount"
+          aria-label={label}
+          onKeyDown={keepEnter}
         >
-          <path d="M9 5l7 7-7 7" />
-        </svg>
-      </Link>
+          {what}
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </Link>
+      )}
       {connection?.connected && (
         <GlassRow className="settings-visibility" onKeyDown={keepEnter}>
           <span className="settings-visibility-label">New games</span>
@@ -135,6 +139,6 @@ export function SettingsGitHub() {
         </GlassRow>
       )}
       {visibilityError && <small role="alert">{visibilityError}</small>}
-    </>
+    </section>
   );
 }

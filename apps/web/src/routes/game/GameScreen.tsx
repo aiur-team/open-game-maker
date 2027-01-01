@@ -105,7 +105,7 @@ import { useRoomAddress } from '../../features/room/useRoomAddress';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { useJoinGrant } from '../join/grant-store';
-import { hasOwnerRights, requireAdmin } from '../admin/guard';
+import { hasOwnerRights } from '../admin/guard';
 import { LoadingMenu, playMenuAccess, type PlayMenuProps } from './LoadingMenu';
 import { GameLoading, LoadingLine } from './GameLoading';
 import { LoadingLayer } from './LoadingLayer';
@@ -2457,7 +2457,6 @@ export function GameScreen({
       {loadingMenu.shown ? (
         <LoadingMenu
           {...{ ...playMenu, ...loadingMenu, gameId, room: room.snapshot, paused: hudShown && menuPauses }}
-          admin={requireAdmin(me.data ?? null) === 'ok'}
         />
       ) : null}
       {saving?.gameId === gameId ? (

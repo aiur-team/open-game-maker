@@ -52,7 +52,6 @@ export function playMenuAccess(
 export function LoadingMenu({
   gameId,
   gameTitle = 'Game menu',
-  admin,
   room,
   paused = false,
   page,
@@ -67,7 +66,6 @@ export function LoadingMenu({
   onResume,
 }: PlayMenuProps & {
   gameId: string;
-  admin: boolean;
   room?: RoomSessionSnapshot;
   /** The game runs by now and waits behind this menu. */
   paused?: boolean;
@@ -139,7 +137,7 @@ export function LoadingMenu({
           <PlayMore pages={[ACCESSIBILITY_PAGE]} onPage={setPage} {...{ playerOnly, onMoreHost }}>
             <div className="mf-rows">
               <AccountMenuRows
-                {...{ admin, signingOut }}
+                signingOut={signingOut}
                 signedIn
                 rowClass="mf-row"
                 onSignOut={() => void handleSignOut()}

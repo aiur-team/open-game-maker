@@ -10,7 +10,7 @@ import { schema } from '@ogm/db';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
-import { thumbnailUrl } from '../catalog/routes.js';
+import { thumbnailUrl } from '../catalog/blob-thumbnail.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
 import { listEditorPreviews } from '../previews/store.js';

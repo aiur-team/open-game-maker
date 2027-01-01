@@ -33,7 +33,7 @@ screens, HUD, menus, title, loading and end screens, logos, thumbnails) starts a
 `../gm-new-game/references/prototype-ladder.md` ("Steps and activities"). Every skill, with when to load it, is in
 gm-core's one index ([Load when…](../gm-core/SKILL.md#load-when)); your labels inlined some, open the rest as you need them.
 
-OGM app UI (any step) is built from the UI library (`docs/design/ui-library.md`, catalogue `/admin/ui`); a missing
+OGM app UI (any step) is built from the UI library (`docs/design/ui-library.md`, catalogue `/settings/tools/ui`); a missing
 component is added to the library with its catalogue entry in the same PR, and CI's UI library gate fails inline styles.
 
 For core UI, the [source size gate](https://github.com/its-everdred/open-game-maker/blob/main/scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.

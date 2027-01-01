@@ -12,6 +12,9 @@ import { createPortal } from 'react-dom';
 
 import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
+// First: the styles of the editor's own parts, which come with the imports below, go on top of the board's.
+import '../../../components/glass/glass-editor-board.css';
+
 import { useHasChips } from '../../build-chat/context-draft';
 import { focusFirstControl, FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
@@ -33,6 +36,7 @@ import {
   type EditorThing,
 } from './context';
 import { useNavState } from './nav-state';
+import { useHudRoom } from './hud-room';
 import { EditorHostsContext } from './panel-parts';
 import { defaultTrail, PanelContent } from './PanelContent';
 import { PanelNav } from './PanelNav';
@@ -42,7 +46,6 @@ import { editorSlots, panelSlot, type EditorSlots } from './slots';
 import { standIns } from './stand-ins';
 import { ToolNav } from './ToolNav';
 import { TopBar } from './TopBar';
-import '../../../components/glass/glass-editor-board.css';
 import '../../../components/glass/glass-editor-beside.css';
 
 type Group = Extract<EditorSubcategory, { kind: 'group' }>;
@@ -195,6 +198,7 @@ export function EditorShell({
   const { fit, minLogical } = manifest.presentation;
   const framed = fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
   const stage = editor.compareRoot;
+  useHudRoom(stage, !framed && !bar.playing);
   useLayoutEffect(() => {
     if (!framed) return;
     stage?.style.setProperty('--stage-ratio', `${minLogical.w} / ${minLogical.h}`);

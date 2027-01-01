@@ -79,6 +79,8 @@ async function openTemplate(page: Page, name: string) {
   });
 }
 
+/** What is selected: the 3D template draws its ring on its own ground (#5174), the editor keeps the handles here. */
+const selected = (page: Page) => page.locator('.ev-canvas .ent:has(.hdl.move)');
 const category = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Categories' }).getByRole('button', { name, exact: true });
 /** A point of the stage, in parts of its size. */
@@ -110,8 +112,7 @@ for (const name of ['game-2d', 'game-3d'])
     const hand = await creator(page, project.name === 'phone');
     await card(page, 'Walker').click();
     await hand.tap(await stage(page, 0.62, 0.42));
-    /* What is selected: the template draws its ring on its own ground (#5174), the editor keeps the handles here. */
-    const ring = page.locator('.ev-canvas .ent:has(.hdl.move)');
+    const ring = selected(page);
     await expect(ring).toHaveCount(1);
     await expect(page.getByText('Could not load game assets')).toHaveCount(0);
 
@@ -253,7 +254,7 @@ for (const name of ['game-2d', 'game-3d'])
     await card(page, 'Walker').tap();
     const hand = await creator(page, true);
     await hand.tap(await stage(page, 0.62, 0.42));
-    await expect(page.locator('.ev-canvas .selring')).toHaveCount(1);
+    await expect(selected(page)).toHaveCount(1);
 
     await mode(page, 'Play').tap();
     const button = (label: string) => page.getByRole('button', { name: label, exact: true });

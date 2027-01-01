@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { OriginalsSetting } from './OriginalsSetting';
 
-const LABEL = 'Let every maker and their agents download all original asset files';
+const LABEL = 'Makers can download original files';
 
 /** An API that keeps the setting; `refuse` makes it answer a change with an error. */
 function renderSetting(originals: 'licence' | 'members', refuse = false) {
@@ -39,7 +39,7 @@ afterEach(() => {
 
 it('shows licence as off, and turns members on and off', async () => {
   const sent = renderSetting('licence');
-  const box = await screen.findByRole('checkbox', { name: LABEL }, { timeout: 20_000 });
+  const box = await screen.findByRole('switch', { name: LABEL }, { timeout: 20_000 });
   expect(box).not.toBeChecked();
   fireEvent.click(box);
   await waitFor(() => expect(box).toBeChecked());
@@ -51,7 +51,7 @@ it('shows licence as off, and turns members on and off', async () => {
 
 it('keeps the stored value and says so when a change fails', async () => {
   renderSetting('members', true);
-  const box = await screen.findByRole('checkbox', { name: LABEL });
+  const box = await screen.findByRole('switch', { name: LABEL });
   fireEvent.click(box);
   expect(await screen.findByRole('alert')).toHaveTextContent('Change could not be saved');
   expect(box).toBeChecked();

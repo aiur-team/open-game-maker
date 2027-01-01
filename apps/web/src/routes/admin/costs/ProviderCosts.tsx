@@ -42,16 +42,6 @@ export function ProviderCosts({ costs, children }: { costs: AdminCosts; children
         )}
       </div>
       <div className="costs-column costs-right">
-        <div className="costs-headings" aria-hidden="true">
-          <span />
-          <span>Provider</span>
-          <span className="costs-end">Spent</span>
-          <span>Of limit</span>
-          <span>Forecast</span>
-          <span>Resets</span>
-          <span>Reading</span>
-          <span />
-        </div>
         <GlassPane surface="card" className="costs-list" data-part="providers">
           {costRows(costs).map((row) => (
             <Provider key={row.provider.id} row={row} onOpen={open} />

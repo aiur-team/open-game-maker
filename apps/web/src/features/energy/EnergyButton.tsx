@@ -7,8 +7,6 @@ import { energyLeftPercent, useEnergy } from './api';
 import { EnergyWindows, LEVEL_LABELS } from './EnergyWindows';
 import './energy.css';
 
-export const GAMES_RESOURCES_PATH = '/settings/energy?from=games';
-
 // The studio menu's Energy control: a ring of what's left of Minerals and Gas together.
 export function EnergyButton({ open, onToggle }: { open: boolean; onToggle(): void }) {
   const energy = useEnergy();
@@ -30,8 +28,8 @@ export function EnergyButton({ open, onToggle }: { open: boolean; onToggle(): vo
   );
 }
 
-// What is left in detail; it opens the Minerals and Gas settings, or from game select Resources for all games (#3050).
-export function EnergyDetail({ close, gameSelect = false }: { close(): void; gameSelect?: boolean }) {
+// What is left in detail; it opens your own budget in Settings.
+export function EnergyDetail({ close }: { close(): void }) {
   const energy = useEnergy();
   if (!energy.data) return null;
   return (
@@ -39,7 +37,7 @@ export function EnergyDetail({ close, gameSelect = false }: { close(): void; gam
       id="energy-detail"
       className="energy-detail"
       aria-label="Minerals and Gas settings"
-      to={gameSelect ? GAMES_RESOURCES_PATH : '/settings/energy'}
+      to="/settings/budget?for=me"
       onClick={close}
     >
       <EnergyWindows view={energy.data} />

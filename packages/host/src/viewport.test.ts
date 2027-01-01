@@ -259,3 +259,38 @@ it('hears of the next keyboard after its own field closed over a page that is sh
   show(400);
   expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ h: 400 }));
 });
+
+it('tells the game the room the editor leaves its HUD, and only while there is some (#5174)', () => {
+  const container = document.createElement('div');
+  const send = vi.fn();
+  let room: Record<string, string> = {};
+  const tracker = new ViewportTracker({
+    container,
+    send,
+    raf: (callback) => {
+      callback(0);
+      return 1;
+    },
+    observe: () => () => undefined,
+    readStyle: (element) => ({
+      paddingTop: element === container.lastElementChild ? (room['--game-hud-top'] ?? '0px') : '72px',
+      paddingRight: element === container.lastElementChild ? (room['--game-hud-right'] ?? '0px') : '0px',
+      paddingBottom: '0px',
+      paddingLeft: element === container.lastElementChild ? (room['--game-hud-left'] ?? '0px') : '0px',
+      getPropertyValue: (name: string) => room[name] ?? '',
+    }),
+  });
+  const hudProbe = container.lastElementChild as HTMLElement;
+  expect(hudProbe.style.paddingTop).toBe('var(--game-hud-top, 0px)');
+  expect(send.mock.lastCall![0]).not.toHaveProperty('hud');
+  room = { '--game-hud-top': '135px', '--game-hud-left': '64px', '--game-hud-right': '416px' };
+  tracker.sendNow();
+  expect(send).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      safe: { top: 72, right: 0, bottom: 0, left: 0 },
+      hud: { top: 135, right: 416, bottom: 0, left: 64 },
+    }),
+  );
+  tracker.dispose();
+  expect(container.children).toHaveLength(0);
+});

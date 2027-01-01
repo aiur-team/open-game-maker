@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
 
 import type { DeviceKind, DeviceListResponse, DeviceSummary } from '@ogm/contracts/devices';
 
@@ -10,51 +9,9 @@ import { useSession } from '../../lib/api/session';
 import { type devicesQueryKey, removeDevice, renameDevice, useDevices } from '../../lib/api/devices';
 import { lastSeen } from './last-seen';
 import { SettingsDeviceActions } from './SettingsDeviceActions';
-import { SettingsPage } from './SettingsPage';
+import kit from '../glass-kit.module.css';
 
 const KIND_LABELS: Record<DeviceKind, string> = { miyoo: 'Miyoo', steamdeck: 'Steam Deck', other: 'Other device' };
-
-export function SettingsDevicesRow() {
-  const { devices } = useDevices();
-  const label = useId();
-  const paired = devices.data?.devices;
-  const recent = paired?.find((device) => device.lastSeenAt)?.lastSeenAt;
-  return (
-    <Link
-      className="ogm-glass-row settings-row"
-      to="/settings/devices"
-      aria-labelledby={label}
-      aria-describedby={paired ? `${label}-summary` : undefined}
-    >
-      <span className="settings-icon" aria-hidden="true">
-        {/* SettingsHierarchy.dc.html line 45: the board's phone, for what lives on a device. */}
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <rect x="6" y="3" width="12" height="18" rx="2" />
-          <path d="M11 18h2" />
-        </svg>
-      </span>
-      <span className="settings-grow">
-        <span id={label}>Devices</span>
-        {paired && (
-          <small id={`${label}-summary`}>
-            {paired.length === 0 ? 'None paired' : `${paired.length} ${paired.length === 1 ? 'device' : 'devices'}`}
-            {recent && ` · ${lastSeen(recent)}`}
-          </small>
-        )}
-      </span>
-      <Icon name="forward" />
-    </Link>
-  );
-}
 
 function DeviceRow({
   device,
@@ -150,17 +107,12 @@ export function SettingsDevices() {
   }, [confirmation, remove.isSuccess]);
 
   return (
-    <SettingsPage title="Devices" back="/settings" alignWithMenu>
-      <div
-        className="settings-column settings-device-list"
-        role="region"
-        aria-label="Paired devices"
-        ref={listRef}
-        tabIndex={-1}
-      >
-        <h2 className="settings-cap" id="settings-paired">
-          Paired
+    <>
+      <section className="account-sec" aria-labelledby="account-devices" ref={listRef} tabIndex={-1}>
+        <h2 className={kit.cap} id="account-devices">
+          Devices
         </h2>
+        {session?.session?.id && <SettingsDeviceActions part="files" />}
         {devices.isPending && <p role="status">Loading devices…</p>}
         {devices.isError && (
           <div className="settings-column">
@@ -168,37 +120,18 @@ export function SettingsDevices() {
             <GlassButton onClick={() => void devices.refetch()}>Try again</GlassButton>
           </div>
         )}
-        {devices.data?.devices.length === 0 && (
-          <GlassRow className="settings-row">
-            <span className="settings-grow">
-              <small>No paired devices</small>
-            </span>
-          </GlassRow>
-        )}
-        {devices.data && devices.data.devices.length > 0 && (
-          <div className="settings-group">
-            {devices.data.devices.map((device) => (
-              <DeviceRow
-                key={device.deviceId}
-                device={device}
-                queryKey={queryKey}
-                onRemove={() => {
-                  remove.reset();
-                  setConfirmation(device);
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-      {session?.session?.id && (
-        <section className="settings-column settings-device-list" aria-labelledby="settings-on-device">
-          <h2 className="settings-cap" id="settings-on-device">
-            On this device
-          </h2>
-          <SettingsDeviceActions part="files" />
-        </section>
-      )}
+        {devices.data?.devices.map((device) => (
+          <DeviceRow
+            key={device.deviceId}
+            device={device}
+            queryKey={queryKey}
+            onRemove={() => {
+              remove.reset();
+              setConfirmation(device);
+            }}
+          />
+        ))}
+      </section>
       {confirmation && (
         <GlassDialog
           className="settings-device-confirm"
@@ -220,6 +153,6 @@ export function SettingsDevices() {
           </div>
         </GlassDialog>
       )}
-    </SettingsPage>
+    </>
   );
 }

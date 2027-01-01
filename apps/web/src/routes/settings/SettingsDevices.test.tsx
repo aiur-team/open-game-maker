@@ -1,18 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useRoutes } from 'react-router';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import type { DeviceSummary } from '@ogm/contracts/devices';
 
-import { loadScreens } from '../../test/load-screens';
-import { route } from './route';
-
-beforeAll(() => loadScreens(route));
+import { SettingsDevices } from './SettingsDevices';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'test-owner' } } }) }));
-vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
-vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
 
 const handheld: DeviceSummary = {
   deviceId: 'dev_01JF0000000000000000000000',
@@ -35,16 +30,12 @@ function json(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 }
 
-function Routes() {
-  return useRoutes([route]);
-}
-
-function open(path = '/settings/devices') {
+function open() {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={query}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes />
+      <MemoryRouter>
+        <SettingsDevices />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -55,34 +46,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('links through the normal Settings route and renders both active devices with last-seen information', async () => {
+it('lists both active devices with last-seen information', async () => {
   const fetch = vi.fn(async () => json({ devices: [handheld, deck] }));
   vi.stubGlobal('fetch', fetch);
-  open('/settings');
-
-  const link = await screen.findByRole('link', { name: 'Devices' });
-  await waitFor(() => expect(link).toHaveAccessibleDescription(/2 devices/));
-  expect(link).toHaveAttribute('href', '/settings/devices');
-  fireEvent.click(link);
-  expect(screen.getByRole('heading', { name: 'Devices' })).toBeVisible();
-  const list = screen.getByRole('region', { name: 'Paired devices' });
-  expect(within(list).getByDisplayValue(handheld.name)).toBeVisible();
+  open();
+  const list = screen.getByRole('region', { name: 'Devices' });
+  expect(await within(list).findByDisplayValue(handheld.name)).toBeVisible();
   expect(within(list).getByDisplayValue(deck.name)).toBeVisible();
   expect(within(list).getByText(/Last seen/)).toHaveAttribute('datetime', handheld.lastSeenAt);
   expect(within(list).getByText(/Steam Deck · Never seen/)).toBeVisible();
   expect(fetch).toHaveBeenCalledWith('/api/v1/me/devices', expect.objectContaining({ credentials: 'include' }));
-});
-
-/* Kevin 12-18 (#3359 hierarchy board): Devices lists what is paired under its own caption, even when nothing is. */
-it('shows an empty Paired section as a row under its caption', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => json({ devices: [] })),
-  );
-  open();
-  const list = screen.getByRole('region', { name: 'Paired devices' });
-  expect(within(list).getByRole('heading', { name: 'Paired' })).toBeVisible();
-  expect((await within(list).findByText('No paired devices')).closest('.settings-row')).not.toBeNull();
 });
 
 it('renames a device inline through its owner endpoint', async () => {
@@ -133,7 +106,7 @@ it('confirms removal, permits cancellation, and lets a failed revocation be retr
   await waitFor(() => expect(screen.queryByDisplayValue(handheld.name)).toBeNull());
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByDisplayValue(deck.name)).toBeVisible();
-  expect(screen.getByRole('region', { name: 'Paired devices' })).toHaveFocus();
+  expect(screen.getByRole('region', { name: 'Devices' })).toHaveFocus();
   expect(fetch).toHaveBeenCalledWith(
     `/api/v1/me/devices/${handheld.deviceId}`,
     expect.objectContaining({ method: 'DELETE' }),

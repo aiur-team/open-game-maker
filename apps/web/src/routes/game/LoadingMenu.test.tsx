@@ -43,11 +43,10 @@ type Props = Partial<PlayMenuProps> & {
 
   room?: RoomSessionSnapshot;
   hosts?: boolean;
-  admin?: boolean;
   rooms?: boolean;
 };
 
-function Game({ running = false, hosts = true, admin = false, rooms = false, ...menu }: Props) {
+function Game({ running = false, hosts = true, rooms = false, ...menu }: Props) {
   const { open, setOpen, setMoreHost } = useGameMenu();
   const loadingMenu = useLoadingMenu({ hosts, running, room: menu.room, frame });
   useGameMenuControls(
@@ -79,7 +78,6 @@ function Game({ running = false, hosts = true, admin = false, rooms = false, ...
       <LoadingMenu
         gameId="game"
         gameTitle="Goblin Cellar"
-        admin={admin}
         page={loadingMenu.page}
         setPage={loadingMenu.setPage}
         onLeave={vi.fn()}
@@ -176,14 +174,19 @@ describe('the menu while a game loads', () => {
 
   // Kevin, 2026-12-22: no versions, releases, catalogue, resources or ask for a change in here; "put join and invite
   // half and half, make sign out always last".
-  it.each([
-    [false, ['Settings', 'Sign out']],
-    [true, ['Settings', 'Admin', 'Sign out']],
-  ])('ends More with the account, Sign out last (admin %s)', async (admin, account) => {
-    renderGame({ admin });
+  it('ends More with the account, Sign out last', async () => {
+    renderGame();
     const more = openMore();
     await within(more).findByRole('button', { name: 'Invite' });
-    expect(names(more)).toEqual(['Back', 'Share this moment', 'Accessibility', 'Join', 'Invite', ...account]);
+    expect(names(more)).toEqual([
+      'Back',
+      'Share this moment',
+      'Accessibility',
+      'Join',
+      'Invite',
+      'Settings',
+      'Sign out',
+    ]);
     fireEvent.click(within(more).getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(api.signOut).toHaveBeenCalledOnce());
   });

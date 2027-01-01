@@ -1,4 +1,4 @@
-/* The UI library catalogue page (/admin/ui, core 2422). Page layout only; every control is a library component. */
+/* The UI library catalogue page (/settings/tools/ui, core 2422). Page layout only; every control is a library component. */
 .ui-library {
   position: relative;
   z-index: 1;

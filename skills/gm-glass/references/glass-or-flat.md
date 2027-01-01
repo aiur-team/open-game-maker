@@ -53,4 +53,4 @@ New work follows this page. A part that is on an approved design and looks diffe
 ## Checks
 
 - `apps/web/src/components/glass/glass-edge.test.ts` fails on an own copy of the edge or the shine, and on a flat part that gains the edge. `glass-edge.surfaces.json` beside it lists every part that has the edge: a new glass part is added there on purpose.
-- `apps/web/e2e/glass-edge.spec.ts` measures the light round a drawn circle against the approved numbers. The library page `/admin/ui` shows the edge on a dark, a colorful and a light ground.
+- `apps/web/e2e/glass-edge.spec.ts` measures the light round a drawn circle against the approved numbers. The library page `/settings/tools/ui` shows the edge on a dark, a colorful and a light ground.

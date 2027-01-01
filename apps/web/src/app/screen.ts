@@ -15,9 +15,9 @@ export type ScreenRoute = {
   children?: ScreenChild[];
 };
 
-/** The chat bar stays off a game, playing or in its editor, settings, and the New Game steps Logo and Talk it through. */
+/** The chat bar stays off a game, playing or in its editor, the settings tabs, and the New Game steps Logo and Talk it through. */
 export function hidesChatBar(pathname: string, search: string): boolean {
-  if (gameRootMode(pathname, search) || /^\/settings(\/|$)/.test(pathname)) return true;
+  if (gameRootMode(pathname, search) || /^\/settings(?!\/tools\/)(\/|$)/.test(pathname)) return true;
   const step = new URLSearchParams(search).get('step');
   return matchPath('/new', pathname) !== null && (step === 'logo' || step === 'talk');
 }

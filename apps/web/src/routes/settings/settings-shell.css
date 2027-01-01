@@ -1,0 +1,57 @@
+/* Settings with its tabs (the OGM Settings canvas: `.strip` over `.body` on a phone, `.wide-body` with `.rail` on the rest). */
+.settings-shell-body > .ogm-glass-tabs {
+  position: sticky;
+  z-index: 4;
+  top: calc(var(--settings-body-top) - 4px);
+  margin-top: -4px;
+}
+.settings-shell-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding: 16px max(14px, var(--safe-r)) 28px max(14px, var(--safe-l));
+}
+.settings-columns {
+  display: grid;
+  gap: 20px 24px;
+  align-items: start;
+}
+.settings-columns > * {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+@media (width >= 700px), (orientation: landscape) and (height <= 600px) {
+  .settings-shell-body {
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: max(20px, var(--safe-l)) max(20px, var(--safe-r));
+  }
+  .settings-shell-body > .ogm-glass-tabs {
+    margin-top: 0;
+    top: var(--settings-body-top);
+  }
+  .settings-shell-content {
+    flex: 1;
+    padding: 0 0 28px;
+  }
+}
+@media (width >= 1100px) {
+  .settings-shell-body {
+    gap: 32px;
+  }
+  .settings-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.settings-shell-content .ogm-glass-select > select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}

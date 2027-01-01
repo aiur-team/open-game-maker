@@ -1,11 +1,7 @@
 import { AdminError } from './AdminError';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { useNavigate } from 'react-router';
 
-import { StudioPageHeader } from '../../app/StudioChrome';
-import { AdminSections } from './AdminSections';
-import { AdminTools } from './AdminTools';
 import { adminKeys, adminRequest, invalidateAdmin, useAllowedUsers, useAdminBudget, useAdminMe } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GlassUsers, userRoleLabel } from './GlassUsers';
@@ -25,13 +21,11 @@ function lastSignIn(user: AdminAllowedUser): string {
   return user.lastSignInAt ? dateOnly.format(new Date(user.lastSignInAt)) : 'Never';
 }
 
-export function Users({ people = false }: { people?: boolean }) {
-  const navigate = useNavigate();
+/** Settings > People. */
+export function Users() {
   const me = useAdminMe();
   const users = useAllowedUsers();
-  const budget = useAdminBudget(people);
-  const inUse = budget.data?.inUse;
-  const tools = people && <AdminTools activeAgents={inUse && inUse.new_game + inUse.edit} />;
+  const budget = useAdminBudget();
   const [pending, setPending] = useState<Pending | null>(null);
   const [resent, setResent] = useState<string[]>([]);
   const add = useMutation({
@@ -58,29 +52,16 @@ export function Users({ people = false }: { people?: boolean }) {
     onSuccess: (_, user) => setResent((emails) => [...emails, user.email]),
   });
   if (users.isPending || !me.data || users.isError || me.isError) {
-    return (
-      <>
-        <StudioPageHeader title="Admin" onBack={() => navigate(people ? '/all' : '/admin')} />
-        {people && (
-          <div className="glass-users-layout">
-            <AdminSections section="directory" />
-            {tools}
-          </div>
-        )}
-        {users.isPending || me.isPending ? (
-          <p className="admin-state">Loading users…</p>
-        ) : (
-          <AdminError errors={[users.error, me.error]} />
-        )}
-      </>
+    return users.isPending || me.isPending ? (
+      <p className="admin-state">Loading users…</p>
+    ) : (
+      <AdminError errors={[users.error, me.error]} />
     );
   }
   return (
     <>
       <GlassUsers
-        people={people}
-        budget={people ? budget.data : undefined}
-        tools={tools}
+        budget={budget.data}
         users={users.data.users}
         currentEmail={me.data.user.email.toLowerCase()}
         busy={add.isPending || changeRole.isPending || remove.isPending || invite.isPending}

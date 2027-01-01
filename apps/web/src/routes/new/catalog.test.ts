@@ -8,16 +8,8 @@ import {
   pickerFamilies,
   setsForFamily,
   styleChoices,
-  thumbnailBlobUrl,
   type CatalogFamily,
 } from './catalog';
-
-it('constructs a stable blob path only from a valid thumbnail ID', () => {
-  const hash = 'a'.repeat(64);
-  expect(thumbnailBlobUrl(`sha256:${hash}`)).toBe(`/blobs/sha256/${hash}`);
-  expect(thumbnailBlobUrl('https://example.test/image.png')).toBeNull();
-  expect(thumbnailBlobUrl(null)).toBeNull();
-});
 
 const family: CatalogFamily = {
   id: 'isometric-2d',
