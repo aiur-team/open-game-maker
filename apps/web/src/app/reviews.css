@@ -22,6 +22,12 @@
   color: var(--night);
 }
 
+/* Nothing open: the icon is no alarm, so it drops the orange (issue 5185). */
+.studio-reviews-entry[data-none] .studio-reviews-entry-icon {
+  background: transparent;
+  color: inherit;
+}
+
 .studio-reviews-entry .icon {
   width: 24px;
   height: 24px;

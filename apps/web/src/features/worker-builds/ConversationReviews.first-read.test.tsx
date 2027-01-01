@@ -99,3 +99,17 @@ it('shows a round whose Commands never answer once the wait is over', async () =
   await act(() => vi.advanceTimersByTimeAsync(20_000));
   expect(screen.getByRole('region', { name: 'Review for task 12' })).toBeVisible();
 });
+
+// Issue 5185: a maker who may not read the lists is refused once, not every 30 s.
+it('does not ask again for a list that was refused', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  api.mockImplementation((path: string) =>
+    path.includes('review-rounds') ? { rounds: [] } : Promise.reject(new ApiError(403, { error: 'forbidden' })),
+  );
+  showReviews();
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  const refused = () => api.mock.calls.filter(([path]) => /\/(commands|reviews)$/.test(String(path))).length;
+  expect(refused()).toBe(2);
+  await act(() => vi.advanceTimersByTimeAsync(61_000));
+  expect(refused()).toBe(2);
+});

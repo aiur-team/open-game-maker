@@ -350,6 +350,14 @@ function noneUnlessOwner<T>(none: T) {
   };
 }
 
+const NO_COMMANDS: GameCommandsPage = { commands: [] };
+const NO_REVIEWS: { reviews: CommandReviewEntry[] } = { reviews: [] };
+/** A refused list is not asked again every 30 s (issue 5185); an owner's keeps polling. */
+const pollUnless =
+  (refused: unknown) =>
+  ({ state }: { state: { data?: unknown } }) =>
+    state.data === refused ? false : 30_000;
+
 function useConversationReviewQueries(gameId: string, ticket: string, creatorId?: string) {
   const commands = useQuery({
     queryKey: ['conversation-commands', creatorId, gameId],
@@ -360,8 +368,8 @@ function useConversationReviewQueries(gameId: string, ticket: string, creatorId?
         (requestSignal) =>
           api<GameCommandsPage>(`/games/${encodeURIComponent(gameId)}/commands`, { signal: requestSignal }),
         REVIEW_LIST_MS,
-      ).catch(noneUnlessOwner<GameCommandsPage>({ commands: [] })),
-    refetchInterval: 30_000,
+      ).catch(noneUnlessOwner(NO_COMMANDS)),
+    refetchInterval: pollUnless(NO_COMMANDS),
     retry: false,
   });
   const reviews = useWorkerReviews([{ id: gameId }], creatorId);
@@ -376,8 +384,8 @@ function useConversationReviewQueries(gameId: string, ticket: string, creatorId?
             signal: requestSignal,
           }),
         REVIEW_LIST_MS,
-      ).catch(noneUnlessOwner<{ reviews: CommandReviewEntry[] }>({ reviews: [] })),
-    refetchInterval: 30_000,
+      ).catch(noneUnlessOwner(NO_REVIEWS)),
+    refetchInterval: pollUnless(NO_REVIEWS),
     retry: false,
   });
   const history = useQuery(ticketRounds(gameId, ticket, creatorId));
