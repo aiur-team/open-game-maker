@@ -138,3 +138,9 @@
   width: calc(100% + var(--ogm-component-slider-height));
   margin-inline: calc(var(--ogm-component-slider-height) / -2);
 }
+/* Beside a slider a long word breaks, so every slider starts at the same place. */
+.ev .set .ogm-dev-control-label:has(+ .ogm-slider-field) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}

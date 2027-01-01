@@ -21,6 +21,7 @@ export type FrameControlSource = {
   setTime?: GameFrame['setTime'];
   mark?: GameFrame['mark'];
   startAt?: GameFrame['startAt'];
+  checkScene?: GameFrame['checkScene'];
   on?: GameFrame['on'];
 };
 
@@ -51,6 +52,8 @@ export type FrameControls = {
   mark?: GameFrame['mark'];
   /** Back to where play began. Nothing is saved from then on. */
   startAt?: GameFrame['startAt'];
+  /** What the game finds in a scene as it is drawn now. */
+  checkScene?: GameFrame['checkScene'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -80,6 +83,7 @@ export function frameControls(frame: FrameControlSource, switched = () => Promis
     setTime: frame.setTime,
     mark: frame.mark,
     startAt: frame.startAt,
+    checkScene: frame.checkScene,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

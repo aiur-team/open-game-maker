@@ -68,6 +68,9 @@
 .ev .set .fixed[data-locked] .ogm-dev-control {
   opacity: 0.45;
 }
+.ev .set .two {
+  flex-wrap: wrap;
+}
 .ev .set .two > :has(svg) {
   gap: 6px;
   padding: 0 8px;

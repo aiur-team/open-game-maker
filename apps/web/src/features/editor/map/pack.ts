@@ -73,6 +73,14 @@ export const canDraw = ({ adapter }: MapPack, sprite: Sprites[string] | undefine
   sprite !== undefined &&
   (adapter.id === SCENE_MODEL_PACK_ADAPTER ? sprite.model !== undefined : Object.keys(sprite.facings).length > 0);
 
+/** The assets a map can draw, by the layer they go to. */
+export function assetsByGroup(pack: MapPack, sprites: Sprites): Record<string, string[]> {
+  const groups: Record<string, string[]> = {};
+  for (const asset of Object.keys(sprites).sort())
+    if (canDraw(pack, sprites[asset])) (groups[pack.layerFor(asset)] ??= []).push(asset);
+  return groups;
+}
+
 /** A cell's corners, from the pack's own cell centres there (a diamond on an iso grid). */
 export const cellCorners = (pack: MapPack, doc: SceneDoc, { x, y }: Cell): Point[] =>
   (

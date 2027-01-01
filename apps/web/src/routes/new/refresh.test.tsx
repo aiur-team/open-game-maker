@@ -45,9 +45,9 @@ function open(entry: string) {
 
 /** A browser drops the page without running React's clean-up, so put back what that clean-up removes. */
 function refresh({ view, address }: ReturnType<typeof open>, entry = address()) {
-  const kept = Object.entries(sessionStorage);
+  const kept = [sessionStorage, localStorage].map((store) => [store, Object.entries(store)] as const);
   view.unmount();
-  for (const [key, value] of kept) sessionStorage.setItem(key, value as string);
+  for (const [store, entries] of kept) for (const [key, value] of entries) store.setItem(key, value as string);
   return open(entry);
 }
 
@@ -55,6 +55,7 @@ const pick = (name: string) => screen.getByRole('button', { name });
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => Response.json([])),
@@ -151,22 +152,31 @@ it.each([
   },
 );
 
-it('starts empty when New Game is opened again after leaving it', async () => {
+it('keeps New Game and its conversation when the maker steps out to another page (#3256)', async () => {
   const wizard = open('/new?step=genre');
   fireEvent.click(pick('Adventure'));
   await wizard.go('/new?step=talk');
   await screen.findByText('Find a lantern.');
   await wizard.go('/all');
-  await waitFor(() => expect(scopeTransport.abandonSession).toHaveBeenCalledWith('new-draft', 'd_1'));
-  expect(sessionStorage).toHaveLength(0);
+  expect(scopeTransport.abandonSession).not.toHaveBeenCalled();
 
   await wizard.go('/new');
-  expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+  expect(wizard.address()).toBe('/new?step=talk');
+  await screen.findByText('Find a lantern.');
+  expect(scopeTransport.createSession).toHaveBeenCalledTimes(1);
 });
 
-it('ignores an unfinished wizard when a New Game link is loaded', () => {
+it('offers a wizard closed with the app back from a New Game link, and lets the maker start over (#3256)', async () => {
   const wizard = open('/new?step=genre');
   fireEvent.click(pick('Adventure'));
-  refresh(wizard, '/new');
-  expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'false');
+  const again = refresh(wizard, '/new');
+  expect(await screen.findByRole('dialog', { name: 'Continue your new game?' })).toBeVisible();
+  expect(again.address()).toBe('/new?step=genre');
+  fireEvent.click(pick('Continue'));
+  expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'true');
+  refresh(again, '/new');
+  fireEvent.click(await screen.findByRole('button', { name: 'Start over' }));
+  await waitFor(() => expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'false'));
+  expect(screen.queryByRole('dialog', { name: 'Continue your new game?' })).toBeNull();
 });
