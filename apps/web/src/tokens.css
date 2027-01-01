@@ -74,6 +74,7 @@
   --catalogue-control-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
   --catalogue-header-fade: linear-gradient(to bottom, #000 60%, transparent);
   --catalogue-tile-edge: rgba(255, 255, 255, 0.16) rgba(0, 0, 0, 0.4) rgba(255, 255, 255, 0.12) rgba(0, 0, 0, 0.4);
+  --catalogue-filter-scrim: rgba(15, 14, 22, 0.55);
   --catalogue-flag-scrim: rgba(15, 14, 22, 0.5);
   --catalogue-flag-shadow: rgba(0, 0, 0, 0.3);
   --catalogue-flag-handle: rgba(242, 234, 214, 0.35);

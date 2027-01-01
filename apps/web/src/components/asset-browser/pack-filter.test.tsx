@@ -71,6 +71,19 @@ const openSheet = async () => {
 
 const ssi = ['visual', 'pixel', 'smallscaleint', 'characters'];
 
+it('leaves the style out of a pack name on a phone only inside that style', async () => {
+  serve([asset('sir', 'knights')]);
+  const { unmount } = browse(ssi);
+  const inside = within(await screen.findByRole('button', { name: 'Review sir' }));
+  expect(inside.getByText('Knights')).toHaveAttribute('data-layout', 'sheet');
+  expect(inside.getByText('SSI Knights')).toHaveAttribute('data-layout', 'rail');
+  unmount();
+  browse(['visual', 'pixel']);
+  expect(
+    within(await screen.findByRole('button', { name: 'Review sir' })).getByText('SSI Knights'),
+  ).not.toHaveAttribute('data-layout');
+});
+
 it('narrows the assets and says how many are left', async () => {
   serve([asset('sir', 'knights'), asset('dame', 'knights'), asset('sand', 'tiles')]);
   browse(ssi);

@@ -200,9 +200,12 @@
 </sc-if>
 <sc-if value="{{showFilterSheet}}" hint-placeholder-val="{{ false }}">
 <button class="ab-scrim ab-filter-scrim" aria-label="Dismiss filters" tabindex="-1" ref="{{filterScrimRef}}" onClick="{{closeFilter}}"></button>
-<section class="pane strong ab-sheet ab-filter-sheet" role="dialog" aria-modal="true" aria-label="Filter by pack" onKeyDown="{{filterKey}}">
+<section class="pane strong ab-sheet ab-filter-sheet" role="dialog" aria-modal="true" aria-label="Filter" onKeyDown="{{filterKey}}">
 <div class="ab-grab" aria-hidden="true"></div>
-<div class="ab-filter-head"><span class="h3">Filter by pack</span><button class="fb ic" aria-label="Close filters" ref="{{filterCloseRef}}" onClick="{{closeFilter}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="ab-filter-head"><span class="h3">Filter</span><button class="fb ic" aria-label="Close filters" ref="{{filterCloseRef}}" onClick="{{closeFilter}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<!-- a phone filters by what a wide screen does (creator 2026-12-21, #3366) -->
+<sc-if value="{{hasSibs}}" hint-placeholder-val="{{ true }}"><div class="ab-chips" role="group" aria-label="{{sibName}}"><sc-for list="{{sibs}}" as="sb" hint-placeholder-count="4"><button class="gb" aria-pressed="{{sb.on}}" onClick="{{sb.go}}">{{sb.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{outerFacet}}" hint-placeholder-val="{{ false }}"><div class="ab-chips" role="group" aria-label="{{facetName}}"><sc-for list="{{facets}}" as="f" hint-placeholder-count="3"><button class="gb" aria-pressed="{{f.on}}" onClick="{{f.pick}}">{{f.name}}</button></sc-for></div></sc-if>
 <div class="ab-filter-list" role="group" aria-label="Packs"><sc-for list="{{draftPacks}}" as="pk" hint-placeholder-count="3"><button class="ab-ck" aria-pressed="{{pk.on}}" ref="{{pk.focus}}" onClick="{{pk.pick}}"><span class="bx"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span><span class="ab-pack-thumb {{pk.thumbCls}}" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"></path></svg><sc-if value="{{pk.img}}" hint-placeholder-val="{{ true }}"><img src="{{pk.img}}" class="{{pk.imgCls}}" alt="" ref="{{pk.imageRef}}"></sc-if><sc-for list="{{pk.extraImages}}" as="im" hint-placeholder-count="0"><img src="{{im.img}}" class="{{im.cls}}" alt="" ref="{{pk.imageRef}}"></sc-for></span><span class="nm">{{pk.name}}</span><span class="cnt">{{pk.count}}</span></button></sc-for><sc-if value="{{noPacks}}" hint-placeholder-val="{{ false }}"><div class="ab-filter-empty">No packs in this view.</div></sc-if></div>
 <div class="ab-filter-actions"><button class="gb" ref="{{filterResetRef}}" onClick="{{resetFilter}}">Reset</button><button class="gb acc" aria-label="Apply filters" onClick="{{applyFilter}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></button></div>
 </section>
@@ -601,6 +604,7 @@ class Component extends DCLogic {
       bulk: bulk ? 'true' : 'false', hasTools: path.length > 0 && !showRail,
       showRail, sibs, hasSibs: sibs.length > 1, sibName: parent ? parent.name : '',
       railFacet: showRail && !!facet,
+      outerFacet: !!facet && facet.kind === 'view' && fnode !== n,
       sortOpts: [['', 'Pack'], ['az', 'A–Z'], ['za', 'Z–A']].map(([k, t]) => ({ text: t, on: s.sort === k ? 'true' : 'false', pick: () => this.set({ sort: k }) })),
       filterOn: s.filter ? 'true' : 'false', filterLabel: packOn ? 'Filter by pack, ' + Object.keys(s.packs).length + ' on' : 'Filter by pack',
       toggleFilter: () => this.set({ filter: true, filterFocus: 'close', draftPacks: Object.assign({}, s.packs) }), packOn,
