@@ -37,15 +37,15 @@ it('needs nobody who speaks', () => {
 it('narrows to one speaker, to a tapped thing and to words', () => {
   const rows = lineRows(people, {}, {});
   expect(shape(rows, '', { speaker: 'Kit' })).toEqual([['Kit', 'kit.1', 'kit.2']]);
-  expect(shape(rows, '', { name: 'Baker', ids: ['kit.2'] })).toEqual([['Kit', 'kit.2']]);
+  expect(shape(rows, '', { thing: 'npc:baker', name: 'Baker', ids: ['kit.2'] })).toEqual([['Kit', 'kit.2']]);
   expect(shape(rows, ' BRIDGE ')).toEqual([['Ari', 'ari.1']]);
   expect(shape(rows, 'dragon')).toEqual([]);
 });
 
 /* A sign says nothing itself, but its name has to be there to get back to all lines. */
 it('lights the speaker of a tapped thing, or its own name', () => {
-  expect(narrowedName(lineRows(people, {}, {}), { name: 'Baker', ids: ['kit.1'] })).toBe('Kit');
-  expect(narrowedName(lineRows(hints, {}, {}), { name: 'Sign', ids: ['hint.1'] })).toBe('Sign');
+  expect(narrowedName(lineRows(people, {}, {}), { thing: 'npc:baker', name: 'Baker', ids: ['kit.1'] })).toBe('Kit');
+  expect(narrowedName(lineRows(hints, {}, {}), { thing: 'sign', name: 'Sign', ids: ['hint.1'] })).toBe('Sign');
 });
 
 /* Nobody's words vanish silently. */
