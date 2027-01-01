@@ -91,6 +91,20 @@ const runtime = await boot(
             scenes: room ? [{ id: room, cells }] : [],
           };
         },
+        /* The same walk in every scene. */
+        sceneTrail: () =>
+          game.room
+            ? {
+                scene: game.room,
+                points: [
+                  [5, 8],
+                  [6.2, 8.1],
+                  [7, 7.4],
+                  [8, 7.8],
+                  [8.4, 9.5],
+                ],
+              }
+            : undefined,
         tryScene(head: SceneHead, fields: SceneFields) {
           const verdict = check(head, fields);
           if (!verdict) game.room = head.doc.scene;
