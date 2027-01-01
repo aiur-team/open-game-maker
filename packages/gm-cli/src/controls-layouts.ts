@@ -21,6 +21,8 @@ export interface PlannedSet {
 export interface ControlsPlan {
   sets: PlannedSet[];
   warnings: string[];
+  /** Places that two sets give to different actions; each fails the check. */
+  shared: string[];
 }
 
 interface Drawn {
@@ -52,11 +54,13 @@ function placesOf(set: ControlSet): Drawn['places'] {
     set,
   );
   let index = 0;
+  /* A second stick on the cluster's side lifts the cluster above it, so those slots are other places. */
+  const cluster = set.layout === 'two-stick' && set.secondStick ? 'cluster over stick' : 'cluster';
   return set.buttons.map((button) => {
     if (button.position === 'mid-left' || button.position === 'mid-right') return { button, place: button.position };
     index += 1;
     if (button.position) return { button, place: button.position };
-    return { button, place: diamond ? diamond.shift()!.slot : `cluster ${index}` };
+    return { button, place: diamond ? diamond.shift()!.slot : `${cluster} ${index}` };
   });
 }
 
@@ -130,6 +134,26 @@ function tooManyLayouts(sets: Drawn[], owners: Map<string, string>): string[] {
 }
 
 const isRole = (role: 'confirm' | 'back') => (button: Button) => button.icon === role || button.action === role;
+
+/**
+ * One place, one action, in every set: a player tapping a button in a hurry as the set changes must not press another
+ * one in its spot (5 of 5 rounds at 0.3 s, #4927). A set may leave a place empty.
+ */
+function sharedPlaces(sets: Drawn[]): string[] {
+  const at = new Map<string, Map<string, string[]>>();
+  for (const { name, places } of sets)
+    for (const { button, place } of places) {
+      const actions = at.get(place) ?? new Map<string, string[]>();
+      actions.set(button.action, [...(actions.get(button.action) ?? []), name]);
+      at.set(place, actions);
+    }
+  return [...at]
+    .filter(([, actions]) => actions.size > 1)
+    .map(
+      ([place, actions]) =>
+        `${place} holds ${[...actions].map(([action, names]) => `${action} in ${names.join(', ')}`).join(' and ')}: keep each button's place in every set, or leave it empty`,
+    );
+}
 
 function movedActions(sets: Drawn[]): string[] {
   const main = sets.filter((set) => !set.variantOf);
@@ -240,6 +264,7 @@ export function planControls(controls: Record<string, ControlSet>): ControlsPlan
       ...movedActions(drawn),
       ...drawn.flatMap(({ name }) => outsideDiamond(name, controls[name]!)),
     ],
+    shared: sharedPlaces(drawn),
   };
 }
 
@@ -249,12 +274,13 @@ export function reportControls(
   game: string,
 ): ControlsPlan & { errors: string[] } {
   const errors = checkControls(game);
-  let plan: ControlsPlan = { sets: [], warnings: [] };
+  let plan: ControlsPlan = { sets: [], warnings: [], shared: [] };
   try {
     plan = planControls(gameManifestSchema.shape.inputs.parse(readControlInputs(game)).controls ?? {});
   } catch {
     /* checkControls has reported the manifest. */
   }
+  errors.push(...plan.shared);
   if (!ctx.json) [...errors, ...plan.warnings.map((warning) => `warning: ${warning}`)].forEach(ctx.err);
   return { errors, ...plan };
 }

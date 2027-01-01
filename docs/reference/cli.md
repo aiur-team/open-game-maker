@@ -742,6 +742,8 @@ markup and lettered prompts. `gm check` runs it for games with a manifest. Sourc
 canvas drawing contains no controller; inspect the game as part of visual review.
 It also warns, without failing, about more than two different layouts, a confirm, back or main action that changes place
 between sets, and buttons outside the standard diamond. `--explain` prints each set and what differs from `gameplay`.
+It fails when two sets give one place to different actions (a menu's Back where play had Rotate): a player tapping in a
+hurry as the set changes would press the other button. A set may leave a place empty.
 
 `gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
