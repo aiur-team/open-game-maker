@@ -392,6 +392,8 @@ it('reports an unavailable catalogue and retries it on request', async () => {
     </QueryClientProvider>,
   );
   expect(await screen.findByRole('alert')).toHaveTextContent('Fonts are unavailable.');
+  // No empty sample frame beside the message (#3256).
+  expect(screen.queryByText('Quest updated')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('No usable fonts are available.')).toBeVisible();
   expect(fetcher).toHaveBeenCalledTimes(2);
