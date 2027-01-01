@@ -404,7 +404,7 @@ const aiStyleCatalog = [
           {
             id: 'pixel-town',
             name: 'Pixel Town',
-            thumbnailId: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            thumbnailUrl: '/blobs/sha256/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
             aiGenerated: false,
           },
         ],
@@ -419,7 +419,7 @@ const aiStyleCatalog = [
           {
             id: 'angais-pixel-art-atlas',
             name: 'Pixel Art Atlas',
-            thumbnailId: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            thumbnailUrl: '/blobs/sha256/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
             aiGenerated: true,
           },
         ],
@@ -434,7 +434,7 @@ const aiStyleCatalog = [
           {
             id: 'smallscaleint-knight',
             name: 'Knight',
-            thumbnailId: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+            thumbnailUrl: '/blobs/sha256/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
             aiGenerated: false,
           },
         ],

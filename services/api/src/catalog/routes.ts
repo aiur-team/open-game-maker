@@ -7,6 +7,7 @@ import { extname, isAbsolute, join, relative } from 'node:path';
 import { Hono } from 'hono';
 
 import {
+  CATALOG_SNAPSHOT_PATH,
   isGamePack,
   loadFamilies,
   FAMILIES_PATH,
@@ -37,6 +38,7 @@ import { catalogCache, type CatalogSource } from './cache.js';
 import { productionCatalog } from './production.js';
 import { streamMedia } from './byte-range.js';
 import { catalogMediaRoutes } from './media.js';
+import { packTileUrl } from './pack-tiles.js';
 import { lookThumbnail, lookThumbnailRoutes } from './look-thumbnails.js';
 import { catalogThumbnailRoutes } from './taxonomy-thumbnails.js';
 import { waveformCache } from './waveforms.js';
@@ -277,7 +279,7 @@ async function thumbnailId(
 
 async function styleFamilies(
   assetsRoot: string | undefined,
-  blobStore: BlobStore,
+  catalogue: CatalogSource | undefined,
   collections: Record<string, ResolvedCard>,
 ): Promise<StyleFamilyApi[]> {
   const byPack = new Map<string, ResolvedCard>();
@@ -290,12 +292,10 @@ async function styleFamilies(
     const eligible = card && isGamePack(card);
     const cameras = eligible ? packCameras(card) : undefined;
     const settings = eligible ? packSettings(card) : undefined;
-    const thumb = await thumbnailId(blobStore, card);
     return {
       id,
       name: card?.title ?? id,
-      thumbnailId: thumb,
-      thumbnailUrl: thumb ? `/blobs/sha256/${thumb.slice(7)}` : null,
+      thumbnailUrl: assetsRoot && catalogue && card ? await packTileUrl(assetsRoot, catalogue, id, card.id) : null,
       aiGenerated: card?.generation?.method === 'ai',
       tags: tagsOfPack(id),
       ...(cameras ? { cameras } : {}),
@@ -342,7 +342,7 @@ async function styleFamilies(
     }),
   );
 }
-export function styleFamilyCache(assetsRoot: string | undefined, blobStore: BlobStore) {
+export function styleFamilyCache(assetsRoot: string | undefined, assets: () => Promise<CatalogSource | undefined>) {
   let collectionsVersion: string | undefined;
   let collections: Record<string, ResolvedCard> = {};
   const fileVersion = async (path: string) => {
@@ -355,6 +355,13 @@ export function styleFamilyCache(assetsRoot: string | undefined, blobStore: Blob
     }
   };
   const indexVersion = async () => (assetsRoot ? ((await publishedCardStamp(assetsRoot)) ?? 'missing') : 'none');
+  // The pack tiles come from the catalogue, which is published after the card index.
+  const cacheVersion = async () =>
+    [
+      await indexVersion(),
+      await fileVersion(FAMILIES_PATH),
+      assetsRoot && (await fileVersion(join(assetsRoot, CATALOG_SNAPSHOT_PATH))),
+    ].join('|');
   return staleCache(
     async () => {
       const version = await indexVersion();
@@ -364,11 +371,11 @@ export function styleFamilyCache(assetsRoot: string | undefined, blobStore: Blob
         collections = await readStyleCollections(assetsRoot, packs);
         collectionsVersion = key;
       }
-      const families = await styleFamilies(assetsRoot, blobStore, collections);
+      const families = await styleFamilies(assetsRoot, await assets(), collections);
       const body = JSON.stringify(families);
       return { body, etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"` };
     },
-    async () => `${await indexVersion()}|${await fileVersion(FAMILIES_PATH)}`,
+    cacheVersion,
     12 * 60 * 60_000,
   );
 }
@@ -405,7 +412,7 @@ export function catalogRoutes(opts: {
   return (
     new Hono<ApiBindings>()
       .get('/style-families', async (c) => {
-        styleCache ??= opts.styleCache?.() ?? styleFamilyCache(opts.assetsRoot, c.get('deps').blobStore);
+        styleCache ??= opts.styleCache?.() ?? styleFamilyCache(opts.assetsRoot, assets);
         const { value: entry, stale } = await styleCache.get();
         c.header('ETag', entry.etag);
         c.header('Cache-Control', stale ? 'private, max-age=0' : 'private, max-age=300');
@@ -432,10 +439,9 @@ export function catalogRoutes(opts: {
 const env = loadEnv('api', { OGM_ASSETS_ROOT: { kind: 'path', required: false } });
 
 let productionStyleCache: ReturnType<typeof styleFamilyCache> | undefined;
-export function warmStyleFamilies(blobStore: BlobStore): void {
-  productionStyleCache ??= styleFamilyCache(env.OGM_ASSETS_ROOT, blobStore);
+export function warmStyleFamilies(): void {
+  productionStyleCache ??= styleFamilyCache(env.OGM_ASSETS_ROOT, productionCatalog);
   void productionStyleCache.warm().catch(() => {});
-  // Renew signed thumbnails even when nobody visits between refresh and expiry.
   setInterval(() => void productionStyleCache?.warm().catch(() => {}), 60 * 60_000).unref();
 }
 
