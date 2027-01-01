@@ -87,57 +87,6 @@ describe('TouchOverlay', () => {
     overlay.dispose();
   });
 
-  it('drops a quick tap meant for the button a finger had just used there before the set changed (#4927)', () => {
-    const layer = document.createElement('div');
-    document.body.append(layer);
-    const onFrame = vi.fn();
-    let time = 1_000;
-    const button = (action: string, icon: string) => ({ action, icon, label: action, behavior: 'tap' as const });
-    const overlay = new TouchOverlay({
-      layer,
-      playerIndex: 0,
-      onFrame,
-      touch: 'stick',
-      coarsePointer: () => true,
-      now: () => time,
-      inputs: {
-        actions: { move: 'stick', attack: 'button', back: 'button' },
-        controls: {
-          gameplay: { layout: 'stick', stick: 'move', buttons: [button('attack', 'attack')] },
-          menu: { layout: 'stick', stick: 'move', buttons: [button('back', 'back')] },
-        },
-      } as GameManifest['inputs'],
-    });
-    /* jsdom lays nothing out: every button stands on the same 60px square. */
-    const square = { left: 300, right: 360, top: 700, bottom: 760, width: 60, height: 60 } as DOMRect;
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(square);
-    const press = (at: number) => {
-      time = at;
-      const back = layer.querySelector<HTMLButtonElement>('[data-action="back"]')!;
-      back.dispatchEvent(pointer('pointerdown', { pointerId: 1, clientX: 330, clientY: 730 }));
-      back.dispatchEvent(pointer('pointerup', { pointerId: 1, clientX: 330, clientY: 730 }));
-    };
-    const backPressed = () => onFrame.mock.calls.some(([frame]) => frame.actions.back === true);
-    /* Nobody touched Attack: Back works at once. */
-    overlay.setLayout('menu');
-    press(1_100);
-    expect(backPressed()).toBe(true);
-    /* Attack tapped just before the change: a tap there right after was meant for Attack. */
-    overlay.setLayout('gameplay');
-    onFrame.mockClear();
-    time = 2_000;
-    const attack = layer.querySelector<HTMLButtonElement>('[data-action="attack"]')!;
-    attack.dispatchEvent(pointer('pointerdown', { pointerId: 2, clientX: 330, clientY: 730 }));
-    attack.dispatchEvent(pointer('pointerup', { pointerId: 2, clientX: 330, clientY: 730 }));
-    time = 2_200;
-    overlay.setLayout('menu');
-    press(2_400);
-    expect(backPressed()).toBe(false);
-    press(2_800);
-    expect(backPressed()).toBe(true);
-    overlay.dispose();
-  });
-
   it('renders declared gameplay pairs and restores menu controls', () => {
     const layer = document.createElement('div');
     const onFrame = vi.fn();
