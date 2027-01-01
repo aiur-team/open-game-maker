@@ -48,6 +48,7 @@
   "components/glass/glass-save-slots.css: .ogm-save-body [data-part='slots']::after",
   "components/glass/glass-save-slots.css: .ogm-save-history-list::after",
   "components/glass/glass-save-slots.css: .ogm-save-slot[data-expanded]::after",
+  "components/glass/glass-tabs.css: .ogm-glass-tabs > div::before",
   "components/glass/glass-task-section.css: .task-rows::after",
   "components/glass/glass-tasks.css: .task-screen .pane::before",
   "components/glass/glass-ticket.css: .ogm-glass-sheet.ogm-board.tkm::before",

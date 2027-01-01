@@ -30,7 +30,6 @@ import { GlassEditorPickIcon } from '../../src/components/glass/GlassEditorPickI
 import { PreviewIcon } from '../../src/components/glass/catalogue/PreviewIcon';
 import { ICONS } from '../../src/icons';
 import { CogGlyph } from '../../src/routes/games/CogGlyph';
-import kit from '../../src/routes/glass-kit.module.css';
 
 const preview: Record<Parameters<typeof PreviewIcon>[0]['name'], true> = {
   'zoom-in': true,

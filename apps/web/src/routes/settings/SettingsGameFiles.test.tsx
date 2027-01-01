@@ -87,7 +87,7 @@ function open() {
 }
 
 async function importForm(): Promise<HTMLElement> {
-  fireEvent.click(screen.getByRole('button', { name: 'This device Game files' }));
+  fireEvent.click(screen.getByRole('button', { name: /^This device/ }));
   fireEvent.click(await screen.findByRole('button', { name: /import rollercoaster tycoon 2/i }));
   return screen.getByRole('dialog');
 }
@@ -106,7 +106,7 @@ it('states that the player needs an owned copy and stores a matching folder on t
   open();
   /* Kevin 12-17: Settings rows are flat like every other row in the list, never the glossy card. */
   const onDevice = screen.getByRole('region', { name: 'Devices' });
-  expect(within(onDevice).getByRole('button', { name: 'This device Game files' })).not.toHaveClass('ogm-surface-card');
+  expect(within(onDevice).getByRole('button', { name: /^This device/ })).not.toHaveClass('ogm-surface-card');
   expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   const dialog = await importForm();
   expect(within(dialog).getByText(/choose files from a copy you own/i)).toBeInTheDocument();
@@ -149,7 +149,7 @@ it('prevents a form opened under one session from writing under another', async 
 it('lists a damaged pack and deletes it only after confirmation', async () => {
   local.packs = [{ packId: 'rct2', status: 'damaged' }];
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'This device Game files' }));
+  fireEvent.click(screen.getByRole('button', { name: /^This device/ }));
   expect(await screen.findByText('Missing or damaged files')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Delete RollerCoaster Tycoon 2 files' }));
   expect(local.remove).not.toHaveBeenCalled();
@@ -165,7 +165,7 @@ it('lists cached game files while offline', async () => {
   try {
     local.packs = [{ packId: 'rct2', status: 'damaged' }];
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'This device Game files' }));
+    fireEvent.click(screen.getByRole('button', { name: /^This device/ }));
     expect(await screen.findByRole('button', { name: 'Delete RollerCoaster Tycoon 2 files' })).toBeInTheDocument();
   } finally {
     onlineManager.setOnline(wasOnline);
@@ -175,7 +175,7 @@ it('lists cached game files while offline', async () => {
 it('does not show a previously read list after refreshing device storage fails', async () => {
   local.packs = [{ packId: 'rct2', status: 'damaged' }];
   open();
-  const trigger = screen.getByRole('button', { name: 'This device Game files' });
+  const trigger = screen.getByRole('button', { name: /^This device/ });
   fireEvent.click(trigger);
   const removeName = 'Delete RollerCoaster Tycoon 2 files';
   expect(await screen.findByRole('button', { name: removeName })).toBeInTheDocument();
@@ -190,7 +190,7 @@ it('does not show a previously read list after refreshing device storage fails',
 it('explains how to finish an interrupted sign-out when Game files are fenced', async () => {
   local.list.mockRejectedValueOnce(new OwnedDataSignOutPendingError());
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'This device Game files' }));
+  fireEvent.click(screen.getByRole('button', { name: /^This device/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Finish signing out, then sign in again');
   expect(screen.getByRole('button', { name: /import rollercoaster tycoon 2/i })).toBeDisabled();
 });

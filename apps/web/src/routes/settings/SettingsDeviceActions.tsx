@@ -135,8 +135,7 @@ function DeviceActions({
             <path d="M11 18h2" />
           </svg>
           <span className="settings-grow">
-            This device
-            <small>Game files</small>
+            This device <small>Game files</small>
           </span>
           <svg
             viewBox="0 0 24 24"

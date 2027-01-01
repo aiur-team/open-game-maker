@@ -28,6 +28,7 @@ vi.mock('./api', () => ({
 
 afterEach(() => {
   cleanup();
+  vi.mocked(adminRequest).mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -79,7 +80,7 @@ it('keeps a failed People resend out of another member’s role dialog', async (
   );
   renderPeople();
 
-  const resend = within(screen.getByRole('list', { name: 'Invited' })).getByRole('button', { name: 'Resend' });
+  const resend = screen.getByRole('button', { name: 'Resend the invite to pending@example.test' });
   fireEvent.click(resend);
   await waitFor(() => expect(resend).toBeDisabled());
   fireEvent.click(screen.getByRole('button', { name: 'Casey Maker' }));
