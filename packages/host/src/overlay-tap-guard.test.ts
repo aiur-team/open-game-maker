@@ -54,7 +54,7 @@ describe('guardReplacedTaps', () => {
     expect(pressed).toEqual(['attack', 'back']);
   });
 
-  it('holds back nothing while the button that was tapped is still there, as after a turn of the screen', () => {
+  it('holds back nothing while the action that was tapped is still on screen, as after a redraw or a turn', () => {
     const { tap, pressed, layer } = setUp();
     const add = (action: string) => {
       const button = document.createElement('button');
@@ -65,7 +65,9 @@ describe('guardReplacedTaps', () => {
     };
     add('jump');
     tap(1_000);
-    /* The turn moved "run" onto the spot where "jump" was; "jump" is still there elsewhere. */
+    /* A redraw put "run" on the spot where "jump" was; a new "jump" stands elsewhere. */
+    layer.replaceChildren();
+    add('jump');
     const run = add('run');
     run.dispatchEvent(
       Object.assign(new Event('pointerdown', { bubbles: true }), { pointerId: 2, clientX: 330, clientY: 730 }),
