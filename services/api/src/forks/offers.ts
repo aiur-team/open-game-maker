@@ -8,7 +8,7 @@ import { forkGitShaFor } from '../branches/fork-sha.js';
 import { insertPlan } from '../branches/merge.js';
 import { NameTaken, createBranch, getBranch } from '../branches/service.js';
 import { stableId } from '../design/store.js';
-import { findVisibleGame, gameCreatorNames, type GameRow } from '../games/games.js';
+import { findGame, findVisibleGame, gameCreatorNames, type GameRow } from '../games/games.js';
 import { sanitizeForRepo } from '../releases/changelog-policy.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { activeForkReleases } from './fork-history.js';
@@ -186,7 +186,11 @@ async function requireOfferRights(
   const build = buildId ? deps.db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get() : undefined;
   if (!build || build.artifact !== 'present' || build.status !== 'tested')
     throw new ForkError('offer_build_missing', 409);
-  const rights = await runtime.checkRights(build.artifactPath, original.repoVisibility);
+  const rights = await runtime.checkRights(
+    build.artifactPath,
+    original.repoVisibility,
+    findGame(deps.db, build.gameId).githubPath,
+  );
   if (rights.length) throw new ForkError('rights', 422, { rights });
 }
 

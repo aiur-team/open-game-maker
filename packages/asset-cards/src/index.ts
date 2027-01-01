@@ -172,6 +172,7 @@ export {
 } from './catalogue-reuse.js';
 export {
   PROVENANCE_GRANTS_DIR,
+  inheritProvenanceGrants,
   provenanceGrantsPath,
   readProvenanceGrants,
   type ProvenanceGrant,

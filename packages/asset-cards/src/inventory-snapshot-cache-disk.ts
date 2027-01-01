@@ -18,6 +18,15 @@ export function inventoryCacheDirectory(path?: string): string {
   return resolve(path ?? join(homedir(), '.cache', 'ogm', 'assets', 'inventory'));
 }
 
+const reported = new Set<string>();
+
+/** Without the cache every check reads the library again, for minutes, so a refused folder is named once (#5163). */
+function reportRefused(path: string, error: unknown): void {
+  if (reported.has(path)) return;
+  reported.add(path);
+  console.warn(`asset inventory cache ${path} is not used: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 async function directory(path: string, privateMode: boolean): Promise<void> {
   const info = await lstat(path);
   if (
@@ -26,7 +35,9 @@ async function directory(path: string, privateMode: boolean): Promise<void> {
     info.uid !== process.getuid?.() ||
     (info.mode & (privateMode ? 0o077 : 0o022)) !== 0
   )
-    throw new Error('untrusted cache directory');
+    throw new Error(
+      `${path} must be a folder of this account that ${privateMode ? 'only it can open' : 'no other account can write to'}`,
+    );
 }
 
 async function cacheDirectory(path: string, create: boolean): Promise<void> {
@@ -57,6 +68,17 @@ async function cacheDirectory(path: string, create: boolean): Promise<void> {
   const sticky = (parent.mode & 0o1000) !== 0;
   if (((parent.mode & 0o022) !== 0 && !sticky) || (parent.uid !== process.getuid?.() && parent.uid !== 0 && !sticky)) {
     throw new Error('untrusted cache parent');
+  }
+}
+
+/** False, and said once, when the folder is refused; a cache that was never written is no fault. */
+async function readableDirectory(path: string): Promise<boolean> {
+  try {
+    await cacheDirectory(path, false);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') reportRefused(path, error);
+    return false;
   }
 }
 
@@ -170,7 +192,7 @@ function mac(key: Buffer, data: CacheData | LatestData): string {
 
 export async function readInventoryCache(path: string, root: string, inventory: string): Promise<DiskData | null> {
   try {
-    await cacheDirectory(path, false);
+    if (!(await readableDirectory(path))) return null;
     const key = await secret(path, false);
     const parsed: unknown = JSON.parse(
       (await secureRead(cachePath(path, root, inventory), MAX_BYTES)).toString('utf8'),
@@ -198,7 +220,7 @@ export async function readInventoryCache(path: string, root: string, inventory: 
 
 export async function readLatestInventoryCache(path: string, root: string): Promise<DiskData | null> {
   try {
-    await cacheDirectory(path, false);
+    if (!(await readableDirectory(path))) return null;
     const key = await secret(path, false);
     const parsed: unknown = JSON.parse((await secureRead(latestPath(path, root), 4096)).toString('utf8'));
     if (!parsed || typeof parsed !== 'object') return null;
@@ -264,7 +286,8 @@ export async function writeInventoryCache(
     const latest = { root, inventory };
     await writeAtomic(path, latestPath(path, root), JSON.stringify({ ...latest, mac: mac(key, latest) }));
     return signature;
-  } catch {
+  } catch (error) {
+    reportRefused(path, error);
     return null;
   }
 }

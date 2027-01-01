@@ -64,7 +64,11 @@ function nextObjectId(doc: SceneDoc): string {
   return id;
 }
 
-function inBounds(doc: SceneDoc, cell: Cell): boolean {
+/** A pack's rules, and the cells that something outside the scene stands on. */
+export type SceneRules = ScenePackAdapter & { isTaken?(cell: Cell): boolean };
+
+function isOpen(doc: SceneDoc, rules: SceneRules, cell: Cell): boolean {
+  if (rules.isTaken?.(cell)) return false;
   const bounds = doc.bounds;
   return !bounds || (cell.x >= 0 && cell.y >= 0 && cell.x < bounds.width && cell.y < bounds.height);
 }
@@ -93,13 +97,13 @@ const objectOn = (doc: SceneDoc, layer: string, { x, y }: Cell, asset: string): 
 /** Paint `asset` on a cell, in its first drawn facing unless one is given. A creator lock is the store's business. */
 export function paint(
   doc: SceneDoc,
-  adapter: ScenePackAdapter,
+  adapter: SceneRules,
   layer: string,
   cell: Cell,
   asset: string,
   facing?: string,
 ): SceneDoc {
-  if (!inBounds(doc, cell)) return doc;
+  if (!isOpen(doc, adapter, cell)) return doc;
   if (doc.layers[layer]?.kind === 'objects') {
     const point = adapter.snap(cell, adapter.placement(asset));
     if (objectOn(doc, layer, point, asset)) return doc;
@@ -155,7 +159,7 @@ export function put(
   return { doc: known, ref };
 }
 
-export function erase(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): SceneDoc {
+export function erase(doc: SceneDoc, adapter: SceneRules, ref: TileRef): SceneDoc {
   if (!tileAt(doc, ref)) return doc;
   if (ref.objectId) {
     const objects = { ...doc.objects };
@@ -173,18 +177,19 @@ export function erase(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): S
 }
 
 /** Move a piece to another cell of its layer; a taken or off-map cell refuses, so a drag never swallows a piece. */
-export function move(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, to: Cell): SceneDoc {
+export function move(doc: SceneDoc, adapter: SceneRules, ref: TileRef, to: Cell): SceneDoc {
   const tile = tileAt(doc, ref);
   const key = cellKey(to);
   if (ref.objectId) {
     const object = doc.objects[ref.objectId];
-    if (!object || key === ref.cell || !inBounds(doc, to)) return doc;
+    if (!object || key === ref.cell || !isOpen(doc, adapter, to)) return doc;
     const point = adapter.snap(to, adapter.placement(object.asset));
     const moved = { ...object, pose: { ...object.pose, ...point } };
     delete moved.lockedBy;
     return { ...doc, objects: { ...doc.objects, [ref.objectId]: moved } };
   }
-  if (!tile || key === ref.cell || !inBounds(doc, to) || tileAt(doc, { layer: ref.layer, cell: key })) return doc;
+  if (!tile || key === ref.cell || !isOpen(doc, adapter, to) || tileAt(doc, { layer: ref.layer, cell: key }))
+    return doc;
   const moved: SceneTile = { ...tile };
   delete moved.lockedBy;
   return joined(
@@ -201,7 +206,7 @@ export function move(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, to:
 /** Move pieces together by a number of cells, and say where they are then. Nothing where one of them cannot go. */
 export function moveAll(
   doc: SceneDoc,
-  adapter: ScenePackAdapter,
+  adapter: SceneRules,
   refs: readonly TileRef[],
   by: Cell,
 ): { doc: SceneDoc; refs: TileRef[] } | undefined {
@@ -224,7 +229,7 @@ export function moveAll(
 }
 
 /** Turn a piece to its next drawn facing; a piece drawn once does not turn. */
-export function rotate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): SceneDoc {
+export function rotate(doc: SceneDoc, adapter: SceneRules, ref: TileRef): SceneDoc {
   const tile = tileAt(doc, ref);
   if (!tile) return doc;
   if (ref.objectId) {
@@ -249,7 +254,7 @@ export function rotate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): 
 }
 
 /** Turn a piece one drawn facing for each quarter of a circle nearest to this angle, clockwise as it is drawn. */
-export function turnBy(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, clockwise: number): SceneDoc {
+export function turnBy(doc: SceneDoc, adapter: SceneRules, ref: TileRef, clockwise: number): SceneDoc {
   const ways = ref.objectId ? 4 : adapter.facings(tileAt(doc, ref)?.asset ?? '').length || 1;
   let next = doc;
   for (let left = ((-Math.round(clockwise / 90) % ways) + ways) % ways; left > 0; left -= 1)
@@ -258,7 +263,7 @@ export function turnBy(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, c
 }
 
 /** Copy a piece to the nearest free cell of its layer; returns where it went, or nothing when the layer is full. */
-export function duplicate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): { doc: SceneDoc; ref?: TileRef } {
+export function duplicate(doc: SceneDoc, adapter: SceneRules, ref: TileRef): { doc: SceneDoc; ref?: TileRef } {
   const tile = tileAt(doc, ref);
   if (!tile) return { doc };
   const from = parseCell(ref.cell);
@@ -273,7 +278,7 @@ export function duplicate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef
           if (!object) continue;
           const point = adapter.snap(cell, adapter.placement(object.asset));
           if (
-            !inBounds(doc, point) ||
+            !isOpen(doc, adapter, point) ||
             Object.values(doc.objects).some(
               (entry) => entry.layer === ref.layer && entry.pose.x === point.x && entry.pose.y === point.y,
             )
@@ -287,7 +292,7 @@ export function duplicate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef
             ref: { layer: ref.layer, cell: cellKey(point), objectId: id },
           };
         }
-        if (!inBounds(doc, cell) || tileAt(doc, { layer: ref.layer, cell: cellKey(cell) })) continue;
+        if (!isOpen(doc, adapter, cell) || tileAt(doc, { layer: ref.layer, cell: cellKey(cell) })) continue;
         const key = cellKey(cell);
         const copy = { ...tile };
         delete copy.lockedBy;

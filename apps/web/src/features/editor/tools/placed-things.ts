@@ -15,8 +15,10 @@ import { pushToast } from '../../../lib/notify/slice';
 import { BOX_PX, useCanvasView, type PagePoint } from '../canvas-view';
 import type { AssetsChip } from '../place/approved-assets';
 import { useEditorShell, type EditorShell, type EditorSize } from '../shell';
+import { usePlace } from '../scenes/scene-here';
 import { createStableId, type EditorIntent } from '../transactions';
 import { arenaThings } from './arena-things';
+import { hereThings } from './here-things';
 import { levelThings } from './level-things';
 import { useScenePieces } from './scene-things';
 
@@ -186,17 +188,18 @@ function guarded(things: CanvasThings): CanvasThings {
 }
 
 /**
- * What the tools act on: the pieces of the open map scene, the things in the open arena, which a level's test chip opens
+ * What the tools act on: the pieces of the open map scene or of the place the player stands in, the things in the open arena, which a level's test chip opens
  * too, or the level's own.
  */
 export function usePlacedThings(): CanvasThings {
   const shell = useEditorShell();
   const pieces = useScenePieces();
+  const place = usePlace()?.open;
   const select = useSelect();
   if (pieces) return guarded(pieces);
   const { arena, session } = shell.editor;
   const level = shell.category?.canvas === 'level' ? levelThings(shell) : NOTHING;
-  const things = arena?.active ? arenaThings(shell) : level;
+  const things = place ? hereThings(shell, place) : arena?.active ? arenaThings(shell) : level;
   return guarded({ ...things, select, selection: session.selection, readOnly: session.readOnly });
 }
 

@@ -6,7 +6,6 @@ import { BOX_PX, movedPlace, useCanvasView } from '../canvas-view';
 import type { GameFrameController } from '../frame';
 import { FRAME_MS } from '../place/game-held';
 import { useEditorShell, type EditorSize } from '../shell';
-import type { PlacedThing } from './placed-things';
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -96,7 +95,7 @@ function followRings(
  * Has a game that can do so draw the rings of these things itself, behind what stands on its floor. Returns whose rings
  * it has drawn, which the editor then leaves out.
  */
-export function useGameRings(things: readonly Pick<PlacedThing, 'id' | 'thing'>[]): ReadonlySet<string> {
+export function useGameRings(things: readonly { id: string; thing: { locked?: boolean } }[]): ReadonlySet<string> {
   const { editor, size } = useEditorShell();
   const { compareRoot, frame } = editor;
   const [drawn, setDrawn] = useState(NONE);

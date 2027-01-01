@@ -20,7 +20,7 @@ export type LineRow = {
 };
 export type LineGroup = { title?: string; rows: readonly LineRow[] };
 /** Only these lines: one speaker's, or those of the thing that was tapped. */
-export type Narrowed = { speaker: string } | { name: string; ids: readonly string[] };
+export type Narrowed = { speaker: string } | { thing: string; name: string; ids: readonly string[] };
 
 /** What the game answered, with the person's changes. `found` is undefined until it has. */
 export function lineRows(
