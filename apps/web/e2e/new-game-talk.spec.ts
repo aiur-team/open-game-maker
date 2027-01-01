@@ -65,7 +65,7 @@ test('The finished card leaves the talk, its message box and Make the plan on ev
       requests: [{ id: 1, requestKey: name, text: name, messages: [name] }],
     });
     const values = { logo: thread('logo'), background: thread('background') };
-    sessionStorage.setItem('ogm.newGame.1', JSON.stringify({ userId: 'u1', values }));
+    localStorage.setItem('ogm.newGame.1', JSON.stringify({ userId: 'u1', at: Date.now(), values }));
   });
   await page.goto('/new?step=talk');
   const composer = page.locator('aiur-composer');

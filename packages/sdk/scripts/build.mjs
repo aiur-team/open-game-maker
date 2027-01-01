@@ -25,6 +25,7 @@ const entryPoints = {
   'input/index': 'src/input/index.ts',
   'iso/index': 'src/iso/index.ts',
   'mini/index': 'src/mini/index.ts',
+  'lines/index': 'src/lines/index.ts',
   'motion/index': 'src/motion/index.ts',
   'looks/index': 'src/looks/index.ts',
   'looks/phaser': 'src/looks/phaser.ts',

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
 
-const model = vi.hoisted(() => ({ size: [1, 1, 1] as [number, number, number] }));
+const model = vi.hoisted(() => ({ size: [1, 1, 1] as [number, number, number], beside: 0 }));
 const render = vi.hoisted(() => vi.fn<(scene: unknown, camera: THREE.PerspectiveCamera) => void>());
 vi.mock('three', async (importOriginal) => ({
   ...(await importOriginal<typeof import('three')>()),
@@ -13,7 +13,10 @@ vi.mock('three', async (importOriginal) => ({
 }));
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {
-    loadAsync = async () => ({ scene: new THREE.Mesh(new THREE.BoxGeometry(...model.size)), animations: [] });
+    loadAsync = async () => ({
+      scene: new THREE.Mesh(new THREE.BoxGeometry(...model.size).translate(model.beside, 0, 0)),
+      animations: [],
+    });
   },
 }));
 
@@ -42,4 +45,16 @@ it.each([
     [-0.5, 0.5].flatMap((b) => [-0.5, 0.5].map((c) => new THREE.Vector3(a * x, b * y, c * z).project(camera))),
   );
   for (const corner of corners) expect(Math.max(Math.abs(corner.x), Math.abs(corner.y))).toBeLessThanOrEqual(1);
+});
+
+it('turns a model around its own middle when its origin lies beside it', async () => {
+  model.size = [1, 1, 1];
+  model.beside = 20;
+  const stage = new AnimationStage(document.createElement('canvas'));
+  await stage.load('/model.glb');
+  stage.setRotation(Math.PI / 2);
+  stage.render(0, true);
+  const scene = render.mock.lastCall![0] as THREE.Scene;
+  const box = new THREE.Box3().setFromObject(scene.getObjectByProperty('isMesh', true)!, true);
+  expect(box.getCenter(new THREE.Vector3()).distanceTo(new THREE.Vector3(20, 0, 0))).toBeCloseTo(0);
 });

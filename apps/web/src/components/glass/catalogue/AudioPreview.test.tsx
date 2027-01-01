@@ -50,7 +50,8 @@ it('plays, switches and scrubs the decoded tracks', async () => {
   fireEvent.click(play);
   await waitFor(() => expect(calls.play).toHaveBeenCalledOnce());
   fireEvent.click(screen.getByRole('button', { name: 'Switch A and B at the same time' }));
-  expect(calls.select).toHaveBeenCalledWith(1);
+  await waitFor(() => expect(calls.select).toHaveBeenCalledWith(1));
+  await waitFor(() => expect(view.container.querySelectorAll('.selected .wf i')).toHaveLength(2));
   // Only the track that is heard shows how far it has played.
   const played = [...view.container.querySelectorAll('.ogm-audio-track')].map(
     (track) => track.querySelectorAll('.wf i:not(.off)').length,
@@ -134,7 +135,35 @@ it('keeps the primary track playable when the comparison cannot load', async () 
     />,
   );
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
-  expect(screen.getByRole('button', { name: 'Switch A and B at the same time' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Switch A and B at the same time' }));
+  expect(await screen.findByRole('alert')).toBeVisible();
+  expect(calls.select).not.toHaveBeenCalledWith(1);
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   await waitFor(() => expect(calls.play).toHaveBeenCalledOnce());
+});
+
+it('shows a big sound at once, loads it on Play, and never restarts it for a comparison that turns up later', async () => {
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      decodeAudioData = vi.fn().mockResolvedValue({ duration: 10 });
+      close = vi.fn().mockResolvedValue(undefined);
+    },
+  );
+  const fetched = vi.fn<(url: string) => Promise<unknown>>(async () => ({
+    ok: true,
+    arrayBuffer: async () => new ArrayBuffer(1),
+  }));
+  vi.stubGlobal('fetch', fetched);
+  const big = { url: '/a', title: 'A', pack: 'Pack', duration: 65, peaks: [0.5, 1, 0.5], bytes: 11_000_000 };
+  const { container, rerender } = render(<AudioPreview tracks={[big]} />);
+  expect(screen.getByText('1:05')).toBeVisible();
+  expect(container.querySelectorAll('.wf i')).toHaveLength(3);
+  expect(fetched).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await waitFor(() => expect(calls.play).toHaveBeenCalledOnce());
+  rerender(<AudioPreview tracks={[big, { url: '/b', title: 'B', pack: 'Pack' }]} />);
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled();
+  expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/a']);
+  expect(calls.dispose).not.toHaveBeenCalled();
 });

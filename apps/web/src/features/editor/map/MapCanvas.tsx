@@ -5,10 +5,11 @@ import { sceneImageUrl } from '../scene-media';
 import { addsOf, byOf, type Adds, type By } from '../tools/press';
 import { parseCell, tileLayersFrontToBack, unitOf, type Cell, type TileRef } from './edit';
 import { afterLift, pinchOf, tapSlack, type Gesture, type PressResult } from './gesture';
-import { drawGround } from './ground';
+import { cellShape, drawGround, outlineCell } from './ground';
+import { markPen, type Marks } from './marks';
 import { mapPoint, useMapOnPage, type View } from './open-map';
 import { openingView, type Inset } from './opening-view';
-import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
+import { type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
 import { imageBounds, modelKey, pieceSource, type ImagePlace } from './piece-image';
 import { spritePixelAt } from './sprite-geometry';
 import { createModelPreviewCache } from './model-preview-cache';
@@ -91,12 +92,6 @@ function previewOf(
   );
 }
 
-function cellShape(context: CanvasRenderingContext2D, pack: MapPack, doc: SceneDoc, cell: Cell) {
-  context.beginPath();
-  for (const { x, y } of cellCorners(pack, doc, cell)) context.lineTo(x, y);
-  context.closePath();
-}
-
 export function MapCanvas({
   doc,
   pack,
@@ -104,6 +99,7 @@ export function MapCanvas({
   selected = NONE,
   ghost,
   hover,
+  marks,
   inset,
   onPress,
   onDrag,
@@ -120,6 +116,7 @@ export function MapCanvas({
   /** A piece drawn half-clear where it would land (painting, or a drag in progress). */
   ghost?: { asset: string; facing: string; rotation?: number; cell: Cell; offsetY?: number };
   hover?: Cell;
+  marks?: Marks;
   inset: Inset;
   onPress(pointer: MapPointer): PressResult;
   onDrag(pointer: MapPointer): void;
@@ -212,7 +209,9 @@ export function MapCanvas({
       }
     };
     drawGround(context, pack, doc, view.scale, color('--map-dots'));
+    const markBefore = markPen(context, pack, doc, marks, view.scale, color);
     for (const piece of pieces) {
+      if (!piece.floor) markBefore(piece.depth);
       drawPiece(piece);
       if (piece.floor && selected.some((ref) => piece.unit === unitOf(ref))) {
         cellShape(context, pack, doc, piece);
@@ -220,14 +219,10 @@ export function MapCanvas({
         context.fill();
       }
     }
-    const outline = (cell: Cell, color: string) => {
-      cellShape(context, pack, doc, cell);
-      context.lineWidth = 3 / view.scale;
-      context.strokeStyle = color;
-      context.stroke();
-    };
-    if (hover) outline(hover, color('--map-hover'));
-    for (const { cell } of selected) outline(parseCell(cell), color('--map-select'));
+    markBefore(Infinity);
+    if (hover) outlineCell(context, pack, doc, hover, view.scale, color('--map-hover'));
+    for (const { cell } of selected)
+      outlineCell(context, pack, doc, parseCell(cell), view.scale, color('--map-select'));
     if (ghost) {
       context.globalAlpha = 0.6;
       const center = pack.cellCenter(doc, ghost.cell);

@@ -35,6 +35,10 @@ function copyHistory({ entries, cursor, gap }, scoped = false, visible) {
     // Anything but a clear "no gap" is a gap.
     return { entries: copied, cursor, gap: gap !== false };
 }
+function firstAnchor([first]) {
+    if (first && first.id.length <= 256)
+        return { id: first.id, attempt: first.attempt };
+}
 /**
  * Hold the evidence of one selected ticket. Only the newest request of the current selection can change it.
  * An earlier page extends its own source and never changes the revision. Nothing is tried again by itself.
@@ -122,9 +126,8 @@ export class TicketDetailController {
         catch { /* A damaged page is a gap. */ }
         const added = !!next && !next.gap && next.cursor !== cursor;
         if (added) {
-            const older = next.entries, first = older[0];
-            const anchor = !first ? known.anchor : historyGrant && !known.gap && first.id.length <= 256
-                ? { id: first.id, attempt: first.attempt } : undefined;
+            const older = next.entries;
+            const anchor = !older.length ? known.anchor : historyGrant && !known.gap ? firstAnchor(older) : undefined;
             this.#history.set(source, { entries: [...older, ...known.entries], cursor: next.cursor, gap: known.gap, anchor });
         }
         else
@@ -254,7 +257,7 @@ export class TicketDetailController {
         if (answer?.status === 'denied')
             return this.#deny();
         const previous = this.#history;
-        this.#status = answer?.status === 'read' ? this.#keep(answer, key, anchors) : failure(answer?.status);
+        this.#status = answer?.status === 'read' ? this.#keep(answer, key) : failure(answer?.status);
         // A ticket that is gone has no older evidence to show.
         if (this.#status === 'missing') {
             this.#snapshot = null;
@@ -276,7 +279,7 @@ export class TicketDetailController {
         this.#tell();
     }
     /** Another ticket, another opening or an older revision never replaces what is shown. */
-    #keep(answer, key, anchors) {
+    #keep(answer, key) {
         try {
             const { revision } = answer, before = this.#snapshot?.revision;
             if (!sameKey(answer.key, key))
@@ -296,9 +299,9 @@ export class TicketDetailController {
             const history = new Map();
             for (const [source, rows] of Object.entries(answer.history)) {
                 const fresh = copyHistory(rows, !!historyGrant);
-                const anchor = previous === historyGrant ? anchors.get(source) : undefined;
-                if (anchor && !fresh.gap && fresh.entries.some(row => row.id === anchor.id && row.attempt === anchor.attempt))
-                    fresh.anchor = anchor;
+                // Each window anchors its own first row. An earlier grant or attempt never supplies one, and a read without a grant gets no hint.
+                if (!fresh.gap)
+                    fresh.anchor = firstAnchor(fresh.entries);
                 history.set(source, fresh);
             }
             this.#snapshot = { revision, sources: structuredClone(answer.sources), historyGrant };

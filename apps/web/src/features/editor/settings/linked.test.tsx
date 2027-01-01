@@ -1,18 +1,14 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { ControlDecl, DesignDoc, EditorCommand } from '@ogm/contracts/browser';
+import type { DesignDoc, EditorCommand } from '@ogm/contracts/browser';
 
-import type { GameFrameController } from '../frame';
 import { panelChanges } from '../panel-changes';
 import { revertPanel } from '../panel-revert';
 import type { EditorSessionState } from '../session';
-import { renderEditor } from '../shell/shell.testing';
-import Settings from '../slots/settings';
-import { createIntent, createIntentFrom, replayIntent } from '../transactions';
+import { createIntentFrom, replayIntent } from '../transactions';
+import { declare, move, open, slider } from './settings.testing';
 
-const declare = (id: string, label: string, widget: unknown, value: unknown, extra = {}) =>
-  ({ id, label, scope: 'global', path: `/globals/${id}`, widget, default: value, ...extra }) as unknown as ControlDecl;
 const count = (max: number) => ({ kind: 'count', min: 1, max, semantics: 'param' });
 /** A puzzle game: its speed by level, as many as it has levels, and the level it starts at. */
 const puzzle = [
@@ -38,41 +34,6 @@ const adventure = [
   declare('run.most', 'Most', { kind: 'slider', min: 2, max: 120 }, 40),
 ];
 
-function open(controls: ControlDecl[], globals: Record<string, unknown> = {}, more: object = {}) {
-  const applyDesign = vi.fn();
-  const defaults = { schemaVersion: 1, globals: {}, entities: {} } as never;
-  const take = (commands: readonly EditorCommand[], baseValues = {}) => {
-    const now = editor.sessionStore.getState();
-    const { doc } = createIntent(now.doc, commands, 'Changed', { baseValues });
-    act(() => editor.sessionStore.setState({ doc, headRev: now.headRev + 1 }));
-    editor.update();
-  };
-  const onCommands = vi.fn((commands: readonly EditorCommand[], label: string) => {
-    void label;
-    take(commands);
-  });
-  const doc = () => editor.sessionStore.getState().doc;
-  const editor = renderEditor({
-    categories: [
-      {
-        ...{ id: 'rules', label: 'Rules', icon: 'dice' },
-        subcategories: [{ id: 'none', label: 'None', kind: 'controls', controls: [] }],
-        settings: { controls: controls.map(({ id }) => id) },
-      },
-    ] as never,
-    manifest: { controls } as never,
-    slots: { settings: Settings },
-    session: { doc: { schemaVersion: 1, globals, entities: {} } as never },
-    defaults,
-    frame: { applyDesign, state: () => ({}) } as unknown as GameFrameController,
-    onCommands: (make: (now: DesignDoc) => readonly EditorCommand[], label: string) => onCommands(make(doc()), label),
-    ...more,
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-  return { ...editor, applyDesign, onCommands, take };
-}
-const slider = (name: string) => screen.getByRole<HTMLInputElement>('slider', { name });
-const move = (name: string, value: number) => fireEvent.change(slider(name), { target: { value: String(value) } });
 const set = (control: string, value: unknown) => ({ op: 'set', control, targets: 'global', value });
 const plot = () => document.querySelector('.ogm-curve-plot')!;
 /** The plot is 320 x 132 without a layout: ten at each side, and the points in columns between. */

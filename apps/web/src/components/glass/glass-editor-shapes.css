@@ -1,0 +1,21 @@
+/* Shapes to start from, as prototypes/ui/editor-map-checks/ draws them. */
+.ev .shapes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  flex: none;
+}
+.ev .shapes .tile .im {
+  display: grid;
+  place-items: center;
+  background: var(--ogm-ground-night-2);
+}
+.ev .shapes .tile .nm {
+  text-align: center;
+}
+.ev .shapes .empty {
+  stroke: var(--muted);
+}
+.ev .silhouette {
+  fill: var(--editor-shape);
+}

@@ -2,7 +2,7 @@
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
@@ -13,12 +13,15 @@ import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 
+import { modelTextures } from './model-textures.mjs';
 import { safeInput, safeOutput } from './thumbnail-paths.mjs';
 
 const require = createRequire(import.meta.url);
 const TOOL_DIR = dirname(fileURLToPath(import.meta.url));
 const RENDERER_PAGE = resolve(TOOL_DIR, 'render-gltf-page.html');
 const THREE_ROOT = resolve(dirname(require.resolve('three')), '..');
+const FBX_LOADER = 'examples/jsm/loaders/FBXLoader.js';
+const PARSE_GEOMETRY = 'const geo = this.parseGeometry(';
 
 const MIME = {
   '.bin': 'application/octet-stream',
@@ -63,16 +66,34 @@ async function sendFile(response, root, requested) {
   });
 }
 
+/** Unreal writes a collision hull into its exports. three 0.186 throws on it: no model uses it, or it has no normals. */
+const SKIP_HULL = `if ( relationships === undefined || /ConvexHulls?$/.test( geoNodes[ nodeID ].attrName ) ) {
+  geometryMap.set( parseInt( nodeID ), new BufferGeometry() );
+  continue;
+}
+`;
+
+async function fbxLoaderSource(threeRoot) {
+  const source = await readFile(resolve(threeRoot, FBX_LOADER), 'utf8');
+  if (source.split(PARSE_GEOMETRY).length !== 2) throw new Error('FBXLoader changed: check the collision hull guard');
+  return source.replace(PARSE_GEOMETRY, SKIP_HULL + PARSE_GEOMETRY);
+}
+
 export async function startStaticServer(assetRoot, options = {}) {
   const root = await realpath(resolve(assetRoot));
   const threeRoot = await realpath(THREE_ROOT);
+  const fbxLoader = await fbxLoaderSource(threeRoot);
+  const texture = modelTextures(root);
   const page = options.page ? resolve(options.page) : RENDERER_PAGE;
   const pagePath = options.pagePath ?? '/renderer';
   const renderer = await readFile(page);
   const server = createServer((request, response) => {
     let pathname;
+    let query;
     try {
-      pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
+      const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+      pathname = decodeURIComponent(url.pathname);
+      query = url.searchParams;
     } catch {
       response.writeHead(400).end('bad path');
       return;
@@ -83,6 +104,17 @@ export async function startStaticServer(assetRoot, options = {}) {
     }
     if (pathname.startsWith('/assets/')) {
       void sendFile(response, root, pathname.slice('/assets'.length));
+      return;
+    }
+    if (pathname.startsWith('/texture/')) {
+      texture(pathname.slice('/texture/'.length), query).then(
+        (png) => response.writeHead(200, { 'Content-Type': MIME['.png'], 'Cache-Control': 'max-age=3600' }).end(png),
+        (error) => response.writeHead(500).end(String(error)),
+      );
+      return;
+    }
+    if (pathname === `/three/${FBX_LOADER}`) {
+      response.writeHead(200, { 'Content-Type': MIME['.js'] }).end(fbxLoader);
       return;
     }
     if (pathname.startsWith('/three/')) {
@@ -142,6 +174,9 @@ async function withTimeout(promise, timeoutMs) {
   }
 }
 
+/** A model too big for the tab kills it; the jobs after it need a new one. */
+const crashed = (error) => /crashed|closed/i.test(error?.message ?? '');
+
 async function rendererPage(browser, serverUrl) {
   const page = await browser.newPage({ viewport: { width: 512, height: 512 }, deviceScaleFactor: 1 });
   await page.route('**/*', async (route) => {
@@ -175,11 +210,16 @@ export async function renderJobs({
           .map((part) => encodeURIComponent(part))
           .join('/')}`;
         const measured = await withTimeout(
-          page.evaluate((url) => globalThis.renderModel(url), assetUrl),
+          page.evaluate(([url, finish]) => globalThis.renderModel(url, finish), [assetUrl, job.finish]),
           job.timeoutMs ?? timeoutMs,
         );
+        const drawn = await page.evaluate(() => globalThis.document.querySelector('canvas').toDataURL('image/png'));
         await mkdir(dirname(output), { recursive: true });
-        await page.locator('canvas').screenshot({ path: output });
+        await sharp(Buffer.from(drawn.slice(drawn.indexOf(',') + 1), 'base64'))
+          .removeAlpha()
+          .png()
+          .toFile(`${output}.part`);
+        await rename(`${output}.part`, output);
         results.push({
           path: job.path,
           ok: true,
@@ -188,7 +228,7 @@ export async function renderJobs({
         });
       } catch (error) {
         results.push({ path: job.path, ok: false, error: error instanceof Error ? error.message : String(error) });
-        if (error?.code === 'RENDER_TIMEOUT') {
+        if (error?.code === 'RENDER_TIMEOUT' || crashed(error)) {
           await page.close().catch(() => {});
           page = await rendererPage(browser, server.url);
         }

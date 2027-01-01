@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { boundary, verticesForOpenings, type AssemblyPlacement, type BoundaryEdge } from '@gm/sdk/iso';
+import { type AssemblyPlacement } from '@gm/sdk/iso';
+import { boundary, verticesForOpenings, type BoundaryEdge } from '@gm/sdk/nav';
 
 /** A made-up isometric pack, measured the way a pack adapter reports it. */
 export const FENCE = 'pack:fence-b@1';

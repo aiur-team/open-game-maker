@@ -26,7 +26,7 @@ import { asBrowserItem, browserAllowed, browserPage, isAllowed, type BrowseParam
 import type { AssetGroup } from './asset-groups';
 import { artistName, browserCategory, startingAssets } from './browser-categories';
 import { groupChoices } from './group-choices';
-import { foundIn, listOf, useSearching } from './search-results';
+import { foundIn, listOf, NoAssets, useSearching } from './search-results';
 import { titleOf } from './titles';
 import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
@@ -358,7 +358,7 @@ export function AssetBrowser({
         label: labels.get(id) ?? packTitle(id) ?? titleOf(id),
         onClick: () => open(path.slice(0, index + 1)),
       }))
-      .slice(Math.max(0, rootPath.length - 1)),
+      .slice(surface === 'newgame' && !withAudioLayout ? 0 : Math.max(0, rootPath.length - 1)),
   ];
   const tracks: AssetBrowserItem[] = [];
   const albumGroups = new Map<string, AssetBrowserAlbum & { tracks: AssetBrowserItem[] }>();
@@ -497,7 +497,7 @@ export function AssetBrowser({
         </p>
       )}
       {result.isSuccess && !categories.length && !assets.size && packFilter?.resultCount !== 0 && (
-        <p>No assets found.</p>
+        <NoAssets onAll={game && scope === 'allowed' && !editorKind ? () => setScope('all') : undefined} />
       )}
     </>
   );

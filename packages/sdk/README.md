@@ -17,9 +17,16 @@ it resolves. Without the capability it resolves false at once: show the game's o
 ## Isometric maps
 
 `@gm/sdk/iso` holds the isometric grid (128x64 diamonds, pieces drawn in four facings): `IsoMap` for Tiled maps,
-`TerrainMap` for ground transitions, `assemblyMap` with `boundary` and `buildingLayout` for runs and buildings, and scene
-documents (`isoSceneAdapter`, `isoMapToScene`, `sceneToIsoMap`, `sceneDrawList`). It names no pack: a pack adapter adds
-its measured facts and passes its own id as `packAdapter`.
+`TerrainMap` for ground transitions, `assemblyMap` and `buildingLayout` for runs and buildings, and scene documents
+(`isoSceneAdapter`, `isoMapToScene`, `sceneToIsoMap`, `sceneDrawList`). It names no pack: a pack adapter adds its
+measured facts and passes its own id as `packAdapter`.
+
+## Maps made of cells
+
+`@gm/sdk/nav` answers what every map of cells is asked, for a room, a street or a race track alike, with no engine and no
+pack: `parseCells` and `turnCells` to draw one, `boundary` and `verticesForOpenings` for its edge, `regions`,
+`checkSpace` and `distances` for what can be reached, `isNarrow` for halls, and `findPath` for the way from one cell to
+another. Cells are whole numbers. `skills/gm-level-design/SKILL.md` has an example to copy.
 
 ## Editor asset slots
 
@@ -77,9 +84,41 @@ calls `applyDesign`. Each figure needs one line where it is made:
   `sprite.texture.key` names the recoloured copy while a colour is on, and copies go when colours change: give an
   afterimage the sheet's own key. `createPhaserGame` hands the looks to the scenes; a game that makes its own
   `Phaser.Game` sets `gm.looks` in its registry to `runtime.looks`.
+- One placed thing's own colour: pass its `tint` (`thingOf(placement).tint` from `@ogm/contracts`) in `who`, for
+  example `bindLookSprite(actor.sprite, { asset, tint })`. It wins over its kind's and group's. Bind again when it
+  changes.
 
 The colour replaces hue and keeps light and dark, so a green goblin turns a clean blue. The API must know the control
 before a game that declares it is published: it refuses every edit of a build with a control it does not know.
+
+## Texts a player reads
+
+A game that declares one `lines` control lets its creator change every text in place: what people say, hints, an
+announcer, signs. It does four things: give each text an id that never changes, read each text through `say` when it is
+drawn, take the changes in `mount` and in `applyDesign`, and answer `lines`.
+
+```ts
+import { createLines } from '@gm/sdk/lines';
+
+const lines = createLines([
+  { id: 'town.baker.1', text: 'Fresh bread, {name}!', speaker: 'Baker', voiced: true },
+  { id: 'hint.rows', text: 'Clear {count} rows.' }, // nobody says a hint: no speaker
+]);
+
+// controls: { id: 'words.lines', label: 'Lines', scope: 'global', path: '/globals/lines',
+//             widget: { kind: 'lines', maxLength: 90 }, default: {} }
+// the value is at the control's `path`; do this in mount and in applyDesign, then draw the open text again
+lines.change(design.globals.lines);
+box.textContent = lines.say('town.baker.1', { name: player.name });
+if (!lines.isChanged('town.baker.1')) playRecording('town.baker.1');
+
+// on the game's instance; the second argument is what is on screen now
+lines: (ids) => lines.list(ids, dialog.openIds());
+```
+
+`maxLength` is the longest text the smallest box holds. A text is never HTML: draw it as text. Keep the ids when the
+words or the code move, or a creator's change no longer finds its line; the editor then lists it under "Not in the game
+now". Where `{name}` has no value it stays as written. Undo, limits, the search and the keyboard are the editor's.
 
 ## UI sprite measurements
 
@@ -337,6 +376,21 @@ absent, so fall back to the default you declared. Check each one: the declaratio
 The hook is also the game's own check of the scene. Return nothing when the scene may play. Return
 `{ refused: 'door not connected' }` for one you can show but not play: it stays a draft, out of the pool, and the creator
 reads those words on it. Throw, before replacing the current scene, only when you can't show it at all.
+
+Implement `GameInstance.checkScene(doc, fields)` to show the creator, while they draw, where the trouble is. It is asked
+once after a change and answers `{ refused, at, openings }`: the words of `loadScene`, the cells that cause them, and the
+cells where the place is entered or left. All three are optional, and an opening that is also in `at` leads nowhere. It
+only looks: what is shown, the pool and the run stay as they are, and a slow question such as "does it fit anywhere" stays
+in `loadScene`. `checkSpace` of `@gm/sdk/nav` finds what nobody can reach, for a room, a town block or a piece of track:
+
+```ts
+checkScene(doc) {
+  const { cells, blocked, openings } = readDrawing(doc); // yours: which pieces are ground, stand on it, or lead out
+  const { cutOff, loose } = checkSpace({ cells, blocked, openings });
+  if (loose.length) return { refused: 'the finish is not on the track', at: loose, openings };
+  return cutOff.length ? { refused: 'part of it is closed off', at: cutOff, openings } : { openings };
+}
+```
 
 Implement `GameInstance.tryScene(head, fields)` as well for the editor's Try it button, which only builds with the hook
 get. Start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player in it or

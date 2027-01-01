@@ -1,8 +1,4 @@
-/** Integer cell coordinates in a map grid. */
-export interface Cell {
-  x: number;
-  y: number;
-}
+import type { Cell } from '../nav/cell.js';
 
 export interface ScatterRules {
   seed: number;

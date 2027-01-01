@@ -156,7 +156,66 @@ const TILE_STEPS = [
   { size: 64, lossless: false, quality: 35, animated: false },
 ];
 
-async function encodeTile(input: string | Buffer, pixel: boolean, signal: AbortSignal): Promise<Buffer> {
+/** The ground behind dark art, the one drawn models stand on. */
+const LIGHT_GROUND = '#e9e0cb';
+/** Art darker than this (0 to 255, over its visible pixels) cannot be seen on the dark tile. */
+const DARK_ART = 55;
+
+/** Art small in an empty picture is cut to what is drawn, and dark art gets a light ground (#3821). */
+async function readable(input: string | Buffer): Promise<string | Buffer> {
+  const picture = sharp(input, { limitInputPixels: 100_000_000 });
+  const { hasAlpha, pages = 1, width = 0, height = 0 } = await picture.metadata();
+  if (!hasAlpha || pages > 1) return input;
+  const { data, info } = await picture
+    .ensureAlpha()
+    .resize(128, 128, { fit: 'inside', withoutEnlargement: true })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let light = 0;
+  let drawn = 0;
+  let [left, top, right, bottom] = [info.width, info.height, -1, -1];
+  for (let at = 0; at < data.length; at += 4) {
+    const alpha = data[at + 3]!;
+    if (alpha < 8) continue;
+    const x = (at / 4) % info.width;
+    const y = Math.floor(at / 4 / info.width);
+    [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x), Math.max(bottom, y)];
+    light += alpha * (0.2126 * data[at]! + 0.7152 * data[at + 1]! + 0.0722 * data[at + 2]!);
+    drawn += alpha;
+  }
+  if (!drawn) return input;
+  const dark = light / drawn < DARK_ART;
+  // A tight picture stays as it is; a cut keeps a little air.
+  const tight = Math.max((right - left + 1) / info.width, (bottom - top + 1) / info.height) > 0.7;
+  if (tight && !dark) return input;
+  const scale = width / info.width;
+  const x = tight ? 0 : Math.max(0, Math.floor((left - 2) * scale));
+  const y = tight ? 0 : Math.max(0, Math.floor((top - 2) * scale));
+  const cut = {
+    left: x,
+    top: y,
+    width: tight ? width : Math.min(width - x, Math.ceil((right + 3) * scale) - x),
+    height: tight ? height : Math.min(height - y, Math.ceil((bottom + 3) * scale) - y),
+  };
+  const shown = sharp(input, { limitInputPixels: 100_000_000 }).extract(cut);
+  if (!dark) return shown.png().toBuffer();
+  const side = Math.max(cut.width, cut.height);
+  const [beside, above] = [Math.floor((side - cut.width) / 2), Math.floor((side - cut.height) / 2)];
+  return shown
+    .flatten({ background: LIGHT_GROUND })
+    .extend({
+      left: beside,
+      right: side - cut.width - beside,
+      top: above,
+      bottom: side - cut.height - above,
+      background: LIGHT_GROUND,
+    })
+    .png()
+    .toBuffer();
+}
+
+async function encodeTile(original: string | Buffer, pixel: boolean, signal: AbortSignal): Promise<Buffer> {
+  const input = await readable(original);
   for (const step of TILE_STEPS) {
     if (step.lossless && !pixel) continue;
     signal.throwIfAborted();
@@ -183,7 +242,7 @@ async function tileKey(source: ThumbnailSource, pixel: boolean): Promise<string>
           [source, info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs].join('\0'),
         )
       : source.identity;
-  return hash(`webp-256-v5\0${pixel}\0${identity}`);
+  return hash(`webp-256-v6\0${pixel}\0${identity}`);
 }
 
 /** The persisted tile's size, without generating one: undefined means the next viewer would make it. */

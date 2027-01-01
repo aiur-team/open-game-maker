@@ -1,24 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Outlet, useLocation, useMatch, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
 import { AssetBrowser } from '../../../components/asset-browser/AssetBrowser';
-import {
-  CatalogueIcon,
-  GlassButton,
-  GlassDialog,
-  GlassOrb,
-  GlassPinnedNav,
-  GlassRow,
-  UsedInBadge,
-} from '../../../components/glass';
+import { CatalogueIcon, GlassButton, GlassOrb, GlassPinnedNav } from '../../../components/glass';
 import { editorAssetDraftKey, stageChatAssets } from '../../../features/build-chat/asset-draft';
 import { useDock } from '../../../features/build-chat/dock';
 import { mayChat } from '../../../features/build-chat/game-conversation-flag';
 import { GlowBackdrop } from '../../../features/commands-inbox/GlowBackdrop';
 import { getGame } from '../../../features/editor/api';
 import { useSession } from '../../../lib/api/session';
-import type { Asset } from '../../catalogue/api';
+import { CatalogueDetailScreen } from '../../catalogue-detail/CatalogueDetailScreen';
 import './allowlist.css';
 
 export function AllowlistScreen() {
@@ -33,11 +25,11 @@ export function AllowlistScreen() {
     queryKey: ['game', gameId, session?.user.id, session?.session?.id],
     queryFn: () => getGame(gameId),
   });
-  const [detail, setDetail] = useState<Asset>();
+  const [detail, setDetail] = useState<string>();
   const branchId = params.get('v')?.trim() || 'main';
   const chatBranch = outlet?.jobBranch ?? branchId;
+  const browser = useRef<HTMLDivElement>(null);
   const readOnly = Boolean(outlet?.readOnly || game.data?.canEdit === false);
-  const places = detail?.usedIn.filter((place) => place.game === game.data?.slug) ?? [];
   const from = (state as { from?: string } | null)?.from;
   const scoping = useMatch('/g/:gameId/assets/scope') !== null;
   // The sheet's address also answers a visitor, who may not open this page: the sheet says so, over an empty page.
@@ -62,7 +54,7 @@ export function AllowlistScreen() {
           <CatalogueIcon size={20} name="layers" />
         </GlassOrb>
       </GlassPinnedNav>
-      <div className="allowlist-browser">
+      <div ref={browser} className="allowlist-browser">
         {visitor ? null : game.isPending ? (
           <p role="status">Loading assets…</p>
         ) : game.isError ? (
@@ -76,7 +68,10 @@ export function AllowlistScreen() {
             game={{ id: gameId, name: game.data.title, image: game.data.coverUrl }}
             use="in-game"
             readOnly={readOnly}
-            onOpenAsset={setDetail}
+            onOpenAsset={(asset) => {
+              for (const sound of browser.current?.querySelectorAll('audio') ?? []) sound.pause();
+              setDetail(asset.id);
+            }}
             onAttach={
               readOnly || chatBranch !== 'main' || !mayChat(game.data, session?.user.id)
                 ? undefined
@@ -93,13 +88,12 @@ export function AllowlistScreen() {
         )}
       </div>
       {detail && (
-        <GlassDialog title={detail.title} onClose={() => setDetail(undefined)}>
-          <UsedInBadge count={places.length} unit="place" />
-          {places.map((place, index) => (
-            <GlassRow key={`${place.file}:${place.line}:${index}`}>{place.file}</GlassRow>
-          ))}
-          <GlassButton onClick={() => setDetail(undefined)}>Close</GlassButton>
-        </GlassDialog>
+        <CatalogueDetailScreen
+          assetIdOverride={detail}
+          game={game.data?.slug ?? undefined}
+          onBack={() => setDetail(undefined)}
+          onSelectAsset={setDetail}
+        />
       )}
       <Outlet context={outlet} />
     </section>

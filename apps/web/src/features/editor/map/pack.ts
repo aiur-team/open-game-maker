@@ -10,7 +10,7 @@ import {
 import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type ScenePackAdapter } from '@ogm/contracts/browser';
 import { modelPack } from './model-pack';
 
-import type { Cell, TileRef } from './edit';
+import type { Cell, SceneRules, TileRef } from './edit';
 
 export type Point = { x: number; y: number };
 export type Sprites = Record<string, { facings: Record<string, string>; model?: string }>;
@@ -21,7 +21,7 @@ export type SceneDrawPiece = SpriteDrawPiece & { rotation?: number };
  * editor itself knows no pack; a scene opens only when its `packAdapter` has an entry here.
  */
 export type MapPack = {
-  adapter: ScenePackAdapter;
+  adapter: SceneRules;
   /** Visible pieces back to front, positioned in map pixels. */
   draw(doc: SceneDoc): SceneDrawPiece[];
   extent(doc: SceneDoc): { left: number; top: number; width: number; height: number };
@@ -72,6 +72,14 @@ export function packFor(doc: SceneDoc, sprites: Sprites): MapPack | undefined {
 export const canDraw = ({ adapter }: MapPack, sprite: Sprites[string] | undefined): boolean =>
   sprite !== undefined &&
   (adapter.id === SCENE_MODEL_PACK_ADAPTER ? sprite.model !== undefined : Object.keys(sprite.facings).length > 0);
+
+/** The assets a map can draw, by the layer they go to. */
+export function assetsByGroup(pack: MapPack, sprites: Sprites): Record<string, string[]> {
+  const groups: Record<string, string[]> = {};
+  for (const asset of Object.keys(sprites).sort())
+    if (canDraw(pack, sprites[asset])) (groups[pack.layerFor(asset)] ??= []).push(asset);
+  return groups;
+}
 
 /** A cell's corners, from the pack's own cell centres there (a diamond on an iso grid). */
 export const cellCorners = (pack: MapPack, doc: SceneDoc, { x, y }: Cell): Point[] =>
