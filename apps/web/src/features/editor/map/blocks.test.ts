@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import type { EditorCategory, SceneDoc } from '@ogm/contracts/browser';
 
-import { blocksOf, drawBlock, inDrawOrder } from './blocks';
+import { blocksOf, withBlocks } from './blocks';
 import { packFor } from './pack';
 
 const scene: SceneDoc = {
@@ -33,9 +33,8 @@ const categories = [
 ] as unknown as EditorCategory[];
 
 it('draws an item without an asset as its block, and names only the one without a look', () => {
-  const pack = packFor(scene, {})!;
-  const blocks = blocksOf(categories);
-  const pieces = inDrawOrder(pack.draw(scene), blocks);
+  const pack = withBlocks(packFor(scene, {})!, blocksOf(categories));
+  const pieces = pack.draw(scene);
   expect(
     pieces.map(({ asset }) => asset),
     'the ground never covers what stands on it',
@@ -49,7 +48,7 @@ it('draws an item without an asset as its block, and names only the one without 
       lineTo: (_: number, y: number) => void heights.push(y),
       fillText: (name: string) => void names.push(name),
     };
-    drawBlock(context as unknown as CanvasRenderingContext2D, pack, scene, piece, blocks);
+    pack.drawPlain!(context as unknown as CanvasRenderingContext2D, scene, piece);
     return { names, tall: Math.max(...heights) - Math.min(...heights) };
   });
   expect(drawn.map(({ names }) => names)).toEqual([[], [], ['Gate']]);

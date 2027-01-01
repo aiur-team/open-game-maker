@@ -1,7 +1,7 @@
 import { isSceneItemAsset } from '@ogm/contracts/browser';
 
 import type { EditorScene } from '../api';
-import { drawBlock, inDrawOrder, type Blocks } from '../map/blocks';
+import { withBlocks, type Blocks } from '../map/blocks';
 import { openingView } from '../map/opening-view';
 import { packFor, type SceneDrawPiece, type Sprites } from '../map/pack';
 import { imageBounds, modelKey, pieceSource, type ImagePlace } from '../map/piece-image';
@@ -56,10 +56,11 @@ export async function drawScenePicture(
 ): Promise<HTMLCanvasElement | null> {
   const { doc } = scene;
   const sprites = sceneSprites(scene, doc.packAdapter);
-  const pack = packFor(doc, sprites);
+  const drawing = packFor(doc, sprites);
+  const pack = drawing && withBlocks(drawing, blocks);
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
-  const pieces = inDrawOrder(pack?.draw(doc) ?? [], blocks);
+  const pieces = pack?.draw(doc) ?? [];
   if (!pack || !context || pieces.length === 0) return null;
 
   const images = new Map<string, Drawn | undefined>();
@@ -87,8 +88,10 @@ export async function drawScenePicture(
   context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
   for (const piece of pieces) {
     const drawn = images.get(keyOf(piece));
-    if (isSceneItemAsset(piece.asset)) drawBlock(context, pack, doc, piece, blocks);
-    if (!drawn) continue;
+    if (!drawn) {
+      pack.drawPlain?.(context, doc, piece);
+      continue;
+    }
     const { bounds } = imageBounds(piece, drawn.img, drawn);
     context.drawImage(drawn.img, bounds.x, bounds.y, bounds.width, bounds.height);
   }

@@ -1,21 +1,13 @@
-import { isFree, slide, type Solids } from '@gm/sdk/motion';
-import type {
-  ActionValue,
-  GameInstance,
-  GameModule,
-  HostApi,
-  SaveData,
-  SceneDoc,
-  TargetRef,
-  Vec3,
-} from '@ogm/contracts';
+import { slide, type Solids } from '@gm/sdk/motion';
+import type { ActionValue, GameInstance, GameModule, HostApi, SaveData, TargetRef, Vec3 } from '@ogm/contracts';
 import { z } from 'zod';
 
 import type { Runtime } from '@gm/sdk/core';
 
 import { createArena, type Arena, type Walker } from './arena.js';
 import { controls, manifest } from './manifest.js';
-import { DEFAULT_PLAN, findings, isOver, planOf, solidBoxes, type Plan } from './plan.js';
+import { createPlaces, refusal, spawnPlayer } from './places.js';
+import { findings, isOver, planOf, type Plan } from './plan.js';
 import { putPlayer } from './play-from.js';
 
 export interface LevelDesign {
@@ -86,17 +78,6 @@ export const levelDesignSchema: z.ZodType<LevelDesign> = z.object({
     .default(() => structuredClone(DEFAULT_DESIGN.entities)),
 });
 
-/** A player on a start of the place, or in the middle of a drawing that has none yet. */
-function spawnPlayer({ starts, cells }: Plan, playerIndex: number, playerId: string): PlayerState {
-  const { x, y } = starts[playerIndex % Math.max(1, starts.length)] ?? cells[0] ?? { x: 0, y: 0 };
-  return { id: playerId, playerIndex, position: [x, PLAYER_GROUND_Y, y], velocity: [0, 0, 0] };
-}
-
-const refusal = (plan: Plan) => {
-  const { refused } = findings(plan);
-  return refused === undefined ? undefined : { refused };
-};
-
 /** A copy of a run. Anything else throws, so that the player is asked and his unreadable save is kept. */
 function cloneSave(state: GameSave): GameSave {
   if (!state?.players) throw new Error('This is no save of this game');
@@ -126,10 +107,7 @@ export function createGame(): {
 } {
   let design = structuredClone(DEFAULT_DESIGN);
   const designListeners = new Set<(next: LevelDesign) => void>();
-  const placeListeners = new Set<(plan: Plan) => void>();
-  let plan = DEFAULT_PLAN;
-  const places = new Map<string | undefined, Plan>([[undefined, DEFAULT_PLAN]]);
-  let boxes = solidBoxes(plan);
+  const places = createPlaces();
   let validSceneryAsset: (id: string) => boolean = () => false;
   let isSceneryImage: (id: string) => boolean = () => false;
   let state: GameSave = { tick: 0, players: {} };
@@ -144,49 +122,10 @@ export function createGame(): {
     return player && [...player.position];
   };
 
-  const show = (next: Plan) => {
-    if (next === plan) return;
-    plan = next;
-    boxes = solidBoxes(plan);
-    for (const listener of placeListeners) listener(plan);
-  };
-  /** The players on the starts of a drawing. Nothing of the last place goes along. */
-  const startIn = (doc: SceneDoc) => {
-    const next = planOf(doc);
-    places.set(doc.scene, next);
-    show(next);
-    state.place = doc.scene;
-    for (const { id, playerIndex } of Object.values(state.players))
-      state.players[id] = spawnPlayer(plan, playerIndex, id);
-  };
-  /** Goes on where a saved run was. In a place that is gone, or where a wall stands now, a player starts again. */
-  const goOn = (saved: GameSave) => {
-    const { place } = state;
-    state = cloneSave(saved);
-    const known = places.get(saved.place);
-    if (known) show(known);
-    else if (place === undefined) delete state.place;
-    else state.place = place;
-    for (const { id, playerIndex, position } of Object.values(state.players)) {
-      const body = { x: position[0], y: position[2], radius: PLAYER_RADIUS };
-      if (!known || !isFree(body, { boxes })) state.players[id] = spawnPlayer(plan, playerIndex, id);
-    }
-  };
-  /** Every place the creator put into the game, and a new run in one of them. */
-  const readPlaces = async ({ scenes, rng }: HostApi) => {
-    const pool = (await scenes?.list().catch(() => undefined)) ?? [];
-    const heads = await Promise.all(pool.map((entry) => scenes!.read(entry).catch(() => undefined)));
-    const drawn = heads.flatMap((head) => (head ? { id: head.doc.scene, plan: planOf(head.doc) } : []));
-    const playable = drawn.filter((one) => !findings(one.plan).refused);
-    for (const one of playable) places.set(one.id, one.plan);
-    const first = playable[playable.length > 1 ? rng.int(playable.length) : 0];
-    if (!first) return;
-    show(first.plan);
-    state.place = first.id;
-  };
-
   /** What stops everybody who walks. Put more here, and it is solid: `boxes`, `circles` or whole cells. */
-  const solids = (): Solids => ({ boxes });
+  const solids = (): Solids => ({ boxes: places.boxes() });
+
+  const goOn = (saved: GameSave) => void (state = places.goOn(cloneSave(saved), state.place));
 
   const fallAndLand = () => {
     for (const player of Object.values(state.players)) {
@@ -204,8 +143,8 @@ export function createGame(): {
     controls,
     async mount(host: HostApi, initialDesign: LevelDesign, save?: SaveData<GameSave>) {
       design = structuredClone(initialDesign);
-      await readPlaces(host);
-      state.players = { player_0: spawnPlayer(plan, 0, 'player_0') };
+      const place = await places.read(host);
+      state = { tick: 0, players: { player_0: spawnPlayer(places.plan(), 0, 'player_0') }, ...(place && { place }) };
       if (save?.data) goOn(save.data);
 
       stops.push(
@@ -231,7 +170,7 @@ export function createGame(): {
 
       arena = createArena(host, {
         player: () => state.players.player_0,
-        restart: () => void (state.players.player_0 = spawnPlayer(plan, 0, 'player_0')),
+        restart: () => void (state.players.player_0 = spawnPlayer(places.plan(), 0, 'player_0')),
         globals: () => design.globals,
         solids,
       });
@@ -250,14 +189,14 @@ export function createGame(): {
         },
         checkScene: (doc) => findings(planOf(doc)),
         loadScene({ doc }) {
-          startIn(doc);
-          return refusal(plan);
+          places.startIn(doc, state);
+          return refusal(places.plan());
         },
         tryScene({ doc }, _fields, from) {
           const tried = planOf(doc);
           const refused = refusal(tried);
           if (refused) return refused;
-          startIn(doc);
+          places.startIn(doc, state);
           if (from) putPlayer(state.players.player_0, tried, [from.x - tried.middle.x, 0, from.y - tried.middle.y]);
           return undefined;
         },
@@ -278,7 +217,7 @@ export function createGame(): {
         pick: (nx, ny) => scene?.pick(nx, ny) ?? [],
         screenToWorld: (nx, ny, prefab) => scene?.screenToWorld(nx, ny, selectedId, prefab) ?? null,
         worldToScreen: (id) => scene?.worldToScreen(id) ?? null,
-        playFrom: (position) => putPlayer(state.players.player_0, plan, position),
+        playFrom: (position) => putPlayer(state.players.player_0, places.plan(), position),
         setSelection: (ids) => void (selectedId = ids[0]),
         setCamera(mode, target) {
           if (target !== undefined && !position(target)) throw new Error(`unknown camera target ${target}`);
@@ -294,13 +233,13 @@ export function createGame(): {
               isSceneryImage(prefab.slice('scenery:'.length))
             )
               return { ok: true };
-            return !isOver(plan, x, z) ? { ok: true } : { ok: false, reason: 'inside play area' };
+            return !isOver(places.plan(), x, z) ? { ok: true } : { ok: false, reason: 'inside play area' };
           }
-          return isOver(plan, x, z) ? { ok: true } : { ok: false, reason: 'outside level bounds' };
+          return isOver(places.plan(), x, z) ? { ok: true } : { ok: false, reason: 'outside level bounds' };
         },
         net: {
           spawn(playerIndex, playerId) {
-            state.players[playerId] ??= spawnPlayer(plan, playerIndex, playerId);
+            state.players[playerId] ??= spawnPlayer(places.plan(), playerIndex, playerId);
           },
           despawn(playerId) {
             delete state.players[playerId];
@@ -336,11 +275,7 @@ export function createGame(): {
         designListeners.delete(listener);
       };
     },
-    onPlace(listener) {
-      placeListeners.add(listener);
-      listener(plan);
-      return () => void placeListeners.delete(listener);
-    },
+    onPlace: places.onPlace,
     attachSteps(runtime) {
       stops.push(
         runtime.onStep(() => {

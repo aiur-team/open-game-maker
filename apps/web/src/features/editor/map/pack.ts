@@ -20,6 +20,7 @@ import type { Cell, TileRef } from './edit';
 export type Point = { x: number; y: number };
 export type Sprites = Record<string, { facings: Record<string, string>; model?: string }>;
 export type SceneDrawPiece = SpriteDrawPiece & { rotation?: number };
+export type PlainPiece = Pick<SceneDrawPiece, 'asset' | 'x' | 'y' | 'center'>;
 
 /**
  * What the map maker needs from a scene's pack (#1209): its placement rules and how to draw and pick its pieces. The
@@ -29,6 +30,8 @@ export type MapPack = {
   adapter: ScenePackAdapter;
   /** Visible pieces back to front, positioned in map pixels. */
   draw(doc: SceneDoc): SceneDrawPiece[];
+  /** Draws a piece without an image in its own way. False when it has none. */
+  drawPlain?(context: CanvasRenderingContext2D, doc: SceneDoc, piece: PlainPiece): boolean;
   extent(doc: SceneDoc): { left: number; top: number; width: number; height: number };
   cellAt(doc: SceneDoc, point: Point): Cell | undefined;
   cellCenter(doc: SceneDoc, cell: Cell): Point;

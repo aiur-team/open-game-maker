@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { isSceneItemAsset, type SceneDoc } from '@ogm/contracts/browser';
+import type { SceneDoc } from '@ogm/contracts/browser';
 
 import { sceneImageUrl } from '../scene-media';
 import { addsOf, byOf, type Adds, type By } from '../tools/press';
-import { drawBlock, inDrawOrder, type Blocks } from './blocks';
 import { parseCell, tileLayersFrontToBack, unitOf, type Cell, type TileRef } from './edit';
 import { afterLift, pinchOf, tapSlack, type Gesture, type PressResult } from './gesture';
 import { cellShape, drawGround, outlineCell } from './ground';
@@ -97,7 +96,6 @@ export function MapCanvas({
   doc,
   pack,
   sprites,
-  blocks = {},
   selected = NONE,
   ghost,
   hover,
@@ -114,8 +112,6 @@ export function MapCanvas({
   doc: SceneDoc;
   pack: MapPack;
   sprites: Sprites;
-  /** The look of the pieces without an asset. */
-  blocks?: Blocks;
   selected?: readonly TileRef[];
   /** A piece drawn half-clear where it would land (painting, or a drag in progress). */
   ghost?: { asset: string; facing: string; rotation?: number; cell: Cell; offsetY?: number };
@@ -140,7 +136,7 @@ export function MapCanvas({
   const modelCache = useRef<ReturnType<typeof createModelPreviewCache>>(undefined);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture>(undefined);
-  const pieces = inDrawOrder(pack.draw(doc), blocks);
+  const pieces = pack.draw(doc);
   const shown = { doc, view, see: setView };
   useMapOnPage(canvas, pack, shown, { pieces, pick: (at) => pick(at, pack.cellAt(doc, at)).pick });
 
@@ -206,9 +202,7 @@ export function MapCanvas({
       if (img && preview) {
         const { bounds } = imageBounds(piece, img, preview);
         context.drawImage(img, bounds.x, bounds.y, bounds.width, bounds.height);
-      } else if (isSceneItemAsset(piece.asset)) {
-        drawBlock(context, pack, doc, piece, blocks);
-      } else {
+      } else if (!pack.drawPlain?.(context, doc, piece)) {
         cellShape(context, pack, doc, piece);
         context.fillStyle = color('--map-empty');
         context.fill();

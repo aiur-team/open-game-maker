@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { blocksOf } from '../map/blocks';
-import { EditorShellContext } from '../shell/context';
+import { useBlocks } from '../map/use-pack';
 import { sceneList, type ListedScene } from './scene-api';
 import { drawScenePicture } from './scene-picture';
 import { savedScene } from './use-blank';
@@ -21,7 +20,7 @@ export function ScenePicture({
   fallback: ReactNode;
 }) {
   const client = useQueryClient();
-  const blocks = blocksOf(useContext(EditorShellContext)?.categories);
+  const blocks = useBlocks();
   const place = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined');
   useEffect(() => {

@@ -8,7 +8,7 @@ import {
 } from '@ogm/contracts/browser';
 
 import { ELEVATION_PIXELS_PER_UNIT } from './model-projection';
-import { assetName, cellCorners, type MapPack, type Point, type SceneDrawPiece } from './pack';
+import { assetName, cellCorners, type MapPack, type Point, type PlainPiece, type SceneDrawPiece } from './pack';
 
 type Block = { label: string; look?: EditorItem['block'] };
 /** What a game says of its items without an asset, by what stands for an asset in the scene. */
@@ -28,15 +28,26 @@ const heightOf = (blocks: Blocks, asset: string) =>
   isSceneItemAsset(asset) ? (blocks[asset]?.look ?? PLAIN).height : 0;
 
 /** On one cell a flat block lies under a tall one, whichever was painted first. */
-export const inDrawOrder = (pieces: readonly SceneDrawPiece[], blocks: Blocks): SceneDrawPiece[] =>
+const inDrawOrder = (pieces: readonly SceneDrawPiece[], blocks: Blocks): SceneDrawPiece[] =>
   [...pieces].sort((a, b) => a.depth - b.depth || heightOf(blocks, a.asset) - heightOf(blocks, b.asset));
 
+/** A pack that draws the pieces without an asset as their blocks. */
+export const withBlocks = (pack: MapPack, blocks: Blocks): MapPack => ({
+  ...pack,
+  draw: (doc) => inDrawOrder(pack.draw(doc), blocks),
+  drawPlain(context, doc, piece) {
+    if (!isSceneItemAsset(piece.asset)) return false;
+    drawBlock(context, pack, doc, piece, blocks);
+    return true;
+  },
+});
+
 /** A piece without an asset: a block on its cell in its item's colour, with the item's name when it has no colour. */
-export function drawBlock(
+function drawBlock(
   context: CanvasRenderingContext2D,
   pack: MapPack,
   doc: SceneDoc,
-  { asset, x, y, center }: Pick<SceneDrawPiece, 'asset' | 'x' | 'y' | 'center'>,
+  { asset, x, y, center }: PlainPiece,
   blocks: Blocks,
 ) {
   const { label, look } = blocks[asset] ?? { label: assetName(asset) };
