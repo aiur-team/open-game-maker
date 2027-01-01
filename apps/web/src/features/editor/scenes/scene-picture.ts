@@ -3,7 +3,7 @@ import { isSceneItemAsset } from '@ogm/contracts/browser';
 import type { EditorScene } from '../api';
 import { withBlocks, type Blocks } from '../map/blocks';
 import { openingView } from '../map/opening-view';
-import { packFor, type SceneDrawPiece, type Sprites } from '../map/pack';
+import { colorsOf, packFor, type SceneDrawPiece, type Sprites } from '../map/pack';
 import { imageBounds, modelKey, pieceSource, type ImagePlace } from '../map/piece-image';
 import { sceneImageUrl } from '../scene-media';
 import type { SceneModelPreview } from '../scenery-thumbnail-renderer';
@@ -86,9 +86,7 @@ export async function drawScenePicture(
   canvas.width = canvas.height = SIZE;
   const view = openingView(pack, doc, pieces, { width: SIZE, height: SIZE }, { top: 0, bottom: 0, cell: CELL });
   context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
-  /* The editor's board has the colours of its parts. */
-  const style = getComputedStyle(document.querySelector('.ogm-board') ?? document.documentElement);
-  const token = (name: string) => style.getPropertyValue(name).trim();
+  const token = colorsOf();
   for (const piece of pieces) {
     const drawn = images.get(keyOf(piece));
     if (!drawn) {

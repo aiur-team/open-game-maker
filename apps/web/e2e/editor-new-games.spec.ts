@@ -133,7 +133,9 @@ for (const name of ['game-2d', 'game-3d'])
     await find();
   });
 
-test('a new 3D game has a place to walk in with two taps, and its opening leads out (#5114)', async ({ page }) => {
+test('a new 3D game has a place to walk in from a shape and a name, and its opening leads out (#5114)', async ({
+  page,
+}) => {
   await openTemplate(page, 'game-3d');
   await routeScenes(page, []);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -152,16 +154,31 @@ test('a new 3D game has a place to walk in with two taps, and its opening leads 
   await button('Hall').click();
   const map = page.locator('canvas[aria-label="Map"]');
   await expect(map).toHaveAttribute('data-view', /./u);
+  await page.getByRole('textbox', { name: 'Scene name' }).fill('Long hall');
+  await page.keyboard.press('Enter');
   await expect(page.locator('.map-reason')).toBeEmpty();
+  /* The map has the walls in the colour that the game gives them, and not as blocks it knows nothing of. */
+  const walls = () =>
+    map.evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      let count = 0;
+      for (let at = 0; at < data.length; at += 4)
+        if (data[at] === 0x89 && data[at + 1] === 0x92 && data[at + 2] === 0x9a) count++;
+      return count;
+    });
+  await expect.poll(walls).toBeGreaterThan(100);
 
   await button('Try it').click();
   await expect(button('Pause')).toBeVisible();
   /* Eleven cells in the middle of sixteen: it starts at the left end. */
   await expect.poll(across).toBeCloseTo(-6, 0);
   await gameFrame(page)!.locator('canvas').first().click();
+  /* The camera looks from a corner, so along the hall is right and down. */
   await page.keyboard.down('KeyD');
+  await page.keyboard.down('KeyS');
   await expect.poll(across, { timeout: 60_000 }).toBeGreaterThan(7);
   await page.keyboard.up('KeyD');
+  await page.keyboard.up('KeyS');
 
   await mode(page, 'Edit').click();
   await expect(map).toBeVisible();

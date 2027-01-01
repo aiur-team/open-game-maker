@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { SceneDoc, SceneHead } from '@ogm/contracts/browser';
+import type { EditorCategory, SceneDoc, SceneHead } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
 import { GlassOrb, GlassPane } from '../../../components/glass';
@@ -47,6 +47,8 @@ const setSelection = (piece?: TileRef) => selectPieces(piece ? [piece] : []);
 type MapEditorProps = {
   gameId: string;
   scene: string;
+  /** The game's own, whose items say how they look without an asset. The map lies outside the editor's shell. */
+  categories?: readonly EditorCategory[];
   /** Whether a scene document opened, so the page can keep the game's own overlays out of the way. */
   onOpen?(open: boolean): void;
   /** The persisted head when this scene opens or saves, or null if the scene could not be read. */
@@ -62,7 +64,7 @@ export function MapEditor(props: MapEditorProps) {
   return <MapEditorScene key={`${props.gameId}/${props.scene}`} {...props} />;
 }
 
-function MapEditorScene({ gameId, scene, onOpen, onSceneHead, onSaving }: MapEditorProps) {
+function MapEditorScene({ gameId, scene, categories, onOpen, onSceneHead, onSaving }: MapEditorProps) {
   const { drawing: draft, saving = false } = useSceneWork(gameId, scene);
   const [reading, setReading] = useState(true);
   const page = useRef({ onSceneHead, onSaving });
@@ -90,7 +92,7 @@ function MapEditorScene({ gameId, scene, onOpen, onSceneHead, onSaving }: MapEdi
 
   const present = draft?.history.present;
   const sprites = draft?.sprites;
-  const pack = usePack(present, sprites);
+  const pack = usePack(present, sprites, categories);
   const open = pack !== undefined;
   useEffect(() => {
     onOpen?.(open);

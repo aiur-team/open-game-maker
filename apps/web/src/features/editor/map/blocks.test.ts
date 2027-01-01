@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 
 import type { EditorCategory, SceneDoc } from '@ogm/contracts/browser';
 
+import { itemAttachment, type Item } from '../place/cards';
 import { blocksOf, withBlocks } from './blocks';
 import { packFor } from './pack';
 
@@ -53,4 +54,14 @@ it('draws an item without an asset as its block, and names only the one without 
   });
   expect(drawn.map(({ names }) => names)).toEqual([[], [], ['Gate']]);
   expect(drawn[1]!.tall).toBeGreaterThan(drawn[0]!.tall);
+});
+
+it('pictures each block on its card, so that two cards are told apart without reading them', () => {
+  const [shelf, ground, gate] = categories[0]!.subcategories![0]!.items!.map(
+    (item) => itemAttachment('yard', 'parts', item as Item, {}).image,
+  );
+  expect(shelf).toMatch(/^data:image\/svg/u);
+  expect(ground).toMatch(/^data:image\/svg/u);
+  expect(shelf).not.toBe(ground);
+  expect(gate, 'the icon of its chip stands in').toBeUndefined();
 });

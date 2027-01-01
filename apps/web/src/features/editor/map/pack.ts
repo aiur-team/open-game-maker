@@ -22,6 +22,11 @@ export type Sprites = Record<string, { facings: Record<string, string>; model?: 
 export type SceneDrawPiece = SpriteDrawPiece & { rotation?: number };
 /** The value of a colour token. */
 export type ReadToken = (name: string) => string;
+/** Reads the colours of an element, or of the editor's board, which the map lies outside of. */
+export function colorsOf(element = document.querySelector('.ogm-board')): ReadToken {
+  const style = getComputedStyle(element ?? document.documentElement);
+  return (name) => style.getPropertyValue(name).trim();
+}
 export type PlainPiece = Pick<SceneDrawPiece, 'asset' | 'x' | 'y' | 'center'>;
 
 /**
