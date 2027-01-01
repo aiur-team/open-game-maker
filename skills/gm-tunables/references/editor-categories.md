@@ -171,12 +171,16 @@ as silhouettes, and the picked one is the scene's first step. Rooms or a bend of
 {
   id: 'scenes', label: 'Scenes', kind: 'scenes', pool: { label: 'Track pieces' },
   starts: {
-    tiles: { '#': 'asphalt', k: 'kerb' }, // items of this category, each with an `asset`; '.' is an empty cell
+    tiles: { '#': 'asphalt', k: 'kerb' }, // items of this category; '.' is an empty cell
     fields: { type: 'bend' }, // what the scene's own fields start with
     shapes: [{ id: 'bend', label: 'Bend', rows: ['k###', 'k#..', 'k#..'] }], // up to 24 shapes of up to 16 x 16 cells
   },
 }
 ```
+
+No art yet? A piece whose item has no `asset` is a block on the map, `block: { color: '#8a6a45', height: 1.5 }` in cells,
+and a grey one with its name without that. Read a drawing by `props.item`, never by `asset`: then a model can come later
+and the drawings stay. `src/plan.ts` of the 3D template is such a reading, for the picture, the walls and the check.
 
 `scatter` on an `assets` chip adds a slider from bare to full that strews the chip's own items over the open scene, and a
 button for another arrangement. They stand on the items named in `on`, mostly along the edge; ways, narrow passages and the

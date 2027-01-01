@@ -235,9 +235,9 @@ function checkStarts({ categories, report }: Declared): void {
       const { tiles, fields = {}, shapes } = chip.starts;
       const path = `editorCategories.${index}.subcategories.${at}.starts`;
       const wrong = (place: string, message: string) => report(`${path}.${place}`, 'start-invalid', message);
-      const drawn = new Set(editorItems(category).flatMap(({ id, asset }) => (asset === undefined ? [] : [id])));
+      const items = new Set(editorItems(category).map(({ id }) => id));
       for (const [mark, item] of Object.entries(tiles))
-        if (!drawn.has(item)) wrong(`tiles.${mark}`, `${item} is no item of this category with an asset`);
+        if (!items.has(item)) wrong(`tiles.${mark}`, `${item} is no item of this category`);
       for (const [id, value] of Object.entries(fields)) {
         const field = chip.fields?.find((one) => one.id === id);
         if (!field || !validateValue(fieldValue(field), value).ok)

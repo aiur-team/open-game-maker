@@ -41,10 +41,11 @@ export interface SerializedSimulation {
   players: PlayerState[];
 }
 
-function spawns(design: PlatformDesign): { x: number; y: number }[] {
+/** Where players begin: the first player at the first of them, and so on. */
+export function startsOf(design: PlatformDesign): { id: string; x: number; y: number }[] {
   return Object.values(design.entities)
-    .filter((entity) => entity.prefab === 'spawn')
-    .map((entity) => position(entity.props));
+    .filter((entity) => entity.prefab === 'start')
+    .map((entity) => ({ id: entity.id, ...position(entity.props) }));
 }
 
 function position(props: PlatformDesign['entities'][string]['props']): { x: number; y: number } {
@@ -54,7 +55,7 @@ function position(props: PlatformDesign['entities'][string]['props']): { x: numb
 export function platformsFromDesign(design: PlatformDesign): Platform[] {
   return Object.values(design.entities)
     .filter(
-      (entity): entity is Extract<PlatformDesign['entities'][string], { prefab: 'spawn' | 'platform' }> =>
+      (entity): entity is Extract<PlatformDesign['entities'][string], { prefab: 'start' | 'platform' }> =>
         entity.prefab === 'platform',
     )
     .map((entity) => ({
@@ -66,14 +67,14 @@ export function platformsFromDesign(design: PlatformDesign): Platform[] {
 }
 
 export function addPlayer(state: SimulationState, design: PlatformDesign, playerIndex: number, id: string): void {
-  const availableSpawns = spawns(design);
-  const spawn = availableSpawns[playerIndex % availableSpawns.length] ?? { x: 96, y: GROUND_Y - PLAYER_HEIGHT };
+  const starts = startsOf(design);
+  const start = starts[playerIndex % starts.length] ?? { x: 96, y: GROUND_Y - PLAYER_HEIGHT };
   state.players.set(playerIndex, {
     id,
     playerIndex,
-    pos: { x: spawn.x, y: spawn.y },
+    pos: { x: start.x, y: start.y },
     vel: { x: 0, y: 0 },
-    onGround: spawn.y + PLAYER_HEIGHT === GROUND_Y,
+    onGround: start.y + PLAYER_HEIGHT === GROUND_Y,
   });
   state.inputs.set(playerIndex, { move: 0, jumpQueued: false });
 }

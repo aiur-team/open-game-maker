@@ -240,6 +240,25 @@
                             "type": "string",
                             "pattern": "^media\\/[a-zA-Z0-9_/-]+\\.(png|jpe?g|webp)$"
                           },
+                          "block": {
+                            "type": "object",
+                            "properties": {
+                              "color": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "height": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 4
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "height"
+                            ],
+                            "additionalProperties": {}
+                          },
                           "data": {
                             "type": "object",
                             "propertyNames": {
@@ -731,6 +750,25 @@
                                 "thumbnail": {
                                   "type": "string",
                                   "pattern": "^media\\/[a-zA-Z0-9_/-]+\\.(png|jpe?g|webp)$"
+                                },
+                                "block": {
+                                  "type": "object",
+                                  "properties": {
+                                    "color": {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    "height": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 4
+                                    }
+                                  },
+                                  "required": [
+                                    "color",
+                                    "height"
+                                  ],
+                                  "additionalProperties": {}
                                 },
                                 "data": {
                                   "type": "object",
@@ -1620,6 +1658,25 @@
                           "thumbnail": {
                             "type": "string",
                             "pattern": "^media\\/[a-zA-Z0-9_/-]+\\.(png|jpe?g|webp)$"
+                          },
+                          "block": {
+                            "type": "object",
+                            "properties": {
+                              "color": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "height": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 4
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "height"
+                            ],
+                            "additionalProperties": {}
                           },
                           "data": {
                             "type": "object",

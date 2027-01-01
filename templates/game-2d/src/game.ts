@@ -4,14 +4,15 @@ import { z } from 'zod';
 
 import { createArena, type Arena } from './arena.js';
 import { controls, manifest } from './manifest.js';
+import { pieceFits, piecesAt } from './pieces.js';
 import {
   addPlayer,
   applyInput,
   createSimulation,
-  GROUND_Y,
   platformsFromDesign,
   restoreSimulation,
   serializeSimulation,
+  startsOf,
   stepSimulation,
   type SerializedSimulation,
   type SimulationState,
@@ -19,7 +20,7 @@ import {
 
 const entitySchema = z.object({
   id: z.string(),
-  prefab: z.enum(['spawn', 'platform']),
+  prefab: z.enum(['start', 'platform']),
   level: z.string(),
   origin: z.string(),
   props: z
@@ -56,16 +57,16 @@ export const designSchema = z.object({
     })
     .default({ 'player.speed': 160, 'player.jump': 420, 'level.width': 1280, 'sound.music': [] }),
   entities: z.record(z.string(), z.union([entitySchema, sceneryEntitySchema])).default({
-    spawn_01K8ZTEMP00000000000000001: {
-      id: 'spawn_01K8ZTEMP00000000000000001',
-      prefab: 'spawn',
+    start_01K8ZTEMP00000000000000001: {
+      id: 'start_01K8ZTEMP00000000000000001',
+      prefab: 'start',
       level: 'main',
       origin: 'build',
       props: { x: 96, y: 400 },
     },
-    spawn_01K8ZTEMP00000000000000002: {
-      id: 'spawn_01K8ZTEMP00000000000000002',
-      prefab: 'spawn',
+    start_01K8ZTEMP00000000000000002: {
+      id: 'start_01K8ZTEMP00000000000000002',
+      prefab: 'start',
       level: 'main',
       origin: 'build',
       props: { x: 192, y: 400 },
@@ -121,20 +122,6 @@ export function getGameContext(): TemplateContext {
 
 export function connectPhaserLifecycle(lifecycle: TemplateContext['lifecycle']): void {
   getGameContext().lifecycle = lifecycle;
-}
-
-function hitsPlatform(
-  platforms: SimulationState['platforms'],
-  x: number,
-  y: number,
-  width = 160,
-  height = 24,
-): boolean {
-  return platforms.some(
-    (platform) =>
-      Math.abs(x - platform.x) < (width + platform.width) / 2 &&
-      Math.abs(y - platform.y) < (height + platform.height) / 2,
-  );
 }
 
 function playerById(state: SimulationState, id: string) {
@@ -220,8 +207,12 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         if (activeContext === context) activeContext = undefined;
       },
       applyDesign(next: PlatformDesign, patches: Patch[]) {
+        const startsMoved = JSON.stringify(startsOf(next)) !== JSON.stringify(startsOf(context.design));
         context.design = structuredClone(next);
         context.state.platforms = platformsFromDesign(next);
+        if (startsMoved)
+          for (const { playerIndex, id } of [...context.state.players.values()])
+            addPlayer(context.state, next, playerIndex, id);
         context.updateScenery?.();
         context.updateMusic?.();
         const restart = patches.some(
@@ -251,16 +242,7 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
           ny * game.manifest.presentation.minLogical.h,
         ];
         const targets = context.arena.pick(x, y).map((id) => ({ id, kind: 'entity' as const }));
-        for (const player of context.state.players.values()) {
-          if (Math.abs(x - player.pos.x) <= 14 && y >= player.pos.y && y <= player.pos.y + 40) {
-            targets.push({ id: player.id, kind: 'entity' as const });
-          }
-        }
-        for (const platform of context.state.platforms) {
-          if (Math.abs(x - platform.x) <= platform.width / 2 && y >= platform.y && y <= platform.y + platform.height) {
-            targets.push({ id: platform.id, kind: 'entity' as const });
-          }
-        }
+        targets.push(...piecesAt(context, x, y).map((id) => ({ id, kind: 'entity' as const })));
         for (const itemId of context.pickScenery?.(x, y) ?? []) {
           const entity = Object.values(context.design.entities).find(
             (entry) =>
@@ -292,8 +274,10 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         if (walker) return onScreen(context, walker);
         const player = playerById(context.state, id);
         if (player) return onScreen(context, [player.pos.x, player.pos.y, 0]);
-        const platform = context.state.platforms.find((candidate) => candidate.id === id);
-        return platform ? onScreen(context, [platform.x, platform.y, 0]) : null;
+        const piece = [...context.state.platforms, ...startsOf(context.design)].find(
+          (candidate) => candidate.id === id,
+        );
+        return piece ? onScreen(context, [piece.x, piece.y, 0]) : null;
       },
       setCamera(mode, target) {
         if (target !== undefined && !entityPosition(context.state, target)) {
@@ -314,14 +298,7 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         }
         const [x, y] = pose.position;
         if (prefab === 'walker') return context.arena.fits(x, y, context.design);
-        if (prefab !== 'platform') return { ok: false, reason: 'unknown prefab' };
-        if (x < 80 || x > context.design.globals['level.width'] - 80 || y < 0 || y > GROUND_Y - 24) {
-          return { ok: false, reason: 'outside level bounds' };
-        }
-        if (hitsPlatform(context.state.platforms, x, y)) {
-          return { ok: false, reason: 'overlaps an existing platform' };
-        }
-        return { ok: true };
+        return pieceFits(context, prefab, x, y);
       },
       net: {
         spawn(playerIndex, playerId) {
