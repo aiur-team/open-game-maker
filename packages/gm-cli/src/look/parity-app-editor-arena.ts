@@ -220,6 +220,17 @@ export async function showTrack(page: Page, title: string) {
   await page.getByRole('button', { name: `Play ${title}` }).waitFor(timeout);
 }
 
+const heart = (kind: 'full' | 'empty') =>
+  `<svg viewBox="0 0 256 256"><path class="gc-heart-${kind}" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>`;
+/** The upright board's picture has no hearts: the game writes them itself, in the room the editor leaves (#5174). */
+const withHearts: Partial<BoardGame> = {
+  pictures: { ...cellar.pictures, 390: { file: 'scene-390x844-edit.jpg', css: filled(390, 844) } },
+  hud: {
+    390: `<link rel="stylesheet" href="/frame-bootstrap/docs/design/ux-canvas/project/cellar-ui.css">
+      <div class="gc-chip gc-hearts">${heart('full').repeat(4)}${heart('empty')}</div>`,
+  },
+};
+
 /** The editor over a running game: its first category, another one, its settings, and everything folded away. */
 export const ARENA_FIXTURES: Record<string, AppFixture> = {
   'editor-arena': editor(async (page) => {
@@ -227,7 +238,7 @@ export const ARENA_FIXTURES: Record<string, AppFixture> = {
     /* A placed thing is the selected one, as the board's is. */
     await placeBrute(page, 405, 485);
     await page.locator('.hdl.msg').waitFor(timeout);
-  }),
+  }, withHearts),
   'editor-sound': editor(async (page) => {
     await page.getByRole('button', { name: 'Sound', exact: true }).click(timeout);
     await showTrack(page, 'Dark Whispers');

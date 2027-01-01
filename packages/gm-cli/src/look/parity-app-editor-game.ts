@@ -24,6 +24,8 @@ export type BoardGame = {
   editor?: readonly string[];
   /** What the game itself writes over its picture. */
   over?: Readonly<Record<number, string>>;
+  /** Its own top bar, which shows while edited where the host leaves room for it. */
+  hud?: Readonly<Record<number, string>>;
   /** What it answers for a press on `placed`, which is then drawn over its ring. */
   picks?: object;
   /** Its texts, as it answers them. */
@@ -63,6 +65,7 @@ const frame = ({
   editor,
   lines = [],
   over = {},
+  hud = {},
   picks,
   hd2d,
 }: BoardGame) => `<!doctype html><meta charset="utf-8">
@@ -98,9 +101,17 @@ const frame = ({
       return ring;
     });
   };
+  /* Shown in the room the host tells of, and nowhere without it, as the SDK does. */
+  const hud = document.createElement('div');
+  hud.hidden = true;
+  const placeHud = (room) => {
+    hud.hidden = !room;
+    if (room) hud.style = 'position:fixed;top:' + room.top + 'px;left:' + room.left + 'px';
+  };
   const envelope = (t, payload, replyTo) => JSON.stringify({ v: 1, id: 'game-' + ++count, t, payload, replyTo });
   const send = (...message) => port.postMessage(envelope(...message));
   const answer = ({ t, id, payload }) => {
+    if (t === 'viewport') placeHud(payload.hud);
     if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
     if (t === 'editor.project') send('editor.projected', { position: [payload.x, 0, payload.y] }, id);
     /* Without a thing to pick every press on it is on free ground. */
@@ -141,6 +152,8 @@ const frame = ({
   addEventListener('DOMContentLoaded', () => {
     document.body.append(...[game, thing, running].filter(Boolean));
     document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(over)}[screen.width] ?? '');
+    hud.innerHTML = ${JSON.stringify(hud)}[screen.width] ?? '';
+    document.body.append(hud);
     hello();
   });
 </script>`;
