@@ -61,6 +61,7 @@
   "e2e/editor-place.spec.ts": 59,
   "e2e/editor-play-panel.spec.ts": 76,
   "e2e/editor-player-save.spec.ts": 88,
+  "e2e/editor-presets-system.spec.ts": 120,
   "e2e/editor-presets.spec.ts": 58,
   "e2e/editor-refused-edit.spec.ts": 41,
   "e2e/editor-same-things.spec.ts": 25,
