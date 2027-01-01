@@ -59,6 +59,14 @@
 
       /* Lower-detail copies and collision hulls share the space of the mesh they stand in for. */
       const STAND_IN = /(?:^|_)LOD[1-9]\d*(?:_|$)|^U(?:BX|CP|CX|SP)_|collision|ConvexHull/i;
+      /* A mesh of several materials arrives as a group that carries its name. */
+      const standsIn = (mesh) => STAND_IN.test(mesh.name) || STAND_IN.test(mesh.parent?.name ?? '');
+      function withoutStandIns(meshes) {
+        const kept = meshes.filter((mesh) => !standsIn(mesh));
+        if (!kept.length) return meshes;
+        for (const mesh of meshes) if (!kept.includes(mesh)) mesh.removeFromParent();
+        return kept;
+      }
       const CLAY = 0xb9ad99;
 
       /* Vendor shading (gloss, emission, opacity, vertex-colour masks) is written for another engine: keep the picture. */
@@ -139,9 +147,7 @@
           if (part.isMesh) meshes.push(part);
           if (part.isBone) bones.push(part);
         });
-        const kept = meshes.filter((mesh) => !STAND_IN.test(mesh.name));
-        if (kept.length) for (const mesh of meshes) if (!kept.includes(mesh)) mesh.removeFromParent();
-        const drawn = kept.length ? kept : meshes;
+        const drawn = withoutStandIns(meshes);
         const pictures = new THREE.TextureLoader(manager);
         const boundTo = new Map();
         for (const material of new Set(drawn.flatMap((mesh) => materialList(mesh.material)))) {
@@ -232,6 +238,9 @@
         disposeCurrent();
         const gltf = /\.(?:fbx|obj)$/i.test(url) ? await loadSource(url) : await loader.loadAsync(url);
         current = gltf.scene;
+        const meshes = [];
+        current.traverse((part) => part.isMesh && meshes.push(part));
+        withoutStandIns(meshes);
         scene.add(current);
         current.updateMatrixWorld(true);
 

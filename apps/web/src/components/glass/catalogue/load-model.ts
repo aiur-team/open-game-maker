@@ -5,6 +5,17 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const shown = new Set(['glb', 'gltf', 'fbx', 'obj']);
 export const showsFormat = (format: string | undefined) => format === undefined || shown.has(format);
 
+const standIn = /(?:^|_)LOD[1-9]\d*(?:_|$)|^U(?:BX|CP|CX|SP)_|collision|ConvexHull/i;
+
+/** Collision shells and lower-detail copies fill the same space as the model and cover it: show only the model. */
+export function withoutStandIns(scene: THREE.Object3D): void {
+  const meshes: THREE.Object3D[] = [];
+  scene.traverse((object) => void (object instanceof THREE.Mesh && meshes.push(object)));
+  // A mesh of several materials arrives as a group that carries its name.
+  const extra = meshes.filter((mesh) => standIn.test(mesh.name) || standIn.test(mesh.parent?.name ?? ''));
+  if (extra.length < meshes.length) for (const mesh of extra) mesh.removeFromParent();
+}
+
 /** A picture that never came would paint its part black: leave it out and show the shape in a neutral finish. */
 export function withoutMissingPictures(scene: THREE.Object3D): void {
   scene.traverse((object) => {
@@ -27,7 +38,11 @@ export async function loadModel(
   url: string,
   format?: string,
 ): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }> {
-  if (format !== 'fbx' && format !== 'obj') return gltf.loadAsync(url);
+  if (format !== 'fbx' && format !== 'obj') {
+    const model = await gltf.loadAsync(url);
+    withoutStandIns(model.scene);
+    return model;
+  }
   const loader =
     format === 'fbx'
       ? new (await import('three/examples/jsm/loaders/FBXLoader.js')).FBXLoader(gltf.manager)
@@ -36,6 +51,7 @@ export async function loadModel(
   const settled = new Promise<void>((resolve) => (gltf.manager.onLoad = resolve));
   const scene = await loader.loadAsync(url);
   await settled;
+  withoutStandIns(scene);
   withoutMissingPictures(scene);
   return { scene, animations: scene.animations };
 }
