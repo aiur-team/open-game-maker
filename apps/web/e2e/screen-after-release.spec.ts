@@ -78,7 +78,7 @@ test('a screen whose script a release removed opens in the new version, with the
   );
   await openSettings(page);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings\/account$/);
   expect(opened).toBe(1);
 
   await page.getByRole('button', { name: 'Back' }).click();

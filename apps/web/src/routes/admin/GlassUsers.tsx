@@ -216,6 +216,7 @@ function InviteDialog({
         }}
       >
         <GlassInput
+          variant="flat"
           type="email"
           placeholder="Email"
           aria-label="Email"
