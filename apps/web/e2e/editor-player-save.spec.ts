@@ -48,12 +48,18 @@ async function startGame(page: Page, system: System) {
       await expect.poll(async () => there(await onScreen()), { timeout: 60_000 }).toBe(true);
       await page.keyboard.up(key);
     },
-    /** The game saves whenever it pauses. */
+    /**
+     * The game saves whenever it pauses. To a player who left it by a link it comes back paused, and that menu may open
+     * at any moment after the game is there, so this tries again when it gets in between.
+     */
     async pause() {
-      if (await menu.isVisible()) await menu.getByRole('button', { name: 'Resume', exact: true }).tap();
-      await expect(menu).toBeHidden();
-      await page.getByRole('button', { name: 'Menu', exact: true }).tap();
-      await expect(menu).toBeVisible();
+      await expect(async () => {
+        if (await menu.isVisible())
+          await menu.getByRole('button', { name: 'Resume', exact: true }).tap({ timeout: 5_000 });
+        await expect(menu).toBeHidden({ timeout: 5_000 });
+        await page.getByRole('button', { name: 'Menu', exact: true }).tap({ timeout: 5_000 });
+        await expect(menu).toBeVisible();
+      }).toPass({ timeout: 60_000 });
     },
     async inCloud() {
       const { slots } = (await (await page.request.get(saves)).json()) as { slots: { headRevision: number }[] };
