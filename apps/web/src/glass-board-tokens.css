@@ -36,6 +36,8 @@
   --place-art-1: 0 14px 12px rgba(0,0,0,.45);
   --place-art-2: rgba(15,14,22,.75);
   --editor-shape: #a7adca;
+  --editor-plan: #0d0c13;
+  --editor-plan-open: #5d607f;
 }
 /* prettier-ignore */
 :is(.ogm-work-card-media, .wk-img)[data-fallback] {
