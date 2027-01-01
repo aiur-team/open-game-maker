@@ -173,11 +173,13 @@ test('a new 3D game has a place to walk in from a shape and a name, and its open
   /* Eleven cells in the middle of sixteen: it starts at the left end. */
   await expect.poll(across).toBeCloseTo(-6, 0);
   await gameFrame(page)!.locator('canvas').first().click();
-  /* The camera looks from a corner, so along the hall is right and down. */
+  /* The camera looks from a corner, so right alone goes along the back wall to its end, and down from there to the
+     opening. Both keys at once would need the same moment, or the player ends at a pillar. */
   await page.keyboard.down('KeyD');
+  await expect.poll(across, { timeout: 60_000 }).toBeGreaterThan(4);
+  await page.keyboard.up('KeyD');
   await page.keyboard.down('KeyS');
   await expect.poll(across, { timeout: 60_000 }).toBeGreaterThan(7);
-  await page.keyboard.up('KeyD');
   await page.keyboard.up('KeyS');
 
   await mode(page, 'Edit').click();
