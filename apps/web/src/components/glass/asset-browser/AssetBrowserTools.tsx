@@ -6,7 +6,7 @@ import type { GlassAssetBrowserProps } from './types';
 
 const sortLabels = { pack: 'Sort: pack order', az: 'Sort: A to Z', za: 'Sort: Z to A' };
 
-/** Beside the breadcrumbs: the filter, the sort order and bulk selection. A wide rail has the first two itself. */
+/** Beside the breadcrumbs: the filter, the sort order, search and bulk selection. A wide rail has the first two itself. */
 export function AssetBrowserTools({
   packs,
   siblings,
@@ -17,6 +17,8 @@ export function AssetBrowserTools({
   onFilter,
   bulk,
   onBulk,
+  finding,
+  onFind,
 }: Pick<GlassAssetBrowserProps, 'packs' | 'siblings' | 'facet' | 'sort'> & {
   filterRef: Ref<HTMLButtonElement>;
   showFilter: boolean;
@@ -24,6 +26,9 @@ export function AssetBrowserTools({
   /** Whether several assets are being selected. */
   bulk: boolean;
   onBulk(): void;
+  /** Whether the search field is open, where the browser can search. */
+  finding?: boolean;
+  onFind(): void;
 }) {
   const facet = view?.outer ? view : undefined;
   const activePacks = packs?.options.filter((option) => option.selected).length ?? 0;
@@ -60,6 +65,11 @@ export function AssetBrowserTools({
             {sort.value === 'az' ? 'A–Z' : 'Z–A'}
           </GlassButton>
         ))}
+      {finding !== undefined && (
+        <GlassOrb size="sm" aria-label="Search" aria-expanded={finding} aria-pressed={finding} onClick={onFind}>
+          <CatalogueIcon name="search" />
+        </GlassOrb>
+      )}
       <GlassOrb
         size="sm"
         className="asset-browser-bulk"

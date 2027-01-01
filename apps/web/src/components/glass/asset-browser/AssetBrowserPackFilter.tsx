@@ -45,16 +45,21 @@ function PackThumbImage({ image, onError }: { image: AssetBrowserImage; onError(
   );
 }
 
-/** One picture for a single match, two stacked for a pack with more. Loads only when its row is on screen. */
+/**
+ * One picture for a single match or a pack of one, two stacked for a pack with more: two of its pictures, or one twice,
+ * or two blank cards (Kevin, 2027-01-01, #5174). Loads only when its row is on screen.
+ */
 function PackThumb({
   id,
   artKey,
   single,
+  count,
   loadImages,
 }: {
   id: string;
   artKey?: string;
   single: boolean;
+  count?: number;
   loadImages?: LoadImages;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -85,13 +90,25 @@ function PackThumb({
     );
     return () => controller.abort();
   }, [id, loadImages, visible]);
-  const shown = images.filter(({ src }) => !failed?.has(src)).slice(0, single ? 1 : 2);
+  const pictures = images.filter(({ src }) => !failed?.has(src)).slice(0, single ? 1 : 2);
+  const stack = !single && (count ?? pictures.length) > 1 && (pictures.length > 0 || !artKey);
+  const shown = stack && pictures.length === 1 ? [pictures[0]!, pictures[0]!] : pictures;
   return (
-    <span ref={ref} className="asset-browser-pack-thumb" data-stack={shown.length > 1 || undefined} aria-hidden="true">
-      {!shown.length && (artKey ? <AssetBrowserAudioArt artKey={artKey} /> : <CatalogueIcon name="pack" />)}
-      {shown.map((image) => (
+    <span ref={ref} className="asset-browser-pack-thumb" data-stack={stack || undefined} aria-hidden="true">
+      {!shown.length &&
+        (stack ? (
+          <>
+            <i className="asset-browser-pack-blank" />
+            <i className="asset-browser-pack-blank" />
+          </>
+        ) : artKey ? (
+          <AssetBrowserAudioArt artKey={artKey} />
+        ) : (
+          <CatalogueIcon name="pack" />
+        ))}
+      {shown.map((image, index) => (
         <PackThumbImage
-          key={image.src}
+          key={`${index}:${image.src}`}
           image={image}
           onError={() => setFailed((current) => new Set(current).add(image.src))}
         />
@@ -132,6 +149,7 @@ function PackChecks({
                   id={option.id}
                   artKey={option.artKey}
                   single={single(option)}
+                  count={option.count}
                   loadImages={option.preview === false ? undefined : filter.loadImages}
                 />
                 <span className="asset-browser-pack-name">{(short && option.shortLabel) || option.label}</span>

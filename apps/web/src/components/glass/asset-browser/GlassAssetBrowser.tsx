@@ -58,6 +58,15 @@ export function GlassAssetBrowser({
   footer,
 }: GlassAssetBrowserProps) {
   const [showFilter, setShowFilter] = useState(false);
+  // Search starts as a magnifying glass beside Select several, and opens to the field above the row (#5174).
+  const [finding, setFinding] = useState(() => !!search?.value);
+  const findRef = useRef<HTMLDivElement>(null);
+  const shownFinding = useRef(finding);
+  // Opening it puts the cursor in it; a search still open from before does not take the focus on arrival.
+  useLayoutEffect(() => {
+    if (finding && !shownFinding.current) findRef.current?.querySelector('input')?.focus();
+    shownFinding.current = finding;
+  }, [finding]);
   const closeFilter = useCallback(() => setShowFilter(false), []);
   const filterRef = useRef<HTMLButtonElement>(null);
   const [review, setReview] = useState<{ details: AssetBrowserReview; anchor: HTMLElement }>();
@@ -101,7 +110,7 @@ export function GlassAssetBrowser({
       data-audio-layout={audioLayout || undefined}
       onKeyDown={activateGlassOnEnter}
     >
-      {(game || search) && (
+      {game && (
         <div className="asset-browser-context">
           {game && (
             <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
@@ -109,7 +118,6 @@ export function GlassAssetBrowser({
               <span>{game.name}</span>
             </span>
           )}
-          {search && <CatalogueSearch {...search} />}
           {game && (
             <GlassSegmented
               label="Which assets"
@@ -141,11 +149,27 @@ export function GlassAssetBrowser({
           </aside>
         )}
         <div className="asset-browser-column">
+          {search && finding && (
+            <div
+              ref={findRef}
+              className="asset-browser-find"
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape') return;
+                event.stopPropagation();
+                search.onChange('');
+                setFinding(false);
+              }}
+            >
+              <CatalogueSearch {...search} onClose={() => setFinding(false)} />
+            </div>
+          )}
           <div className="asset-browser-nav">
             <AssetBrowserBreadcrumbs {...{ breadcrumbs, pathKey, surface, audioLayout }} navRef={crumbRef} />
             <AssetBrowserTools
               {...{ packs, siblings, facet, sort, filterRef, showFilter }}
               onFilter={() => setShowFilter(true)}
+              finding={search ? finding : undefined}
+              onFind={() => setFinding(!finding)}
               bulk={bulk}
               onBulk={() => {
                 setBulkOn(!bulk);
