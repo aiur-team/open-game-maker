@@ -6,11 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { build } from 'vite';
 
+import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
 import { frameFiles } from '../../../services/games-host/src/frame-files';
 import { card, choose, creator, middle, mode, type Point } from './support/editor-arena';
 import { expectForFinger, expectPlayControlsFree, PHONE } from './support/editor-finger';
 import { openShell } from './support/editor-shell';
 import { buildId } from './support/mock-game-api';
+import { routeScenes } from './support/scene-editor';
+import { gameFrame } from './support/visibility';
 
 /* Issue 4433: a game as `gm new` makes it opens in the new editor, and every category of it works. */
 
@@ -18,6 +21,7 @@ test.describe.configure({ mode: 'serial', timeout: 240_000 });
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
 const built = new Map<string, string>();
+test.afterAll(cleanupSceneRoots);
 test.afterAll(() => built.forEach((directory) => rmSync(directory, { recursive: true, force: true })));
 
 /** Builds the template as `gm build` does, as a draft, and answers with the folder. */
@@ -129,6 +133,59 @@ for (const name of ['game-2d', 'game-3d'])
     await category(page, 'Arena').click();
     await find();
   });
+
+test('a new 3D game has a place to walk in from a shape and a name, and its opening leads out (#5114)', async ({
+  page,
+}) => {
+  await openTemplate(page, 'game-3d');
+  await routeScenes(page, []);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  /** How far to the right of the middle the player is, as the game itself says. */
+  const across = async () => {
+    const text = await gameFrame(page)
+      ?.evaluate(() => (window as Window & { render_game_to_text?(): string }).render_game_to_text?.())
+      .catch(() => undefined);
+    const { state } = JSON.parse(text ?? '{}') as { state?: { players: Record<string, { position: number[] }> } };
+    return state?.players.player_0?.position[0] ?? NaN;
+  };
+
+  await category(page, 'Map').click();
+  await button('Places').click();
+  await button('New scene').click();
+  await button('Hall').click();
+  const map = page.locator('canvas[aria-label="Map"]');
+  await expect(map).toHaveAttribute('data-view', /./u);
+  await page.getByRole('textbox', { name: 'Scene name' }).fill('Long hall');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.map-reason')).toBeEmpty();
+  /* The map has the walls in the colour that the game gives them, and not as blocks it knows nothing of. */
+  const walls = () =>
+    map.evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      let count = 0;
+      for (let at = 0; at < data.length; at += 4)
+        if (data[at] === 0x89 && data[at + 1] === 0x92 && data[at + 2] === 0x9a) count++;
+      return count;
+    });
+  await expect.poll(walls).toBeGreaterThan(100);
+
+  await button('Try it').click();
+  await expect(button('Pause')).toBeVisible();
+  /* Eleven cells in the middle of sixteen: it starts at the left end. */
+  await expect.poll(across).toBeCloseTo(-6, 0);
+  await gameFrame(page)!.locator('canvas').first().click();
+  /* The camera looks from a corner, so right alone goes along the back wall to its end, and down from there to the
+     opening. Both keys at once would need the same moment, or the player ends at a pillar. */
+  await page.keyboard.down('KeyD');
+  await expect.poll(across, { timeout: 60_000 }).toBeGreaterThan(4);
+  await page.keyboard.up('KeyD');
+  await page.keyboard.down('KeyS');
+  await expect.poll(across, { timeout: 60_000 }).toBeGreaterThan(7);
+  await page.keyboard.up('KeyS');
+
+  await mode(page, 'Edit').click();
+  await expect(map).toBeVisible();
+});
 
 for (const name of ['game-2d', 'game-3d'])
   test(`a finger works a new ${name} on a phone, and the play buttons stay free`, async ({ page, isMobile }) => {

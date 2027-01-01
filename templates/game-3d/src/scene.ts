@@ -1,6 +1,5 @@
 import { editorProjection, editorRings } from '@gm/sdk/three';
 import {
-  BoxGeometry,
   CapsuleGeometry,
   Color,
   DirectionalLight,
@@ -13,41 +12,31 @@ import {
   type Object3D,
 } from 'three';
 
-import type { GameSave, LevelDesign, SceneAdapter } from './game.js';
-import { walls } from './walls.js';
+import type { GameSave, SceneAdapter } from './game.js';
+import { drawPlace } from './place-view.js';
+import { reach, type Plan } from './plan.js';
 
 export interface SceneHandle extends Required<SceneAdapter> {
   scene: Scene;
   camera: Camera;
   setCamera(camera: Camera): void;
+  /** Draws another place. */
+  setPlan(plan: Plan): void;
   sync(state: GameSave): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }
 
-export function createScene(design: LevelDesign): SceneHandle {
+export function createScene(plan: Plan): SceneHandle {
   const scene = new Scene();
   scene.background = new Color(0xb8c0c8);
   const camera = new PerspectiveCamera(45, 16 / 9, 0.1, 200);
-  const size = design.globals['level.size'];
+  const size = 2 * reach(plan);
   camera.position.set(size * 0.75, size * 0.7, size * 0.75);
   camera.lookAt(0, 0, 0);
 
-  const floorMaterial = new MeshStandardMaterial({ color: 0x717b74, roughness: 0.9 });
-  const wallMaterial = new MeshStandardMaterial({ color: 0x89929a, roughness: 0.85 });
   const playerMaterial = new MeshStandardMaterial({ color: 0xe5a34d, roughness: 0.65 });
-  const floor = new Mesh(new BoxGeometry(size, 0.2, size), floorMaterial);
-  floor.position.y = -0.1;
-  scene.add(floor);
-
-  const wallHeight = 2;
-  const wallMeshes = walls(design).map(({ x, y: z, width, height: depth }) => {
-    const wall = new Mesh(new BoxGeometry(width, wallHeight, depth), wallMaterial);
-    wall.position.set(x, wallHeight / 2, z);
-    return wall;
-  });
-  for (const wall of wallMeshes) wall.userData.occluder = true;
-  scene.add(...wallMeshes);
+  const place = drawPlace(scene, plan);
   scene.add(new HemisphereLight(0xffffff, 0x4d5560, 2.2));
   const sun = new DirectionalLight(0xffffff, 2.5);
   sun.position.set(6, 10, 4);
@@ -69,6 +58,7 @@ export function createScene(design: LevelDesign): SceneHandle {
     drawRings: rings.drawRings,
     scene,
     camera,
+    setPlan: place.setPlan,
     setCamera(nextCamera) {
       adapter.camera = nextCamera;
     },
@@ -99,8 +89,9 @@ export function createScene(design: LevelDesign): SceneHandle {
     },
     dispose() {
       rings.dispose();
-      for (const mesh of [floor, ...wallMeshes, ...players.values()]) mesh.geometry.dispose();
-      for (const material of [floorMaterial, wallMaterial, playerMaterial]) material.dispose();
+      place.dispose();
+      for (const mesh of players.values()) mesh.geometry.dispose();
+      playerMaterial.dispose();
       players.clear();
     },
   };

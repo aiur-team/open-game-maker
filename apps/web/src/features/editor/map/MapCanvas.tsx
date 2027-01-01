@@ -9,7 +9,7 @@ import { cellShape, drawGround, outlineCell } from './ground';
 import { markPen, type Marks } from './marks';
 import { mapPoint, useMapOnPage, type View } from './open-map';
 import { openingView, type Inset } from './opening-view';
-import { type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
+import { colorsOf, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
 import { imageBounds, modelKey, pieceSource, type ImagePlace } from './piece-image';
 import { spritePixelAt } from './sprite-geometry';
 import { createModelPreviewCache } from './model-preview-cache';
@@ -190,8 +190,8 @@ export function MapCanvas({
     context.clearRect(-view.x / view.scale, -view.y / view.scale, size.width / view.scale, size.height / view.scale);
     context.imageSmoothingEnabled = view.scale < 1;
     const reload = () => setLoaded((count) => count + 1);
-    const style = getComputedStyle(element);
-    const color = (name: string) => style.getPropertyValue(name).trim();
+    const color = colorsOf(element);
+    const boardColor = colorsOf();
     const drawPiece = (
       piece: Pick<SceneDrawPiece, 'asset' | 'facing' | 'rotation' | 'center' | 'anchorY' | 'x' | 'y'> & {
         scale?: number;
@@ -202,7 +202,7 @@ export function MapCanvas({
       if (img && preview) {
         const { bounds } = imageBounds(piece, img, preview);
         context.drawImage(img, bounds.x, bounds.y, bounds.width, bounds.height);
-      } else {
+      } else if (!pack.drawPlain?.(context, doc, piece, boardColor)) {
         cellShape(context, pack, doc, piece);
         context.fillStyle = color('--map-empty');
         context.fill();

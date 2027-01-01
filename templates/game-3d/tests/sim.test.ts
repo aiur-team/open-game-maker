@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_DESIGN, PLAYER_RADIUS, createGame, type GameSave, type LevelDesign } from '../src/game.js';
-import { walls } from '../src/walls.js';
+import { DEFAULT_PLAN, solidBoxes } from '../src/plan.js';
 
 class TestHost {
   readonly capabilities = new Set<string>();
@@ -120,38 +120,6 @@ describe('game-3d simulation', () => {
     unsubscribe();
   });
 
-  it('accepts editor-created spawn points and uses their moved position', async () => {
-    const { controller, instance } = await mount();
-    const design = structuredClone(DEFAULT_DESIGN);
-    const id = 'e_01K8ZTEMP00000000000000003';
-    const edited = {
-      ...design,
-      entities: {
-        ...design.entities,
-        [id]: { id, prefab: 'spawn', level: 'fixed', origin: 'creator', props: { pose: { position: [2, 0, -1] } } },
-      },
-    };
-    const parsed = controller.module.designSchema.safeParse(edited);
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) return;
-    instance.applyDesign(parsed.data, []);
-    expect(controller.position(id)).toEqual([2, 0, -1]);
-    const moved = structuredClone(parsed.data);
-    const movedSpawn = moved.entities[id]!;
-    if (movedSpawn.prefab !== 'spawn') throw new Error('expected spawn');
-    movedSpawn.props.pose!.position = [-2, 0, 1];
-    const movedDesign = controller.module.designSchema.parse(moved);
-    instance.applyDesign(movedDesign, []);
-    expect(controller.position(id)).toEqual([-2, 0, 1]);
-    const existingId = 'spawn_01K8ZTEMP00000000000000001';
-    const existing = moved.entities[existingId]!;
-    existing.props.pose = { position: [1, 0, 2] };
-    instance.applyDesign(controller.module.designSchema.parse(moved), []);
-    expect(controller.position(existingId)).toEqual([1, 0, 2]);
-    delete moved.entities[id];
-    instance.applyDesign(controller.module.designSchema.parse(moved), []);
-    expect(controller.position(id)).toBeUndefined();
-  });
   it('does not read ambient random values or wall-clock time', () => {
     const forbidden = new RegExp(['Math', 'random|Date', 'now'].join('\\.'));
     const offenders = typescriptFiles(resolve('src')).filter((path) => forbidden.test(readFileSync(path, 'utf8')));
@@ -186,17 +154,6 @@ describe('game-3d simulation', () => {
     expect(instance.serialize()).toEqual(saved);
   });
 
-  it('applies speed live and requests a scene restart for level size', async () => {
-    const { instance } = await mount();
-
-    const change = (key: 'player.speed' | 'level.size', value: number) =>
-      instance.applyDesign({ ...DEFAULT_DESIGN, globals: { ...DEFAULT_DESIGN.globals, [key]: value } }, [
-        { op: 'replace', path: ['globals', key], value },
-      ]);
-    expect(change('player.speed', 8)).toBe('live');
-    expect(change('level.size', 20)).toBe('restart-scene');
-  });
-
   it('produces identical text state across two mounts', async () => {
     const first = await mount();
     const second = await mount();
@@ -210,14 +167,14 @@ describe('game-3d simulation', () => {
     expect(first.instance.serialize()).toEqual(second.instance.serialize());
   });
 
-  it('spawns network players at stable design spawns and validates bounds', async () => {
+  it('puts a second player on the second start and validates bounds', async () => {
     const { controller, instance } = await mount();
 
     instance.net.spawn(1, 'remote-player');
 
     expect(controller.state().players['remote-player']?.position).toEqual([3, 1, 0]);
-    expect(instance.validatePlacement?.('spawn', { position: [5, 0, 5] })).toEqual({ ok: true });
-    expect(instance.validatePlacement?.('spawn', { position: [99, 0, 0] })).toEqual({
+    expect(instance.validatePlacement?.('walker', { position: [5, 0, 5] })).toEqual({ ok: true });
+    expect(instance.validatePlacement?.('walker', { position: [99, 0, 0] })).toEqual({
       ok: false,
       reason: 'outside level bounds',
     });
@@ -242,7 +199,7 @@ describe('game-3d simulation', () => {
     const { controller, host } = await mount();
     for (let tick = 0; tick < 200; tick += 1) host.dispatch('move', { x: 1, y: 0.3 });
     const [x, , z] = controller.state().players.player_0!.position;
-    const [wall] = walls(DEFAULT_DESIGN).filter((box) => box.x > 0);
+    const [wall] = solidBoxes(DEFAULT_PLAN).filter((box) => box.x > 0);
     const face = wall!.x - wall!.width / 2 - PLAYER_RADIUS;
     expect(x).toBeLessThanOrEqual(face);
     expect(x).toBeGreaterThan(face - PLAYER_RADIUS / 4);

@@ -12,7 +12,7 @@ import {
   pointAt,
   type Point,
 } from './support/editor-arena';
-import { model, openNewScene } from './support/scene-editor';
+import { cardsOf, model, openNewScene } from './support/scene-editor';
 
 /*
  * Cards go from the drawer onto an open map scene and onto the level a game is showing (#3016). The app, the scene
@@ -27,7 +27,9 @@ const ghost = (page: Page) => page.locator('.ev-canvas .gst');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 test('a card is carried onto a cell of the open scene, which keeps it', async ({ page }, { project }) => {
-  const { call, cell, saved, unchanged } = await openNewScene(page, ['floor']);
+  const { call, cell, saved, unchanged } = await openNewScene(page, ['floor'], {
+    editorCategories: cardsOf(['floor', 'doorway']),
+  });
   const touch = project.name === 'phone';
   const hand = await creator(page, touch);
   const held = page.locator('.ev .overlay .held');
@@ -65,7 +67,7 @@ test('a card is carried onto a cell of the open scene, which keeps it', async ({
     [model('floor'), 8, 7, 0],
   ]);
 
-  /* The game's checkout has no doorway, so the scene could not show it. */
+  /* The doorway names a model that the game's checkout lacks, so the scene could not show it. */
   await button(page, 'Floors & walls').click();
   await card(page, 'Doorway').click();
   await hand.tap(await cell(7, 8));
