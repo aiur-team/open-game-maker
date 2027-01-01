@@ -14,7 +14,6 @@ import {
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { SaveRecoveryApi } from './save-recovery';
-import '../../test/loaded-editor';
 
 it('opens an unpinned review scenario from the published build for the owner', async () => {
   editorApi.getOptionalPublished.mockResolvedValue({

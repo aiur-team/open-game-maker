@@ -8,7 +8,6 @@ import { testCategories, testControls } from '../../features/editor/shell/shell.
 import { editorSlots } from '../../features/editor/shell/slots';
 import { filledPlaces } from '../../features/editor/shell/uses-shell';
 import { useEditorControls } from '../../features/editor/shell/use-controls';
-import '../../test/loaded-editor';
 
 const today = { ...editorSlots };
 const Module = () => null;
