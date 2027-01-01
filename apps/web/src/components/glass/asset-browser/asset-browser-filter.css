@@ -152,7 +152,7 @@
 
 .asset-browser-filter-scrim.ogm-glass-scrim {
   z-index: calc(var(--ogm-component-overlay-z) + 1);
-  background: var(--catalogue-filter-scrim);
+  background: color-mix(in srgb, var(--ogm-ground-night) 55%, transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
