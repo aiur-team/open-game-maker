@@ -209,7 +209,9 @@ describe('what a chip strews over a scene', () => {
   it('stands on items of its category, in a map scene', () => {
     expect(wrong({ label: 'Dressing', on: ['floor'] })).toEqual([]);
     expect(wrong({ label: 'Greenery', on: ['verge', 'floor'] })).toEqual([]);
-    expect(wrong({ label: 'Dressing', on: ['hole'] })).toEqual([at]);
+    /* One without an asset is a block on the map. */
+    expect(wrong({ label: 'Dressing', on: ['hole'] })).toEqual([]);
+    expect(wrong({ label: 'Dressing', on: ['lava'] })).toEqual([at]);
     expect(wrong({ label: 'Dressing', on: ['tree'] })).toEqual([at]);
     expect(wrong({ label: 'Dressing', on: ['floor'] }, { canvas: 'arena' })).toEqual([at]);
   });

@@ -258,7 +258,7 @@ function checkStarts({ categories, report }: Declared): void {
 /** What a chip strews, and what that stands on. */
 function checkScatter({ categories, report }: Declared): void {
   categories.forEach((category, index) => {
-    const drawn = new Set(editorItems(category).flatMap(({ id, asset }) => (asset === undefined ? [] : [id])));
+    const known = new Set(editorItems(category).map(({ id }) => id));
     category.subcategories.forEach((entry, at) => {
       const path = `editorCategories.${index}.subcategories.${at}`;
       const chips = entry.kind === 'group' ? entry.subcategories : [entry];
@@ -271,11 +271,10 @@ function checkScatter({ categories, report }: Declared): void {
             'scatter-invalid',
             message,
           );
-        const unknown = on.find((item) => !drawn.has(item));
+        const unknown = on.find((item) => !known.has(item));
         if (category.canvas !== 'scene') wrong('Only a map scene can be strewn');
-        else if (unknown !== undefined) wrong(`${unknown} is no item of this category with an asset`);
-        else if (!chip.items?.some(({ id }) => drawn.has(id) && !on.includes(id)))
-          wrong(`${chip.label} has no item with an asset to strew`);
+        else if (unknown !== undefined) wrong(`${unknown} is no item of this category`);
+        else if (!chip.items?.some(({ id }) => !on.includes(id))) wrong(`${chip.label} has no item to strew`);
       });
     });
   });
