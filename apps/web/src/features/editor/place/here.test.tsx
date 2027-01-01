@@ -102,7 +102,7 @@ async function openRoom(given: Pick<SceneHere, 'doc' | 'ground'>, key: string) {
   const editor = openEditor({
     categories: [mapCategory],
     project,
-    game: game as never,
+    running: game as never,
     slots: { assets: AssetCards, layers: [PlaceLayer], tools: Tools, canvas: Canvas },
   });
   await settle();
