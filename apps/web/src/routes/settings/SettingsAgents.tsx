@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { AgentListResponse, AgentSummary } from '@ogm/contracts/agents';
 
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb, GlassRow } from '../../components/glass';
+import { GlassButton, GlassDialog, GlassRow } from '../../components/glass';
 import { endAgent, useAgents } from '../../lib/api/agents';
 import type { OptionalCapability } from '../../lib/api/client';
-import { AccessKeyDialog } from './AccessKeyDialog';
-import { lastSeen } from './last-seen';
+import { timeAgo } from '../../lib/time-ago';
+import kit from '../glass-kit.module.css';
 
 const isKey = (agent: AgentSummary) => agent.kind === 'key';
 
@@ -16,7 +16,6 @@ export function SettingsAgents() {
   const { agents, queryKey } = useAgents();
   const queryClient = useQueryClient();
   const [confirmation, setConfirmation] = useState<AgentSummary | null>(null);
-  const [creating, setCreating] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const end = useMutation({
     mutationFn: endAgent,
@@ -36,8 +35,10 @@ export function SettingsAgents() {
 
   return (
     <>
-      <div className="settings-column" role="region" aria-label="Signed-in agents" ref={listRef} tabIndex={-1}>
-        <h2 className="settings-cap">Signed in</h2>
+      <div className="settings-column" role="region" aria-label="Your agents" ref={listRef} tabIndex={-1}>
+        <h2 className="settings-cap">
+          Your agents {signedIn && signedIn.length > 0 && <span className={kit.cnt}>{signedIn.length}</span>}
+        </h2>
         {agents.isPending && <p role="status">Loading agents…</p>}
         {agents.isError && (
           <div className="settings-column">
@@ -49,7 +50,7 @@ export function SettingsAgents() {
         {signedIn?.length === 0 && (
           <GlassRow className="settings-row">
             <span className="settings-grow">
-              <small>No signed-in agents</small>
+              <small>None yet</small>
             </span>
           </GlassRow>
         )}
@@ -57,46 +58,43 @@ export function SettingsAgents() {
           <div className="settings-group">
             {signedIn.map((agent) => (
               <GlassRow key={agent.agentId} className="settings-row">
+                <span className="settings-icon" aria-hidden="true">
+                  <Icon name={isKey(agent) ? 'passkey' : 'agent'} />
+                </span>
                 <span className="settings-grow">
                   <span>{agent.clientName}</span>
                   <small>
-                    {isKey(agent) ? 'Access key' : `Signed in on ${agent.machineName}`}
+                    {isKey(agent) ? 'Access key' : `On ${agent.machineName}`}
                     {' · '}
-                    <time dateTime={agent.lastSeenAt}>{lastSeen(agent.lastSeenAt)}</time>
+                    <time dateTime={agent.lastSeenAt}>{timeAgo(agent.lastSeenAt, 'short')}</time>
                   </small>
                 </span>
-                <GlassOrb
+                <GlassButton
+                  material="canvas"
                   size="sm"
+                  tone="ghost"
                   aria-label={
-                    isKey(agent) ? `End ${agent.clientName}` : `End ${agent.clientName} on ${agent.machineName}`
+                    isKey(agent)
+                      ? `Turn off ${agent.clientName}`
+                      : `Turn off ${agent.clientName} on ${agent.machineName}`
                   }
                   onClick={() => {
                     end.reset();
                     setConfirmation(agent);
                   }}
                 >
-                  <Icon name="trash" />
-                </GlassOrb>
+                  Turn off
+                </GlassButton>
               </GlassRow>
             ))}
           </div>
         )}
-        {signedIn && (
-          <GlassMenuItem className="settings-row" onClick={() => setCreating(true)}>
-            <span className="settings-icon" aria-hidden="true">
-              <Icon name="passkey" />
-            </span>
-            <span className="settings-grow">Create access key</span>
-            <Icon name="forward" />
-          </GlassMenuItem>
-        )}
       </div>
-      {creating && <AccessKeyDialog textFor={(key) => key} onClose={() => setCreating(false)} />}
       {confirmation && (
         <GlassDialog
           className="settings-device-confirm"
           backdropClassName="settings-device-scrim"
-          title={`End ${confirmation.clientName}?`}
+          title={`Turn off ${confirmation.clientName}?`}
           onClose={() => {
             if (!end.isPending) setConfirmation(null);
           }}
@@ -106,13 +104,13 @@ export function SettingsAgents() {
               ? 'Every agent that uses this key stops at once.'
               : `Every agent on ${confirmation.machineName} that uses this sign-in stops at once.`}
           </p>
-          {end.isError && <p role="alert">Could not end this agent. Try again.</p>}
+          {end.isError && <p role="alert">Could not turn it off. Try again.</p>}
           <div className="settings-device-actions">
             <GlassButton tone="ghost" disabled={end.isPending} onClick={() => setConfirmation(null)}>
               Cancel
             </GlassButton>
             <GlassButton tone="danger" disabled={end.isPending} onClick={() => end.mutate(confirmation.agentId)}>
-              {end.isPending ? 'Ending…' : 'End agent'}
+              Turn off
             </GlassButton>
           </div>
         </GlassDialog>

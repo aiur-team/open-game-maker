@@ -23484,7 +23484,7 @@
   },
   "none": {
     "/settings": "Draws nothing: it sends you to the tab you used last",
-    "/settings/agents": "Its board comes with the rules for new tasks (#5123)",
+    "/settings/agents": "Its drawing waits for the owner's answer (#5123)",
     "/settings/people": "Its board comes with the limits of one person (#5123)",
     "/settings/devices": "Draws nothing: it sends you to /settings/account",
     "/settings/energy": "Draws nothing: it sends you to /settings/budget",

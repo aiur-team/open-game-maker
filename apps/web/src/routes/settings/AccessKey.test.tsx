@@ -1,10 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { SettingsAgents } from './SettingsAgents';
-import { externalAgentSentence, SettingsExternalAgents, withAccessKey } from './SettingsExternalAgents';
+import { ConnectAgent } from './ConnectAgent';
+import { externalAgentSentence, withAccessKey } from './ConnectAgentDialog';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'test-owner' } } }) }));
 vi.mock('../../lib/api/capability', () => ({
@@ -58,26 +57,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openIn(place: 'agents' | 'external') {
+async function open() {
   render(
     <QueryClientProvider client={query}>
-      <MemoryRouter>{place === 'agents' ? <SettingsAgents /> : <SettingsExternalAgents />}</MemoryRouter>
+      <ConnectAgent />
     </QueryClientProvider>,
   );
-  if (place === 'agents') fireEvent.click(await screen.findByRole('button', { name: 'Create access key' }));
-  else {
-    fireEvent.click(screen.getByRole('button', { name: 'External agent support' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Copy with key' }));
-  }
-  return screen.getByRole('dialog', { name: 'Access key' });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect an agent' }));
+  const dialog = screen.getByRole('dialog', { name: 'Connect an agent' });
+  await within(dialog).findByRole('textbox', { name: 'Key name' });
+  return dialog;
 }
-const create = (dialog: HTMLElement) =>
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Create and copy' }));
+const create = (dialog: HTMLElement, what = 'Only the key') =>
+  fireEvent.click(within(dialog).getByRole('button', { name: what }));
 
-it('makes a named key in Settings > Agents, copies it, and forgets it once closed', async () => {
-  const dialog = await openIn('agents');
+it('makes a named key, copies it, and forgets it once closed', async () => {
+  const dialog = await open();
   expect(made).not.toHaveBeenCalled();
-  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Night builder' } });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Key name' }), { target: { value: 'Night builder' } });
   create(dialog);
   expect(await within(dialog).findByText(KEY)).toBeVisible();
   expect(made).toHaveBeenCalledExactlyOnceWith({ name: 'Night builder' }, 'test-owner');
@@ -93,13 +90,13 @@ it('makes a named key in Settings > Agents, copies it, and forgets it once close
   const cached = [query.getQueryCache().getAll(), query.getMutationCache().getAll()].flat().map(({ state }) => state);
   expect(JSON.stringify(cached)).not.toContain('oga1.');
   expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain('oga1.');
-  fireEvent.click(screen.getByRole('button', { name: 'Create access key' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Connect an agent' }));
   expect(screen.getByRole('dialog')).not.toHaveTextContent('oga1.');
 });
 
 it('copies the prompt with a key made at that moment', async () => {
-  const dialog = await openIn('external');
-  create(dialog);
+  const dialog = await open();
+  create(dialog, 'Copy with key');
   const prompt = withAccessKey(externalAgentSentence('', window.location.origin), KEY);
   expect(await within(dialog).findByText(prompt)).toBeVisible();
   expect(prompt).toContain('gm login --key');
@@ -108,7 +105,7 @@ it('copies the prompt with a key made at that moment', async () => {
 
 it('asks for the sign-in again when it is old, and then makes the key', async () => {
   answers = [() => json({ error: 'fresh_sign_in_required' }, 401)];
-  const dialog = await openIn('agents');
+  const dialog = await open();
   create(dialog);
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Confirm it is me' }));
   expect(await within(dialog).findByText(KEY)).toBeVisible();
@@ -120,7 +117,7 @@ it.each([
   [503, 'Could not create the key. Try again.'],
 ])('says so when the server answers %s, and can be tried again', async (status, words) => {
   answers = [() => json({ error: 'no' }, status)];
-  const dialog = await openIn('agents');
+  const dialog = await open();
   create(dialog);
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(words);
   create(dialog);
@@ -130,7 +127,7 @@ it.each([
 it('shows the key while the browser still asks whether it may copy', async () => {
   const write = () => new Promise(() => {});
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { write, writeText } }));
-  const dialog = await openIn('agents');
+  const dialog = await open();
   create(dialog);
   expect(await within(dialog).findByText(KEY)).toBeVisible();
   expect(within(dialog).getByRole('button', { name: 'Copy' })).toBeVisible();
@@ -139,7 +136,7 @@ it('shows the key while the browser still asks whether it may copy', async () =>
 it('shows the key with a button to copy it when the clipboard refused', async () => {
   vi.stubGlobal('ClipboardItem', undefined);
   writeText.mockRejectedValueOnce(new Error('denied'));
-  const dialog = await openIn('agents');
+  const dialog = await open();
   create(dialog);
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Copy' }));
   await waitFor(() => expect(copied).toEqual([KEY]));

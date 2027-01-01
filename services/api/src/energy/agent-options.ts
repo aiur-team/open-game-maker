@@ -1,21 +1,5 @@
 import { AgentEffort, AgentName, type AgentDefault, type AgentOption } from '@ogm/contracts';
-import { schema, type Db } from '@ogm/db';
 import type { AiurClient } from '@ogm/aiur-client';
-import { eq } from 'drizzle-orm';
-
-// A creator's account-wide model, class and effort for new tickets (#2158); null until they pick one.
-export function readAgentDefault(db: Db, userId: string): AgentDefault | null {
-  const row = db.select().from(schema.agentDefaults).where(eq(schema.agentDefaults.userId, userId)).get();
-  return row ? { backend: row.backend, model: row.model, effort: row.effort } : null;
-}
-
-export function writeAgentDefault(db: Db, userId: string, value: AgentDefault, now: Date): void {
-  const values = { ...value, updatedAt: now.toISOString() };
-  db.insert(schema.agentDefaults)
-    .values({ userId, ...values })
-    .onConflictDoUpdate({ target: schema.agentDefaults.userId, set: values })
-    .run();
-}
 
 // What aiur's config lists, per backend in priority order: its classes, and the effort labels aiur accepts for any
 // backend. null when no aiur is configured or it cannot answer.

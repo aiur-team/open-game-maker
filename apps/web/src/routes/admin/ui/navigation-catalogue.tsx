@@ -1,5 +1,15 @@
+import { useState } from 'react';
+
 import { Icon } from '../../../components/Icon';
-import { GlassOrb, GlassPinnedFoot, GlassPinnedNav, GlassRow, GlassTabs, GlassTag } from '../../../components/glass';
+import {
+  GlassGrip,
+  GlassOrb,
+  GlassPinnedFoot,
+  GlassPinnedNav,
+  GlassRow,
+  GlassTabs,
+  GlassTag,
+} from '../../../components/glass';
 import type { Entry } from './catalogue';
 
 export const PINNED_NAV_ENTRY: Entry = {
@@ -74,4 +84,38 @@ export const TABS_ENTRY: Entry = {
   exports: ['GlassTabs'],
   material: 'glass',
   demo: () => <GlassTabs label="Demo pages" tabs={TABS} />,
+};
+
+function GripDemo() {
+  const [rows, setRows] = useState(['First', 'Second', 'Third']);
+  return (
+    <div>
+      {rows.map((row, index) => (
+        <GlassRow key={row} data-grip-row>
+          <GlassGrip
+            label={`Move ${row}`}
+            index={index}
+            count={rows.length}
+            onMove={(to) => {
+              const next = rows.filter((each) => each !== row);
+              next.splice(to, 0, row);
+              setRows(next);
+            }}
+          />
+          {row}
+        </GlassRow>
+      ))}
+    </div>
+  );
+}
+
+export const GRIP_ENTRY: Entry = {
+  id: 'glass-grip',
+  name: 'GlassGrip',
+  status: 'preferred',
+  rule: 'The handle of a row in a short list whose order is a setting. Drag it, or press it and use the arrow keys or the D-pad; press again to put the row down. The row carries data-grip-row.',
+  importLine: "import { GlassGrip } from '../components/glass';",
+  exports: ['GlassGrip'],
+  material: 'glass',
+  demo: () => <GripDemo />,
 };

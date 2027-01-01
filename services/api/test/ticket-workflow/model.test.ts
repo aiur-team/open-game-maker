@@ -86,14 +86,13 @@ async function setup(labels: string[], routesRead: () => Promise<unknown> = asyn
   return { get, put, ticketModelWriter };
 }
 
-it("reads the ticket's labels back as its model, beside the reader's Settings default", async () => {
+it("reads the ticket's labels back as its model", async () => {
   const { get } = await setup(['game:forest', 'model:claude-opus-5-5', 'model:high']);
   const response = await get();
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     value: { backend: 'claude', model: 'opus-5-5', effort: 'high' },
     effort: null,
-    default: null,
     options,
     editable: true,
   });

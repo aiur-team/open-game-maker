@@ -224,6 +224,25 @@
 .settings-device-confirm > form > p {
   margin: 0;
 }
+.settings-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.settings-sheet > * {
+  margin: 0;
+}
+.settings-sheet > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  .settings-device-scrim:has(> .settings-sheet) {
+    place-items: end center;
+    padding: 10px;
+  }
+}
 .settings-device-actions {
   display: flex;
   flex-wrap: wrap;

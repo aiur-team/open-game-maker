@@ -1,9 +1,9 @@
-import type { EnergyPreference, EnergyView } from '@ogm/contracts/browser';
+import type { EnergyView } from '@ogm/contracts/browser';
 import { Icon } from '../../components/Icon';
-import { GlassPane, GlassProgress, GlassRow, GlassSegmented } from '../../components/glass';
+import { GlassPane, GlassProgress, GlassRow } from '../../components/glass';
 
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
-import { useEnergy, useSetPreference } from './api';
+import { useEnergy } from './api';
 import { useResourceDollars } from './resource-dollars';
 import {
   BOTH,
@@ -17,18 +17,11 @@ import {
 } from './resource-readings';
 import './energy.css';
 
-const PREFERENCES: { value: EnergyPreference; label: string }[] = [
-  { value: 'save', label: 'Save' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'best', label: 'Best' },
-];
-
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-/** What is left to build with: Minerals and Gas together, this week's new games, the paid services and how hard to spend. */
+/** What is left to build with: Minerals and Gas together, this week's new games and the paid services. */
 export function EnergyScreen() {
   const energy = useEnergy();
-  const setPreference = useSetPreference();
   const dollars = useResourceDollars();
   const view = energy.data;
 
@@ -74,16 +67,6 @@ export function EnergyScreen() {
                 />
               ))}
             </div>
-            <GlassRow className="settings-row resource-quality">
-              Build quality
-              <GlassSegmented
-                label="Build quality"
-                value={view.preference}
-                disabled={setPreference.isPending}
-                options={PREFERENCES}
-                onValueChange={(value) => setPreference.mutate(value as EnergyPreference)}
-              />
-            </GlassRow>
           </div>
         </>
       ) : null}

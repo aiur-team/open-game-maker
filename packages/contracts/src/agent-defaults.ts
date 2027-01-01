@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
-// Account-wide model, class and effort for a creator's new tickets (#2158). aiur owns routing; OGM records the
-// creator's choice and hands it to aiur as the per-ticket override labels aiur already reads when a job is filed:
-// `model:<backend>[-<class>]` and `model:<effort>`. A label the workflow already set wins over the default.
+// One ticket's own model, class and effort (#2158), as the override labels aiur reads on a ticket:
+// `model:<backend>[-<class>]` and `model:<effort>`. How every other new ticket gets its agent: agent-rules.ts.
 
 // aiur's effort override values (ModelGrammar.effort_override_values).
 export const AgentEffort = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
@@ -31,24 +30,13 @@ export const AgentOption = z
   .object({ backend: AgentName, models: z.array(AgentName), efforts: z.array(AgentEffort) })
   .strict();
 
-export const AgentDefaultsView = z
-  .object({
-    value: AgentDefault.nullable(),
-    // null: aiur's configured routes could not be read, so no choice can be offered.
-    options: z.array(AgentOption).nullable(),
-    // 'off': aiur is switched off, so no new-ticket default applies and the row is hidden.
-    source: z.literal('off').optional(),
-  })
-  .strict();
-
-// One ticket's model, class and effort in its chat's Ticket tab (#2158): what its labels say, the reader's Settings
-// default beside it, and what aiur's config offers.
+// One ticket's model, class and effort in its chat's Ticket tab (#2158): what its labels say and what
+// aiur's config offers.
 export const TicketAgentView = z
   .object({
     value: AgentDefault.nullable(),
     // The effort label a rung set without a model label (a mock's `model:low`); null when value carries it or none is set.
     effort: AgentEffort.nullable(),
-    default: AgentDefault.nullable(),
     options: z.array(AgentOption).nullable(),
     // false for a reader who may see the ticket but not change it (a review admin who is not the game's editor).
     editable: z.boolean(),
@@ -95,5 +83,4 @@ export function agentDefaultLabels(value: { backend: string; model: string | nul
 export type AgentEffort = z.infer<typeof AgentEffort>;
 export type AgentDefault = z.infer<typeof AgentDefault>;
 export type AgentOption = z.infer<typeof AgentOption>;
-export type AgentDefaultsView = z.infer<typeof AgentDefaultsView>;
 export type TicketAgentView = z.infer<typeof TicketAgentView>;

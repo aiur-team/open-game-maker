@@ -102,6 +102,27 @@ Two launchers exist for the same daemon: `ops/systemd/ogm-aiur@.service` runs `%
 Setup step 3 links `~/.local/bin/aiur` to `~/github/aiur/scripts/aiurdev`, so both start the same checkout. Which one is
 canonical is open (setup-site plan, open question 3) until Kevin answers.
 
+### Which agent a new task gets
+
+An admin sets this in the app under Settings > Agents: how to pick, the order of the agents, and the model for each size
+of task. The API keeps the rules in its database, in the words of aiur's own config (`account_selection`, `priority`,
+`routing`), and writes them to `OGM_AGENT_RULES_FILE` (default `~/.local/share/ogm/agent-rules.json`) after each change
+and at its start. `codex-launch.sh` asks `ops/bin/agent-pick.py`, which also reads the launcher's own usage meters. A
+task's size is its `complexity:1` to `complexity:5` label, or 3 without one. Without the file the launcher works as
+before. Nothing here writes an `.aiur/config`.
+
+The launcher needs [its patch](../../ops/patches/codex-launch-agent-rules.patch) once. Patch a copy and move it over the
+live file, since bash reads a running script as it goes:
+
+```sh
+launcher="$HOME/.aiur/repo/its-everdred/open-game-maker-2000/executor/codex-launch.sh"
+cp "$launcher" "$launcher.new"
+patch --batch --forward --fuzz=0 "$launcher.new" ops/patches/codex-launch-agent-rules.patch
+bash -n "$launcher.new" && chmod --reference="$launcher" "$launcher.new" && mv "$launcher.new" "$launcher"
+```
+
+`codex-launch.sh --dry-run core <ticket>` then prints a `rules:` line once an admin has saved a change.
+
 ### App work while Aiur is paused
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable

@@ -10,6 +10,7 @@ import { warmStyleFamilies } from '../catalog/routes.js';
 import { reconcileAdvances } from '../commands/advance.js';
 import { hostCostReaders } from '../costs/readers.js';
 import { connectCostStops } from '../costs/connect.js';
+import { writeAgentRulesFile } from '../energy/agent-rules.js';
 import { checkLimits } from '../costs/limits.js';
 import { startCostReadings } from '../costs/schedule.js';
 import { isStopped } from '../costs/stops.js';
@@ -398,6 +399,8 @@ export async function startStudio(deps: AppDeps, env: StudioEnv, maintainers: Re
   const studio: Studio = { deps, env, ...clients, ...jobLifecycle(deps) };
   // Before the workers: a stop from before the restart holds the first job already.
   connectCostStops(deps, env, studio.lifecycleDeps);
+  deps.registry.agentRulesFile = env.OGM_AGENT_RULES_FILE;
+  writeAgentRulesFile(deps.db, env.OGM_AGENT_RULES_FILE);
   const early = await startBeforeRoutes(studio);
   deps.reviewPlayGate = (url, userId) => reviewPlayGate(deps, url, userId);
   deps.reviewLiveVersion = (game, ticket) => currentLiveVersion(deps, game, ticket);

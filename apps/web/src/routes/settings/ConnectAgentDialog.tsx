@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 
-import { GlassButton, GlassDialog, GlassField, GlassInput } from '../../components/glass';
+import { GlassButton, GlassField, GlassInput } from '../../components/glass';
 import { ChatSignIn } from '../../features/build-chat/ChatSignIn';
 import { needsChatConfirmation } from '../../features/build-chat/useChatConfirmation';
-import { agentsQueryKey, createAgentKey } from '../../lib/api/agents';
+import { agentsQueryKey, createAgentKey, useAgents } from '../../lib/api/agents';
 import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { CopyText } from './CopyText';
+import { SettingsSheet } from './SettingsSheet';
 
 /**
  * Starts the copy in the tap itself, before the text is there: Safari refuses a later one. False when nothing was
@@ -35,11 +36,22 @@ function failure(error: unknown): string {
   return 'Could not create the key. Try again.';
 }
 
+/** What a person gives an agent of their own. Without a public site the page is read from this app. */
+export function externalAgentSentence(siteOrigin: string | undefined, appOrigin: string): string {
+  const page = siteOrigin ? `${siteOrigin}/agent` : `${appOrigin}/agent.md`;
+  return `Read ${page} and build a game with me on ${new URL(appOrigin).host}.`;
+}
+
+/** One paste is enough for an agent to start: the same sentence, and the key with the command that stores it. */
+export const withAccessKey = (sentence: string, key: string) =>
+  `${sentence} Sign in with gm login --key and this access key: ${key}`;
+
 /**
- * Makes an access key for an agent (#4768) and shows it once, inside the text that `textFor` puts around it. The key is
- * in this dialog's state alone, never in a query or mutation cache, so closing the dialog drops it.
+ * Brings a person's own agent here (#4733): the sentence to give it, alone or with an access key (#4768), or a key alone.
+ * A key is shown once. It is in this dialog's state alone, never in a query or mutation cache, so closing drops it.
  */
-export function AccessKeyDialog({ textFor, onClose }: { textFor(key: string): string; onClose(): void }) {
+export function ConnectAgentDialog({ onClose }: { onClose(): void }) {
+  const { agents } = useAgents();
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   const nameId = useId();
@@ -47,13 +59,15 @@ export function AccessKeyDialog({ textFor, onClose }: { textFor(key: string): st
   const [step, setStep] = useState<'name' | 'busy' | 'confirm'>('name');
   const [error, setError] = useState('');
   const [made, setMade] = useState<{ text: string; copied: boolean }>();
+  const keyText = useRef((key: string) => key);
   const userId = session?.user.id;
-  if (!userId) return null;
+  const sentence = externalAgentSentence(import.meta.env.VITE_SITE_ORIGIN, window.location.origin);
 
   async function create() {
+    if (!userId) return;
     setError('');
     setStep('busy');
-    const text = createAgentKey(name, userId!).then(({ token }) => textFor(token));
+    const text = createAgentKey(name, userId).then(({ token }) => keyText.current(token));
     const copied = copyWhenReady(text);
     try {
       const value = await text;
@@ -67,16 +81,17 @@ export function AccessKeyDialog({ textFor, onClose }: { textFor(key: string): st
       setStep('name');
     }
   }
-  function submit(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const only = (event.nativeEvent as SubmitEvent).submitter?.dataset.only !== undefined;
+    keyText.current = only ? (key) => key : (key) => withAccessKey(sentence, key);
     void create();
   }
 
   return (
-    <GlassDialog
-      className="settings-device-confirm"
-      backdropClassName="settings-device-scrim"
-      title="Access key"
+    <SettingsSheet
+      title="Connect an agent"
+      closeOnBackdrop={!made && step === 'name'}
       onClose={() => {
         if (step !== 'busy' || made) onClose();
       }}
@@ -90,7 +105,7 @@ export function AccessKeyDialog({ textFor, onClose }: { textFor(key: string): st
             </GlassButton>
           </CopyText>
         </>
-      ) : step === 'confirm' ? (
+      ) : step === 'confirm' && userId ? (
         <ChatSignIn
           viewerId={userId}
           sends={false}
@@ -100,28 +115,33 @@ export function AccessKeyDialog({ textFor, onClose }: { textFor(key: string): st
           }}
         />
       ) : (
-        <form className="settings-column" onSubmit={submit}>
-          <GlassField id={nameId} label="Name" error={error}>
-            <GlassInput
-              id={nameId}
-              required
-              maxLength={60}
-              autoComplete="off"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </GlassField>
-          <p>An agent with this key can do everything you can.</p>
-          <div className="settings-device-actions">
-            <GlassButton tone="ghost" disabled={step === 'busy'} onClick={onClose}>
-              Cancel
-            </GlassButton>
-            <GlassButton type="submit" disabled={step === 'busy'}>
-              {step === 'busy' ? 'Creating…' : 'Create and copy'}
-            </GlassButton>
-          </div>
-        </form>
+        <>
+          <CopyText text={sentence} />
+          {agents.data?.available && (
+            <form className="settings-column" onSubmit={submit}>
+              <GlassField id={nameId} label="Key name" error={error}>
+                <GlassInput
+                  id={nameId}
+                  required
+                  maxLength={60}
+                  autoComplete="off"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </GlassField>
+              <p>An agent with this key can do everything you can.</p>
+              <div className="settings-device-actions">
+                <GlassButton type="submit" disabled={step === 'busy'}>
+                  Copy with key
+                </GlassButton>
+                <GlassButton type="submit" data-only disabled={step === 'busy'}>
+                  Only the key
+                </GlassButton>
+              </div>
+            </form>
+          )}
+        </>
       )}
-    </GlassDialog>
+    </SettingsSheet>
   );
 }

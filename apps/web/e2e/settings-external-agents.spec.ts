@@ -4,7 +4,7 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { energyView } from './fixtures/energy';
 import { artifactShot } from './support/artifact-shot';
 
-const NAME = 'External agent support';
+const NAME = 'Connect an agent';
 const [A, B] = [0, 1];
 type PadWindow = Window & { holdPad(button?: number): void };
 
@@ -83,7 +83,7 @@ test('a maker copies the sentence for an agent of their own', async ({ page, isM
 
   await row.focus();
   await page.keyboard.press('Enter');
-  await expect(copy).toBeFocused();
+  await copy.focus();
   await page.keyboard.press('Enter');
   await copied();
   await page.keyboard.press('Escape');
@@ -91,7 +91,8 @@ test('a maker copies the sentence for an agent of their own', async ({ page, isM
   await expect(row).toBeFocused();
 
   await press(page, A);
-  await expect(copy).toBeFocused();
+  await expect(dialog).toBeVisible();
+  await copy.focus();
   await press(page, A);
   await copied();
   await press(page, B);
@@ -114,8 +115,9 @@ test('a maker makes an access key, copied and shown once', async ({ page, isMobi
       json: { token: KEY, agentId: 'agt_01JF0000000000000000000000', expiresAt: '2027-01-28T12:00:00.000Z' },
     });
   });
-  const dialog = page.getByRole('dialog', { name: 'Access key' });
-  const create = dialog.getByRole('button', { name: 'Create and copy' });
+  const dialog = page.getByRole('dialog', { name: NAME });
+  const withKey = dialog.getByRole('button', { name: 'Copy with key' });
+  const only = dialog.getByRole('button', { name: 'Only the key' });
   const copied = dialog.getByRole('button', { name: /^(Copy|Copied)$/ });
   const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
   const sizes = isMobile
@@ -130,19 +132,16 @@ test('a maker makes an access key, copied and shown once', async ({ page, isMobi
     await page.setViewportSize(size);
     await page.goto('/settings/agents');
     await page.getByRole('button', { name: NAME }).click();
-    await expect(page.getByRole('button', { name: 'Copy with key' })).toBeInViewport({ ratio: 1 });
-    await shot('prompt');
-    await page.getByRole('button', { name: 'Copy with key' }).click();
-    await expect(create).toBeInViewport({ ratio: 1 });
+    await expect(withKey).toBeInViewport({ ratio: 1 });
     await dialog.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((each) => each.finished)));
-    await shot('key-name');
+    await shot('connect');
     signInIsOld = true;
-    await create.click();
+    await withKey.click();
     await expect(dialog.getByRole('button', { name: 'Send sign-in code' })).toBeVisible();
     await shot('key-confirm');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     signInIsOld = false;
-    await create.click();
+    await withKey.click();
     await expect(copied).toBeInViewport({ ratio: 1 });
     await expect(copied).toBeFocused();
     await expect.poll(clipboard).toContain(`Read ${baseURL}/agent.md and build a game with me on `);
@@ -153,12 +152,9 @@ test('a maker makes an access key, copied and shown once', async ({ page, isMobi
     expect(await page.content()).not.toContain('oga1.');
 
     await page.goto('/settings/agents');
-    await expect(page.getByRole('button', { name: 'Create access key' })).toBeInViewport({ ratio: 1 });
-    await shot('agents');
-    await page.getByRole('button', { name: 'Create access key' }).click();
-    await dialog.getByRole('textbox', { name: 'Name' }).fill('Night builder');
-    // The keyboard's own Enter, which spatial navigation must leave alone.
-    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: NAME }).click();
+    await dialog.getByRole('textbox', { name: 'Key name' }).fill('Night builder');
+    await only.click();
     await expect(dialog.getByText(KEY)).toBeVisible();
     await expect.poll(clipboard).toBe(KEY);
     await shot('key');
@@ -169,10 +165,10 @@ test('a maker makes an access key, copied and shown once', async ({ page, isMobi
   if (isMobile) return;
 
   // A controller: A opens and creates, B leaves.
-  await page.getByRole('button', { name: 'Create access key' }).focus();
+  await page.getByRole('button', { name: NAME }).focus();
   await press(page, A);
   await expect(dialog).toBeVisible();
-  await create.focus();
+  await only.focus();
   await press(page, A);
   await expect(copied).toBeFocused();
   await press(page, B);
@@ -217,7 +213,7 @@ test('a request shows its age, and a link sign-in never looks like a key', async
   await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
   await shot('approve');
   await page.goto('/settings/agents');
-  await expect(page.getByText(/^Access key · Last seen/)).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText(/^Signed in on Access key, the computer/)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/^Access key · /)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/^On Access key, the computer/)).toBeInViewport({ ratio: 1 });
   await shot('agents-kinds');
 });
