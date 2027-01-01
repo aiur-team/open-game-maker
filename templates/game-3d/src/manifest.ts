@@ -41,15 +41,6 @@ export const controls: ControlDecl[] = [
     default: 5,
   },
   {
-    id: 'level.size',
-    label: 'Size',
-    scope: 'global',
-    path: '/globals/level.size',
-    widget: { kind: 'count', min: 6, max: 40, semantics: 'param' },
-    default: 12,
-    applies: 'restart',
-  },
-  {
     id: 'sound.music',
     label: 'Music',
     scope: 'global',
@@ -83,12 +74,54 @@ export const manifest: GameManifest = {
   controls,
   editorCategories: [
     {
+      /* What the creator draws here is read in plan.ts, by the ids of these items. */
+      id: 'map',
+      label: 'Map',
+      icon: 'bricks',
+      canvas: 'scene',
+      subcategories: [
+        {
+          id: 'pieces',
+          label: 'Pieces',
+          kind: 'assets',
+          brush: true,
+          items: [
+            { id: 'floor', label: 'Floor', block: { color: '#717b74', height: 0 } },
+            { id: 'wall', label: 'Wall', block: { color: '#89929a', height: 1.5 } },
+            { id: 'opening', label: 'Opening', block: { color: '#b9c98f', height: 0 } },
+            { id: 'start', label: 'Start', block: { color: '#e5a34d', height: 0.2 } },
+          ],
+        },
+        {
+          id: 'places',
+          label: 'Places',
+          kind: 'scenes',
+          pool: { label: 'In the game' },
+          starts: {
+            tiles: { '#': 'floor', w: 'wall', o: 'opening', s: 'start' },
+            shapes: [
+              {
+                id: 'hall',
+                label: 'Hall',
+                rows: ['###########', '##w##w##w##', 's#########o', '##w##w##w##', '###########'],
+              },
+              {
+                id: 'corner',
+                label: 'Street corner',
+                rows: ['.....ooo', '.....###', '.....###', '....w###', 'o#######', 'o##s####', 'o#######'],
+              },
+            ],
+          },
+        },
+      ],
+    },
+    {
       id: 'level',
       label: 'Level',
       icon: 'map-folded',
       canvas: 'level',
       subcategories: [{ id: 'scenery', label: 'Scenery', kind: 'assets', catalogue: {} }],
-      settings: { controls: ['level.size', 'scenery.lighting'] },
+      settings: { controls: ['scenery.lighting'] },
     },
     {
       id: 'arena',
@@ -128,7 +161,6 @@ export const manifest: GameManifest = {
   palette,
   tools: ['select', 'place'],
   gizmos: {
-    spawn: ['translate'],
     ...Object.fromEntries(palette.items.map((item) => [item.prefab, ['translate', 'rotateYaw']])),
   },
   grid: { size: 1, units: 'm' },

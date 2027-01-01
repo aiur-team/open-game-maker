@@ -35,6 +35,24 @@ describe('2D editor contract', () => {
     instance.dispose();
   });
 
+  it('has one start for each player, and a player waits on the one that is his', async () => {
+    const instance = await game.mount({} as HostApi, designSchema.parse(structuredClone(defaultDesign)));
+    const pose = { position: [700, 200, 0] as [number, number, number], rotation: [0, 0, 0] };
+    expect(instance.validatePlacement!('start', pose as never)).toEqual({ ok: true });
+    expect(instance.validatePlacement!('start', { ...pose, position: [700, 430, 0] } as never).ok).toBe(false);
+    const next = structuredClone(defaultDesign);
+    const [first, second] = Object.values(next.entities).filter(({ prefab }) => prefab === 'start');
+    first!.props = { pose };
+    instance.applyDesign(next, [{ op: 'replace', path: ['entities', first!.id, 'props'], value: first!.props }]);
+    instance.net!.spawn(1, 'player-b');
+    const { players } = getGameContext().state;
+    expect([...players.values()].map(({ pos }) => pos)).toEqual([
+      { x: 700, y: 200 },
+      { x: second!.props.x, y: second!.props.y },
+    ]);
+    instance.dispose();
+  });
+
   it('stands on a platform as soon as it is placed', async () => {
     const instance = await game.mount({} as HostApi, designSchema.parse(structuredClone(defaultDesign)));
     const { state } = getGameContext();

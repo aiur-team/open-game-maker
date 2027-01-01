@@ -7,6 +7,8 @@ import { OrthographicCamera, type Camera } from 'three';
 
 import { createGame, type GameSave, type LevelDesign } from './game.js';
 import { carriedBy, startMusic } from './music.js';
+import { frameAll } from './place-view.js';
+import { DEFAULT_PLAN, reach } from './plan.js';
 import { createScene, type SceneHandle } from './scene.js';
 import { attachScenery } from './scenery.js';
 import { drawWalkers } from './walkers.js';
@@ -121,16 +123,24 @@ async function start() {
         runtime?.instance.pause();
       },
     });
-    sceneHandle = createScene(controller.design());
+    sceneHandle = createScene(DEFAULT_PLAN);
+    let plan = DEFAULT_PLAN;
+    const frameEditorCamera = () => editorCamera && frameAll(editorCamera.camera as OrthographicCamera, canvas, plan);
+    const offPlace = controller.onPlace((next) => {
+      plan = next;
+      sceneHandle?.setPlan(plan);
+      frameEditorCamera();
+    });
     loader.attachRenderer(rendererHandle.renderer);
     const syncWalkers = drawWalkers(sceneHandle.scene);
-    const scenery = attachScenery(sceneHandle.scene, loader, controller.design().globals['level.size']);
+    const scenery = attachScenery(sceneHandle.scene, loader, 2 * reach(plan));
     const offDesign = controller.onDesignChange((design) => {
       updateMusic();
       void scenery.update(design).catch((error: unknown) => console.error('scenery update failed', error));
     });
     stopScenery = () => {
       offDesign();
+      offPlace();
       scenery.dispose();
     };
     await scenery.update(controller.design());
@@ -145,15 +155,6 @@ async function start() {
       undefined,
       runtime.localPlayerIndex,
     );
-    const frameEditorCamera = (camera: OrthographicCamera) => {
-      const aspect = canvas.height > 0 ? canvas.width / canvas.height : 1;
-      const half = controller.design().globals['level.size'] * 0.85;
-      camera.left = -half * aspect;
-      camera.right = half * aspect;
-      camera.top = half;
-      camera.bottom = -half;
-      camera.updateProjectionMatrix();
-    };
     let appliedCamera = '';
     /* Edit mode obeys bridge `editor.camera` (follow tracks the target, free pans/zooms); otherwise the manifest rig. */
     const viewCamera = (): Camera => {
@@ -165,8 +166,7 @@ async function start() {
         return (cameraRigs!.active as ThreeCameraRig).camera;
       }
       if (!editorCamera) {
-        const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-        frameEditorCamera(camera);
+        const camera = frameAll(new OrthographicCamera(-1, 1, 1, -1, 0.1, 200), canvas, plan);
         editorCamera = new EditorCamera({ camera, canvas, view: 'iso' });
       }
       const key = `${command.mode}:${command.target ?? ''}`;
@@ -231,7 +231,7 @@ async function start() {
       rendererHandle?.resize(width, height, dpr);
       sceneHandle?.resize(width, height);
       scenery.resize(width, height);
-      if (editorCamera) frameEditorCamera(editorCamera.camera as OrthographicCamera);
+      frameEditorCamera();
     };
     const viewport = runtime.host.viewport.current();
     resize(viewport.w || window.innerWidth, viewport.h || window.innerHeight, viewport.dpr || window.devicePixelRatio);

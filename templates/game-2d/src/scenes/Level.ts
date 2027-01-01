@@ -7,10 +7,11 @@ import Phaser from 'phaser';
 
 import { WALKER_SIZE } from '../arena.js';
 import { cameraView, game, getGameContext, type TemplateContext } from '../game.js';
-import { GROUND_Y, PLAYER_HEIGHT, PLAYER_WIDTH } from '../state.js';
+import { GROUND_Y, PLAYER_HEIGHT, PLAYER_WIDTH, startsOf } from '../state.js';
 
 export class Level extends Phaser.Scene {
   private readonly playerViews = new Map<number, Phaser.GameObjects.Rectangle>();
+  private startViews: Phaser.GameObjects.Rectangle[] = [];
   private readonly walkerViews = new Map<string, Phaser.GameObjects.Rectangle>();
   private cameraRig: CameraRig | undefined;
   private cameraRigs: RigSet | undefined;
@@ -74,6 +75,9 @@ export class Level extends Phaser.Scene {
       this.add.rectangle(platform.x, platform.y + platform.height / 2, platform.width, platform.height, 0x727c91);
     }
 
+    this.startViews = startsOf(context.design).map(({ x, y }) =>
+      this.add.rectangle(x, y, PLAYER_WIDTH, PLAYER_HEIGHT).setOrigin(0.5, 0).setStrokeStyle(3, 0xe5a34d),
+    );
     this.syncViews(context);
     this.cameraRigs?.dispose();
     this.cameraRigs = new RigSet(() =>
@@ -119,6 +123,7 @@ export class Level extends Phaser.Scene {
 
   private syncViews(context: TemplateContext): void {
     this.syncWalkers(context);
+    for (const view of this.startViews) view.setVisible(context.editing?.() ?? false);
     for (const [playerIndex, player] of context.state.players) {
       let view = this.playerViews.get(playerIndex);
       if (!view) {

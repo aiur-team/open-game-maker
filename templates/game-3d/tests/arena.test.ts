@@ -59,7 +59,7 @@ it('stays between the walls, and takes only a speed it can have', async () => {
   expect(walkers()[1]).toEqual([2, 0, 4]);
   for (let second = 0; second < 8; second += 1) {
     wait(60);
-    expect(Math.abs(walkers()[0]![0]!)).toBeLessThanOrEqual(5.6);
+    expect(Math.abs(walkers()[0]![0]!)).toBeLessThanOrEqual(6.1);
   }
 });
 
