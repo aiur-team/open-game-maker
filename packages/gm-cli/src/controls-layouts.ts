@@ -1,4 +1,4 @@
-import { diamondPlaces } from '@gm/host';
+import { diamondPlaces, rowSide } from '@gm/host';
 import type { ControlSet } from '@ogm/contracts';
 import { gameManifestSchema } from '@ogm/contracts/game';
 
@@ -40,29 +40,31 @@ const SIZE_SUFFIX = /-(?:small|low|wide|tall|portrait|landscape)$/u;
 
 /** Where the host draws each button of a set. */
 function placesOf(set: ControlSet): Drawn['places'] {
-  if (set.layout === 'tap' && set.buttons.some((button) => button.side)) {
-    const sides = { left: 0, right: 0 };
-    const right = set.buttons.filter((button) => button.side !== 'left').length;
-    /* Each side counts from its own screen edge. */
-    return set.buttons.map((button) => {
-      const side = button.side ?? 'right';
-      const index = sides[side]++;
-      return { button, place: `${side} edge ${side === 'left' ? index + 1 : right - index}` };
-    });
-  }
+  const sided = set.layout === 'tap' && set.buttons.some((button) => button.side);
+  /* A sided set lines its buttons up at the edges, each side counting from its own edge; slotted ones join the cluster. */
+  const rows = sided ? set.buttons.filter((button) => rowSide(button)) : [];
+  const right = rows.filter((button) => rowSide(button) === 'right').length;
+  const sides = { left: 0, right: 0 };
+  const rowPlaces = rows.map((button) => {
+    const side = rowSide(button)!;
+    const index = sides[side]++;
+    return { button, place: `${side} edge ${side === 'left' ? index + 1 : right - index}` };
+  });
+  const rest = set.buttons.filter((button) => !rows.includes(button));
   const diamond = diamondPlaces(
-    set.buttons.map((button) => [button.action, button] as const),
+    rest.map((button) => [button.action, button] as const),
     set,
   );
   let index = 0;
   /* A second stick on the cluster's side lifts the cluster above it, so those slots are other places. */
   const cluster = set.layout === 'two-stick' && set.secondStick ? 'cluster over stick' : 'cluster';
-  return set.buttons.map((button) => {
+  const placed = rest.map((button) => {
     if (button.position === 'mid-left' || button.position === 'mid-right') return { button, place: button.position };
     index += 1;
     if (button.position) return { button, place: button.position };
     return { button, place: diamond ? diamond.shift()!.slot : `${cluster} ${index}` };
   });
+  return [...rowPlaces, ...placed];
 }
 
 /** The left side as a player sees it. A set named `menu` never floats its stick (packages/host overlay). */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { actionFrameSchema, rigInputMappingSchema, viewIdSchema } from '../src/input.js';
+import { actionFrameSchema, controlSetSchema, rigInputMappingSchema, viewIdSchema } from '../src/input.js';
 import { loadJson } from './helpers.js';
 import { emittedValidator } from './json-schema.js';
 
@@ -60,4 +60,27 @@ describe('input contract', () => {
     expect(actionFrameSchema.safeParse({ ...frame(), source: 'voice' }).success).toBe(false);
     expect(viewIdSchema.options).toEqual(['iso', 'topdown', 'side', 'follow', 'fps', 'orbit', 'fixed']);
   });
+});
+
+it('counts only the slotted buttons of a sided tap set as its diamond (#4927)', () => {
+  const button = (action: string, place: object) => ({
+    action,
+    icon: action,
+    label: action,
+    behavior: 'tap',
+    ...place,
+  });
+  const set = (slotted: object[]) => ({
+    layout: 'tap',
+    buttonLayout: 'diamond',
+    buttons: [button('left', { side: 'left' }), button('right', { side: 'left' }), ...slotted],
+  });
+  const three = [
+    button('back', { slot: 'top' }),
+    button('confirm', { slot: 'right' }),
+    button('map', { slot: 'left' }),
+  ];
+  expect(controlSetSchema.safeParse(set(three)).success).toBe(true);
+  const twice = [button('back', { slot: 'top' }), button('confirm', { slot: 'top' })];
+  expect(controlSetSchema.safeParse(set(twice)).error?.issues[0]?.message).toBe('Each diamond slot holds one button');
 });
