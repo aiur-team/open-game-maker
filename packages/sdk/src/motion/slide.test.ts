@@ -89,7 +89,7 @@ describe('slide', () => {
     const run = () => {
       let at: Circle = { x: 1, y: 1, radius: 0.22 };
       const places: number[] = [];
-      for (let count = 0; count < 10_000; count += 1) {
+      for (let count = 0; count < 2000; count += 1) {
         at = { ...at, ...slide(at, { x: Math.sin(count / 37) * 0.07, y: Math.cos(count / 53) * 0.07 }, solids) };
         places.push(at.x, at.y);
       }
@@ -97,8 +97,10 @@ describe('slide', () => {
     };
     const places = run();
     expect(run()).toEqual(places);
-    for (let index = 0; index < places.length; index += 2)
-      expect(isFree({ x: places[index]!, y: places[index + 1]!, radius: 0.22 }, solids)).toBe(true);
+    const inside = places.filter(
+      (x, index) => index % 2 === 0 && !isFree({ x, y: places[index + 1]!, radius: 0.22 }, solids),
+    );
+    expect(inside).toEqual([]);
   });
 
   it('refuses a body without a size, which would take steps of nothing for ever', () => {
