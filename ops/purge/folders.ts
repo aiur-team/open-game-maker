@@ -16,7 +16,8 @@ import { Remotes } from './remote.ts';
 import { extra, folders, PACKED, RULES, type Folder } from './rules.ts';
 import { SaveRun } from './save.ts';
 import { secret, secretText } from './secrets.ts';
-import { git, scan, type Candidate } from './scan.ts';
+import { removeWorktree, type ReadArgs } from '../../packages/config/src/checkout-git.ts';
+import { git, GIT_LIMIT, gitStatus, scan, type Candidate } from './scan.ts';
 
 type Opts = {
   run: boolean;
@@ -85,7 +86,7 @@ function walk(top: string): Walk {
 
 /** What a checkout holds that git does not vouch for, or why it must stay. */
 function checkoutFiles(ws: string, o: Opts): Found | string {
-  const status = git(ws, ['status', '--porcelain', '--untracked-files=normal']);
+  const status = gitStatus(ws, ['--porcelain', '--untracked-files=normal']);
   if (!status.ok) return `git cannot check ${ws}`;
   if (status.out.trim() && !o.maxSave)
     return `not committed in ${ws}: ${status.out.trim().split('\n').slice(0, 3).join(', ')}`;
@@ -166,11 +167,12 @@ function saveWork(f: Folder, w: Work, label: string, o: Opts): void {
   const name = w.ws === f.path ? 'checkout' : w.ws.slice(f.path.length + 1).replaceAll('/', '_');
   const tips = o.remotes.tips(w.ws);
   if (w.commits.length && Array.isArray(tips)) o.save.saveBundle(w.ws, label, name, w.refs, tips);
-  const [head, branch, url] = [
+  const asked: ReadArgs[] = [
     ['rev-parse', 'HEAD'],
     ['branch', '--show-current'],
     ['remote', 'get-url', 'origin'],
-  ].map((a) => git(w.ws, a).out.trim());
+  ];
+  const [head, branch, url] = asked.map((a) => git(w.ws, a).out.trim());
   const note = `remote ${url}\nbranch ${branch || 'none'}\nHEAD ${head}\ncommits not on the remote ${w.commits.length}\n\n${w.dirty}`;
   o.save.saveText(label, `${name}.status.txt`, w.ws, Buffer.from(note));
   const staged = git(w.ws, ['diff', '--cached', '--binary', '--full-index']);
@@ -236,8 +238,8 @@ function remove(f: Folder, found: Found, o: Opts): void {
     if (lstatSync(join(ws, '.git')).isFile()) {
       const main = Remotes.common(ws) as string;
       // Edits are saved and read back by now, so git may drop them; a clean checkout still goes without force.
-      const force = found.work.some((w) => w.ws === ws && w.dirty) ? ['--force'] : [];
-      const r = git(main, ['worktree', 'remove', ...force, ws]);
+      const force = found.work.some((w) => w.ws === ws && w.dirty !== '');
+      const r = removeWorktree(main, ws, force, GIT_LIMIT);
       if (!r.ok) throw new Error(`git worktree remove: ${r.err.split('\n')[0]}`);
     }
   if (lstatSync(f.path, { throwIfNoEntry: false })) {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { prepared } from '../app/prepared.js';
 import { filesHash } from '../input-checks/record.js';
@@ -92,6 +92,29 @@ export function servedBuild(db: Db, { game, build, manifest }: PromotionBundle):
     .where(and(eq(table.gameId, game.id), same))
     .all();
   return rows.some((row) => filesHash(bundleOf(row)!.manifest) === filesHash(manifest));
+}
+
+/** The promotion that last brought this build, or undefined when prod never served it. */
+export function promotionOfBuild(db: Db, gameId: string, buildId: string): string | undefined {
+  const { gamePromotions: table, releases } = schema;
+  const versions = db
+    .select({ version: releases.version })
+    .from(releases)
+    .where(and(eq(releases.gameId, gameId), eq(releases.buildId, buildId)));
+  return db
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.gameId, gameId), inArray(table.version, versions)))
+    .orderBy(desc(table.seq))
+    .limit(1)
+    .get()?.id;
+}
+
+/** The scene pool that came with a promotion, as text. */
+export function promotedScenes(db: Db, id: string): string | undefined {
+  const { gamePromotions: table } = schema;
+  const scenes = sql<string | null>`json_extract(${table.manifestJson}, '$.scenes')`;
+  return db.select({ scenes }).from(table).where(eq(table.id, id)).get()?.scenes ?? undefined;
 }
 
 /** The live manifest, for the device manifest route. */

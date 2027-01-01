@@ -1,5 +1,10 @@
 {
-  "approval": null,
+  "approval": {
+    "version": "cd8f1c27afb5",
+    "date": "2026-12-31",
+    "words": "Likes: Every line people say, changed right here; Tap a character: only their lines",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449#issuecomment-8273953976"
+  },
   "code": [
     "prototype.html",
     "asset-browser.css",

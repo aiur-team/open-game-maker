@@ -1,9 +1,10 @@
 // Finds every file in a workspace whose content git does not vouch for, and hashes the ones worth keeping.
 // A file git tracks unchanged is vouched for (its blob is checked against the remote by the caller only when changed).
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, openSync, readSync, closeSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { fileStatus, tryReadGit, type GitResult, type ReadArgs } from '../../packages/config/src/checkout-git.ts';
 
 export type Candidate = {
   rel: string;
@@ -30,14 +31,12 @@ const REGEN =
 // The API rewrites this token in every workspace; worker logs/ are archived by ogm-purge before deletion.
 const SKIP = /^(logs\/|\.gm\/context\/preview\.json$)/u;
 
-export const git = (cwd: string, args: string[]): { ok: boolean; out: string; err: string } => {
-  const r = spawnSync('git', ['-C', cwd, '-c', 'core.quotePath=false', '-c', 'core.fsmonitor=false', ...args], {
-    encoding: 'utf8',
-    maxBuffer: 1 << 30,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' },
-  });
-  return { ok: r.status === 0, out: r.stdout ?? '', err: (r.stderr ?? r.error?.message ?? '').trim() };
-};
+export const GIT_LIMIT = { maxBuffer: 1 << 30 };
+type Answer = { ok: boolean; out: string; err: string };
+const text = (r: GitResult): Answer => ({ ...r, out: r.out.toString() });
+export const git = (cwd: string, args: ReadArgs, input?: string): Answer =>
+  text(tryReadGit(cwd, args, { ...GIT_LIMIT, ...(input === undefined ? {} : { input }) }));
+export const gitStatus = (ws: string, args: string[]): Answer => text(fileStatus(ws, args, GIT_LIMIT));
 
 // One read buffer for the whole run: a fresh 1 MiB buffer per file makes V8 run a full collection over the library index.
 const buf = Buffer.allocUnsafe(1 << 20);
@@ -75,7 +74,7 @@ function vouched(ws: string): Vouched | string {
   if (!top.ok) return `git cannot check it: ${top.err.split('\n')[0]}`;
   if (top.out.trim() !== ws) return `git top level is ${top.out.trim()}, not the workspace`;
   const files = git(ws, ['ls-files', '-v', '-z']);
-  const status = git(ws, ['status', '--porcelain=v1', '-z', '--untracked-files=no', '--no-renames']);
+  const status = gitStatus(ws, ['--porcelain=v1', '-z', '--untracked-files=no', '--no-renames']);
   if (!files.ok || !status.ok) return `git cannot check it: ${(files.err || status.err).split('\n')[0]}`;
   const ok = new Set<string>();
   const tracked = new Set<string>();

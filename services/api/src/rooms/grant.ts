@@ -4,6 +4,8 @@ import { signGrant } from '@ogm/room-protocol';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { isCurrentGameEditor } from '../games/authorize.js';
+import { findGame } from '../games/games.js';
 import { requireDevicePaired, type RoomPrincipal } from './device.js';
 
 type RoomRow = typeof schema.rooms.$inferSelect;
@@ -35,6 +37,7 @@ export async function grantResponse(
   if (room.endedAt) throw new HttpError(410, 'room_ended');
   requireDevicePaired(deps, principal);
   const { userId, deviceId, displayName, agent } = principal;
+  const edits = deviceId === undefined && isCurrentGameEditor(deps, findGame(deps.db, room.gameId), principal);
   return {
     roomId: room.id,
     grant: await signGrant(
@@ -46,6 +49,7 @@ export async function grantResponse(
         name: requireName(displayName),
         ...(deviceId === undefined ? {} : { deviceId, buildId: room.buildId }),
         ...(agent ? { agentId: agent.id } : {}),
+        ...(edits ? { edits } : {}),
       },
       deps.config.roomGrantSecret,
       nowMs,

@@ -30,6 +30,7 @@ In the tables, `:id` is a game.
 | Sign-in and account | `/auth/…`, `/api/v1/me`, `/me/name`, `/me/devices`, `/devices/…` |
 | Games list, a game's page | `GET /api/v1/games`, `/games/:id`, `/games/resolve/…`, `/games/:id/controls`, `/credits` |
 | Start a game | `POST /api/v1/games/:id/play`, `/games/:id/play-token`, `GET …/builds/:build/design` for the live version |
+| The creator's scenes in the version somebody plays | `GET /api/v1/games/:id/scenes`, `/scenes/:scene`, `/scene-access`. They come with the promotion; a maker gets the home server's answer, drafts included |
 | Saves, achievements | `/api/v1/games/:id/saves…`, `/saves/:id…`, `/games/:id/achievements…` |
 | Rooms, invitations, shared links and moments | `/api/v1/games/:id/rooms`, `/rooms/…`, `/join/…`, `/invites…`, `/short-links…`, `/games/:id/snapshots…`, `/link-preview/…` |
 | Notifications | `/api/v1/notifications…`, `/push/…` |
@@ -60,7 +61,7 @@ there. A visitor or a player gets the same answer either way, and nothing of the
 | A game's running work | `GET /api/v1/games/:id/{commands,workers,build-order,build-activity/…,tickets/completed}` | `commands`, `worker-progress`, `build-order`, `build-activity` |
 | Look at a result and answer | `/api/v1/games/:id/{review-rounds,previews,reviews,review-drafts}…`, `/review-play-check`, `POST …/commands/:c/answer` | `review-rounds`, `previews`, `reviews`, `commands` |
 | **Editor:** open, change and save | `/api/v1/games/:id/branches/:b/{design,lease,transactions,editor/…}`, `/editor/saved/…` | `design`, `design-reset`, `editor-saved` |
-| Scenes and scenery | `/api/v1/games/:id/{editor/scenes,editor/stage,editor/fallback,scenery,scenes}…`, `/scene-access` | `scenery`, `scenes` |
+| Scenes and scenery | `/api/v1/games/:id/{editor/scenes,editor/stage,editor/fallback,scenery}…`, and `/scenes` for a maker | `scenery`, `scenes` |
 | Assets | `/api/v1/games/:id/assets/…`, `/editor/library`, `/editor/originals` | `asset-allowlist`, `asset-scope`, `editor-library` |
 | Versions and forks | `/api/v1/games/:id/branches…`, `/forks`, `/fork`, `/offers…`, `GET /api/v1/forkable-games` | `branches`, `forks` |
 | Upload a finished build from outside, with `gm publish` | `/api/v1/games/:id/uploads…` | `uploads` |

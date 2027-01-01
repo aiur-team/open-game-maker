@@ -1,5 +1,10 @@
 {
-  "approval": null,
+  "approval": {
+    "version": "9bdac817bca9",
+    "date": "2026-12-31",
+    "words": "Likes: A number per floor: bend the line; Many enemies: change one value at a time; One slider, “Mercy”, moves several numbers at once; Lower one number, and its limit pulls the other along",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449#issuecomment-8273953976"
+  },
   "code": [
     "prototype.html",
     "asset-browser.css",
