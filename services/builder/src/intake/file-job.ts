@@ -12,15 +12,15 @@ import { PARENT_LABEL, PARENT_TICKET_KEY, parentIssueFor, type ParentIssue } fro
 import { createFeatureRoleRouter } from './feature-role-routing.js';
 import { PLANNER_TICKET_KEY, pinPlannerTicketLimit, plannerIssue } from './planner-issue.js';
 import { dependencyOrder } from './plan-order.js';
-import { recordPreflightFailure } from './preflight-failure.js';
+import { gateNotLifted, recordPreflightFailure } from './preflight-failure.js';
 import { withJobDispatchLock } from './job-lock.js';
 import { creatorDefaultLabels, renderIssue, renderRepairIssue, ticketHome, usdFromMicro } from './render.js';
 import { CREATOR_LANE_LABELS, stagePlannerChild } from './stage-planner-child.js';
 import type { FileResult, IntakeAlert, IntakeDeps } from './types.js';
+import { parkedQaChild } from './qa-child.js';
 
 const DEFAULT_SWEEP_MS = 60_000;
 const SPEND_CAP_RETRY_MS = 5_000;
-
 export function createIntake(deps: IntakeDeps) {
   const now = deps.now ?? (() => new Date());
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -79,7 +79,7 @@ export function createIntake(deps: IntakeDeps) {
       .get();
     if (!found) return { skipped: 'missing' };
     const plannerChild = (found.job.idempotencyKey ?? '').startsWith('planner:');
-    const parkedPlannerChild = plannerChild && found.game.test;
+    const parkedPlannerChild = plannerChild && parkedQaChild(found.game, found.job.plan, deps.qaFirstPlayableFile);
     const queuedPlannerChild =
       plannerChild && (found.job.state === 'queued' || (parkedPlannerChild && found.job.state === 'admitted'));
     const pendingPlanner =
@@ -516,7 +516,7 @@ export function createIntake(deps: IntakeDeps) {
           await deps.issues.unblockBy(repo, row.issueNumber, planner.parent);
         } catch (error) {
           await notify({ code: 'github_failed', jobId, reasons: [message(error)] });
-          return { deferred: 'github' };
+          return gateNotLifted(deps, found.job, now(), message(error));
         }
       }
 

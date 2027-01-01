@@ -425,7 +425,7 @@ export function catalogRoutes(opts: {
       .route('/', audioStyleRoutes({ assetsRoot: opts.assetsRoot, prefix }))
       .route('/', catalogMediaRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))
       .route('/', catalogThumbnailRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))
-      .route('/', catalogAssetRoutes(assets, waveforms))
+      .route('/', catalogAssetRoutes(assets, waveforms, opts.assetsRoot))
   );
 }
 

@@ -39,6 +39,7 @@ export function JobList({
         <JobRow
           key={job.id}
           job={job}
+          jobs={jobs}
           unitLabel={unitLabel}
           onOpen={() => onOpen(job)}
           onEdit={() => navigate(`/new?job=${encodeURIComponent(job.id)}`)}

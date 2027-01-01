@@ -6,6 +6,7 @@ import { CurveInput } from './CurveInput';
 import { InstanceCountRow } from './InstanceCountRow';
 import { useLinkedDraft } from './linked-draft';
 import { SettingFrame, type SettingRowProps, type SliderState } from './SettingFrame';
+import { TableSetting } from './TableInput';
 
 /** One of the game's declared settings. */
 export function SettingRow({ shipped, ...props }: SettingRowProps) {
@@ -13,6 +14,7 @@ export function SettingRow({ shipped, ...props }: SettingRowProps) {
   const { widget } = control;
   const counts = widget.kind === 'count' && widget.semantics === 'instances' && targets !== 'global';
   if (widget.kind === 'curve') return <CurveInput {...props} shipped={shipped} />;
+  if (widget.kind === 'table') return <TableSetting {...props} shipped={shipped} />;
   return counts ? <InstanceCountRow {...props} /> : <ValueRow {...props} />;
 }
 

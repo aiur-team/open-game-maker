@@ -15,20 +15,14 @@ import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
 import { AssetBrowserFilterResults, AssetBrowserFilterSheet, AssetBrowserPackRail } from './AssetBrowserPackFilter';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
 import { hasOwnPage, type AssetBrowserItem, type AssetBrowserReview, type GlassAssetBrowserProps } from './types';
+import { scopeOptions, sortOptions } from './browser-options';
 import { usePathEnd } from './use-path-end';
 import './asset-browser.css';
-const scopeOptions = [
-  { value: 'allowed', label: 'Allowed' },
-  { value: 'all', label: 'All assets' },
-];
-const sortOptions = [
-  { value: 'pack', label: 'Pack' },
-  { value: 'az', label: 'A–Z' },
-  { value: 'za', label: 'Z–A' },
-];
+import './asset-browser-searching.css';
 
 export function GlassAssetBrowser({
   surface = 'catalogue',
+  searching,
   startInBulk = false,
   game,
   scope = 'allowed',
@@ -148,7 +142,7 @@ export function GlassAssetBrowser({
         )}
         <div className="asset-browser-column">
           <div className="asset-browser-nav">
-            <AssetBrowserBreadcrumbs breadcrumbs={breadcrumbs} navRef={crumbRef} pathKey={pathKey} />
+            <AssetBrowserBreadcrumbs {...{ breadcrumbs, pathKey, surface, audioLayout }} navRef={crumbRef} />
             <AssetBrowserTools
               {...{ packs, siblings, facet, sort, filterRef, showFilter }}
               onFilter={() => setShowFilter(true)}
@@ -163,6 +157,7 @@ export function GlassAssetBrowser({
           <div
             className="asset-browser-body"
             ref={bodyRef}
+            aria-busy={searching || undefined}
             data-selection={!!(selected.length || reviewQueue || hasReviews)}
           >
             {view && bulk ? (

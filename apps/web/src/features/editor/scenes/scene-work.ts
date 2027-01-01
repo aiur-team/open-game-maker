@@ -2,7 +2,7 @@ import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { createStore } from 'zustand/vanilla';
 
-import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneHead } from '@ogm/contracts/browser';
+import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneFindings, type SceneHead } from '@ogm/contracts/browser';
 
 import { refusal } from '../../../lib/api/client';
 import { pushToast } from '../../../lib/notify/slice';
@@ -37,6 +37,8 @@ export type SceneWork = {
   settingsFrom?: ListedScene;
   /** Why the game's own check refuses the scene as it opened it last, with settings that may not be saved yet. */
   refused?: string;
+  /** What the game found in the drawing when it last looked, and the drawing it looked at. */
+  found?: SceneFindings & { doc: SceneDoc };
   /** The scene as it was listed when the creator deleted it. It can still come back. */
   deleted?: ListedScene;
 };
@@ -62,6 +64,8 @@ export const setSceneSettings = (gameId: string, scene: string, settings: SceneW
   change(keyOf(gameId, scene), { settings, settingsFrom: from });
 export const setSceneRefused = (gameId: string, scene: string, refused: string | undefined) =>
   change(keyOf(gameId, scene), { refused });
+export const setSceneFound = (gameId: string, scene: string, found: SceneWork['found']) =>
+  change(keyOf(gameId, scene), { found });
 export const setSceneDeleted = (gameId: string, scene: string, deleted: ListedScene | undefined) =>
   change(keyOf(gameId, scene), { deleted });
 export const useDeletedScenes = (gameId: string): readonly ListedScene[] =>

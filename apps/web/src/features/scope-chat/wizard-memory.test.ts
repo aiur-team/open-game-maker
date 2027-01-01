@@ -4,12 +4,12 @@ import type { ScopeChoices } from '@ogm/contracts';
 import { ApiError } from '../../lib/api/client';
 import { resumingTransport } from './resuming-transport';
 import { scopeTransport, type ScopeSessionResponse } from './transport';
-import { wizardMemory } from './wizard-memory';
+import { keptStep, wizardMemory } from './wizard-memory';
 
 const adventure = { genre: 'Adventure' } as ScopeChoices;
 const refreshed = () => wizardMemory('kevin', true);
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 it('gives a refresh its answers back, but not a new visit, another account or a wizard that was left', () => {
@@ -19,6 +19,18 @@ it('gives a refresh its answers back, but not a new visit, another account or a 
   expect(wizardMemory('kevin', false).read('camera')).toBeUndefined();
   expect(wizardMemory('someone-else', true).read('camera')).toBeUndefined();
   memory.forget();
+  expect(refreshed().read('camera')).toBeUndefined();
+});
+
+it('brings back a wizard closed with the app, at its step, for a week (#3256)', () => {
+  const memory = wizardMemory('kevin', false);
+  memory.write('camera', 'iso');
+  memory.write('step', 'players');
+  expect(keptStep('kevin')).toBe('players');
+  expect(keptStep('someone-else')).toBeUndefined();
+  expect(refreshed().read('camera')).toBe('iso');
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 8 * 24 * 60 * 60 * 1000);
+  expect(keptStep('kevin')).toBeUndefined();
   expect(refreshed().read('camera')).toBeUndefined();
 });
 

@@ -18,9 +18,10 @@ type Build<D, S> = { manifest: Pick<GameManifest, 'capabilities'>; instance: Gam
  */
 export function editorSupport<D, S>({ manifest, instance, ownLoop }: Build<D, S>): string[] {
   const { liveEdit, screenToWorld, tryScene, playFrom } = instance;
+  /* The mode change checks the capability too. */
+  const live = liveEdit && manifest.capabilities.includes('live-edit');
   const names: Record<string, unknown> = {
-    /* The mode change checks the capability too. */
-    live: liveEdit && manifest.capabilities.includes('live-edit'),
+    live,
     project: screenToWorld,
     track: instance.worldToScreen,
     pick: instance.pick,
@@ -28,8 +29,10 @@ export function editorSupport<D, S>({ manifest, instance, ownLoop }: Build<D, S>
     rings: instance.drawRings && instance.worldToScreen,
     arena: instance.editorArena,
     scene: instance.loadScene,
+    'scene.check': instance.loadScene && instance.checkScene,
     'scene.try': instance.loadScene && tryScene,
     'scene.from': instance.loadScene && tryScene && playFrom,
+    'scene.here': live && instance.sceneHere,
     action: instance.editorAction,
     test: instance.setTest,
     time: !ownLoop || instance.setTime,

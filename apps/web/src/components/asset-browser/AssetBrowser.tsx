@@ -4,7 +4,7 @@ import { SLOT_ASSET_LIMIT } from '@ogm/contracts/browser';
 import { editorAssetCompatible } from '../../features/editor/editor-asset-compatibility';
 import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
-import { cataloguePacks, catalogueWaveform, type Asset } from '../../routes/catalogue/api';
+import { catalogueWaveform, type Asset } from '../../routes/catalogue/api';
 import { useCatalog } from '../../routes/new/catalog';
 import { GlassAssetBrowser, GlassButton } from '../glass';
 import { assetTotal } from '../glass/asset-browser/AssetBrowserSelection';
@@ -26,13 +26,14 @@ import { asBrowserItem, browserAllowed, browserPage, isAllowed, type BrowseParam
 import type { AssetGroup } from './asset-groups';
 import { artistName, browserCategory, startingAssets } from './browser-categories';
 import { groupChoices } from './group-choices';
+import { foundIn, listOf, NoAssets, useSearching } from './search-results';
 import { titleOf } from './titles';
 import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
 import { useAssetSelection } from './use-asset-selection';
 import { branchPage, browserPlace } from './effects-branch';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
-import { usePackFilter } from './use-pack-filter';
+import { usePackFilter, usePacks } from './use-pack-filter';
 import { useNotice } from './use-notice';
 import { useBrowserSearch } from './use-search-text';
 
@@ -99,14 +100,6 @@ const reviewLimit = SLOT_ASSET_LIMIT;
 const bulkLimit = 500;
 /** Selecting assets is what these are opened for, so their cards start with a checkbox. */
 const picksAssets: readonly AssetBrowserSurface[] = ['newgame', 'picks', 'drawer'];
-/** What a list is about, in any order and whatever the game approved since. */
-const listOf = ([, user, game, browse]: readonly unknown[]) =>
-  JSON.stringify([
-    user,
-    game,
-    { ...(browse as BrowseParams), sort: undefined, allowed: !!(browse as BrowseParams).allowed },
-  ]);
-
 export function AssetBrowser({
   surface = 'catalogue',
   game,
@@ -213,13 +206,7 @@ export function AssetBrowser({
     surface,
     hasResults: Boolean(browseInput.results),
   });
-  const packList = useQuery({
-    queryKey: ['catalogue-packs', user],
-    queryFn: ({ signal }) => cataloguePacks(signal),
-    enabled: path.length > 0 || listed,
-    staleTime: 300_000,
-    retry: false,
-  });
+  const packList = usePacks(user, path.length > 0 || listed || !!browseInput.q);
   const parentPath = path.slice(0, -1);
   const parentInput = { path: parentPath, kinds, use: browseInput.use, allowed: browseInput.allowed };
   const siblings = useQuery({
@@ -229,6 +216,7 @@ export function AssetBrowser({
     staleTime: 30_000,
     retry: false,
   });
+  const searching = useSearching(result.isPlaceholderData, browseInput.q);
   const catalogue = useCatalog();
   const recovery = useRef('');
   const queryId = JSON.stringify(queryKey);
@@ -370,7 +358,7 @@ export function AssetBrowser({
         label: labels.get(id) ?? packTitle(id) ?? titleOf(id),
         onClick: () => open(path.slice(0, index + 1)),
       }))
-      .slice(Math.max(0, rootPath.length - 1)),
+      .slice(surface === 'newgame' && !withAudioLayout ? 0 : Math.max(0, rootPath.length - 1)),
   ];
   const tracks: AssetBrowserItem[] = [];
   const albumGroups = new Map<string, AssetBrowserAlbum & { tracks: AssetBrowserItem[] }>();
@@ -417,7 +405,7 @@ export function AssetBrowser({
     whole: path.length > rootPath.length ? choices.wholeOf(listCount, path, viewTitle, shown[0]) : undefined,
   };
   // One open album already has its own control.
-  const hasViewControl = shown.length > 0 && takesMany && !(showAlbums && packCounts.length === 1);
+  const hasViewControl = shown.length > 0 && !searching && takesMany && !(showAlbums && packCounts.length === 1);
   const viewFacet: AssetBrowserFacet | undefined =
     path[0] === 'visual' && path[1] === 'pixel'
       ? {
@@ -442,7 +430,7 @@ export function AssetBrowser({
               onClick: () => setCamera((value) => (value === id ? undefined : id)),
             })),
           }
-        : undefined;
+        : foundIn(first, browseInput.q, path, open);
   const selectionReview = selected.length ? ratings.describe(selected, `${assetTotal(selected)} selected`) : undefined;
   const selectionVote = selection.vote === undefined ? selectionReview?.vote : (selection.vote ?? undefined);
   const canApply =
@@ -509,13 +497,14 @@ export function AssetBrowser({
         </p>
       )}
       {result.isSuccess && !categories.length && !assets.size && packFilter?.resultCount !== 0 && (
-        <p>No assets found.</p>
+        <NoAssets onAll={game && scope === 'allowed' && !editorKind ? () => setScope('all') : undefined} />
       )}
     </>
   );
   return (
     <GlassAssetBrowser
       surface={surface}
+      searching={searching}
       startInBulk={!readOnly && picksAssets.includes(surface)}
       game={game}
       scope={scope}

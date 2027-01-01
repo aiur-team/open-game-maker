@@ -16,7 +16,7 @@ categories are plenty. `[]` gives play and chat alone. Without the key the game 
 | place pieces or scenery in the level | `assets`, category `canvas: 'level'` | `items`, or `catalogue: {}` for approved assets; `screenToWorld`, `worldToScreen`, `pick`, `validatePlacement` |
 | place enemies and fight them | `assets`, `canvas: 'arena'` | the same, `editorArena`, and `fields` for the stats of one |
 | pick a fight | `test` | `items`, `fields`, `editorArena` |
-| build floors or rooms | `scenes`, `canvas: 'scene'` | `loadScene`, `tryScene` |
+| build floors or rooms | `scenes`, `canvas: 'scene'` | `loadScene`, `tryScene`; [`checkScene`](#drawn-scenes) marks what is wrong |
 | change numbers, colours or music | `controls` | ids of `controls` |
 | change light and camera | `look` | the controls of its scene looks |
 
@@ -73,6 +73,51 @@ creator drags its points. Each part is optional and works alone:
 - The game reads the list as saved (`fall[level - 1]`) and never has to repair it: the editor and the API keep the length,
   the shape's limits and `below` right.
 
+## Rows with several values
+
+Where several things have the same values, such as rivals, weapons or what a chest holds, declare one `table`, not a
+control for each. The creator picks a column and sees one input for each row:
+
+```ts
+// What a chest may hold. `share` makes the numbers weights: each row shows its part of the whole.
+{ id: 'loot.chest', label: 'Chests', scope: 'global', path: '/globals/loot.chest', applies: 'next',
+  widget: { kind: 'table', rowLabel: 'label', columns: [
+    { key: 'weight', label: 'Weight', widget: { kind: 'slider', min: 0, max: 10, step: 1 }, share: true }] },
+  default: [{ id: 'potion', label: 'Potion', weight: 2 }, { id: 'food', label: 'Food', weight: 4 }] },
+
+// Computer rivals. `moves` is no column: it is not shown, and a change keeps it.
+{ id: 'match.rivals', label: 'Rivals', scope: 'global', path: '/globals/match.rivals', applies: 'restart',
+  widget: { kind: 'table', rowLabel: 'name', columns: [
+    { key: 'pace', label: 'Pace', widget: { kind: 'slider', min: 1, max: 9, step: 1 } },
+    { key: 'style', label: 'Style', widget: { kind: 'choice', options: [{ value: 'calm', label: 'Calm' }, { value: 'wild', label: 'Wild' }] } }] },
+  default: [{ name: 'Kit', pace: 4, style: 'calm', moves: [3, 1, 2] }, { name: 'Ari', pace: 7, style: 'wild', moves: [1, 1] }] },
+```
+
+- The rows are the game's: the creator can't add, remove or sort them. The game reads them by place.
+- A column is a slider, a toggle, a choice or a text. Up to four stand in one bar, more as chips.
+- The weights of a `share` column are never all 0. The editor stops the last one at one step, and the API refuses it.
+
+## One dial for several settings
+
+"Easier" is not one number. A `dial` beside `controls`, in a chip or a gear, moves several sliders together:
+
+```ts
+settings: {
+  controls: ['hero.hearts', 'hero.damagetaken'],
+  dials: [{ id: 'mercy', label: 'Mercy', targets: [
+    { control: 'hero.hearts', from: 3, to: 9 },
+    { control: 'hero.damagetaken', from: 100, to: 25 }] }],
+}
+// A racing game: everything faster.
+dials: [{ id: 'pace', label: 'Pace', targets: [
+  { control: 'car.speed', from: 0.5, to: 1.5 }, { control: 'belt.speed', from: 10, to: 50 }] }]
+```
+
+- The targets are global sliders or counts. `from` is the left end, `to` the right one, either way round.
+- A dial has no value of its own, and the game never hears of it. Once a target is changed by hand so that no place on the
+  dial fits, its knob is hollow, and nothing moves until the creator drags it.
+- Choose `from` and `to` so that the defaults are on the way, or the dial opens hollow.
+
 ## The arena
 
 The host keeps the layout, the SDK the player's own run. `editorArena({ phase, layout })` is synchronous, so load ahead.
@@ -88,6 +133,50 @@ The host keeps the layout, the SDK the player's own run. `editorArena({ phase, l
 - An entry's `data` holds its `fields`. Check it like any input: an older layout may hold anything.
 - Report each try with `attemptStart` and `attemptEnd` (`@gm/sdk/analytics`), a lost one too, and start the fight over.
 - To let the creator turn things, list `rotateYaw` for them in `gizmos` and use `rotationY`, in degrees.
+
+## Texts
+
+One `lines` control holds every text a player reads, in a chip named for what they are: Words, Hints, Signs. A `speaker`
+is optional; without one the panel has no names. The same declaration in two games:
+
+```ts
+// people who talk
+{ id: 'words', label: 'Words', kind: 'controls', controls: ['words.lines'] }
+createLines([{ id: 'town.baker.1', text: 'Fresh bread, {name}!', speaker: 'Baker' }]);
+// a puzzle
+{ id: 'hints', label: 'Hints', kind: 'controls', controls: ['words.lines'] }
+createLines([{ id: 'hint.rows', text: 'Clear {count} rows.' }]);
+```
+
+The control and the four things the game does are under "Texts a player reads" in the SDK's README (`@gm/sdk/lines`).
+
+## Drawn scenes
+
+`loadScene` refuses a scene in your words, `checkScene(doc, fields)` shows where, while it is drawn. Ways and closed
+corners are `checkSpace` of `@gm/sdk/nav`, whatever the cells are: a room, a street, a track.
+
+```ts
+checkScene(doc) {
+  const { cells, blocked, openings } = readDrawing(doc); // yours: which pieces are ground, stand on it, or lead out
+  const { cutOff, loose } = checkSpace({ cells, blocked, openings });
+  if (loose.length) return { refused: 'the finish is not on the track', at: loose, openings };
+  return cutOff.length ? { refused: 'part of it is closed off', at: cutOff, openings } : { openings };
+}
+```
+
+A new scene can start from a shape the game declares, made of its own items. The plus then offers "Empty" and the shapes
+as silhouettes, and the picked one is the scene's first step. Rooms or a bend of a track, it is the same key:
+
+```ts
+{
+  id: 'scenes', label: 'Scenes', kind: 'scenes', pool: { label: 'Track pieces' },
+  starts: {
+    tiles: { '#': 'asphalt', k: 'kerb' }, // items of this category, each with an `asset`; '.' is an empty cell
+    fields: { type: 'bend' }, // what the scene's own fields start with
+    shapes: [{ id: 'bend', label: 'Bend', rows: ['k###', 'k#..', 'k#..'] }], // up to 24 shapes of up to 16 x 16 cells
+  },
+}
+```
 
 ## Music
 

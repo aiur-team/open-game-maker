@@ -283,7 +283,8 @@ function characterTier(card: ResolvedCard, words: string[], animatedRigs: Set<st
 export type PreparedSearchRank = {
   tier: number;
   names: Set<string>;
-  fields: [number, string[]][];
+  /** Each field's tokens in one string with a space on both sides, so a whole word is found without splitting it. */
+  fields: [number, string][];
   collection: number;
   status: number;
 };
@@ -298,17 +299,49 @@ export function prepareSearchRank(card: ResolvedCard, animatedRigs: Set<string>)
   return {
     tier: character ? (card.kind === 'model' && animated ? 2 : 1) : 0,
     names,
-    fields: fieldsOf(card),
+    fields: fieldsOf(card).map(([weight, list]) => [weight, ` ${list.join(' ')} `]),
     collection: Number(card.card_type === 'collection'),
     status: STATUS_RANK[card.status],
   };
 }
 
-export function preparedSearchRank(prepared: PreparedSearchRank, words: string[]) {
-  const queryTokens = words.flatMap(tokens);
+/** What a thing is comes last in its name ("Fir Tree 01a"), before numbers and variant letters. */
+export function namesThing(title: string, queryTokens: string[]): boolean {
+  const thing = title
+    .split(' ')
+    .filter((word) => word.length > 2 && !/^[0-9]+$/.test(word))
+    .at(-1);
+  return thing !== undefined && queryTokens.includes(thing);
+}
+
+/**
+ * How well a name fits the words. A word counts once per field, however many files repeat it. Found only in files, clips
+ * or prose it counts 1, and less when only the pack's own name brings it along ("Small Swords" on an archer).
+ */
+export function wordRank(
+  fields: readonly [number, string][],
+  character: { tier: number; names: string } | undefined,
+  queryTokens: string[],
+  packText: string,
+): { tier: number; score: number } {
+  let score = 0;
+  let named = character !== undefined && queryTokens.length > 0;
+  for (const word of queryTokens) {
+    const token = ` ${word} `;
+    let hits = 0;
+    for (const [weight, text] of fields) if (weight > 1 && text.includes(token)) hits += weight;
+    const packOnly = hits === 0 && packText.includes(token);
+    score += packOnly ? 0.5 : hits + 1;
+    named &&= !packOnly && character!.names.includes(token);
+  }
+  if (score > 0 && namesThing(fields[0]?.[1] ?? '', queryTokens)) score += 1;
+  return { tier: named ? character!.tier : 0, score };
+}
+
+export function preparedSearchRank(prepared: PreparedSearchRank, words: string[], packText: string) {
+  const character = prepared.tier ? { tier: prepared.tier, names: ` ${[...prepared.names].join(' ')} ` } : undefined;
   return {
-    tier: queryTokens.length && queryTokens.every((word) => prepared.names.has(word)) ? prepared.tier : 0,
-    score: words.length ? scoreFields(prepared.fields, queryTokens) : 0,
+    ...wordRank(prepared.fields, character, words.flatMap(tokens), packText),
     collection: prepared.collection,
     status: prepared.status,
   };

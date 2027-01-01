@@ -5,6 +5,8 @@ export interface LookWho {
   kind?: string;
   group?: LookGroup;
   asset?: string;
+  /** This one figure's own colour, a placed thing's `tint`: it wins over its kind's and its group's. */
+  tint?: string;
 }
 
 /** The colours the creator chose for the game's figures. */
@@ -25,11 +27,11 @@ export function createLooks(kinds: readonly LookKind[] = []): LooksStore {
   let looks: Looks = {};
   let tints: ReadonlySet<string> = new Set();
   return {
-    of({ kind: id, group, asset }) {
+    of({ kind: id, group, asset, tint }) {
       const kind = kinds.find((each) => (id === undefined ? asset && each.assets?.includes(asset) : each.id === id));
       const own = looks[`kind:${id ?? kind?.id}`];
       const shared = looks[`group:${group ?? kind?.group}` as `group:${LookGroup}`];
-      return { ...shared, ...own };
+      return { ...shared, ...own, ...(tint && { tint }) };
     },
     tints: () => tints,
     set(next) {

@@ -4,11 +4,8 @@ import {
   CATALOG_KINDS,
   CatalogCursorExpired,
   catalogStyleFamily,
-  cardById,
   decodeCatalogCursor,
-  loadFamilies,
   searchCatalogPage,
-  toCatalogAsset,
   type CatalogIndex,
   type CatalogQuery,
   type CatalogAsset,
@@ -23,10 +20,19 @@ import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
 import { parseAssetListQuery } from './asset-list-query.js';
-import { assetResponse, audioCover, editorTileAsset, packCover, tileAsset } from './asset-response.js';
+import {
+  assetResponse,
+  catalogAssetDetail,
+  audioCover,
+  editorTileAsset,
+  foundIn,
+  originalOf,
+  packCover,
+  tileAsset,
+} from './asset-response.js';
 import { browsePlayback } from './browse-media.js';
 import { catalogueUsageCount, listedUsage, type ListedUsage } from './usage.js';
-import { audioRole, type waveformCache } from './waveforms.js';
+import { audioRole, waveformNow, type waveformCache } from './waveforms.js';
 
 const browserId = z.string().min(1).max(500);
 const browserRequest = z.strictObject({
@@ -56,28 +62,13 @@ const browserRequest = z.strictObject({
     .optional(),
 });
 
-function catalogAssetDetail(source: CatalogSource, id: string): CatalogAsset | undefined {
-  loadFamilies();
-  const asset = source.snapshot?.asset(id) ?? source.assets.find((item) => item.id === id);
-  if (asset || !source.atlas) return asset;
-  const card = cardById(source.atlas.root, source.atlas.cards, id);
-  const pack = source.packs.find((item) => item.id === 'angais-pixel-art-atlas');
-  return card && pack
-    ? {
-        ...toCatalogAsset(card, 'sprite', pack, source.atlas.cards.collections[card.collection ?? '']),
-        usedIn: source.usedIn?.get(card.id) ?? [],
-      }
-    : undefined;
-}
-
 export function catalogAssetRoutes(
   index: () => Promise<CatalogSource | undefined>,
   waveforms?: ReturnType<typeof waveformCache>,
+  assetsRoot?: string,
 ): Hono<ApiBindings> {
-  const withWaveform = async (
-    asset: CatalogAsset,
-    catalog: CatalogIndex,
-  ): Promise<CatalogAsset & { waveform?: { url: string; source?: string; peaks?: number[] } }> => {
+  type Waveform = { waveform?: { url: string; source?: string; peaks?: number[] } };
+  const withWaveform = async (asset: CatalogAsset, catalog: CatalogIndex): Promise<CatalogAsset & Waveform> => {
     const role = audioRole(asset);
     if (!waveforms || !role) return assetResponse(asset);
     const cached = await waveforms.describe(asset, catalog);
@@ -183,6 +174,7 @@ export function catalogAssetRoutes(
             packs: facets.pack,
             tags: facets.tag,
             categories,
+            ...(body.q && body.results ? { found: foundIn(browser) } : {}),
             assets:
               body.facetsOnly || (categories.length && !body.results)
                 ? []
@@ -268,12 +260,7 @@ export function catalogAssetRoutes(
       if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
       const asset = audioAsset(source, c.req.param('id'));
       if (!asset || !waveforms) return c.json({ error: 'not_found' }, 404);
-      const result = await Promise.race([
-        waveforms
-          .get(asset, source)
-          .then((peaks) => (peaks ? { peaks } : { pending: true as const, retryAfterMs: 60_000 })),
-        new Promise<{ pending: true }>((resolve) => setTimeout(() => resolve({ pending: true }), 1000)),
-      ]);
+      const result = await waveformNow(waveforms, asset, source);
       return c.json(result, 'pending' in result ? 202 : 200);
     })
     .get('/assets/:id', async (c) => {
@@ -281,7 +268,8 @@ export function catalogAssetRoutes(
       const source = await index();
       if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
       const asset = catalogAssetDetail(source, c.req.param('id'));
-      return asset ? c.json(listed(await withWaveform(asset, source))) : c.json({ error: 'not_found' }, 404);
+      if (!asset) return c.json({ error: 'not_found' }, 404);
+      return c.json({ ...listed(await withWaveform(asset, source)), ...(await originalOf(assetsRoot, source, asset)) });
     })
     .get('/packs', async (c) => {
       requirePrincipal(c, ['user']);

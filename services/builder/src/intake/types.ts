@@ -9,7 +9,7 @@ export type FileResult =
   | { filed: true; issues: number[] }
   | { deferred: 'capacity' | 'github' | 'aiur' | 'triage' | 'stopped' }
   | { skipped: string }
-  | { failed: 'preflight'; reasons: string[] };
+  | { failed: 'preflight' | 'github'; reasons: string[] };
 
 export type IntakeAlert = {
   code: 'preflight_failed' | 'github_failed' | 'spend_cap_failed' | 'nudge_failed' | 'sweep_failed';
@@ -38,6 +38,8 @@ export type IntakeDeps = {
   queueRepo?: string;
   skillPack: SkillPack;
   plannerTicketLimit?: number;
+  /** Host file naming the one QA test game whose first-playable child is filed to be worked, not parked (#3256). */
+  qaFirstPlayableFile?: string;
   coreRepo?: string;
   /** Agents are stopped (#3721): nothing is filed, and the sweep tries again once they are back. */
   stopped?: () => boolean;

@@ -30,6 +30,8 @@ export type EditorSlots = {
   controls: ComponentType<EditorPanelProps<'controls'>>;
   /** A `controls` chip made of music or effects slots. */
   sound: ComponentType<EditorPanelProps<'controls'>>;
+  /** A `controls` chip with the texts of the game. */
+  words: ComponentType<EditorPanelProps<'controls'>>;
   /** The light, camera and filters of the game. */
   look: ComponentType<EditorPanelProps<'look'>>;
   /** The gear: the category's settings. */

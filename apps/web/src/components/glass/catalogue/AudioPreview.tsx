@@ -1,11 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchApiResource } from '../../../lib/api/origin';
 import { AudioKinds } from './AudioKinds';
-import { AudioPreviewEngine, waveform } from './audio-preview-engine';
 import { PreviewIcon } from './PreviewIcon';
+import { useAudioTracks, type Track } from './use-audio-tracks';
 import './cat-board.css';
 import './audio-preview.css';
-type Track = { url: string; title: string; pack: string; duration?: number };
 export function AudioPreview({
   tracks,
   kind,
@@ -22,113 +19,27 @@ export function AudioPreview({
   /** Starts the comparison track. */
   autoPlay?: boolean;
 }) {
-  const engine = useRef<AudioPreviewEngine | null>(null);
-  const [buffers, setBuffers] = useState<readonly (AudioBuffer | undefined)[]>([]);
-  const [playing, setPlaying] = useState(false);
-  const [selected, setSelected] = useState(0);
-  const [loop, setLoop] = useState(true);
-  const [time, setTime] = useState(0);
-  const [error, setError] = useState(false);
-  const urls = tracks.map((track) => track.url).join('\n');
-  const peaks = useMemo(() => buffers.map((buffer) => buffer && waveform(buffer)), [buffers]);
-
-  useEffect(() => {
-    if (!urls) {
-      setBuffers([]);
-      setPlaying(false);
-      setSelected(0);
-      setTime(0);
-      return;
-    }
-    let context: AudioContext;
-    try {
-      context = new AudioContext();
-    } catch {
-      setError(true);
-      return;
-    }
-    const controller = new AbortController();
-    let live = true;
-    setBuffers([]);
-    setError(false);
-    setPlaying(false);
-    setSelected(0);
-    setLoop(true);
-    setTime(0);
-    const reportError = () => {
-      if (live) setError(true);
-    };
-    const loads = urls.split('\n').map(async (url) => {
-      try {
-        const response = await fetchApiResource(url, { signal: controller.signal });
-        if (!response.ok) throw new Error('Audio unavailable');
-        return await context.decodeAudioData(await response.arrayBuffer());
-      } catch {
-        reportError();
-        return undefined;
-      }
-    });
-    const startPreview = async () => {
-      const preferred = autoPlay ? 1 : 0;
-      const other = preferred === 0 ? 1 : 0;
-      const preferredBuffer = await loads[preferred];
-      const firstBuffer = preferredBuffer ?? (await loads[other]);
-      if (!live || !firstBuffer) return;
-
-      const selectedIndex = preferredBuffer ? preferred : other;
-      const decoded = selectedIndex === 0 ? [firstBuffer, undefined] : [undefined, firstBuffer];
-      const current = new AudioPreviewEngine(context, decoded);
-      current.select(selectedIndex);
-      engine.current = current;
-      setSelected(selectedIndex);
-      setBuffers([...decoded]);
-
-      if (preferredBuffer) {
-        // The other track can join the same clock once its download and decode finish.
-        void loads[other]
-          ?.then((buffer) => {
-            if (!live || !buffer) return;
-            current.addTrack(other, buffer);
-            decoded[other] = buffer;
-            setBuffers([...decoded]);
-          })
-          .catch(reportError);
-      }
-      if (autoPlay && preferredBuffer) {
-        await current.play();
-        if (live) setPlaying(true);
-      }
-    };
-    void startPreview().catch(reportError);
-    return () => {
-      live = false;
-      controller.abort();
-      if (engine.current) engine.current.dispose();
-      else void context.close().catch(() => {});
-      engine.current = null;
-    };
-  }, [urls, autoPlay]);
-
-  useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    const tick = () => {
-      if (engine.current) {
-        const position = engine.current.position;
-        setTime(position);
-        if (!loop && buffers.length && position >= (buffers[selected]?.duration ?? 0)) {
-          engine.current.pause();
-          setPlaying(false);
-          return;
-        }
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, loop, buffers, selected]);
-
+  const {
+    engine,
+    load,
+    buffers,
+    peaks,
+    playing,
+    setPlaying,
+    selected,
+    setSelected,
+    loop,
+    setLoop,
+    time,
+    setTime,
+    error,
+    setError,
+    loading,
+  } = useAudioTracks(tracks, autoPlay);
   const toggle = async () => {
+    // Safari lets sound start only within the tap itself, before anything has loaded.
+    load.current?.resume();
+    if (!engine.current && !(await load.current?.join(0))) return;
     const current = engine.current;
     if (!current) return;
     if (playing) {
@@ -148,7 +59,8 @@ export function AudioPreview({
       {kind && onKindChange && <AudioKinds kind={kind} onKindChange={onKindChange} />}
       {tracks.map((track, index) => {
         const buffer = buffers[index];
-        const duration = buffer?.duration ?? 0;
+        const duration = buffer?.duration ?? track.duration ?? 0;
+        const bars = peaks[index] ?? track.peaks;
         const position = duration ? (loop ? time % duration : Math.min(time, duration)) : 0;
         return (
           <div key={track.url} className={`gf ogm-audio-track${index === selected ? ' selected' : ''}`}>
@@ -161,14 +73,13 @@ export function AudioPreview({
             </div>
             <div className="ogm-audio-scrub">
               <div className="wf" aria-hidden="true">
-                {buffer &&
-                  peaks[index]!.map((peak, bar) => (
-                    <i
-                      key={bar}
-                      className={index !== selected || bar / 56 > position / duration ? 'off' : ''}
-                      style={{ height: `${Math.max(3, peak * 100)}%` }}
-                    />
-                  ))}
+                {bars?.map((peak, bar) => (
+                  <i
+                    key={bar}
+                    className={index !== selected || bar / bars.length > position / duration ? 'off' : ''}
+                    style={{ height: `${Math.max(3, peak * 100)}%` }}
+                  />
+                ))}
               </div>
               <input
                 aria-label={`Scrub ${track.title}`}
@@ -220,7 +131,8 @@ export function AudioPreview({
           type="button"
           className="gb lg acc"
           aria-label={playing ? 'Pause' : 'Play'}
-          disabled={!buffers.length}
+          disabled={!tracks.length}
+          aria-busy={loading === selected || undefined}
           onClick={() => void toggle()}
         >
           <PreviewIcon name={playing ? 'pause' : 'play'} size={24} />
@@ -230,11 +142,15 @@ export function AudioPreview({
             type="button"
             className="gb round"
             aria-label="Switch A and B at the same time"
-            disabled={!buffers[0] || !buffers[1]}
+            disabled={loading !== undefined}
             onClick={() => {
               const next = selected === 0 ? 1 : 0;
-              engine.current?.select(next);
-              setSelected(next);
+              const turn = () => {
+                engine.current?.select(next);
+                setSelected(next);
+              };
+              if (buffers[next]) turn();
+              else void load.current?.join(next).then((ready) => ready && turn());
             }}
           >
             <PreviewIcon name="swap" />

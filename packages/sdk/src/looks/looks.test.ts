@@ -45,6 +45,9 @@ describe('createLooks', () => {
     looks.set({ 'group:enemy': BLUE, 'kind:scout': RED });
     expect(looks.of({ asset: 't3:game/scout' })).toEqual(RED);
     expect(looks.of({ group: 'enemy' })).toEqual(BLUE);
+    // One placed thing's own colour wins over its kind's (#4482).
+    expect(looks.of({ kind: 'scout', tint: '#00ff00' })).toEqual({ tint: '#00ff00' });
+    expect(looks.of({ kind: 'scout', tint: undefined })).toEqual(RED);
   });
 
   it('tells about changes only', () => {

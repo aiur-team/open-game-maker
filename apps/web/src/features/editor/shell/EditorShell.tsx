@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
@@ -27,6 +36,7 @@ import { useNavState } from './nav-state';
 import { EditorHostsContext } from './panel-parts';
 import { defaultTrail, PanelContent } from './PanelContent';
 import { PanelNav } from './PanelNav';
+import { useKeyboardRoom } from '../words/keyboard-room';
 import { useEditorSize } from './size';
 import { editorSlots, type EditorSlots } from './slots';
 import { panelSlot } from './uses-shell';
@@ -162,6 +172,7 @@ export function EditorShell({
   const picked = category && thing ? <Properties category={category} thing={thing} /> : null;
   const properties = finds ? <FindThings /> : picked;
   const bare = properties !== null && size !== 'desktop';
+  const { room: keyboard, moved } = useKeyboardRoom();
   const places = categories.some(({ canvas }) => canvas);
   /* The boards fold the tools on an upright phone unless there are cards to place, and on any phone while the message
      bar is taller for what goes along (prototypes/ui/editor-chat-context); a creator's own choice wins. Select stays
@@ -176,7 +187,9 @@ export function EditorShell({
           settings !== undefined ||
           (thing !== undefined && thing.id !== SEVERAL))));
   const toolsCollapsed =
-    size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? (size === 'landscape' && hasChips));
+    size === 'portrait'
+      ? toolsFolded
+      : (size === 'landscape' && keyboard > 0) || (nav.collapsed.tools ?? (size === 'landscape' && hasChips));
   const shows = settings ? 'settings' : bare ? 'properties' : chip && panelSlot(chip, controls);
   /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). Without
      the tools it has their room as well (V2LokiArena). */
@@ -200,6 +213,12 @@ export function EditorShell({
           data-shows={shows}
           data-framed={framed ? (places ? 'beside-tools' : 'wide') : undefined}
           data-playing={bar.playing || undefined}
+          data-keyboard={keyboard > 0 || undefined}
+          style={
+            keyboard > 0
+              ? ({ '--keyboard': `${keyboard}px`, '--keyboard-moved': `${moved}px` } as CSSProperties)
+              : undefined
+          }
           data-safe-area={manifest.capabilities?.includes('safe-area') || undefined}
           onFocus={focusFirstControl}
         >
@@ -234,6 +253,7 @@ export function EditorShell({
                 section={bare ? undefined : properties}
                 bare={bare}
                 finds={finds}
+                headed={shows === 'words'}
               >
                 {bare ? properties : <PanelContent slots={slots} category={category} />}
               </PanelNav>

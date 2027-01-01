@@ -25,6 +25,8 @@ type PanelNavProps = {
   bare?: boolean;
   /** That section is the list of what is placed, which scrolls by itself under its search. */
   finds?: boolean;
+  /** `children` have a search above what scrolls, and scroll by themselves. */
+  headed?: boolean;
 };
 
 /**
@@ -37,7 +39,7 @@ export function PanelNav(props: PanelNavProps) {
   return props.collapsed ? <Strip {...props} /> : <RightPanel {...props} />;
 }
 
-function Drawer({ collapsed, onCollapse, children, bare, finds, ...panel }: PanelNavProps) {
+function Drawer({ collapsed, onCollapse, children, bare, finds, headed, ...panel }: PanelNavProps) {
   const height = usePanelHeight({
     folded: collapsed,
     onFold: () => onCollapse(true),
@@ -63,19 +65,19 @@ function Drawer({ collapsed, onCollapse, children, bare, finds, ...panel }: Pane
       <div className="grab" aria-hidden="true" />
       <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare ? null : <Chips {...panel} />}
-      {finds ? children : <div className="scr">{children}</div>}
+      {finds || headed ? children : <div className="scr">{children}</div>}
     </section>
   );
 }
 
-function RightPanel({ onCollapse, children, section, bare, finds, ...panel }: PanelNavProps) {
+function RightPanel({ onCollapse, children, section, bare, finds, headed, ...panel }: PanelNavProps) {
   const { thing, openProperties } = useEditorShell();
   const { scroll, isLow } = useLowPanel();
   return (
     <section className="pane strong rp" data-editor-nav="right" aria-label="Catalogue">
       <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare || isLow ? null : <Chips {...panel} />}
-      {bare && finds ? (
+      {(bare && finds) || (headed && !isLow) ? (
         children
       ) : (
         <div className="scr" ref={scroll}>
@@ -102,23 +104,25 @@ function RightPanel({ onCollapse, children, section, bare, finds, ...panel }: Pa
 
 /**
  * On a phone on its side the chips scroll away with a list that has a wide setting, such as a curve, or settings that move
- * each other. Where those come first the list opens scrolled to them, so all that moves is in sight.
+ * each other, as with a dial. Where those come first the list opens scrolled to them, so all that moves is in sight.
  */
 function useLowPanel() {
   const { size, settings, category, subcategory, controls } = useEditorShell();
   const scroll = useRef<HTMLDivElement>(null);
-  const shown =
+  const list =
     settings === 'category'
-      ? category?.settings?.controls
+      ? category?.settings
       : !settings && (subcategory?.kind === 'controls' || subcategory?.kind === 'look')
-        ? (subcategory.controls as readonly string[])
+        ? subcategory
         : undefined;
+  const shown = list?.controls as readonly string[] | undefined;
+  const hasDials = (list?.dials as readonly unknown[] | undefined)?.length;
   const isTall = (id: string) =>
     controls.some((control) =>
       control.id === id ? isWide(control) || control.below !== undefined : control.below?.control === id,
     );
-  const isLow = size === 'landscape' && (shown?.some(isTall) ?? false);
-  const isFirst = isLow && isTall(shown![0]!);
+  const isLow = size === 'landscape' && Boolean(hasDials || shown?.some(isTall));
+  const isFirst = isLow && Boolean(hasDials || isTall(shown![0]!));
   useLayoutEffect(() => {
     const box = scroll.current;
     const list = isFirst && box?.querySelector('.set');

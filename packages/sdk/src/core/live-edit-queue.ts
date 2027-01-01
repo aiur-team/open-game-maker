@@ -6,6 +6,7 @@ const orderedMessages = new Set([
   'mode:edit',
   'mode:play',
   'scene.apply',
+  'editor.scene.here',
   'design.apply',
   'editor.action',
   'editor.arena',
