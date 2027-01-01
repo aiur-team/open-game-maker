@@ -146,6 +146,9 @@ A game that declares a pool commits no pool file for its creator's scenes. Publi
   plays;
 - in the build's own file only, such as a fork's scenes from its original: it stays.
 
+Production has no build folders, so the pool file travels in the promotion of the version and production answers players
+from there (#3681). Going back to an earlier version brings its pool back too.
+
 A pool over the limits, or a file that does not parse, fails the publish with the reason instead of shipping a part.
 
 ## Storage

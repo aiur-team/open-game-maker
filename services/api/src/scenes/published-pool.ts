@@ -1,7 +1,7 @@
 import { lstat, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ScenePoolSchema, type SceneEntry, type SceneHead, type ScenePool } from '@ogm/contracts';
+import { ScenePoolSchema, type SceneEntry, type ScenePool } from '@ogm/contracts';
 import { sha256Canonical } from '@ogm/design-log';
 import { buildDir, isComplete, resolveFile } from '@ogm/games-host/layout';
 
@@ -14,32 +14,30 @@ import { sceneGameSlugs } from './identity.js';
 import { MAX_POOL_BYTES, SCENE_POOL_FILE } from './packaged-pool.js';
 
 const MAX_CACHED_POOLS = 16;
-type Pool = { heads: SceneHead[]; refs: SceneEntry[]; jsonHeads: string[] };
+export type Pool = { refs: SceneEntry[]; jsonHeads: string[] };
 type CachedPool = { path: string; size: number; modified: number; changed: number; pool: Pool };
 const caches = new WeakMap<AppDeps, Map<string, CachedPool>>();
 const pendingLoads = new WeakMap<AppDeps, Map<string, Promise<Pool>>>();
 
 /** A build parses a head strictly, so the creator's values go with the list and never with the head. */
-function readablePool(scenes: ScenePool['scenes']): Pool {
-  const heads = scenes.map(({ rev, doc }) => ({ rev, doc }));
+export function readablePool(scenes: ScenePool['scenes']): Pool {
   return {
-    heads,
     refs: scenes.map(({ rev, doc, fields }) => ({
       ...{ scene: doc.scene, rev, hash: sha256Canonical(doc) },
       ...(fields ? { fields } : {}),
     })),
-    jsonHeads: heads.map((head) => JSON.stringify(head)),
+    jsonHeads: scenes.map(({ rev, doc }) => JSON.stringify({ rev, doc })),
   };
 }
 
-/** Published builds opt scenes in by including an immutable snapshot in their artifact. */
-export async function publishedScenePool(
+/** The player's rule for a build's scenes: one they may play, or one that a grant of theirs still holds. */
+export async function requirePoolReader(
   deps: AppDeps,
   game: GameRow,
   build: string | undefined,
   principal: Parameters<typeof canPlayBuild>[2],
   token?: string,
-): Promise<Pool> {
+): Promise<string> {
   if (!build) throw new HttpError(404, 'build_not_found');
   if (!canPlayBuild(deps, game, principal, build)) {
     const grant = token ? await inspectGrant(deps, token, game.id, build) : undefined;
@@ -51,6 +49,18 @@ export async function publishedScenePool(
     )
       throw new HttpError(404, 'build_not_found');
   }
+  return build;
+}
+
+/** Published builds opt scenes in by including an immutable snapshot in their artifact. */
+export async function publishedScenePool(
+  deps: AppDeps,
+  game: GameRow,
+  asked: string | undefined,
+  principal: Parameters<typeof canPlayBuild>[2],
+  token?: string,
+): Promise<Pool> {
+  const build = await requirePoolReader(deps, game, asked, principal, token);
   let directory: string;
   try {
     directory = buildDir(deps.config.gamesRoot, game.id, build);
@@ -61,7 +71,7 @@ export async function publishedScenePool(
   try {
     await lstat(join(directory, SCENE_POOL_FILE));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { heads: [], refs: [], jsonHeads: [] };
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { refs: [], jsonHeads: [] };
     throw new HttpError(503, 'scene_source_unavailable');
   }
   const path = await resolveFile(directory, SCENE_POOL_FILE);
