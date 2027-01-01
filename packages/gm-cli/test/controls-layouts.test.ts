@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
@@ -169,15 +169,17 @@ it('warns without failing, and prints the table on request', async () => {
   const root = mkdtempSync(join(tmpdir(), 'gm-layouts-'));
   roots.push(root);
   const actions = { move: 'stick', confirm: 'button', back: 'button', attack: 'button', map: 'button' };
-  const controls = { gameplay: home, menu: diamond('dpad', [button('confirm', { slot: 'left' }), back]) };
+  /* Play leaves the top empty, so the menu may put confirm there. */
+  const play = diamond('stick', [confirm, back, button('attack', { slot: 'left' })]);
+  const controls = { gameplay: play, menu: diamond('dpad', [button('confirm', { slot: 'top' }), back]) };
   writeFileSync(join(root, 'gm.manifest.json'), JSON.stringify({ inputs: { actions, controls } }));
   const plain = await gm(['check', 'controls'], { cwd: root });
   expect(plain.code).toBe(0);
-  expect(plain.err).toEqual(['warning: confirm changes place: bottom in gameplay; left in menu']);
+  expect(plain.err).toEqual(['warning: confirm changes place: bottom in gameplay; top in menu']);
   expect(plain.out).toEqual([]);
   const explained = await gm(['check', 'controls', '--explain'], { cwd: root });
   expect(explained.out.join('\n')).toMatch(
-    /menu +menu +dpad +confirm left, back right +left side dpad; confirm bottom -> left/u,
+    /menu +menu +dpad +confirm top, back right +left side dpad; confirm bottom -> top/u,
   );
   const json = await gm(['check', 'controls', '--json'], { cwd: root });
   expect(JSON.parse(json.out[0]!)).toMatchObject({ ok: true, errors: [], warnings: [expect.any(String)] });
@@ -190,4 +192,54 @@ it('warns without failing, and prints the table on request', async () => {
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   const whole = await gm(['check', '--json'], { cwd: root });
   expect(JSON.parse(whole.out.at(-1)!)).toMatchObject({ controlErrors: [], controlWarnings: [expect.any(String)] });
+}, 90_000);
+
+it('fails a set that puts another action in a place another set uses (#4927)', async () => {
+  const { gm } = await import('./helpers.js');
+  const root = mkdtempSync(join(tmpdir(), 'gm-layouts-'));
+  roots.push(root);
+  const actions = { move: 'stick', confirm: 'button', back: 'button', attack: 'button', map: 'button' };
+  const controls = { gameplay: home, menu: diamond('dpad', [button('confirm', { slot: 'left' }), back]) };
+  writeFileSync(join(root, 'gm.manifest.json'), JSON.stringify({ inputs: { actions, controls } }));
+  const result = await gm(['check', 'controls', '--json'], { cwd: root });
+  expect(result.code).toBe(1);
+  expect(JSON.parse(result.out[0]!)).toMatchObject({
+    ok: false,
+    errors: [
+      "left holds attack in gameplay and confirm in menu: keep each button's place in every set, or leave it empty",
+    ],
+  });
+  /* The same buttons in their own places pass. */
+  const fixed = { gameplay: home, menu: diamond('dpad', [confirm, back]) };
+  writeFileSync(join(root, 'gm.manifest.json'), JSON.stringify({ inputs: { actions, controls: fixed } }));
+  expect((await gm(['check', 'controls'], { cwd: root })).code).toBe(0);
+}, 90_000);
+
+it('keeps a named exception in the report as known, without failing the check (#4927)', async () => {
+  const { gm } = await import('./helpers.js');
+  const root = mkdtempSync(join(tmpdir(), 'gm-layouts-'));
+  roots.push(root);
+  const actions = { move: 'stick', confirm: 'button', back: 'button', attack: 'button', map: 'button' };
+  const controls = { gameplay: home, menu: diamond('dpad', [button('confirm', { slot: 'left' }), back]) };
+  mkdirSync(join(root, '.git'));
+  for (const game of ['held', 'other']) {
+    mkdirSync(join(root, 'games', game), { recursive: true });
+    writeFileSync(join(root, 'games', game, 'gm.manifest.json'), JSON.stringify({ inputs: { actions, controls } }));
+  }
+  const exception = { game: 'held', check: 'controls.shared-places', reason: 'game on hold, ticket 7' };
+  writeFileSync(join(root, 'gm-check-exceptions.json'), JSON.stringify({ exceptions: [exception] }));
+  const held = await gm(['check', 'controls'], { cwd: join(root, 'games', 'held') });
+  expect(held.code).toBe(0);
+  expect(held.err).toContain(
+    "known (game on hold, ticket 7): left holds attack in gameplay and confirm in menu: keep each button's place in every set, or leave it empty",
+  );
+  /* The exception names one game; the other still fails. */
+  expect((await gm(['check', 'controls'], { cwd: join(root, 'games', 'other') })).code).toBe(1);
+  writeFileSync(join(root, 'gm-check-exceptions.json'), JSON.stringify({ exceptions: [{ ...exception, reason: '' }] }));
+  const bare = await gm(['check', 'controls', '--json'], { cwd: join(root, 'games', 'held') });
+  /* An exception without a reason is an error of its own, and covers nothing. */
+  expect(JSON.parse(bare.out[0]!).errors).toEqual([
+    expect.stringContaining('needs a reason'),
+    expect.stringContaining('left holds attack'),
+  ]);
 }, 90_000);
