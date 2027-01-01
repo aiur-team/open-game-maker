@@ -61,8 +61,10 @@ export function ComposerAssetInput({
     shadow.querySelector('[part="send"]')?.after(send);
     const pointSlot = document.createElement('slot');
     pointSlot.name = 'asset-point';
-    // After the call's close, which stands in for attach during a call: [+][point], or [x][point] (editor-chat-shows).
-    shadow.querySelector('[part="cancel"]')?.after(pointSlot);
+    // A call's close stands where attach does, and the point button follows either: [+][point], or [x][point] in a call
+    // (editor-chat-shows). Close is hidden outside a call.
+    const close = shadow.querySelector('[part="cancel"]');
+    if (close) shadow.querySelector('[part="attach"]')?.after(close, pointSlot);
     shadow.append(style);
 
     const attach = shadow.querySelector<HTMLButtonElement>('[part="attach"]');
