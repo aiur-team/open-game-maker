@@ -7,6 +7,7 @@ import { chatWorkQueryKey, settledConversationReply } from './chat-work';
 import { chatLimitLine } from './composer-errors';
 import { firstSendRefused } from './game-conversation-refusals';
 import type { GameConversationTurn } from './useGameConversation';
+import type { Heard } from '../editor/point/trail';
 
 export type GameVoiceCallbacks = {
   onReply(id: string, text: string): void;
@@ -25,7 +26,7 @@ export type GameVoiceSession = {
 export type OpenGameVoice = (sessionId: string, callbacks: GameVoiceCallbacks) => GameVoiceSession;
 
 type GameVoiceThread = {
-  send(message: string, requestId: string): Promise<void>;
+  send(message: string, requestId: string, heard?: Heard): Promise<void>;
   observe(listener: (turns: readonly GameConversationTurn[], accessDenied: boolean) => void): () => void;
   /** What became of the settings a reply changes. */
   spoken?(turn: GameConversationTurn): string | undefined;
@@ -42,6 +43,8 @@ export function startGameConversationVoice(
   const requests = new Map<string, { requestId: string; replied: boolean }>();
   let closed = false;
   let lastTurns: readonly GameConversationTurn[] = [];
+  /** When each turn's first words were heard, so taps just before them belong to it (#4473). */
+  const firstHeard = new Map<string, number>();
   const read = (turns: readonly GameConversationTurn[], accessDenied: boolean) => {
     if (closed) return;
     if (accessDenied) {
@@ -71,12 +74,12 @@ export function startGameConversationVoice(
   const unsubscribeWork = queries.getQueryCache().subscribe((event) => {
     if (event.type === 'updated' && event.query.queryKey[0] === 'game-conversation-work') read(lastTurns, false);
   });
-  const deliver = (key: string, text: string) => {
+  const deliver = (key: string, text: string, heard?: Heard) => {
     if (closed || requests.has(key)) return;
     // The provider's identifiers do not need to conform to the chat API's request-id alphabet.
     const requestId = `${sessionId}-${requests.size}`;
     requests.set(key, { requestId, replied: false });
-    return thread.send(text, requestId).catch((error: unknown) => {
+    return thread.send(text, requestId, heard).catch((error: unknown) => {
       // The call and the thread already say that the message waits for the limit.
       if (chatLimitLine(error)) return;
       if (!closed) {
@@ -89,6 +92,8 @@ export function startGameConversationVoice(
   return {
     transcript(frame) {
       if (closed) return false;
+      const now = Date.now();
+      if (typeof frame.turn_id === 'string' && !firstHeard.has(frame.turn_id)) firstHeard.set(frame.turn_id, now);
       if (frame.kind === 'partial' || ['', '…', '...'].includes(frame.text.trim())) return true;
       if (typeof frame.turn_id !== 'string' || !frame.turn_id) {
         callbacks.onError('invalid_transcript', 'The voice host did not identify this turn.');
@@ -96,7 +101,7 @@ export function startGameConversationVoice(
       }
       const key = `spoken:${frame.turn_id}`;
       if (requests.has(key)) return false;
-      void deliver(key, frame.text)?.catch(() => {});
+      void deliver(key, frame.text, { from: firstHeard.get(frame.turn_id) ?? now, to: now })?.catch(() => {});
       return true;
     },
     opening(text) {

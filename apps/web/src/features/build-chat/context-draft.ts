@@ -4,6 +4,7 @@ import type { EditorContext } from '@ogm/contracts/browser';
 
 import type { AssetBrowserItem } from '../../components/glass';
 import type { ChangeEditor } from '../editor/chat-change/apply';
+import type { Heard } from '../editor/point/trail';
 import {
   editorAssetDraftKey,
   readChatAssets,
@@ -30,11 +31,11 @@ export type ContextChip = {
 type Offer = {
   chips: readonly ContextChip[];
   /** The context as it is now, without some parts. */
-  read(without: ReadonlySet<ContextPart>): EditorContext;
+  read(without: ReadonlySet<ContextPart>, heard?: Heard): EditorContext;
   /** The editor whose settings the chat can change. */
   editor?: ChangeEditor;
   /** The running game can be pointed at from the message box, until the message goes. */
-  point?: { hold?: () => (resume: boolean) => void; sent(): void };
+  point?: { hold?: () => (resume: boolean) => void; sent(heard?: Heard): void };
 };
 type Removed = Partial<Record<ContextPart, string>>;
 
@@ -102,7 +103,10 @@ export function removeContextPart(key: string, part: ContextPart): void {
  * The context for the message that is sent now. Once it `goes`, what was taken off is back for the next one; `putBack` is
  * for a message that returns to the box.
  */
-export function takeContext(key: string | undefined): {
+export function takeContext(
+  key: string | undefined,
+  heard?: Heard,
+): {
   context?: EditorContext;
   goes(): void;
   putBack(): void;
@@ -112,19 +116,19 @@ export function takeContext(key: string | undefined): {
   const removed = removals.getState()[key];
   const without = new Set(offer.chips.filter((chip) => isOff(removed, chip)).map(({ part }) => part));
   return {
-    context: offer.read(without),
+    context: offer.read(without, heard),
     goes: () => {
       removals.setState({ [key]: undefined });
-      offer.point?.sent();
+      offer.point?.sent(heard);
     },
     putBack: () => removals.setState((state) => ({ [key]: { ...removed, ...state[key] } })),
   };
 }
 
 /** Everything that waits in the box beside the words, for the message that is sent now: see `takeContext`. */
-export function takeDraft(assetKey: string | undefined, contextKey: string | undefined) {
+export function takeDraft(assetKey: string | undefined, contextKey: string | undefined, heard?: Heard) {
   const assets: readonly ChatAsset[] = assetKey === undefined ? [] : readChatAssets(assetKey);
-  const { context, goes, putBack } = takeContext(contextKey);
+  const { context, goes, putBack } = takeContext(contextKey, heard);
   return {
     assets,
     context,

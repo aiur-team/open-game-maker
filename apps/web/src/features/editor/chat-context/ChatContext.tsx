@@ -8,8 +8,9 @@ import { useOpenMap } from '../map/open-map';
 import { useThing } from '../place/attach';
 import { sceneWork, useSceneWork } from '../scenes/scene-work';
 import { useEditorShell } from '../shell';
-import { clearPointing, usePointing } from '../point/point-store';
+import { clearPointing, heardPointing, takeHeard, usePointing } from '../point/point-store';
 import { usePlacedThings } from '../tools/placed-things';
+import type { Heard } from '../point/trail';
 import {
   buildContext,
   changedValues,
@@ -168,12 +169,22 @@ export function ChatContext() {
     const history = { depth, undo: () => live.current.undo() };
     return { controls, sessionStore, next, things: () => live.current.placed, history };
   }, [isTrial, controls, sessionStore, next, gameId]);
-  const point = useMemo(() => (frame ? { hold: frame.holdPause, sent: clearPointing } : undefined), [frame]);
+  const point = useMemo(
+    () =>
+      frame
+        ? { hold: frame.holdPause, sent: (heard?: Heard) => (heard ? takeHeard(heard) : clearPointing()) }
+        : undefined,
+    [frame],
+  );
   useEffect(() => {
     if (chatKey === undefined) return;
     return offerContext(chatKey, {
       chips: JSON.parse(chips) as ContextChip[],
-      read: (without) => buildContext(latest.current, Date.now(), without),
+      read: (without, heard) => {
+        const source = latest.current;
+        const pointing = heard && source.pointing && heardPointing(source.pointing, heard);
+        return buildContext(pointing ? { ...source, pointing } : source, Date.now(), without);
+      },
       editor: settings,
       point,
     });
