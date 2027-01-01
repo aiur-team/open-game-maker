@@ -220,8 +220,23 @@ export async function showTrack(page: Page, title: string) {
   await page.getByRole('button', { name: `Play ${title}` }).waitFor(timeout);
 }
 
-/** The wide board's selected goblin has the handle that turns it. */
-const turning = { manifest: { ...manifest, gizmos: { brute: ['rotateYaw'] } } as never };
+const [arena, ...others] = manifest.editorCategories;
+const [monsters, ...chips] = arena!.subcategories as { fields?: { id: string }[] }[];
+/** The wide board's selected goblin has the handle that turns it, and with it the editor's own Facing. */
+const turning: Partial<BoardGame> = {
+  placed: { 1440: { ...cellar.placed![1440]!, at: [405, 484.5] } },
+  manifest: {
+    ...manifest,
+    gizmos: { brute: ['rotateYaw'] },
+    editorCategories: [
+      {
+        ...arena,
+        subcategories: [{ ...monsters, fields: monsters!.fields!.filter(({ id }) => id !== 'facing') }, ...chips],
+      },
+      ...others,
+    ],
+  } as never,
+};
 
 /** The editor over a running game: its first category, another one, its settings, and everything folded away. */
 export const ARENA_FIXTURES: Record<string, AppFixture> = {
