@@ -18,9 +18,11 @@ const fall = control(
   { kind: 'curve', min: 1, max: 60, step: 1, shape: 'falling', length: 15, axis: 'Level' },
   [48, 43, 38, 33, 28, 24, 20, 17, 14, 11, 9, 7, 6, 5, 4],
 );
-const floors = control('run.floors', 'Floors', slider(1, 9, undefined, 1), 9);
+/* The drawing rounds the knobs' places down to whole percents. */
+const END = 9.1;
+const floors = control('run.floors', 'Floors', slider(1, END, undefined, 1), 9);
 const start = {
-  ...control('run.start', 'Start floor', slider(1, 9, undefined, 1), 1),
+  ...control('run.start', 'Start floor', slider(1, END, undefined, 1), 1),
   below: { control: 'run.floors' },
 };
 /** The scene of the drawing, from its scene.js. */
@@ -62,6 +64,12 @@ const open = (own: Setting[], globals: object, then: (page: Page) => Promise<voi
       }
       await page.locator('.ev .chiprow').getByRole('button', { name: 'Settings', exact: true }).click(timeout);
       await page.locator('.ev .set .ogm-dev-control').first().waitFor(timeout);
+      /* The arena's own buttons are on a board of their own, V2SettingsArena, and not on this one. */
+      for (const name of ['Reset layout', 'Load layout'])
+        await page
+          .locator('.ev .set .two')
+          .filter({ has: page.getByRole('button', { name, exact: true }) })
+          .evaluate((row: HTMLElement) => row.style.setProperty('display', 'none'), undefined, timeout);
       await then(page);
     },
   );
@@ -86,7 +94,7 @@ export const VALUE_FIXTURES: Record<string, AppFixture> = {
   /* The finger is still down. */
   'editor-linked': open([floors, start], { 'run.floors': 8, 'run.start': 6 }, async (page) => {
     const track = (await page.getByRole('slider', { name: 'Floors', exact: true }).boundingBox(timeout))!;
-    const x = (value: number) => track.x + 13 + (track.width - 26) * ((value - 1) / 8);
+    const x = (value: number) => track.x + 13 + (track.width - 26) * ((value - 1) / (END - 1));
     await page.mouse.move(x(8), track.y + track.height / 2);
     await page.mouse.down();
     await page.mouse.move(x(4), track.y + track.height / 2, { steps: 4 });
