@@ -148,7 +148,12 @@ export const VALUE_FIXTURES: Record<string, AppFixture> = {
     pick(6, 15),
   ),
   'editor-table-one': open([chest('Chests', 'Health potion')], {}, async () => {}),
-  'editor-table-long': open([chest('Inhalt der Schatztruhen', 'Heiltrank der Genesung')], {}, async () => {}, LONG),
+  'editor-table-long': open(
+    [chest('Inhalt der Schatztruhen', 'Heiltrank der Genesung')],
+    {},
+    (page) => page.evaluate(() => void (document.documentElement.lang = 'de')),
+    LONG,
+  ),
   'editor-table-two': open(
     [enemies('Health', 'Speed')],
     {
