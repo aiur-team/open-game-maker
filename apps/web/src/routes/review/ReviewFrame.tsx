@@ -99,6 +99,8 @@ export function ReviewNotOpen({
   );
 }
 
+const STEP = 'ogm-glass-orb ogm-tone-glass review-screen-step tap-secondary';
+
 // Previous and next walk the game's questions without closing the deck; each keeps its own draft.
 export function StepLink({
   to,
@@ -111,13 +113,13 @@ export function StepLink({
 }) {
   if (to === undefined) {
     return (
-      <span aria-hidden="true" className="review-screen-step review-screen-step-off tap-secondary">
+      <span aria-hidden="true" className={`${STEP} review-screen-step-off`}>
         <Icon name={icon} />
       </span>
     );
   }
   return (
-    <Link aria-label={label} className="review-screen-step tap-secondary" replace to={to}>
+    <Link aria-label={label} className={STEP} replace to={to}>
       <Icon name={icon} />
     </Link>
   );

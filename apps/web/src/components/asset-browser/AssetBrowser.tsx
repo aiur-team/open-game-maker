@@ -376,7 +376,7 @@ export function AssetBrowser({
   const albumGroups = new Map<string, AssetBrowserAlbum & { tracks: AssetBrowserItem[] }>();
   const groups = new Map<string, AssetBrowserGroup & { items: AssetBrowserItem[] }>();
   for (const asset of assets.values()) {
-    const item = asBrowserItem(asset, approved, dislikes);
+    const item = asBrowserItem(asset, approved, dislikes, path);
     if (item.audio) {
       const rating = draft?.ratings?.[item.id]?.kind;
       if (rating) item.state = rating === 'want' ? 'allowed' : 'disliked';

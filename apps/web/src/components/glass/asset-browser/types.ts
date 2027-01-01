@@ -11,6 +11,8 @@ export type AssetBrowserItem = {
   id: string;
   name: string;
   pack?: string;
+  /** The pack's name on a phone, where the parent style is already in the breadcrumb. */
+  packShort?: string;
   packId?: string;
   image?: string;
   imageMode?: AssetBrowserImage['mode'];
