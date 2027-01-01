@@ -12,7 +12,6 @@ import { AccountRows, MENU_ITEM_LINK } from './AccountRows';
 export type LibraryMenuRows = {
   signedIn: boolean;
   canCreate: boolean;
-  admin: boolean;
   signingOut: boolean;
   /** How many builds run. */
   building: number;
@@ -41,7 +40,6 @@ type LibraryMenuProps = LibraryMenuRows &
 export function LibraryMenu({
   signedIn,
   canCreate,
-  admin,
   signingOut,
   building,
   catalogueState,
@@ -61,13 +59,7 @@ export function LibraryMenu({
   /* Tab goes round in the menu, not on to the games behind it. A window's shade does this itself. */
   useEffect(() => (dialog && menu.current ? keepTabInside(menu.current) : undefined), [dialog]);
   const account = (
-    <AccountRows
-      admin={admin}
-      signingOut={signingOut}
-      onBug={() => onDetail('bug')}
-      onSignOut={onSignOut}
-      close={close}
-    />
+    <AccountRows signingOut={signingOut} onBug={() => onDetail('bug')} onSignOut={onSignOut} close={close} />
   );
   return (
     <div

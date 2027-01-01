@@ -7,7 +7,5 @@ export function GameResources() {
   const { gameId = '' } = useParams();
   const { search } = useLocation();
   const { title } = useOutletContext<{ title?: string }>();
-  return (
-    <ResourcesScreen context="editor" game={{ id: gameId, title }} back={`/g/${encodeURIComponent(gameId)}${search}`} />
-  );
+  return <ResourcesScreen game={{ id: gameId, title }} back={`/g/${encodeURIComponent(gameId)}${search}`} />;
 }

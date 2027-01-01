@@ -33,16 +33,16 @@ function BrowserBack() {
   return <button onClick={() => navigate(-1)}>Browser Back</button>;
 }
 
-function renderMail(path = '/admin/mail', previous?: string) {
+function renderMail(path = '/settings/tools/mail', previous?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={previous ? [previous, path] : [path]}>
         {previous && <BrowserBack />}
         <Routes>
-          <Route path="/admin" element={<h1>Admin</h1>} />
-          <Route path="/admin/mail" element={<AdminMail />} />
-          <Route path="/admin/mail/:messageId" element={<AdminMail />} />
+          <Route path="/settings/tools" element={<h1>Admin</h1>} />
+          <Route path="/settings/tools/mail" element={<AdminMail />} />
+          <Route path="/settings/tools/mail/:messageId" element={<AdminMail />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -125,7 +125,7 @@ describe('admin mail', () => {
       return Response.json({ mail: [message] });
     });
     vi.stubGlobal('fetch', fetchMail);
-    renderMail('/admin/mail/m_1');
+    renderMail('/settings/tools/mail/m_1');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Mark opened' }));
 
@@ -176,7 +176,7 @@ describe('admin mail', () => {
         return Response.json({ mail: [row] });
       });
       vi.stubGlobal('fetch', fetchMail);
-      renderMail('/admin/mail/m_1');
+      renderMail('/settings/tools/mail/m_1');
 
       fireEvent.click(await screen.findByRole('button', { name: 'Mark opened' }));
       await screen.findByRole('button', { name: 'Marking opened…' });
@@ -217,7 +217,7 @@ describe('admin mail', () => {
       throw new Error(`Unexpected mail request: ${path}`);
     });
     vi.stubGlobal('fetch', fetchMail);
-    renderMail('/admin/mail/m_1?unopened=1');
+    renderMail('/settings/tools/mail/m_1?unopened=1');
 
     const markOpened = await screen.findByRole('button', { name: 'Mark opened' });
     expect(fetchMail).not.toHaveBeenCalledWith('/api/v1/admin/mail?unopened=1', expect.anything());
@@ -241,7 +241,7 @@ describe('admin mail', () => {
         if (path === '/api/v1/admin/mail?unopened=1') return fetchUnopened();
         throw new Error(`Unexpected mail request: ${path}`);
       });
-      const client = renderMail('/admin/mail?unopened=1');
+      const client = renderMail('/settings/tools/mail?unopened=1');
 
       const row = await screen.findByRole('button', { name: /Game invitation/ });
       if (alreadyFailed) {
@@ -284,7 +284,7 @@ describe('admin mail', () => {
       path === '/api/v1/admin/mail/m_2' ? Response.json({ message: alreadyOpened }) : Response.json({ mail: [] }),
     );
     vi.stubGlobal('fetch', fetchMail);
-    renderMail('/admin/mail/m_2?unopened=1');
+    renderMail('/settings/tools/mail/m_2?unopened=1');
 
     expect(await screen.findByRole('heading', { name: 'Sign-in link' })).toBeVisible();
     expect(fetchMail).toHaveBeenCalledWith('/api/v1/admin/mail/m_2', expect.objectContaining({ cache: 'no-store' }));
@@ -306,7 +306,7 @@ describe('admin mail', () => {
         if (path === '/api/v1/admin/mail/m_1') return Response.json({ message: row });
         return Response.json({ mail: [row] });
       });
-      renderMail('/admin/mail', '/admin');
+      renderMail('/settings/tools/mail', '/settings/tools');
 
       fireEvent.click(await screen.findByRole('button', { name: /Game invitation/ }));
       expect(await screen.findByRole('heading', { name: message.subject })).toBeVisible();
@@ -318,11 +318,11 @@ describe('admin mail', () => {
     },
   );
 
-  it.each(['/admin/mail', '/admin/mail?unopened=1'])(
+  it.each(['/settings/tools/mail', '/settings/tools/mail?unopened=1'])(
     'keeps browser history unchanged when reselecting the active filter on %s',
     async (path) => {
       vi.stubGlobal('fetch', async () => Response.json({ mail: [] }));
-      renderMail(path, '/admin');
+      renderMail(path, '/settings/tools');
       await screen.findByText(/^No (unopened )?mail\.$/u);
 
       fireEvent.click(screen.getByRole('button', { pressed: true }));
@@ -383,14 +383,14 @@ describe('admin mail', () => {
 
   it.each([
     {
-      path: '/admin/mail',
+      path: '/settings/tools/mail',
       queryKey: adminKeys.mail(),
       data: { mail: [message] },
       status: 403,
       notice: 'Not allowed',
     },
     {
-      path: '/admin/mail/m_1',
+      path: '/settings/tools/mail/m_1',
       queryKey: adminKeys.mailMessage(message.id, 'u1', 's1'),
       data: { message },
       status: 404,
@@ -404,7 +404,7 @@ describe('admin mail', () => {
       .mockResolvedValueOnce(Response.json({ error: 'no_access' }, { status }))
       .mockResolvedValueOnce(Response.json({ error: 'unavailable' }, { status: 503 }));
     vi.stubGlobal('fetch', (url: string) =>
-      url === `/api/v1${path}` ? fetchCurrent() : Promise.resolve(Response.json({ mail: [] })),
+      url.endsWith(path.slice(15)) ? fetchCurrent() : Promise.resolve(Response.json({ mail: [] })),
     );
     const client = renderMail(path);
     expect(await screen.findByText(message.subject)).toBeVisible();

@@ -51,7 +51,7 @@ async function openAppMenu(page: Page, capability: 'creator' | 'player') {
   return dialog(page, 'Menu');
 }
 
-async function openSettings(page: Page, path = '/settings') {
+async function openSettings(page: Page, path = '/settings/account') {
   await installList(page, 'creator');
   await page.goto(path);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -120,13 +120,14 @@ for (const { title, todo, run } of sheetTests([
       return dialog(page, 'Tasks');
     },
   },
-  { name: 'Settings', docked: true, open: (page) => openSettings(page) },
+  { name: 'Settings, Account', docked: true, open: (page) => openSettings(page) },
   { name: 'Settings, Agents', docked: true, open: (page) => openSettings(page, '/settings/agents') },
-  { name: 'Settings, Devices', docked: true, open: (page) => openSettings(page, '/settings/devices') },
+  { name: 'Settings, Display', docked: true, open: (page) => openSettings(page, '/settings/display') },
+  { name: 'Settings, Budget', docked: true, open: (page) => openSettings(page, '/settings/budget') },
   {
     name: 'Settings, External agent support',
     open: async (page) => {
-      await openSettings(page);
+      await openSettings(page, '/settings/agents');
       await button(page, /^External agent support/).click();
       return dialog(page, 'External agent support');
     },
@@ -211,6 +212,6 @@ for (const { title, todo, run } of sheetTests([
   { name: 'Screenshot in full screen', todo: 'the sample games have no screenshots' },
   { name: 'Activity, Completed', todo: 'the sample tasks have no finished build' },
   { name: 'Remove or restore a game', todo: 'needs a maintainer and a game to act on' },
-  { name: 'Admin, users, invites, budgets and costs', todo: 'needs an admin and their data, as in admin.spec.ts' },
+  { name: 'People, game invites, budgets and costs', todo: 'needs an admin and their data, as in admin.spec.ts' },
 ]))
   (todo ? test.fixme : test)(title, ({ page }) => run(page));

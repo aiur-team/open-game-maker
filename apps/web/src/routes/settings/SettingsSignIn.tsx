@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Icon } from '../../components/Icon';
-import { GlassMenuItem, GlassRow } from '../../components/glass';
+import { GlassButton, GlassRow } from '../../components/glass';
 import { authClient, authErrorMessage, getAuthCapabilities } from '../../lib/api/auth';
 import kit from '../glass-kit.module.css';
 
-export function SettingsSignIn({ email, userId, children }: { email: string; userId: string; children?: ReactNode }) {
+export function SettingsSignIn({ email, userId }: { email: string; userId: string }) {
   // The preview can use existing passkeys for sign-in. Enrollment stays on the app origin.
   const canEnroll = import.meta.env.VITE_WEB_PREVIEW !== '1' && 'PublicKeyCredential' in window;
   const methods = useQuery({ queryKey: ['auth-providers'], queryFn: getAuthCapabilities, enabled: canEnroll });
@@ -35,44 +35,40 @@ export function SettingsSignIn({ email, userId, children }: { email: string; use
         ? null
         : 'No passkeys yet';
 
-  const passkeyRow = (
-    <>
-      <Icon name="passkey" size={20} />
-      <div className="account-grow" aria-live="polite">
-        <div className="account-t">Passkeys</div>
-        <div className="account-s" id="account-passkeys">
-          {saving
-            ? 'Adding…'
-            : (listStatus ??
-              keys.map(({ id, name }, index) => (
-                <Fragment key={id}>
-                  {index > 0 && ', '}
-                  <span>{name?.trim() || 'Passkey'}</span>
-                </Fragment>
-              )))}
-        </div>
-      </div>
-    </>
-  );
-
   return (
     <section className="account-sec" aria-labelledby="account-sign-in">
       <h2 className={kit.cap} id="account-sign-in">
         Sign-in
       </h2>
-      {/* SettingsHierarchy.dc.html line 77 draws no button on this row, so where a passkey can be added the row adds it. */}
-      {showAdd && !passkeys.isPending ? (
-        <GlassMenuItem
-          aria-label="Passkeys, add a passkey"
-          aria-describedby="account-passkeys"
-          disabled={saving}
-          onClick={addPasskey}
-        >
-          {passkeyRow}
-        </GlassMenuItem>
-      ) : (
-        <GlassRow>{passkeyRow}</GlassRow>
-      )}
+      <GlassRow>
+        <Icon name="passkey" size={20} />
+        <div className="account-grow" aria-live="polite">
+          <div className="account-t">Passkeys</div>
+          <div className="account-s">
+            {saving
+              ? 'Adding…'
+              : (listStatus ??
+                keys.map(({ id, name }, index) => (
+                  <Fragment key={id}>
+                    {index > 0 && ', '}
+                    <span>{name?.trim() || 'Passkey'}</span>
+                  </Fragment>
+                )))}
+          </div>
+        </div>
+        {showAdd && !passkeys.isPending && (
+          <GlassButton
+            material="canvas"
+            size="sm"
+            tone="ghost"
+            aria-label="Add a passkey"
+            disabled={saving}
+            onClick={addPasskey}
+          >
+            Add
+          </GlassButton>
+        )}
+      </GlassRow>
       <GlassRow>
         <Icon name="mail" size={20} />
         <div className="account-grow">
@@ -80,7 +76,6 @@ export function SettingsSignIn({ email, userId, children }: { email: string; use
           <div className="account-s">{email}</div>
         </div>
       </GlassRow>
-      {children}
       {error && <small role="alert">{error}</small>}
       {needsSignIn && (
         <small role="alert">

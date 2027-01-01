@@ -332,7 +332,7 @@ test('keeps a scrolled title clear after navigation without ResizeObserver', asy
       json: { games: Array.from({ length: 8 }, (_, index) => ({ ...fixture.games[index % 3], id: `g_${index + 1}` })) },
     }),
   );
-  await page.goto('/settings');
+  await page.goto('/settings/display');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.locator('.game-tile')).toHaveCount(8);
   await page.locator('.game-tile').first().click();

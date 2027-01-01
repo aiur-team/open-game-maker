@@ -1,5 +1,5 @@
-/* Admin > Resources, copied from AdminCosts.dc.html (`.ac-*`): one markup for a phone and a computer, where only the grid
-   changes. Colours come from the glass tokens that hold the board's own values. */
+/* Admin > Resources, copied from AdminCosts.dc.html (`.ac-*`): one markup for a phone and a computer, where the parts stand
+   side by side. Colours come from the glass tokens that hold the board's own values. */
 .costs,
 .costs-column {
   display: flex;
@@ -168,12 +168,6 @@
   grid-area: chevron;
   color: var(--ogm-ink-muted);
 }
-.costs-headings {
-  display: none;
-}
-.costs-end {
-  text-align: right;
-}
 .costs-ok {
   display: flex;
   align-items: center;
@@ -318,11 +312,10 @@
   padding: 0 8px;
 }
 
-/* A computer: the total and the allowances on the left, one table of providers on the right. */
+/* A computer: the total and the allowances on the left, the providers on the right. */
 @media (width >= 1280px) and (height > 600px) {
   .costs {
     display: grid;
-    min-height: calc(100svh - 104px - 54px - 20px);
     grid-template:
       'left right' auto
       'allowances right' minmax(0, 1fr) / 340px minmax(0, 1fr);
@@ -338,53 +331,6 @@
   .costs-right {
     grid-area: right;
     padding-bottom: 28px;
-  }
-  .costs-item {
-    padding: 8px 14px;
-  }
-  .costs-item + .costs-item {
-    padding-top: 7px;
-  }
-  .ogm-glass-menu-item.costs-row:is(*, [data-flagged], [data-fixed]) {
-    min-height: 44px;
-    gap: 6px 16px;
-    grid-template:
-      'icon name spent bar forecast resets reading chevron' minmax(36px, auto) / 36px minmax(0, 1fr)
-      116px 170px 76px 64px 132px 18px;
-  }
-  .ogm-glass-menu-item.costs-row[data-flagged]:is(*, [data-fixed]) {
-    grid-template:
-      'icon name spent bar forecast resets reading chevron' auto
-      'icon flag spent bar forecast resets reading chevron' auto / 36px minmax(0, 1fr) 116px 170px 76px 64px 132px 18px;
-  }
-  .costs-dates {
-    display: contents;
-  }
-  .costs-forecast {
-    grid-area: forecast;
-    color: var(--ogm-ink-ink-2);
-  }
-  .costs-resets {
-    grid-area: resets;
-    color: var(--ogm-ink-ink-2);
-  }
-  .costs-reading {
-    text-align: left;
-  }
-  .costs-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .costs-headings {
-    display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) 116px 170px 76px 64px 132px 18px;
-    gap: 16px;
-    padding: 0 15px;
-    color: var(--ogm-ink-muted);
-    font: 800 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
   }
   .costs-actions {
     justify-content: flex-end;

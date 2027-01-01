@@ -12,12 +12,9 @@ import './admin-tool.css';
 export function AdminToolPage({
   title,
   back,
-  tabs,
   children,
 }: {
   title: string;
-  /** The Admin tabs: the page is then a section (AdminCosts.dc.html), as wide as its board. */
-  tabs?: ReactNode;
   back: string | (() => void);
   children: ReactNode;
 }) {
@@ -39,10 +36,7 @@ export function AdminToolPage({
         </GlassOrb>
         <h1>{title}</h1>
       </GlassPinnedNav>
-      <div className={tabs ? 'settings-glass-content admin-section' : 'settings-glass-content'}>
-        {tabs}
-        {children}
-      </div>
+      <div className="settings-glass-content">{children}</div>
     </div>
   );
 }

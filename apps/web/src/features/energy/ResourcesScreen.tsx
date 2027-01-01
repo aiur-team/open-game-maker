@@ -13,31 +13,40 @@ import { BackIcon, MineralsUsed } from './ResourceRows';
 import './resources-board.css';
 import './resources.css';
 
-type ResourcesProps =
-  { context: 'games' | 'admin' } | { context: 'editor'; game: { id: string; title?: string }; back: string };
+/** Who used what this period, inside Settings > Budget: my games, or every player, asset kind and source. */
+export function ResourceShares({ of }: { of: 'my-games' | 'everyone' }) {
+  const wide = useApprovedDesktopLayout();
+  const used = useMineralsUsed();
+  return (
+    <MineralsUsed.Provider value={used}>
+      <div className={wide ? 'ogm-board rs-inline rs-desk' : 'ogm-board rs-inline'}>
+        <div className="rs-main">
+          {of === 'everyone' ? <ResourceAdmin wide={wide} /> : <ResourceGames wide={wide} />}
+        </div>
+      </div>
+    </MineralsUsed.Provider>
+  );
+}
 
-const CONTEXTS = {
-  games: { scope: 'All games', back: '/all' },
-  admin: { scope: 'Admin · all players', back: '/admin' },
-} as const;
+// Row shares are of this week's recorded use, so scale them by the weekly window only.
+function useMineralsUsed() {
+  const { data } = useEnergy();
+  const weekly = resourceReadings(data?.sources ?? [], 'minerals').filter((source) => periodText(source) === 'Weekly');
+  const left = remainingPercent(weekly);
+  return left === null ? null : 100 - left;
+}
 
 /**
- * Resources opened from game select, from admin (#3050) or from a game's editor (#3013), ported from
- * docs/design/ux-canvas/project/Resources.dc.html (markup lines 17-165; ResourcesGames.dc.html and
- * ResourcesAdmin.dc.html pick the context, and the board itself is the editor's).
+ * Resources of one game, opened from its editor (#3013), ported from docs/design/ux-canvas/project/Resources.dc.html
+ * (markup lines 17-60).
  */
-export function ResourcesScreen(props: ResourcesProps) {
+export function ResourcesScreen({ game, back }: { game: { id: string; title?: string }; back: string }) {
   const wide = useApprovedDesktopLayout();
   const navigate = useNavigate();
   const page = useRef<HTMLDivElement>(null);
-  const { context } = props;
-  const { scope, back } = context === 'editor' ? { scope: props.game.title, back: props.back } : CONTEXTS[context];
   const goBack = useCallback(() => navigate(back), [navigate, back]);
   useControllerNavigation(page, false, goBack);
-  const { data } = useEnergy();
-  // Row shares are of this week's recorded use, so scale them by the weekly window only.
-  const weekly = resourceReadings(data?.sources ?? [], 'minerals').filter((source) => periodText(source) === 'Weekly');
-  const left = remainingPercent(weekly);
+  const used = useMineralsUsed();
   return (
     <div ref={page} className={wide ? 'ogm-board rs-screen wide rs-desk' : 'ogm-board rs-screen'}>
       <div className="glows" aria-hidden="true">
@@ -56,18 +65,16 @@ export function ResourcesScreen(props: ResourcesProps) {
             Resources
           </h1>
           <div className="sub" style={{ fontSize: 13 }}>
-            {scope}
+            {game.title}
           </div>
         </div>
         <div className="sp" />
       </GlassPinnedNav>
-      <MineralsUsed.Provider value={left === null ? null : 100 - left}>
+      <MineralsUsed.Provider value={used}>
         <div className="rs-body">
           <ResourceBalances />
           <div className="rs-main">
-            {context === 'games' ? <ResourceGames wide={wide} /> : null}
-            {context === 'admin' ? <ResourceAdmin wide={wide} /> : null}
-            {context === 'editor' ? <ResourceGameWork gameId={props.game.id} wide={wide} /> : null}
+            <ResourceGameWork gameId={game.id} wide={wide} />
           </div>
         </div>
       </MineralsUsed.Provider>

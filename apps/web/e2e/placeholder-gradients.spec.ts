@@ -158,7 +158,7 @@ for (const theme of ['dark', 'light', 'prism']) {
     await expectApart(['work', 'you', 'done', 'minerals', 'gas'].map(progress));
     await expectApart(['work', 'you', 'done', 'fail'].map(timeline));
 
-    await page.goto('/settings/energy?from=games');
+    await page.goto('/settings/budget?for=me');
     await expect(page.getByText('Blobs VS Blocks').first()).toBeVisible();
     await expectApart(
       [

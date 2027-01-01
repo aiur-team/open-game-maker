@@ -93,7 +93,7 @@ test('a walk sends nothing but GET and HEAD, and lists what it kept back and wha
     });
     expect(arrived.filter((line) => !/^(?:GET|HEAD) /u.test(line))).toEqual([]);
     expect(arrived.filter((line) => line === 'GET /g/g_1?mode=edit')).toHaveLength(1);
-    for (const path of ['/settings/devices', '/admin/ui', '/g/g_1/assets/scope'])
+    for (const path of ['/settings/display', '/settings/tools/ui', '/g/g_1/assets/scope'])
       expect(arrived).toContain(`GET ${path}`);
     const kept = ['POST', 'beacon', 'worker', 'shared-worker', 'form', 'beacon-on-leaving', 'fetch-on-leaving'];
     for (const what of [...kept.map((how) => `POST /write/${how}`), 'PUT /write/PUT', 'socket /write/socket'])

@@ -278,7 +278,7 @@ function main(argv) {
   }
   if (over.length) {
     console.error(
-      '\nui-lint: build UI from the library (docs/design/ui-library.md, catalogue /admin/ui). A missing component or ' +
+      '\nui-lint: build UI from the library (docs/design/ui-library.md, catalogue /settings/tools/ui). A missing component or ' +
         'variant is added to apps/web/src/components/glass with a catalogue entry in the same PR.',
     );
     failed = true;

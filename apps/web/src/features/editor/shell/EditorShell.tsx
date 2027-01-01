@@ -12,6 +12,9 @@ import { createPortal } from 'react-dom';
 
 import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
+// First: the styles of the editor's own parts, which come with the imports below, go on top of the board's.
+import '../../../components/glass/glass-editor-board.css';
+
 import { useHasChips } from '../../build-chat/context-draft';
 import { focusFirstControl, FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
@@ -42,7 +45,6 @@ import { editorSlots, panelSlot, type EditorSlots } from './slots';
 import { standIns } from './stand-ins';
 import { ToolNav } from './ToolNav';
 import { TopBar } from './TopBar';
-import '../../../components/glass/glass-editor-board.css';
 import '../../../components/glass/glass-editor-beside.css';
 
 type Group = Extract<EditorSubcategory, { kind: 'group' }>;

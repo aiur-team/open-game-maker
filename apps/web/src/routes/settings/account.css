@@ -11,17 +11,6 @@
 .account-screen .ogm-glass-segmented > button[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
 }
-.account-body {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  /* Fills the screen below the header so Sign out sits at the bottom, as on the board. */
-  min-height: calc(100svh - var(--settings-body-top) - max(14px, var(--safe-b, 0px)));
-}
-/* The board's body inset is 14px at the bottom; the page's own bottom padding matches, so Account does not scroll. */
-.settings-glass:has(.account-body) {
-  padding-bottom: max(14px, var(--safe-b, 0px));
-}
 .account-profile {
   display: flex;
   align-items: center;
@@ -73,9 +62,9 @@
   flex-direction: column;
   gap: 8px;
 }
-/* The board's captions are body type; settings.css gives .settings-screen headings the display face. */
-.account-body .account-sec > h2 {
-  font-family: var(--body);
+/* `.settings-screen h2` gives headings the display face; the captions are body type. */
+.account-screen .account-sec > h2 {
+  font-family: var(--ogm-font-body);
 }
 .account-sec > h2 {
   display: flex;
@@ -94,23 +83,6 @@
   margin-top: -8px;
   border-top-left-radius: 0;
   border-top-right-radius: 0;
-}
-.account-tags {
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.account-tags .ogm-glass-tag {
-  color: var(--ogm-ink-ink);
-  background: var(--ogm-glass-card-fill-hi);
-}
-.account-tags .account-role-player {
-  border-color: var(--ogm-role-go);
-}
-.account-tags .account-role-creator {
-  border-color: var(--ogm-role-create);
-}
-.account-tags .account-role-admin {
-  border-color: var(--ogm-role-agents);
 }
 .account-t {
   overflow: hidden;
@@ -142,8 +114,8 @@
   text-decoration: none;
 }
 .settings-visibility-label {
-  flex: 0 0 84px;
-  font-size: calc(16px * var(--ogm-text-scale, 1));
+  flex: none;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
 }
 .settings-visibility {
   flex-wrap: wrap;

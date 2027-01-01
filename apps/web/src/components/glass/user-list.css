@@ -26,6 +26,16 @@
   border-end-end-radius: var(--ogm-radius-lg);
 }
 
+.ogm-user-list > li[data-split] {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 10px;
+}
+.ogm-user-list > li[data-split] > .ogm-user-row {
+  flex: 1;
+  min-width: 0;
+}
+
 .ogm-user-list .ogm-glass-menu-item:hover {
   background: var(--ogm-component-row-edge);
 }

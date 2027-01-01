@@ -42,7 +42,7 @@ describe('notification rendering', () => {
     });
     expect(
       render({ kind: 'intake.report', userIds: [ids.userOne], dropId: 'drop-1', status: 'awaiting-license' }, {}),
-    ).toEqual({ title: 'New assets arrived', body: 'drop-1: awaiting-license', url: '/admin/intake' });
+    ).toEqual({ title: 'New assets arrived', body: 'drop-1: awaiting-license', url: '/settings/tools/intake' });
   });
 });
 

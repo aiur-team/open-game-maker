@@ -381,7 +381,7 @@ systemctl --user restart ogm-api
 ## Sign-in and users
 
 The sign-in allow list is data, not config: table `allowed_users` holds a lowercase email, its role (`player`,
-`maker`, `admin`), who added it and when. Manage it in the admin area at `<app-origin>/admin/users` — add an
+`maker`, `admin`), who added it and when. Manage it at `<app-origin>/settings/people` — add an
 address with a role, change a role, remove an address (which ends its sessions) or resend the invite mail. Each
 addition mails a sign-in link through the instance's mail sender, and the one URL to share with testers is
 `<app-origin>/login`.
@@ -1229,7 +1229,7 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    `~/.local/state/ogm/qa/review-e2e/<sha>.log`.
 
    Every app deploy also runs `gm qa app-routes` with the fresh QA session. It opens `/all/activity`,
-   `/settings/energy` and the QA game's review inbox, requires their reads and loaded screen states, and fails the hook for
+   `/settings/budget?for=me` and the QA game's review inbox, requires their reads and loaded screen states, and fails the hook for
    an error or incomplete screen. A screen that did not finish names what it waited for and the requests that were
    still open. Its log is `~/.local/state/ogm/qa/app-routes-e2e/<sha>.log`.
 

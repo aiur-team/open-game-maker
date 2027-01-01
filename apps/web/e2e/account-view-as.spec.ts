@@ -47,18 +47,18 @@ test('an admin views the app as a Player and back from Account', async ({ page }
 
   await page.goto('/settings/account');
   const viewAs = page.getByRole('group', { name: 'View as' });
-  await expect(page.getByRole('region', { name: 'Role' })).toContainText('Admin');
+  await expect(page.locator('.account-profile .ogm-glass-tag')).toHaveText('Admin');
   await viewAs.getByRole('button', { name: 'Player' }).click();
   await expect(viewAs.getByRole('button', { name: 'Player' })).toHaveAttribute('aria-pressed', 'true');
 
   await page.goto('/admin');
-  await expect(page).toHaveURL(GAMES_PAGE);
+  await expect(page).toHaveURL(/\/settings\/account$/);
   await page.goto('/new');
   await expect(page).toHaveURL(GAMES_PAGE);
 
   await page.goto('/settings/account');
   await page.getByRole('group', { name: 'View as' }).getByRole('button', { name: 'Admin' }).click();
   await page.goto('/admin');
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/settings\/people$/);
   expect(writes).toEqual([]);
 });

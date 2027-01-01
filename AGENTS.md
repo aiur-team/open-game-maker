@@ -6,7 +6,7 @@ An approved design is finished code; the build adapts it to production and the p
 in `prototypes/ui/<screen>/` (`design.json` names its pages, version and approval); a screen without a folder there has
 its board in `docs/design/ux-canvas/project/` (`prototype-map.md` beside it names the current one). Copy the design's
 markup, layout and CSS. Where the app has the real component (`apps/web/src/components/glass`, catalogue at
-`/admin/ui`), use that component and make it match the design; a part the app lacks joins that library, with the
+`/settings/tools/ui`), use that component and make it match the design; a part the app lacks joins that library, with the
 design's CSS, in the same pull request. Only a screen with no design is built from the library alone. The steps and the
 comparison are in [design-port.md](skills/gm-core/references/design-port.md).
 

@@ -40,7 +40,7 @@ test('light buttons keep their approved contrast across themes', async ({ page, 
         ? route.fulfill({ json: { user: { id: 'u1' }, platformRole: 'admin', capability: 'creator' } })
         : route.fulfill({ status: 404, json: { code: 'NOT_MOCKED', path } });
     });
-    await page.goto('/admin/ui');
+    await page.goto('/settings/tools/ui');
     const specimen = page.getByTestId('specimen-glass-button');
     const specimenPasskey = specimen.getByRole('button', { name: 'Use a passkey' });
     await expectLightButton(specimenPasskey);
@@ -227,7 +227,7 @@ async function openCatalogueSpecimen(page: Page, kind: Exclude<Specimen, 'pause'
       ? route.fulfill({ json: { user: { id: 'u1' }, platformRole: 'admin', capability: 'creator' } })
       : route.fulfill({ status: 404, json: { code: 'NOT_MOCKED', path } });
   });
-  await page.goto('/admin/ui');
+  await page.goto('/settings/tools/ui');
   if (kind === 'button') return page.getByTestId('specimen-glass-button').getByRole('button', { name: 'Edit' });
   if (kind === 'card')
     return page

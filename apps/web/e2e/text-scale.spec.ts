@@ -14,7 +14,11 @@ const screens: { name: string; path: string; ready(page: Page): Promise<unknown>
     { name: 'signin', path: '/signin', ready: (page) => page.getByRole('heading', { name: 'Sign in' }).waitFor() },
     { name: 'title', path: '/', ready: (page) => page.locator('.ogm-glass-button').first().waitFor() },
     { name: 'games', path: '/all?test&games=3', ready: (page) => page.locator('.game-tile').first().waitFor() },
-    { name: 'settings', path: '/settings', ready: (page) => page.getByRole('heading', { name: 'Settings' }).waitFor() },
+    {
+      name: 'settings',
+      path: '/settings/display',
+      ready: (page) => page.getByRole('heading', { name: 'Settings' }).waitFor(),
+    },
     {
       name: 'menu',
       path: '/all?test&games=3',

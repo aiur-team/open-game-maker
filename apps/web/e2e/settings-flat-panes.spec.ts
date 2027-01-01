@@ -45,16 +45,11 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
   ] as const;
   for (const [name, size] of testInfo.project.name === 'phone' ? sizes : sizes.slice(-1)) {
     await page.setViewportSize(size);
-    await page.goto('/settings');
-    /* Role, View as and Sign out live on Account (#3041); Settings keeps the account row that opens it. */
-    await expect(page.getByRole('link', { name: /Kim/ })).toBeVisible();
-    for (const row of ['Resources', 'Devices', 'Light mode', 'On-screen controls', 'Touch buttons'])
+    await page.goto('/settings/display');
+    for (const row of ['Light mode', 'On-screen controls', 'Touch buttons'])
       await expect(page.locator('.settings-glass .settings-row', { hasText: row }).first()).toBeVisible();
-    /* Kevin approved the hierarchy board 12-18: Activity is in the menu orb, Game files moved to Devices. */
-    for (const row of ['Activity', 'Game files'])
-      await expect(page.locator('.settings-glass .settings-row', { hasText: row })).toHaveCount(0);
     const paints = await rowPaints(page);
-    expect(paints.length).toBeGreaterThan(6);
+    expect(paints.length).toBeGreaterThan(3);
     expect(paints.map((paint) => paint.image)).toEqual(paints.map(() => 'none'));
     expect(new Set(paints.map((paint) => paint.color)).size).toBe(1);
     /* The board's glows stay on the screen behind the flat rows, and grow to the board's 900 px on desktop. */
@@ -70,15 +65,12 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
     await artifactShot(page, { path: testInfo.outputPath(`settings-${name}.png`) });
   }
 
-  await page.goto('/settings/devices');
-  const onDevice = page.getByRole('region', { name: 'On this device' });
-  await expect(onDevice.getByRole('button', { name: 'Game files' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
-  await expect(page.getByText('No paired devices')).toBeVisible();
+  await page.goto('/settings/account');
+  await expect(page.getByRole('region', { name: 'Devices' }).getByText('Game files')).toBeVisible();
   const devicePaints = await rowPaints(page);
   expect(devicePaints.map((paint) => paint.image)).toEqual(devicePaints.map(() => 'none'));
   expect(new Set(devicePaints.map((paint) => paint.color)).size).toBe(1);
-  await artifactShot(page, { path: testInfo.outputPath('devices.png') });
+  await artifactShot(page, { path: testInfo.outputPath('account.png') });
 });
 
 // Kevin 12-18 (#3359): "center all settings titles", "shouldn't all settings pages have menu top right?", "remove GM
@@ -100,7 +92,14 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
   ] as const;
   for (const [name, size] of testInfo.project.name === 'phone' ? sizes.slice(0, -1) : sizes.slice(-1)) {
     await page.setViewportSize(size);
-    for (const path of ['/settings', '/settings/account', '/settings/devices', '/settings/energy']) {
+    for (const path of [
+      '/settings/account',
+      '/settings/display',
+      '/settings/agents',
+      '/settings/budget',
+      '/settings/people',
+      '/settings/tools',
+    ]) {
       await page.goto(path);
       const header = page.locator('.studio-page-header');
       const title = header.getByRole('heading', { level: 1 });
@@ -112,7 +111,7 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
       expect(Math.abs(titleBox.x + titleBox.width / 2 - size.width / 2)).toBeLessThanOrEqual(2);
       /* What is drawn, not the box: the children's outer edges must sit evenly about the centre. */
       const measure = () =>
-        page.locator('.settings-glass-content').evaluate((node) => {
+        page.locator('.settings-shell-body').evaluate((node) => {
           const boxes = [...node.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width);
           const x = Math.min(...boxes.map((box) => box.left));
           const all = boxes.map((box) => `${box.left}-${box.right}`).join(' ');
@@ -125,30 +124,14 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
           return Math.abs(box.x + box.width / 2 - size.width / 2) <= 2 ? 'centred' : `${path} ${box.all}`;
         })
         .toBe('centred');
-      const content = await measure();
-      if (path === '/settings/account') {
-        expect(content.width).toBeLessThanOrEqual(560);
-        /* The board's captions are body type, and Sign out sits 14 px off the bottom with nothing to scroll. */
-        const caption = page.locator('.account-sec > h2').first();
-        expect(await caption.evaluate((node) => getComputedStyle(node).fontFamily)).toMatch(/^"?Nunito/);
-        if (name !== '844x390') {
-          const signOut = (await page.getByRole('button', { name: 'Sign out', exact: true }).boundingBox())!;
-          expect(size.height - signOut.y - signOut.height).toBeCloseTo(14, 0);
-        }
-      }
-      /* Short pages have nothing to scroll: the space under the fixed header is the page's padding, not extra height. */
-      if (['/settings/account', '/settings/devices'].includes(path) && name !== '844x390')
-        expect(await page.evaluate(() => document.documentElement.scrollHeight), path).toBeLessThanOrEqual(size.height);
       const back = (await header.getByRole('button', { name: 'Back' }).boundingBox())!;
       const menuBox = (await menu.boundingBox())!;
       /* The boards' `.top`: Back 16 px and Menu 14 px in, both 14 px down; 40 and 24 px on the wide boards. */
       const wide = size.width >= 1280;
-      if (path !== '/settings/energy') {
-        expect([back.x, back.y, back.width]).toEqual(wide ? [40, 24, 40] : [16, 14, 40]);
-        expect([size.width - menuBox.x - menuBox.width, menuBox.y, menuBox.width]).toEqual(
-          wide ? [40, 24, 44] : [14, 14, 44],
-        );
-      }
+      expect([back.x, back.y, back.width]).toEqual(wide ? [40, 24, 40] : [16, 14, 40]);
+      expect([size.width - menuBox.x - menuBox.width, menuBox.y, menuBox.width]).toEqual(
+        wide ? [40, 24, 44] : [14, 14, 44],
+      );
       expect(Math.abs(back.y + back.height / 2 - (menuBox.y + menuBox.height / 2))).toBeLessThanOrEqual(2);
       const ground = await page.evaluate(() => {
         const root = getComputedStyle(document.documentElement);
@@ -177,7 +160,7 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
         ['pulled-up', -160],
       ] as const) {
         await page.evaluate((y) => {
-          (document.querySelector('.settings-glass-content') as HTMLElement).style.transform = `translateY(${y}px)`;
+          (document.querySelector('.settings-shell-body') as HTMLElement).style.transform = `translateY(${y}px)`;
         }, shift);
         await artifactShot(page, { path: testInfo.outputPath(`${slug}-${name}-${edge}.png`) });
       }

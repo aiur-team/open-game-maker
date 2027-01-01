@@ -12,7 +12,6 @@ import '../../src/app/chrome.css';
 import '../../src/features/game-menu/game-menu.css';
 import '../../src/features/build-chat/conversation-modal.css';
 import '../../src/routes/games/games-list.css';
-import '../../src/routes/games/game-access.css';
 import '../../src/routes/new/new.css';
 import '../../src/routes/review/review-screen.css';
 import '../../src/routes/title/title.css';
@@ -31,7 +30,6 @@ import { GlassEditorPickIcon } from '../../src/components/glass/GlassEditorPickI
 import { PreviewIcon } from '../../src/components/glass/catalogue/PreviewIcon';
 import { ICONS } from '../../src/icons';
 import { CogGlyph } from '../../src/routes/games/CogGlyph';
-import kit from '../../src/routes/glass-kit.module.css';
 
 const preview: Record<Parameters<typeof PreviewIcon>[0]['name'], true> = {
   'zoom-in': true,
@@ -68,7 +66,6 @@ const circles: [string, string][] = [
   ['ogm-glass-orb ogm-size-md studio-menu-button', ''],
   ['mf-orb mf-glass', 'mf'],
   ['mf-orb is-sm mf-glass', 'mf'],
-  [`${kit.orb} ${kit.sm} game-access-back`, ''],
   ['new-style-icon-button', ''],
   ['new-style-icon-button new-style-style-button', ''],
   ['new-mini', ''],

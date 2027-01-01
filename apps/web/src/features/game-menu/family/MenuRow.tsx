@@ -9,7 +9,6 @@ import './menu-row.css';
 /** Each thing keeps its icon and its colour in every More page (#3827). */
 export const MENU_LOOKS = {
   activity: { icon: 'menuActivity', color: 'var(--purple-b)' },
-  admin: { icon: 'menuAdmin', color: 'var(--aqua-b)' },
   ask: { icon: 'speak', color: 'var(--blue-b)' },
   edit: { icon: 'edit', color: 'var(--yellow-b)' },
   invite: { icon: 'coop', color: 'var(--purple-b)' },
@@ -76,14 +75,12 @@ function MenuLinkRow({
 
 /** What belongs to the account closes a More page, and Sign out is always its last row (Kevin, 2026-12-22). */
 export function AccountMenuRows({
-  admin,
   signedIn,
   signingOut,
   rowClass,
   onClose,
   onSignOut,
 }: {
-  admin: boolean;
   signedIn: boolean;
   signingOut: boolean;
   rowClass?: string;
@@ -93,9 +90,6 @@ export function AccountMenuRows({
   return (
     <>
       <MenuLinkRow {...MENU_LOOKS.settings} className={rowClass} label="Settings" to="/settings" onClick={onClose} />
-      {admin ? (
-        <MenuLinkRow {...MENU_LOOKS.admin} className={rowClass} label="Admin" to="/admin" onClick={onClose} />
-      ) : null}
       {signedIn ? (
         <MenuRow
           {...MENU_LOOKS.signOut}

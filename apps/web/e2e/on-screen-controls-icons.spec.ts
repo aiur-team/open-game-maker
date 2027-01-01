@@ -58,7 +58,7 @@ test('in-game controls share the board text modes and saved selection', async ({
   else await hide.click();
   await expect(hide).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByRole('button', { name: 'Left' })).toBeDisabled();
-  await page.goto('/settings', { waitUntil: 'commit' });
+  await page.goto('/settings/display', { waitUntil: 'commit' });
   await waitForSettings(page);
   await expect(page.getByRole('group', { name: 'On-screen' }).getByRole('button', { name: 'Hide' })).toHaveAttribute(
     'aria-pressed',
@@ -79,7 +79,7 @@ for (const size of [
       const url = new URL(route.request().url());
       return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.fallback() : route.abort();
     });
-    await page.goto('/settings', { waitUntil: 'commit' });
+    await page.goto('/settings/display', { waitUntil: 'commit' });
     await waitForSettings(page);
 
     const controls = page.getByRole('group', { name: 'On-screen controls', exact: true });
@@ -149,7 +149,7 @@ test('the largest text size keeps the On-screen segments inside their row on a n
     const url = new URL(route.request().url());
     return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.fallback() : route.abort();
   });
-  await page.goto('/settings', { waitUntil: 'commit' });
+  await page.goto('/settings/display', { waitUntil: 'commit' });
   await waitForSettings(page);
 
   const controls = page.getByRole('group', { name: 'On-screen' });

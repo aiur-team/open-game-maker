@@ -55,10 +55,12 @@ type UserRowProps = {
   role: UserRole;
   detail: ReactNode;
   className?: string;
-} & (
-  | { onClick: () => void; action?: never; /** Leave the arrow out where the row's board has none. */ arrow?: boolean }
-  | { onClick?: never; action?: ReactNode; arrow?: never }
-);
+  onClick?: () => void;
+  /** A button of its own at the end of the row, beside what the row itself opens. */
+  action?: ReactNode;
+  /** Leave the arrow out where the row's board has none. */
+  arrow?: boolean;
+};
 
 export function GlassUserRow({ name, role, detail, onClick, action, arrow = true, className }: UserRowProps) {
   const content = (
@@ -88,7 +90,7 @@ export function GlassUserRow({ name, role, detail, onClick, action, arrow = true
     </>
   );
   return (
-    <li className={className}>
+    <li className={className} data-split={onClick && action ? '' : undefined}>
       {onClick ? (
         <GlassMenuItem className="ogm-user-row" onClick={onClick}>
           {content}
@@ -100,6 +102,7 @@ export function GlassUserRow({ name, role, detail, onClick, action, arrow = true
           {action}
         </GlassRow>
       )}
+      {onClick && action}
     </li>
   );
 }
