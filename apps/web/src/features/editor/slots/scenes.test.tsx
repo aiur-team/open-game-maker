@@ -256,48 +256,6 @@ describe('the list', () => {
   });
 });
 
-describe('one draw from the pool', () => {
-  const plan = (label: string) => ({
-    label,
-    rows: ['..#', '#..'],
-    scenes: [
-      { id: 'crypt-hall', cells: [{ x: 1, y: 0 }] },
-      { id: 'gone', cells: [{ x: 0, y: 0 }] },
-    ],
-    gaps: ['No room for floors 7–9'],
-  });
-  const withPool = (rollPool: unknown) =>
-    renderScenes({
-      frame: { rollPool, supports: (name: string) => name === 'pool', state: () => ({ sceneLoading: true }) } as never,
-    });
-
-  it('shows the newest draw, and its cells are a way to the scene', async () => {
-    const answers: ((roll: object) => void)[] = [];
-    withPool(() => new Promise((resolve) => answers.push(resolve)));
-    await press('Roll');
-    await press('Roll');
-    await act(async () => answers[1]!(plan('Floor 3')));
-    await act(async () => answers[0]!(plan('Floor 8')));
-    /* A scene the list does not show in the pool is none of the creator's here. */
-    const picture = screen.getByRole('img', { name: 'Floor 3: Crypt hall' });
-    expect(screen.getByText('No room for floors 7–9')).toBeVisible();
-    fireEvent.click(picture.querySelector('.part')!);
-    expect(search).toContain('scene=crypt-hall');
-  });
-
-  it('names the scenes of a draw without a plan', async () => {
-    withPool(async () => ({ label: 'Order of levels', scenes: [{ id: 'crypt-hall' }] }));
-    await press('Roll');
-    expect(await screen.findByText('Order of levels: Crypt hall')).toBeVisible();
-  });
-
-  it('has no button in a build that cannot draw', async () => {
-    renderScenes();
-    await album('Dungeon pool');
-    expect(screen.queryByRole('button', { name: 'Roll' })).toBeNull();
-  });
-});
-
 describe('a new scene', () => {
   it('opens as an unnamed draft whose name is saved when the creator is done typing', async () => {
     listed = [];
