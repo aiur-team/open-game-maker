@@ -4,6 +4,7 @@ import {
   type SceneDoc,
   type SceneFields,
   type SceneFindings,
+  type SceneTrail,
 } from '@ogm/contracts/browser';
 import type { EditorLine, PlacementResult } from '@ogm/contracts/game';
 
@@ -48,6 +49,8 @@ export interface EditorTools {
   checkScene(doc: SceneDoc, fields: SceneFields): Promise<SceneFindings | undefined> | undefined;
   /** One draw from the game's pool of scenes; undefined where it could not make one. */
   rollPool(seed: number): Promise<PoolRoll | undefined> | undefined;
+  /** The way through the scene that was tried last. */
+  sceneTrail(): Promise<SceneTrail | undefined> | undefined;
 }
 
 /** `changed` hears of what makes a replay of this run impossible. */
@@ -84,6 +87,10 @@ export function editorTools(bridge: HostBridge, changed: () => void): EditorTool
         ? bridge
             .ask('editor.scene.check', { doc, fields }, 'editor.scene.checked', 3_000)
             .then((answer) => (answer.ok ? (answer as SceneFindings) : undefined))
+        : undefined,
+    sceneTrail: () =>
+      supports('trail')
+        ? bridge.ask('editor.trail', {}, 'editor.trailed', 3_000).then(({ trail }) => trail)
         : undefined,
     rollPool: (seed) =>
       supports('pool')

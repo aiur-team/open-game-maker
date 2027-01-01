@@ -82,6 +82,14 @@ rollPool(seed) {
 // With a plan: { label: 'Floor 3', rows: ['S..#', '#...'], scenes: [{ id: 'crypt-hall', cells: [{ x: 1, y: 0 }] }] }
 ```
 
+`sceneTrail()` draws the way of the last try over the map: who walked or drove it is yours. Note a point every few ticks
+in the scene's own cells, and turn it back if the run turned the scene:
+
+```ts
+update() { if (tick % 6 === 0 && trail.length < 2000) trail.push(toSceneCell(hero.position)); } // [3.4, 1.9]
+sceneTrail() { return trail.length ? { scene: triedScene, points: trail } : undefined; }
+```
+
 ## Music
 
 A list control of music is a pool. Play the first pick the build carries, and nothing for an empty list or a track that

@@ -120,7 +120,7 @@ function MapEditorReady({
   saving: boolean;
 }) {
   const doc = draft.history.present;
-  const { found } = useSceneWork(gameId, scene);
+  const { found, trail } = useSceneWork(gameId, scene);
   const setDraft = (next: SceneDrawing) => setSceneDrawing(gameId, scene, next);
   const [tool, setTool] = useState<Tool>('select');
   const [group, setGroup] = useState<string>(pack.groups[0] ?? '');
@@ -303,7 +303,7 @@ function MapEditorReady({
         selected={marked}
         {...(ghost ? { ghost } : {})}
         {...(hover && tool !== 'select' ? { hover } : {})}
-        {...(found ? { marks: { problems: found.at, openings: found.openings } } : {})}
+        marks={{ problems: found?.at, openings: found?.openings, trail }}
         inset={shellTools?.inset ?? { top: 72, bottom: trayHeight + 16 }}
         onPress={onPress}
         onDrag={applyStroke}

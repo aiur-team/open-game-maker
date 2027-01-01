@@ -21,7 +21,7 @@ import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
 import { looksKinds } from '../looks/design.js';
-import { checkEditorScene, loadEditorScene, rollEditorPool } from './scene-load.js';
+import { answerAboutScenes, loadEditorScene } from './scene-load.js';
 import { clearRings, createEditorPointing } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
@@ -698,9 +698,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'editor.scene.load':
           return loadEditorScene(active, envelope, send);
         case 'editor.scene.check':
-          return checkEditorScene(active, envelope, send);
         case 'editor.pool':
-          return rollEditorPool(active, envelope, send);
+        case 'editor.trail':
+          return answerAboutScenes(active, envelope, send);
         case 'editor.camera':
           if (active.instance.setCamera) active.instance.setCamera(envelope.payload.mode, envelope.payload.target);
           else send('error', { code: 'unsupported', message: 'camera modes are not supported' }, envelope.id);

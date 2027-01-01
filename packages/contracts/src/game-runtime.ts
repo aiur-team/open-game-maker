@@ -45,6 +45,12 @@ export type PoolRoll = {
   /** What the pool lacks, such as "No room for floors 7–9": at most 4, of at most 60 characters. */
   gaps?: readonly string[];
 };
+/** The way somebody or something took through a scene. */
+export type SceneTrail = {
+  scene: string;
+  /** In the scene's own cells, with fractions, in order: at most 2,000. Also where the game turned or moved the scene. */
+  points: readonly (readonly [x: number, y: number])[];
+};
 export type PlacementResult = { ok: true } | { ok: false; reason: string };
 /**
  * The game's own check of a scene. Nothing means it may play. `refused` keeps it out of the pool and is what the creator
@@ -104,6 +110,8 @@ export interface GameInstance<D, S> {
    * numbers and what is on the canvas stay as they are.
    */
   rollPool?(seed: number): PoolRoll;
+  /** The way taken through the scene that was tried last. Asked once when play ends with a scene open. */
+  sceneTrail?(): SceneTrail | undefined;
   /**
    * Try it: start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player
    * in it or at its door. Called in edit mode; play follows, unless the scene is `refused`. Back in edit mode the scene

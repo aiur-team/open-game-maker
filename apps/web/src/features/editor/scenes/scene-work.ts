@@ -2,7 +2,13 @@ import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { createStore } from 'zustand/vanilla';
 
-import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneFindings, type SceneHead } from '@ogm/contracts/browser';
+import {
+  SCENE_MODEL_PACK_ADAPTER,
+  type SceneDoc,
+  type SceneFindings,
+  type SceneHead,
+  type SceneTrail,
+} from '@ogm/contracts/browser';
 
 import { refusal } from '../../../lib/api/client';
 import { pushToast } from '../../../lib/notify/slice';
@@ -39,6 +45,8 @@ export type SceneWork = {
   refused?: string;
   /** What the game found in the drawing when it last looked, and the drawing it looked at. */
   found?: SceneFindings & { doc: SceneDoc };
+  /** The way through it at the last try. The first change to the drawing ends it, for Undo too. */
+  trail?: SceneTrail['points'];
   /** The scene as it was listed when the creator deleted it. It can still come back. */
   deleted?: ListedScene;
 };
@@ -58,14 +66,18 @@ onOtherAccount(() => works.setState({}, true));
 export const sceneWork = (gameId: string, scene: string): SceneWork => workAt(keyOf(gameId, scene));
 export const useSceneWork = (gameId: string, scene: string): SceneWork =>
   useStore(works, (all) => all[keyOf(gameId, scene)] ?? none);
-export const setSceneDrawing = (gameId: string, scene: string, drawing: SceneDrawing) =>
-  change(keyOf(gameId, scene), { drawing });
+export function setSceneDrawing(gameId: string, scene: string, drawing: SceneDrawing): void {
+  const isSame = drawing.history.present === sceneWork(gameId, scene).drawing?.history.present;
+  change(keyOf(gameId, scene), isSame ? { drawing } : { drawing, trail: undefined });
+}
 export const setSceneSettings = (gameId: string, scene: string, settings: SceneWork['settings'], from?: ListedScene) =>
   change(keyOf(gameId, scene), { settings, settingsFrom: from });
 export const setSceneRefused = (gameId: string, scene: string, refused: string | undefined) =>
   change(keyOf(gameId, scene), { refused });
 export const setSceneFound = (gameId: string, scene: string, found: SceneWork['found']) =>
   change(keyOf(gameId, scene), { found });
+export const setSceneTrail = (gameId: string, scene: string, trail: SceneWork['trail']) =>
+  change(keyOf(gameId, scene), { trail });
 export const setSceneDeleted = (gameId: string, scene: string, deleted: ListedScene | undefined) =>
   change(keyOf(gameId, scene), { deleted });
 export const useDeletedScenes = (gameId: string): readonly ListedScene[] =>
@@ -153,7 +165,10 @@ export function readScene(gameId: string, scene: string, signal?: AbortSignal): 
         : draft
           ? { rev: draft.rev, saved: draft.saved, history: record(historyOf(draft.saved), draft.present) }
           : { rev, saved: doc, history: historyOf(doc) };
-    change(key, { drawing: { ...kept, head, sprites: sceneSprites(opened, kept.history.present.packAdapter) } });
+    change(key, {
+      drawing: { ...kept, head, sprites: sceneSprites(opened, kept.history.present.packAdapter) },
+      ...(kept === drawing ? {} : { trail: undefined }),
+    });
     return head;
   });
 }
