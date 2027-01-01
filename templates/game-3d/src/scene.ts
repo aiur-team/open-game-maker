@@ -12,8 +12,6 @@ import {
   type Object3D,
 } from 'three';
 
-import type { SceneDoc } from '@ogm/contracts';
-
 import type { GameSave, SceneAdapter } from './game.js';
 import { drawPlace } from './place-view.js';
 import { reach, type Plan } from './plan.js';
@@ -23,7 +21,7 @@ export interface SceneHandle extends SceneAdapter {
   camera: Camera;
   setCamera(camera: Camera): void;
   /** Draws another place. The pieces of `drawing` can be pointed at, and nothing else. */
-  setPlan(plan: Plan, drawing?: SceneDoc): void;
+  setPlan: ReturnType<typeof drawPlace>['setPlan'];
   sync(state: GameSave): void;
   resize(width: number, height: number): void;
   dispose(): void;
@@ -48,17 +46,14 @@ export function createScene(plan: Plan): SceneHandle {
   /* What the editor can select: everything in the scene that carries the id of an entity. */
   const entities = () => {
     const found = new Map<string, Object3D>();
-    scene.traverse((object) => {
+    (place.pieces() ?? scene).traverse((object) => {
       if (typeof object.userData.entityId === 'string') found.set(object.userData.entityId, object);
     });
     return found;
   };
 
-  const projection = editorProjection({ camera: () => adapter.camera, things: entities });
-
   const adapter: SceneHandle = {
-    ...projection,
-    pick: (x, y) => projection.pick(x, y, place.isOpen() ? (id) => id.startsWith('object:') : undefined),
+    ...editorProjection({ camera: () => adapter.camera, things: entities }),
     scene,
     camera,
     setPlan: place.setPlan,

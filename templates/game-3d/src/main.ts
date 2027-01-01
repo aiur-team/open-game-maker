@@ -129,8 +129,7 @@ async function start() {
     const offPlace = controller.onPlace((next, drawing) => {
       plan = next;
       sceneHandle?.setPlan(plan, drawing);
-      /* The picture stands still while the creator changes what is in it. */
-      if (!drawing) frameEditorCamera();
+      if (!drawing) frameEditorCamera(); // The picture stands still while the creator changes it.
     });
     loader.attachRenderer(rendererHandle.renderer);
     const syncWalkers = drawWalkers(sceneHandle.scene);

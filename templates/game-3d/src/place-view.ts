@@ -75,7 +75,8 @@ export function drawPlace(scene: Scene, plan: Plan) {
   setPlan(plan);
   return {
     setPlan,
-    isOpen: () => pieces.children.length > 0,
+    /** The pieces of the drawing that is being changed. */
+    pieces: () => (pieces.children.length ? pieces : undefined),
     dispose() {
       clear();
       for (const made of [box, floorMaterial, wallMaterial, groundMaterial, unseen, ...marks.values()]) made.dispose();

@@ -1,9 +1,8 @@
 import { isFree } from '@gm/sdk/motion';
-import type { GameInstance, HostApi, SceneDoc, SceneGround, SceneHead, SceneRef } from '@ogm/contracts';
+import type { HostApi, SceneDoc, SceneHead, SceneRef } from '@ogm/contracts';
 
-import { PLAYER_GROUND_Y, PLAYER_RADIUS, type GameSave, type LevelDesign, type PlayerState } from './game.js';
+import { PLAYER_GROUND_Y, PLAYER_RADIUS, type GameSave, type PlayerState } from './game.js';
 import { DEFAULT_PLAN, DEFAULT_ROOM, findings, planOf, solidBoxes, type Plan } from './plan.js';
-import { putPlayer } from './play-from.js';
 
 /** A player on a start of the place, or in a drawing that has none yet on its first cell. */
 export function spawnPlayer({ starts, cells }: Plan, playerIndex: number, playerId: string): PlayerState {
@@ -12,7 +11,7 @@ export function spawnPlayer({ starts, cells }: Plan, playerIndex: number, player
 }
 
 /** Why a place can't be played, as the editor asks for it. */
-const refusal = (plan: Plan) => {
+export const refusal = (plan: Plan) => {
   const { refused } = findings(plan);
   return refused === undefined ? undefined : { refused };
 };
@@ -53,16 +52,6 @@ export function createPlaces() {
 
   const isFreeHere = ({ position: [x, , y] }: PlayerState) => isFree({ x, y, radius: PLAYER_RADIUS }, { boxes });
 
-  /** The players on the starts of a drawing. Nothing of the last place goes along. */
-  const startIn = ({ doc, rev }: SceneHead, run: GameSave) => {
-    const from = known.get(doc.scene)?.from;
-    const next = { key: doc.scene, doc, plan: planOf(doc), ...(from?.rev === rev && { from }) };
-    known.set(doc.scene, next);
-    show(next);
-    run.place = doc.scene;
-    toStarts(run, () => false);
-  };
-
   return {
     plan: () => place.plan,
     boxes: () => boxes,
@@ -72,58 +61,36 @@ export function createPlaces() {
       tell(listener);
       return () => void listeners.delete(listener);
     },
-    /** The creator is done changing the place. */
+    now: () => place,
+    /** The creator begins to change the place, and is done with it. */
+    open: () => show(place, true),
     close: () => show(place),
-    /** What the editor asks a game about a drawing: check it, play it, try it from a point, change it in the game. */
-    hooks: (
-      run: () => GameSave,
-    ): Pick<
-      GameInstance<LevelDesign, GameSave>,
-      'checkScene' | 'loadScene' | 'tryScene' | 'sceneHere' | 'liveEdit'
-    > => ({
-      checkScene: (doc) => findings(planOf(doc)),
-      loadScene(head) {
-        startIn(head, run());
-        return refusal(place.plan);
-      },
-      tryScene(head, _fields, from) {
-        const refused = refusal(planOf(head.doc));
-        if (refused) return refused;
-        startIn(head, run());
-        const { plan } = place;
-        if (from) putPlayer(run().players.player_0, plan, [from.x - plan.middle.x, 0, from.y - plan.middle.y]);
-        return undefined;
-      },
-      sceneHere() {
-        const { key, doc, from, plan } = place;
-        /* A drawing that was only opened from the map is changed there. */
-        if (!from && key !== DEFAULT_ROOM.scene) return { refused: 'Change this place on the map' };
-        show(place, true);
-        const ground = {
-          origin: [-plan.middle.x, 0, -plan.middle.y],
-          x: [1, 0, 0],
-          y: [0, 0, 1],
-        } satisfies SceneGround;
-        return { key, doc, from, ground };
-      },
-      liveEdit: {
-        setMode(mode) {
-          if (mode === 'play') show(place);
-        },
-        applyScene(doc, here = place.key) {
-          if (here !== place.key) throw new Error('The player stands somewhere else');
-          const next = { ...place, doc, plan: planOf(doc) };
-          for (const [id, one] of known) if (one.key === place.key) known.set(id, next);
-          /* Once the editor has saved it as a scene, this run goes on there when the game is opened again. */
-          if (doc.scene !== DEFAULT_ROOM.scene) {
-            known.set(doc.scene, next);
-            run().place = doc.scene;
-          }
-          show(next, isOpen);
-          toStarts(run(), isFreeHere);
-        },
-      },
-    }),
+    /** A player who starts again, as for a fight in the arena. Nobody changes the place then. */
+    restart(playerId: string): PlayerState {
+      show(place);
+      return spawnPlayer(place.plan, 0, playerId);
+    },
+    /** The players on the starts of a drawing. Nothing of the last place goes along. */
+    startIn({ doc, rev }: SceneHead, run: GameSave) {
+      const from = known.get(doc.scene)?.from;
+      const next = { key: doc.scene, doc, plan: planOf(doc), ...(from?.rev === rev && { from }) };
+      known.set(doc.scene, next);
+      show(next);
+      run.place = doc.scene;
+      toStarts(run, () => false);
+    },
+    /** The place as it is drawn now. Only who would stand in a new wall is moved. */
+    change(doc: SceneDoc, run: GameSave) {
+      const next = { ...place, doc, plan: planOf(doc) };
+      for (const [id, one] of known) if (one.key === place.key) known.set(id, next);
+      /* Once the editor has saved it as a scene, this run goes on there when the game is opened again. */
+      if (doc.scene !== DEFAULT_ROOM.scene) {
+        known.set(doc.scene, next);
+        run.place = doc.scene;
+      }
+      show(next, isOpen);
+      toStarts(run, isFreeHere);
+    },
     /** Goes on where a saved run was. In a place that is gone, or where a wall stands now, a player starts again. */
     goOn(saved: GameSave, now: string | undefined): GameSave {
       const there = known.get(saved.place);
@@ -149,3 +116,4 @@ export function createPlaces() {
     },
   };
 }
+export type Places = ReturnType<typeof createPlaces>;

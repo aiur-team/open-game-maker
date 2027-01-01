@@ -6,9 +6,9 @@ import type { Runtime } from '@gm/sdk/core';
 
 import { createArena, type Arena, type Walker } from './arena.js';
 import { controls, manifest } from './manifest.js';
+import { placeHooks } from './place-hooks.js';
 import { createPlaces, spawnPlayer, type PlaceListener } from './places.js';
 import { isOver } from './plan.js';
-import { putPlayer } from './play-from.js';
 
 export interface LevelDesign {
   schemaVersion: 1;
@@ -170,17 +170,13 @@ export function createGame(): {
 
       arena = createArena(host, {
         player: () => state.players.player_0,
-        restart: () => void (state.players.player_0 = spawnPlayer(places.plan(), 0, 'player_0')),
+        restart: () => void (state.players.player_0 = places.restart('player_0')),
         globals: () => design.globals,
         solids,
       });
 
       const instance: GameInstance<LevelDesign, GameSave> = {
         ...arena.hooks,
-        editorArena(update) {
-          places.close();
-          arena!.hooks.editorArena(update);
-        },
         pause() {},
         resume() {},
         dispose() {
@@ -191,7 +187,7 @@ export function createGame(): {
           for (const listener of designListeners) listener(structuredClone(design));
           return 'live';
         },
-        ...places.hooks(() => state),
+        ...placeHooks(places, () => state),
         rewinds: true, // The whole simulation is in the save, so the editor can offer "Again".
         serialize: () => ({ saveSchemaVersion: 1, data: cloneSave(state) }),
         restore: (saved: SaveData<GameSave>) => goOn(saved.data),
@@ -209,7 +205,6 @@ export function createGame(): {
         pick: (nx, ny) => scene?.pick(nx, ny) ?? [],
         screenToWorld: (nx, ny, prefab) => scene?.screenToWorld(nx, ny, selectedId, prefab) ?? null,
         worldToScreen: (id) => scene?.worldToScreen(id) ?? null,
-        playFrom: (position) => putPlayer(state.players.player_0, places.plan(), position),
         setSelection: (ids) => void (selectedId = ids[0]),
         setCamera(mode, target) {
           if (target !== undefined && !position(target)) throw new Error(`unknown camera target ${target}`);
