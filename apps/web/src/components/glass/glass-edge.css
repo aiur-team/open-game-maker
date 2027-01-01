@@ -19,6 +19,7 @@
 .review-screen .review-deck-thumb::after,
 .review-screen .review-deck-undo::after,
 .review-row-link::after,
+.review-screen-step::after,
 .studio-review-detail.build-review-dialog::after {
   position: absolute;
   inset: calc(-1 * var(--ogm-component-rim-width));

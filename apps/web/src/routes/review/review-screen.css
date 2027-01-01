@@ -69,16 +69,20 @@
 }
 
 .review-screen-step {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
   width: var(--tap-secondary);
   height: var(--tap-secondary);
-  border: 1px solid var(--rule);
+  border: 1px solid transparent;
   border-radius: 50%;
   padding: 0;
-  background: var(--paper-2);
-  color: var(--ink);
+  background: var(--ogm-component-orb-fill);
+  box-shadow: var(--ogm-component-orb-shadow);
+  -webkit-backdrop-filter: var(--ogm-component-orb-blur);
+  backdrop-filter: var(--ogm-component-orb-blur);
+  color: var(--ogm-ink-ink);
   cursor: pointer;
 }
 
