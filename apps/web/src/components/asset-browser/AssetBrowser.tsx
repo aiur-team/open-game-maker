@@ -370,7 +370,7 @@ export function AssetBrowser({
         label: labels.get(id) ?? packTitle(id) ?? titleOf(id),
         onClick: () => open(path.slice(0, index + 1)),
       }))
-      .slice(surface === 'newgame' ? 0 : Math.max(0, rootPath.length - 1)),
+      .slice(surface === 'newgame' && !withAudioLayout ? 0 : Math.max(0, rootPath.length - 1)),
   ];
   const tracks: AssetBrowserItem[] = [];
   const albumGroups = new Map<string, AssetBrowserAlbum & { tracks: AssetBrowserItem[] }>();
