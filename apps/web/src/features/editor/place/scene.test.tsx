@@ -61,6 +61,15 @@ describe('a card on an open scene', () => {
     expect(pieces()).toEqual([]);
   });
 
+  it('becomes a plain block when it has no asset yet, and is still that item', async () => {
+    await openScene();
+    fireEvent.click(button('Mark'));
+    await press([1, 2]);
+    expect(Object.values(present().objects)).toEqual([
+      { asset: 'item:mark', layer: 'objects', pose: { x: 1, y: 2 }, rotation: 0, props: { item: 'mark' } },
+    ]);
+  });
+
   it('is carried there with its cell marked under it', async () => {
     await openScene();
     const finger = pointer(button('Floor'));
@@ -87,7 +96,6 @@ describe('a card on an open scene', () => {
     ['beside the scene', 'Floor', (): [number, number] => [20, 200]],
     ['under the panel', 'Floor', () => middle(2, 3)],
     ['anywhere when the scene cannot draw it', 'Rug', () => middle(2, 2)],
-    ['anywhere when it looks like nothing', 'Mark', () => middle(2, 2)],
   ])('is refused %s', async (_where, name, spot) => {
     await openScene();
     fireEvent.click(button(name));

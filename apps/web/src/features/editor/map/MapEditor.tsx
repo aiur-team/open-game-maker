@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SceneDoc, SceneHead } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
@@ -36,6 +36,8 @@ import { MapCanvas, type MapPointer, type PressResult } from './MapCanvas';
 import { MapReason } from './MapReason';
 import { layerName, LayersButton, MapLayers } from './MapLayers';
 import { selectPieces, useOpenMap, useSelectedPieces } from './open-map';
+import { EditorShellContext } from '../shell/context';
+import { blocksOf } from './blocks';
 import { assetLabels, assetsByGroup, packFor, type MapPack, type Point, type Sprites } from './pack';
 import './map-editor.css';
 
@@ -163,6 +165,8 @@ function MapEditorReady({
     return () => observer.disconnect();
   }, []);
 
+  const categories = useContext(EditorShellContext)?.categories;
+  const blocks = useMemo(() => blocksOf(categories), [categories]);
   const items = useMemo(() => assetsByGroup(pack, draft.sprites), [pack, draft.sprites]);
 
   const labels = useMemo(() => assetLabels(Object.keys(draft.sprites)), [draft.sprites]);
@@ -300,6 +304,7 @@ function MapEditorReady({
         doc={view}
         pack={pack}
         sprites={draft.sprites}
+        blocks={blocks}
         selected={marked}
         {...(ghost ? { ghost } : {})}
         {...(hover && tool !== 'select' ? { hover } : {})}

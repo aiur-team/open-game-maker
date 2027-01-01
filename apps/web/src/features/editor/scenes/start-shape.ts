@@ -20,7 +20,7 @@ export function withShape(
   const top = Math.floor((height - rows.length) / 2);
   return parseCells(rows).reduce((drawn, { x, y, mark }) => {
     const tile = tiles[mark];
-    if (!tile || !canDraw(pack, sprites[tile.asset])) return drawn;
+    if (!tile || !canDraw(pack, sprites, tile.asset)) return drawn;
     return put(drawn, pack, { x: left + x, y: top + y }, tile.asset, tile.item)?.doc ?? drawn;
   }, doc);
 }

@@ -1,4 +1,4 @@
-import { editorItems, type EditorCategory, type EditorStarts } from '@ogm/contracts/browser';
+import { editorItems, sceneItemAsset, type EditorCategory, type EditorStarts } from '@ogm/contracts/browser';
 
 import { pushToast } from '../../../lib/notify/slice';
 import { record } from '../map/edit';
@@ -15,7 +15,7 @@ export type Start = {
 
 /** The items a game's starts are made of, by their characters. */
 export function startTiles(category: EditorCategory, { tiles }: EditorStarts): StartTiles {
-  const items = new Map(editorItems(category).map(({ id, asset }) => [id, asset]));
+  const items = new Map(editorItems(category).map(({ id, asset }) => [id, asset ?? sceneItemAsset(id)]));
   return Object.fromEntries(
     Object.entries(tiles).flatMap(([mark, item]) => {
       const asset = items.get(item);

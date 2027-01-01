@@ -7,6 +7,7 @@ import { OrthographicCamera, type Camera } from 'three';
 
 import { createGame, type GameSave, type LevelDesign } from './game.js';
 import { carriedBy, startMusic } from './music.js';
+import { DEFAULT_PLAN, reach } from './plan.js';
 import { createScene, type SceneHandle } from './scene.js';
 import { attachScenery } from './scenery.js';
 import { drawWalkers } from './walkers.js';
@@ -121,16 +122,23 @@ async function start() {
         runtime?.instance.pause();
       },
     });
-    sceneHandle = createScene(controller.design());
+    sceneHandle = createScene(DEFAULT_PLAN);
+    let size = 2 * reach(DEFAULT_PLAN);
+    const offPlace = controller.onPlace((plan) => {
+      size = 2 * reach(plan);
+      sceneHandle?.setPlan(plan);
+      if (editorCamera) frameEditorCamera(editorCamera.camera as OrthographicCamera);
+    });
     loader.attachRenderer(rendererHandle.renderer);
     const syncWalkers = drawWalkers(sceneHandle.scene);
-    const scenery = attachScenery(sceneHandle.scene, loader, controller.design().globals['level.size']);
+    const scenery = attachScenery(sceneHandle.scene, loader, size);
     const offDesign = controller.onDesignChange((design) => {
       updateMusic();
       void scenery.update(design).catch((error: unknown) => console.error('scenery update failed', error));
     });
     stopScenery = () => {
       offDesign();
+      offPlace();
       scenery.dispose();
     };
     await scenery.update(controller.design());
@@ -147,7 +155,7 @@ async function start() {
     );
     const frameEditorCamera = (camera: OrthographicCamera) => {
       const aspect = canvas.height > 0 ? canvas.width / canvas.height : 1;
-      const half = controller.design().globals['level.size'] * 0.85;
+      const half = size * 0.85;
       camera.left = -half * aspect;
       camera.right = half * aspect;
       camera.top = half;

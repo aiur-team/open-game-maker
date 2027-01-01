@@ -81,6 +81,11 @@ export const editorItemSchema = z.looseObject({
    * It is shown instead of the asset's picture, on the card and in hand, so it has nothing behind it.
    */
   thumbnail: buildPicture.optional(),
+  /**
+   * How a map draws it while it has no asset: a block of this colour, this many cells high, or flat on the ground with
+   * 0. Without this it is a grey block with its name on it.
+   */
+  block: z.looseObject({ color: z.string().regex(/^#[0-9a-f]{6}$/i), height: z.number().min(0).max(4) }).optional(),
   /** The game's own values, handed back unread. A field with the same id starts from the value here. */
   data: z.record(z.string(), z.unknown()).optional(),
 });

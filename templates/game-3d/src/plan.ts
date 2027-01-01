@@ -90,29 +90,41 @@ function walled({ cells, walls, openings }: Plan): BoundaryEdge[] {
   });
 }
 
-/** Everything solid. The scene draws these boxes and `slide` stops at them, so a wall is never only a picture. */
+/**
+ * Everything solid. The scene draws these boxes and `slide` stops at them, so a wall is never only a picture. A wall
+ * stands outside its cells: in a passage of one cell there is room for a player.
+ */
 export function solidBoxes(plan: Plan): Box[] {
+  const sides = walled(plan);
+  const known = new Set(sides.map(({ cell, edge }) => key(cell) + edge));
+  const ground = new Set(plan.cells.map(key));
   /* Sides in one line are one box. */
   const lines = new Map<string, { edge: BoundaryEdge['edge']; across: number; along: number[] }>();
-  for (const { cell, edge } of walled(plan)) {
-    const [dx, dy] = ways[edge];
-    const across = dx ? cell.x + dx / 2 : cell.y + dy / 2;
+  for (const { cell, edge } of sides) {
+    const across = ways[edge][0] ? cell.x : cell.y;
     const line = lines.get(`${edge}${across}`) ?? { edge, across, along: [] };
-    line.along.push(dx ? cell.y : cell.x);
+    line.along.push(ways[edge][0] ? cell.y : cell.x);
     lines.set(`${edge}${across}`, line);
   }
   const boxes = plan.walls.map(({ x, y }): Box => ({ x, y, width: 1, height: 1 }));
   for (const { edge, across, along } of lines.values()) {
+    const [dx, dy] = ways[edge];
+    const at = across + (dx + dy) * (0.5 + THICK / 2);
     along.sort((a, b) => a - b);
     for (let first = 0, last = 0; first < along.length; first = last) {
       while (last < along.length && along[last] === along[first]! + last - first) last += 1;
-      const middle = along[first]! + (last - first - 1) / 2;
-      const length = last - first + THICK;
-      boxes.push(
-        ways[edge][0]
-          ? { x: across, y: middle, width: THICK, height: length }
-          : { x: middle, y: across, width: length, height: THICK },
-      );
+      let from = along[first]! - 0.5;
+      let to = along[last - 1]! + 0.5;
+      if (dx) {
+        boxes.push({ x: at, y: (from + to) / 2, width: THICK, height: to - from });
+        continue;
+      }
+      /* Round a corner of the place the wall goes on, unless the next cell lies there. */
+      const turns = (x: number, side: 'xMin' | 'xMax') =>
+        known.has(key({ x, y: across }) + side) && !ground.has(key({ x: x + ways[side][0], y: across + dy }));
+      if (turns(along[first]!, 'xMin')) from -= THICK;
+      if (turns(along[last - 1]!, 'xMax')) to += THICK;
+      boxes.push({ x: (from + to) / 2, y: at, width: to - from, height: THICK });
     }
   }
   return boxes;

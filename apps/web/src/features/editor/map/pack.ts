@@ -7,7 +7,12 @@ import {
   sceneExtent,
   type SceneDrawPiece as SpriteDrawPiece,
 } from '@gm/sdk/iso';
-import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type ScenePackAdapter } from '@ogm/contracts/browser';
+import {
+  isSceneItemAsset,
+  SCENE_MODEL_PACK_ADAPTER,
+  type SceneDoc,
+  type ScenePackAdapter,
+} from '@ogm/contracts/browser';
 import { modelPack } from './model-pack';
 
 import type { Cell, TileRef } from './edit';
@@ -68,16 +73,18 @@ export function packFor(doc: SceneDoc, sprites: Sprites): MapPack | undefined {
   return doc.packAdapter === SCENE_MODEL_PACK_ADAPTER ? modelPack(doc) : undefined;
 }
 
-/** Whether a scene of this pack can show an asset: one of models needs its model, the others a drawn side. */
-export const canDraw = ({ adapter }: MapPack, sprite: Sprites[string] | undefined): boolean =>
-  sprite !== undefined &&
-  (adapter.id === SCENE_MODEL_PACK_ADAPTER ? sprite.model !== undefined : Object.keys(sprite.facings).length > 0);
+/** Whether a scene of this pack can show an asset: one of models its models and plain blocks, the others a drawn side. */
+export function canDraw({ adapter }: MapPack, sprites: Sprites, asset: string): boolean {
+  const sprite = sprites[asset];
+  if (adapter.id === SCENE_MODEL_PACK_ADAPTER) return isSceneItemAsset(asset) || sprite?.model !== undefined;
+  return sprite !== undefined && Object.keys(sprite.facings).length > 0;
+}
 
 /** The assets a map can draw, by the layer they go to. */
 export function assetsByGroup(pack: MapPack, sprites: Sprites): Record<string, string[]> {
   const groups: Record<string, string[]> = {};
   for (const asset of Object.keys(sprites).sort())
-    if (canDraw(pack, sprites[asset])) (groups[pack.layerFor(asset)] ??= []).push(asset);
+    if (canDraw(pack, sprites, asset)) (groups[pack.layerFor(asset)] ??= []).push(asset);
   return groups;
 }
 
@@ -117,7 +124,7 @@ export function drawPiece(
 
 /** `t1:pack/tiles/environment/chest-a1@2026-11-01` → `Chest a1`, for labels a screen reader reads. */
 export function assetName(asset: string): string {
-  const name = (asset.split('/').at(-1) ?? asset).replace(/@.*$/, '').replace(/[-_]+/g, ' ');
+  const name = (asset.split('/').at(-1) ?? asset).replace(/@.*$|^item:/g, '').replace(/[-_]+/g, ' ');
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 

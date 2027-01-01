@@ -1,4 +1,4 @@
-import { slide } from '@gm/sdk/motion';
+import { isFree, slide } from '@gm/sdk/motion';
 import { parseCells } from '@gm/sdk/nav';
 import { describe, expect, it } from 'vitest';
 
@@ -35,9 +35,16 @@ describe('a drawn place', () => {
   it('lets a player out through an opening, and not through the wall round it or one in the way', () => {
     const room = ['####', 's##o', '####'];
     expect(walk(room, { x: 0, y: 1 }, { x: 1, y: 0 }).x).toBeGreaterThan(5);
-    expect(walk(room, { x: 0, y: 0 }, { x: 1, y: 0 }).x).toBeLessThan(3.2);
-    expect(walk(room, { x: 3, y: 1 }, { x: 0, y: 1 }).y, 'only straight out').toBeLessThan(2.2);
-    expect(walk(['####', 's#wo', '####'], { x: 0, y: 1 }, { x: 1, y: 0 }).x).toBeLessThan(1.2);
+    expect(walk(room, { x: 0, y: 0 }, { x: 1, y: 0 }).x).toBeLessThan(3.11);
+    expect(walk(room, { x: 3, y: 1 }, { x: 0, y: 1 }).y, 'only straight out').toBeLessThan(2.11);
+    expect(walk(['####', 's#wo', '####'], { x: 0, y: 1 }, { x: 1, y: 0 }).x).toBeLessThan(1.11);
+  });
+
+  it('leaves room for a player in a passage of one cell, on every cell of it', () => {
+    const passage = planOf(drawn(['s##.', '..##', '...#']));
+    for (const { x, y } of passage.cells)
+      expect(isFree({ x, y, radius: 0.45 }, { boxes: solidBoxes(passage) }), `${x},${y}`).toBe(true);
+    expect(walk(['s###'], { x: 0, y: 0 }, { x: 1, y: 0.2 }).x).toBeGreaterThan(3);
   });
 
   it('builds one box for a straight wall', () => {

@@ -105,11 +105,12 @@ describe('a declared editor', () => {
   it('takes any shapes made of the items of their category', () => {
     expect(wrongStarts(temple)).toEqual([]);
     expect(wrongStarts(bend)).toEqual([]);
+    /* A new game has no art on day one. */
+    expect(wrongStarts({ ...temple, tiles: { '#': 'hole' } })).toEqual([]);
   });
 
   it.each([
     ['an item nobody declared', { ...temple, tiles: { '#': 'lava' } }, 'tiles.#'],
-    ['an item without an asset, which no map can draw', { ...temple, tiles: { '#': 'hole' } }, 'tiles.#'],
     ['a value its field does not take', { ...temple, fields: { chance: 101 } }, 'fields.chance'],
     ['a field the scenes lack', { ...temple, fields: { theme: 'cave' } }, 'fields.theme'],
     ['17 rows', { ...temple, shapes: [{ ...temple.shapes[0], rows: Array(17).fill('#') }] }, 'shapes.0.rows'],
