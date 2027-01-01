@@ -123,38 +123,6 @@ form.admin-card > .ogm-glass-button {
   max-width: 12rem;
 }
 
-.admin-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* One row a user in one list: the name, then the figure and its Save. */
-.admin-budget-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-}
-.admin-budget-row + .admin-budget-row {
-  border-top: 1px solid var(--ogm-component-row-edge);
-}
-.admin-budget-row > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font: var(--ogm-component-row-title-font);
-}
-.admin-budget-form {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-}
-.admin-budget-form .ogm-glass-input {
-  width: 7rem;
-}
-
 .admin-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

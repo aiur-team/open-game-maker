@@ -4,39 +4,36 @@ import { useMutation } from '@tanstack/react-query';
 
 import { adminKeys, adminRequest, invalidateAdmin, useAllowedUsers, useAdminBudget, useAdminMe } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
-import { GlassUsers, userRoleLabel } from './GlassUsers';
-import { WeeklyBudget } from './WeeklyBudget';
+import { GlassUsers } from './GlassUsers';
+import type { PersonChange } from './PersonSheet';
 import type { AdminAllowedUser, AllowListRole } from './types';
-import { GlassButton } from '../../components/glass/Glass';
-import { GlassSelect } from '../../components/glass/GlassForms';
-
-const ROLES: AllowListRole[] = ['player', 'maker', 'admin'];
-
-type Pending = { kind: 'remove'; user: AdminAllowedUser; returnFocus?: () => void };
-
-// Built once: the first default-locale formatter construction is the expensive one.
-const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'short' });
-
-function lastSignIn(user: AdminAllowedUser): string {
-  return user.lastSignInAt ? dateOnly.format(new Date(user.lastSignInAt)) : 'Never';
-}
 
 /** Settings > People. */
 export function Users() {
   const me = useAdminMe();
   const users = useAllowedUsers();
   const budget = useAdminBudget();
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [pending, setPending] = useState<AdminAllowedUser | null>(null);
   const [resent, setResent] = useState<string[]>([]);
   const add = useMutation({
     mutationFn: (value: { email: string; role: AllowListRole }) =>
       adminRequest('/admin/users', { method: 'POST', json: value }),
     onSuccess: () => invalidateAdmin(adminKeys.users()),
   });
-  const changeRole = useMutation({
-    mutationFn: ({ user, role }: { user: AdminAllowedUser; role: AllowListRole }) =>
-      adminRequest(`/admin/users/${encodeURIComponent(user.email)}`, { method: 'PATCH', json: { role } }),
-    onSuccess: () => invalidateAdmin(adminKeys.users()),
+  const save = useMutation({
+    mutationFn: async ({ user, change }: { user: AdminAllowedUser; change: PersonChange }) => {
+      const path = `/admin/users/${encodeURIComponent(user.email)}`;
+      if (change.role) await adminRequest(path, { method: 'PATCH', json: { role: change.role } });
+      if (change.newGames !== undefined)
+        await adminRequest(`${path}/weekly-budget`, { method: 'PUT', json: { newGames: change.newGames } });
+      if (change.daily)
+        await adminRequest(`/admin/allowances/${encodeURIComponent(change.daily.userId)}`, {
+          method: 'PUT',
+          json: { dailyMicroUsd: change.daily.microUsd },
+        });
+    },
+    // Also after a failure: an earlier part may have been saved.
+    onSettled: () => invalidateAdmin(adminKeys.users(), adminKeys.settings(), adminKeys.budget()),
   });
   const remove = useMutation({
     mutationFn: (user: AdminAllowedUser) =>
@@ -64,17 +61,17 @@ export function Users() {
         budget={budget.data}
         users={users.data.users}
         currentEmail={me.data.user.email.toLowerCase()}
-        busy={add.isPending || changeRole.isPending || remove.isPending || invite.isPending}
+        busy={add.isPending || save.isPending || remove.isPending || invite.isPending}
         inviteError={add.isError ? addError(add.error) : undefined}
-        roleErrorEmail={changeRole.isError ? changeRole.variables?.user.email : undefined}
+        saveErrorEmail={save.isError ? save.variables?.user.email : undefined}
         resendErrorEmail={invite.isError ? invite.variables?.email : undefined}
         resentEmails={resent}
         onInvite={(email, role) => add.mutateAsync({ email, role })}
-        onChange={(user, role) => (user.role === role ? Promise.resolve() : changeRole.mutateAsync({ user, role }))}
+        onSave={(user, change) => save.mutateAsync({ user, change })}
         onResend={(user) => invite.mutate(user)}
-        onRemove={(user, returnFocus) => {
+        onRemove={(user) => {
           remove.reset();
-          setPending({ kind: 'remove', user, returnFocus });
+          setPending(user);
         }}
       />
       {pending && (
@@ -82,117 +79,12 @@ export function Users() {
           busy={remove.isPending}
           error={remove.isError ? 'Change could not be saved. Try again.' : undefined}
           title="Remove user?"
-          returnFocus={pending.returnFocus}
           onCancel={() => setPending(null)}
-          onConfirm={() => remove.mutate(pending.user)}
+          onConfirm={() => remove.mutate(pending)}
         >
-          <p>{pending.user.email}</p>
+          <p>{pending.email}</p>
         </ConfirmDialog>
       )}
-    </>
-  );
-}
-
-export function UsersTable({
-  busy = false,
-  currentEmail,
-  budgetFailed = false,
-  onSaveBudget = () => {},
-  inviteFailed = false,
-  roleFailed = false,
-  users,
-  onChangeRole,
-  onInvite,
-  onRemove,
-}: {
-  busy?: boolean;
-  currentEmail: string;
-  budgetFailed?: boolean;
-  onSaveBudget?(user: AdminAllowedUser, budget: { newGames: number | null }): void;
-  inviteFailed?: boolean;
-  roleFailed?: boolean;
-  users: AdminAllowedUser[];
-  onChangeRole(user: AdminAllowedUser, role: AllowListRole): void;
-  onInvite(user: AdminAllowedUser): void;
-  onRemove(user: AdminAllowedUser): void;
-}) {
-  return (
-    <>
-      <div className="admin-table-wrap">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th scope="col">Email</th>
-              <th scope="col">Role</th>
-              <th scope="col">Weekly new games</th>
-              <th scope="col">Last sign-in</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((user) => {
-              const self = user.email === currentEmail;
-              return (
-                <tr key={user.email}>
-                  <td data-label="Email">{user.email}</td>
-                  <td data-label="Role">
-                    <GlassSelect
-                      aria-label={`Role for ${user.email}`}
-                      disabled={self || busy || user.role === 'qa'}
-                      value={user.role}
-                      onChange={(event) => onChangeRole(user, event.target.value as AllowListRole)}
-                    >
-                      {user.role === 'qa' && <option value="qa">QA</option>}
-                      {ROLES.map((value) => (
-                        <option key={value} value={value}>
-                          {userRoleLabel[value]}
-                        </option>
-                      ))}
-                    </GlassSelect>
-                  </td>
-                  <td data-label="Weekly new games">
-                    <WeeklyBudget
-                      key={`${user.email}:${user.role}:${JSON.stringify(user.weeklyBudget)}`}
-                      user={user}
-                      busy={busy}
-                      onSave={onSaveBudget}
-                    />
-                  </td>
-                  <td data-label="Last sign-in">{lastSignIn(user)}</td>
-                  <td data-label="Actions">
-                    <div className="admin-row-actions">
-                      <GlassButton size="sm" disabled={busy || user.role === 'qa'} onClick={() => onInvite(user)}>
-                        Resend invite
-                      </GlassButton>
-                      {self ? null : (
-                        <GlassButton
-                          size="sm"
-                          aria-label={`Remove ${user.email}`}
-                          disabled={busy}
-                          onClick={() => onRemove(user)}
-                        >
-                          Remove user
-                        </GlassButton>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {budgetFailed ? <p role="alert">Budget could not be saved. Try again.</p> : null}
-      {roleFailed ? (
-        <p className="admin-dialog-error" role="alert">
-          Role could not be changed. Try again.
-        </p>
-      ) : null}
-      {inviteFailed ? (
-        <p className="admin-dialog-error" role="alert">
-          Invite could not be sent. Try again.
-        </p>
-      ) : null}
     </>
   );
 }

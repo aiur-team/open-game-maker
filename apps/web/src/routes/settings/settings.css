@@ -235,7 +235,32 @@
 .settings-sheet > header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
+}
+.settings-sheet > header > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings-sheet > header :is(h2, p) {
+  margin: 0;
+}
+.settings-sheet > header p {
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
+}
+.settings-sheet .settings-cap {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-type-cap);
+  letter-spacing: var(--ogm-type-cap-spacing);
+  text-transform: uppercase;
+}
+.settings-sheet-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 @media (max-width: 699px) and (orientation: portrait) {
   .settings-device-scrim:has(> .settings-sheet) {

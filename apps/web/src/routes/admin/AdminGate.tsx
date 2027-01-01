@@ -13,7 +13,7 @@ import './admin-mobile.css';
 /** Tools that keep what is on screen when a role check gets no answer: a draft, or a message being read. */
 const KEPT = ['mail', 'import'] as const;
 /** Tools whose page this frames; the others frame their own. */
-const TITLES: Record<string, string> = { builds: 'Build history', intake: 'Asset intake', invites: 'Game invites' };
+const TITLES: Record<string, string> = { builds: 'Build history', intake: 'Asset intake' };
 const TOOLS = '/settings/tools';
 
 /** Only an admin gets past it, and only with a recent sign-in. The API refuses on its own; this keeps the page honest. */

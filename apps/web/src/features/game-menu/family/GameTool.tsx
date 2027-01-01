@@ -13,7 +13,6 @@ import {
   GlassUserRow,
 } from '../../../components/glass';
 import { api } from '../../../lib/api/client';
-import { adminKeys } from '../../../routes/admin/api';
 import { useLandscapeUsers } from '../../../routes/admin/glass-users-parts';
 import { ActivityTool } from './ActivityTool';
 import { ForksTool } from './ForksTool';
@@ -43,7 +42,6 @@ function InviteByEmail({ gameId }: { gameId: string }) {
     retry: false,
     onSuccess: () => {
       setOpen(false);
-      void queryClient.invalidateQueries({ queryKey: adminKeys.invites() });
       void queryClient.invalidateQueries({ queryKey: gameAccessKey(gameId) });
     },
   });

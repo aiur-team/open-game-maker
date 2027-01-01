@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildSettingsPatch, formatEditableUnits, parseSlot, parseUnits } from './Budgets';
+import { buildSettingsPatch, parseSlot } from './Budgets';
+import { dollarText, formatEditableUnits, parseDollars, parseUnits } from './money';
 
 describe('admin budget unit conversion', () => {
   it('converts friendly units to micro-dollars without drift', () => {
@@ -13,6 +14,13 @@ describe('admin budget unit conversion', () => {
     expect(parseUnits('-1', 1_000_000)).toBeNull();
     expect(parseUnits('', 1_000_000)).toBeNull();
     expect(parseUnits('0.0000001', 1_000_000)).toBeNull();
+  });
+
+  it('gives a dollar amount back exactly as it was typed', () => {
+    expect(parseDollars('$3.5')).toBe(3_500_000);
+    expect(dollarText(3_500_000)).toBe('$3.5');
+    expect(parseDollars(dollarText(1_234_567))).toBe(1_234_567);
+    expect(parseDollars('ten')).toBeNull();
   });
 
   it('requires an explicit zero for concurrency slots', () => {

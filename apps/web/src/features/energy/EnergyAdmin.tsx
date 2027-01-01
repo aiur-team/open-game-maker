@@ -9,7 +9,7 @@ import type {
   EnergyResource,
 } from '@ogm/contracts/browser';
 
-import { parseUnits } from '../../routes/admin/Budgets';
+import { parseUnits } from '../../routes/admin/money';
 import { useEnergyAdmin, useSaveCaps, useSaveLimits, WINDOW_LABELS } from './api';
 import { EnergyHistory } from './EnergyHistory';
 import { LEVEL_LABELS } from './EnergyWindows';
