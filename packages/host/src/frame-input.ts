@@ -3,6 +3,7 @@ import type { GameFrameOptions } from './frame.js';
 import type { GamepadPoller } from './gamepad.js';
 import { matchProfile } from './input-profile.js';
 import type { TouchOverlay } from './overlay.js';
+import { guardReplacedTaps } from './overlay-tap-guard.js';
 import type { TextEntryViewOptions } from './text-entry-view.js';
 
 export function wireInput(bridge: HostBridge, overlay: TouchOverlay, onRawKey: GameFrameOptions['onRawKey']): void {
@@ -47,4 +48,11 @@ export function textEntryOptions(
     input: mini ? 'gamepad' : overlay.modality.getSnapshot(),
     onKeyboard: () => overlay.noteKeyboardInput(),
   };
+}
+
+/** The layer the touch controls live in; the tap guard listens first, so a dropped tap reaches none of them (#4927). */
+export function touchLayer(): HTMLDivElement {
+  const layer = document.createElement('div');
+  guardReplacedTaps(layer);
+  return layer;
 }
