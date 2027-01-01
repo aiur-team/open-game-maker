@@ -82,6 +82,15 @@ const runtime = await boot(
           return check(head, fields);
         },
         checkScene: look,
+        /* One room beside the stairs: the newest of the pool. */
+        rollPool() {
+          const room = game.pool.at(-1)?.scene;
+          const cells = [3, 4].flatMap((x) => [0, 1].map((y) => ({ x, y })));
+          return {
+            ...{ label: 'Floor 3', rows: ['S....', '#  ..', '  ..E'], gaps: ['No room for floors 7–9'] },
+            scenes: room ? [{ id: room, cells }] : [],
+          };
+        },
         tryScene(head: SceneHead, fields: SceneFields) {
           const verdict = check(head, fields);
           if (!verdict) game.room = head.doc.scene;
