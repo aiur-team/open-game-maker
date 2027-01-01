@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Words</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.ev .drawer{max-height:506px}
+.g.ev.cat .mini-reset.mini-reset::before{width:48px;height:48px}
+.ev .asked{display:flex;padding:0 12px 4px;flex:none}
+.ev .asked .gf{flex:1;min-width:0;border:1px solid var(--rule)}
+.ev .asked input{min-width:0}
+/* Who speaks: a lit one narrows the list. */
+.ev .who{display:flex;gap:0 2px;padding:0 9px;flex:none;overflow-x:auto;scrollbar-width:none}
+.ev .who button{flex:none;min-width:48px;height:48px;padding:0 3px;border:0;background:none}
+.ev .who span{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--rule);color:var(--ink-2);font:700 13px/1 var(--body);white-space:nowrap}
+.ev .who [aria-pressed="true"] span{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));border-color:transparent;color:#fff;box-shadow:inset 0 0 0 2px var(--acc)}
+.ev .talks{display:flex;flex-direction:column;gap:6px;padding:0 12px}
+.ev .talks .cap{padding:8px 6px 2px}
+.ev .said{border-radius:14px;background:var(--card-fill-hi);flex:none}
+.ev .one{position:relative;display:flex;align-items:center;min-height:48px;padding-right:6px}
+.ev .one+.one{border-top:1px solid var(--rule)}
+.ev .one>button.text{flex:1;min-width:0;min-height:48px;padding:10px 8px 10px 14px;border:0;background:none;color:var(--ink);text-align:left;font:600 15px/1.35 var(--body);overflow-wrap:anywhere}
+.ev .one .by{display:block;margin-bottom:2px;color:var(--muted);font:700 12px/1.2 var(--body)}
+.ev .one.chg{background:rgba(255,191,50,.1)}
+.ev .one.chg::before{content:'';position:absolute;left:5px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--yellow)}
+.ev .one:first-child{border-radius:14px 14px 0 0}.ev .one:last-child{border-radius:0 0 14px 14px}.ev .one:only-child{border-radius:14px}
+.ev .one .mini-reset{position:relative;margin:0 6px;flex:none}
+.ev .one .mute{flex:none;margin-right:10px;color:var(--muted)}
+.ev .slot{padding:1px 7px 2px;border-radius:8px;background:rgba(242,234,214,.12);font-weight:700;white-space:nowrap}
+/* The open line: one field, what can be put back, what is left, and a look at it in the game. */
+.ev .one.open{flex-direction:column;align-items:stretch;padding:8px 8px 4px 14px;gap:2px}
+.ev .one.open .by{margin:0 0 4px}
+.ev .one textarea.input{height:auto;min-height:60px;padding:10px 12px;resize:none;line-height:1.35;display:block}
+.ev .one textarea.typing{box-shadow:0 0 0 3px var(--acc)}
+.ev .one textarea.full{box-shadow:0 0 0 3px var(--orange)}
+.ev .foot{display:flex;align-items:center;min-height:48px}
+.ev .foot .back{min-width:48px;height:48px;padding:0;border:0;background:none}
+.ev .foot .back span{display:grid;place-items:center;height:32px;padding:0 10px;border-radius:10px;border:1px solid var(--rule);color:var(--ink-2);font:700 13px/1 var(--body)}
+.ev .foot .left{margin-left:auto;padding:0 8px;font:700 14px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--muted)}
+.ev .foot .left.none{color:var(--orange)}
+.ev .foot .show{width:48px;height:48px;flex:none;border:0;padding:0;border-radius:50%;display:grid;place-items:center;background:none;color:var(--ink)}
+.ev .foot .show:first-of-type{margin-left:0}
+.ev .foot .sp{flex:1}
+.ev .nothing{padding:14px 18px;color:var(--muted);font:700 14px/1.2 var(--body)}
+/* The game's own text box. */
+.ev .speech{position:absolute;z-index:2;border-radius:12px;padding:10px 14px;background:#151a2b;border:3px solid #e9e4d2;color:#fff;font:700 16px/1.35 ui-monospace,Menlo,monospace}
+/* The device's keyboard, as far as it takes room. */
+.ev .keys{position:absolute;z-index:20;left:0;right:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;padding:8px 6px 14px;background:#2b2b31}
+.ev .keys div{display:flex;justify-content:center;gap:6px;flex:1;margin:3px 0}
+.ev .keys i{flex:1;border-radius:7px;background:#66666e;color:#fff;display:grid;place-items:center;font:500 18px/1 system-ui,sans-serif}
+.ev .keys i.wide{flex:5}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script src="scene.js"></script>
+<script>
+/* ?state=list|open|limit|changed|silent|gone|narrowed|none|keyboard; &long is German, with lines of 119 letters. */
+LINES.eye = '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.8"/>';
+LINES.silent = '<path d="M5 9.5v5h3.2L13 18.5v-13L8.2 9.5z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>';
+const typing = state === 'keyboard';
+const low = !wide && !upright;
+const filled = (text) => text.replaceAll('{name}', '<span class="slot">{name}</span>');
+const row = (text, { by = '', changed, silent } = {}) =>
+  `<div class="one${changed ? ' chg' : ''}"><button class="text">${by ? `<span class="by">${by}</span>` : ''}${filled(text)}</button>${silent ? `<span class="mute" role="img" aria-label="The recording says the old words">${icon('silent', 20)}</span>` : ''}${changed ? reset('this line') : ''}</div>`;
+const open = (text, { left, changed, focus = true, by = '' } = {}) =>
+  `<div class="one open${changed ? ' chg' : ''}">${by && !typing ? `<span class="by">${by}</span>` : ''}<textarea class="input${focus ? (left === 0 ? ' full' : ' typing') : ''}" rows="${upright ? 3 : 2}" aria-label="${by || 'Line'}">${text}</textarea><div class="foot"><button class="back" aria-label="Put {name} in"><span>{name}</span></button>${left == null ? '<span class="sp"></span>' : `<span class="left${left ? '' : ' none'}" aria-label="${left} letters left">${left}</span>`}${changed ? reset('this line') : ''}<button class="show" aria-label="Show in the game">${icon('eye', 22)}</button></div></div>`;
+const group = (name, ...rows) => `<div class="cap">${name}</div><div class="said">${rows.join('')}</div>`;
+
+const BREAD = LONG ? 'Frisches Brot, {name}! Heute mit Sonnenblumenkernen, und die alte Mühle mahlt wieder, seit das Wasser zurück ist.' : 'Fresh bread, {name}!';
+const NEW = 'Warm rolls, {name}!';
+const FULL = 'Warm rolls, {name}! Take two, the road to the mill is long and the night comes early.';
+const said = { open: NEW, limit: FULL, changed: NEW, silent: NEW, keyboard: NEW }[state] ?? BREAD;
+const shown = {
+  open: open(NEW, { changed: true, by: 'Kit' }),
+  limit: open(FULL, { left: 0, changed: true, by: 'Kit' }),
+  keyboard: open(NEW, { left: 12, changed: true, by: 'Kit' }),
+  changed: row(NEW, { by: 'Kit', changed: true }),
+  silent: row(NEW, { by: 'Kit', changed: true, silent: true }),
+}[state] ?? row(BREAD, { by: 'Kit' });
+const KIT = ['Come back soon.', 'The oven is still warm.'];
+const rest = [
+  group('Kit', ...KIT.map((text) => row(text))),
+  group('Ari', row('The bridge is out. Take the long way round.'), row('Have you seen my lantern?')),
+  group('Kim', row('Shh. The old mill is not empty.')),
+];
+const gone = group('Not in the game now', row('Nobody crosses after dark, {name}.', { by: 'Ari', changed: true }));
+const groups = {
+  narrowed: [group('Kit', open(BREAD, { focus: false }), ...KIT.map((text) => row(text)))],
+  none: ['<div class="nothing">Nothing found</div>'],
+  gone: [group('On screen', shown), ...rest, gone],
+}[state] ?? [group('On screen', shown), ...rest];
+
+const query1 = state === 'none' ? 'dragon' : '';
+const field = `<div class="asked"><div class="gf search">${icon('search', 18)}<input type="text" aria-label="Find a line" placeholder="Find" value="${query1}">${query1 ? `<button class="fb ic" aria-label="Clear">${icon('close', 16)}</button>` : ''}</div></div>`;
+const people = LONG ? ['Kit', 'Ari', 'Kim', 'Die Wächterin am Nordtor'] : ['Kit', 'Ari', 'Kim'];
+const who = `<div class="who" role="group" aria-label="Who speaks">${people.map((name) => `<button aria-pressed="${state === 'narrowed' && name === 'Kit'}"><span>${name}${state === 'narrowed' && name === 'Kit' ? icon('close', 14, 2.4) : ''}</span></button>`).join('')}</div>`;
+/* The list has its own search, so the panel's search for assets is away, as in Find. */
+const head = panelHead({ open: 'Words', chips: ['Monsters', 'Words', 'Items', 'Environment'] }).replace(round('search', 'Search assets'), '');
+const body = `${field}${who}<div class="scr"><div class="talks">${groups.join('')}</div></div>`;
+
+const AT = wide ? { Kit: [3, 3], Ari: [5, 2], Kim: [5, 5] } : upright ? { Kit: [3, 3], Ari: [2, 5], Kim: [5, 2] } : { Kit: [3, 3], Ari: [5, 2], Kim: [5, 5] };
+const tall = upright ? 46 : PLACE.w * 1.9;
+const box = boxOf(...AT.Kit, tall);
+const ring = state === 'narrowed' ? `<div class="ent" style="left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;height:${box[3]}px"><span class="selring"></span></div>${canvas(figure('Kit', ...AT.Kit, tall), 4)}` : '';
+const words = said.replaceAll('{name}', 'Kim');
+const talkBox = wide ? 'left:96px;top:96px;width:640px' : upright ? 'left:68px;top:134px;right:12px;font-size:13px;padding:6px 10px' : 'left:76px;top:66px;width:400px;font-size:14px';
+screen({
+  tools: wide || (low && !typing),
+  over: courtyard(['Ari', 'Kit', 'Kim'].map((name) => figure(name, ...AT[name], tall)).join('')) + `<div class="speech" style="${talkBox}">${words}</div>` + ring,
+  section: panel(head + body, { width: 340 }),
+});
+const scr = document.querySelector('.scr');
+if (low) {
+  scr.prepend(document.querySelector('.chiprow'), document.querySelector('.asked'), document.querySelector('.who'));
+  reveal(state === 'list' || state === 'none' || !state ? '.asked' : '.talks');
+}
+if (state === 'gone') scr.scrollTop = 9999;
+/* The keyboard is open: what is being written stands above it. */
+if (typing) {
+  const room = wide ? 398 : upright ? 320 : 196;
+  const keys = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map((line) => `<div>${[...line].map((key) => `<i>${key}</i>`).join('')}</div>`).join('');
+  document.querySelector('.g').insertAdjacentHTML('beforeend', `<div class="keys" aria-hidden="true" style="height:${room}px">${keys}<div><i></i><i class="wide"></i><i></i></div></div>`);
+  document.querySelector(upright ? '.stack .cwrap' : '.chat').remove();
+  const side = document.querySelector(upright ? '.drawer' : '.rp');
+  if (upright) {
+    document.querySelector('.stack').style.cssText = `bottom:${room}px;padding-bottom:8px`;
+    side.style.maxHeight = '262px';
+  } else if (wide) side.style.maxHeight = `${HEIGHT - room - 84 - 10}px`;
+  else {
+    /* A low phone has room for the line alone. */
+    side.style.cssText += `;top:60px;bottom:auto;height:${HEIGHT - room - 66}px;padding:6px 0`;
+    side.querySelector('.ab-navrow').remove();
+    document.querySelector('textarea').rows = 1;
+    document.querySelector('textarea').style.minHeight = '48px';
+  }
+  if (!low) scr.prepend(document.querySelector('.chiprow'), document.querySelector('.asked'), document.querySelector('.who'));
+  scr.scrollTop += document.querySelector('.one.open').getBoundingClientRect().top - scr.getBoundingClientRect().top - (low ? 0 : 30);
+}
+</script>
+</body>
+</html>
