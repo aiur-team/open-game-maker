@@ -11,8 +11,8 @@ it('starts the player where the creator points, standing still, and refuses a sp
   const before = at();
   expect(before.position[1]).toBeGreaterThan(1);
   for (const spot of [
-    [6, 0, 0],
-    [0, 0, -5.6],
+    [6.3, 0, 0],
+    [0, 0, -6.2],
     [99, 0, 99],
   ] as const)
     expect(instance.playFrom!([...spot])).toEqual({ ok: false, reason: 'Outside the level' });

@@ -70,7 +70,15 @@ export const manifest: GameManifest = {
       icon: 'map-folded',
       canvas: 'level',
       subcategories: [
-        { id: 'pieces', label: 'Pieces', kind: 'assets', items: [{ id: 'platform', label: 'Platform' }] },
+        {
+          id: 'pieces',
+          label: 'Pieces',
+          kind: 'assets',
+          items: [
+            { id: 'platform', label: 'Platform' },
+            { id: 'start', label: 'Start' },
+          ],
+        },
         { id: 'scenery', label: 'Scenery', kind: 'assets', catalogue: {} },
       ],
       settings: { controls: ['level.width'] },
@@ -115,10 +123,18 @@ export const manifest: GameManifest = {
       { id: 'level', label: 'Level', kind: 'items' },
       { id: 'sprites', label: 'Items', kind: 'items' },
     ],
-    items: [{ prefab: 'platform', label: 'Platform', category: 'level' }, ...sceneryItems],
+    items: [
+      { prefab: 'platform', label: 'Platform', category: 'level' },
+      { prefab: 'start', label: 'Start', category: 'level' },
+      ...sceneryItems,
+    ],
   },
   tools: ['select', 'place'],
-  gizmos: { platform: ['translate'], ...Object.fromEntries(sceneryItems.map((item) => [item.prefab, ['translate']])) },
+  gizmos: {
+    platform: ['translate'],
+    start: ['translate'],
+    ...Object.fromEntries(sceneryItems.map((item) => [item.prefab, ['translate']])),
+  },
   grid: { size: 16, units: 'px' },
   saves: true,
   overrides: { aliases: {}, retired: [] },

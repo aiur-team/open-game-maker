@@ -22,15 +22,16 @@ describe('editor.camera in the 3D template', () => {
     expect(controller.camera()).toEqual({ mode: 'follow', target: undefined });
   });
 
-  it('follows the default player or a named spawn where they are now', async () => {
+  it('follows the default player or another one where they are now', async () => {
     const { controller, instance } = await mounted();
     const saved = instance.serialize();
     saved.data.players.player_0!.position = [2, 1, -4];
     instance.restore(saved);
     expect(controller.position()).toEqual([2, 1, -4]);
 
-    instance.setCamera!('follow', 'spawn_01K8ZTEMP00000000000000002');
-    expect(controller.position('spawn_01K8ZTEMP00000000000000002')).toEqual([3, 0, 0]);
+    instance.net!.spawn(1, 'player_1');
+    instance.setCamera!('follow', 'player_1');
+    expect(controller.position('player_1')).toEqual([3, 1, 0]);
   });
 
   // A followed player can leave the room; the watcher's camera must fall back to the default player, not the origin.
@@ -40,7 +41,8 @@ describe('editor.camera in the 3D template', () => {
     saved.data.players.player_0!.position = [2, 1, -4];
     instance.restore(saved);
     expect(controller.followPosition('player_9')).toEqual([2, 1, -4]);
-    expect(controller.followPosition('spawn_01K8ZTEMP00000000000000002')).toEqual([3, 0, 0]);
+    instance.net!.spawn(1, 'player_1');
+    expect(controller.followPosition('player_1')).toEqual([3, 1, 0]);
   });
 
   it('rejects an unknown target without changing the camera', async () => {
