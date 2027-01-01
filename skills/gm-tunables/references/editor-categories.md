@@ -70,6 +70,22 @@ The host keeps the layout, the SDK the player's own run. `editorArena({ phase, l
 - Report each try with `attemptStart` and `attemptEnd` (`@gm/sdk/analytics`), a lost one too, and start the fight over.
 - To let the creator turn things, list `rotateYaw` for them in `gizmos` and use `rotationY`, in degrees.
 
+## Texts
+
+One `lines` control holds every text a player reads, in a chip named for what they are: Words, Hints, Signs. A `speaker`
+is optional; without one the panel has no names. The same declaration in two games:
+
+```ts
+// people who talk
+{ id: 'words', label: 'Words', kind: 'controls', controls: ['words.lines'] }
+createLines([{ id: 'town.baker.1', text: 'Fresh bread, {name}!', speaker: 'Baker' }]);
+// a puzzle
+{ id: 'hints', label: 'Hints', kind: 'controls', controls: ['words.lines'] }
+createLines([{ id: 'hint.rows', text: 'Clear {count} rows.' }]);
+```
+
+The control and the four things the game does are under "Texts a player reads" in the SDK's README (`@gm/sdk/lines`).
+
 ## Music
 
 A list control of music is a pool. Play the first pick the build carries, and nothing for an empty list or a track that

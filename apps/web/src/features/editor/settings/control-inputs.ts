@@ -8,8 +8,8 @@ import type { EditorSessionState } from '../session';
 const inputs = new Set(['slider', 'count', 'toggle', 'choice', 'color', 'text', 'asset', 'curve']);
 export const hasInput = ({ widget }: ControlDecl) => inputs.has(widget.kind);
 
-/** Its input stands under its name, and is too high to share a low panel with the chips. */
-export const isWide = ({ widget }: ControlDecl) => widget.kind === 'curve';
+/** Its input is too high to share a low panel with the chips. */
+export const isWide = ({ widget }: ControlDecl) => widget.kind === 'curve' || widget.kind === 'lines';
 
 const isList = (value: unknown) => typeof value === 'object' && value !== null;
 /** Whether two values are the same. A list is a new one at every step. */

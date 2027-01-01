@@ -22,6 +22,8 @@ export type BoardGame = {
   played?: Readonly<Record<number, Picture>>;
   /** What the build names in `ready.editor`; without it, what its flags say. */
   editor?: readonly string[];
+  /** Its texts, as it answers them. */
+  lines?: readonly object[];
   /** The light of the scene that runs, as the game reports it. */
   hd2d?: object;
   /** The settings now, those of the version players have, and which of them differ. */
@@ -55,6 +57,7 @@ const frame = ({
   placed = {},
   played = {},
   editor,
+  lines = [],
   hd2d,
 }: BoardGame) => `<!doctype html><meta charset="utf-8">
 <title>Game</title>
@@ -95,6 +98,10 @@ const frame = ({
     if (t === 'editor.project') send('editor.projected', { position: [payload.x, 0, payload.y] }, id);
     /* Every press on it is on free ground. */
     if (t === 'editor.pick') send('editor.picked', { targets: [] }, id);
+    if (t === 'editor.lines') {
+      const all = ${JSON.stringify(lines)};
+      send('editor.linesFound', { lines: payload.ids ? all.filter(({ id }) => payload.ids.includes(id)) : all }, id);
+    }
     if (t === 'editor.track') send('editor.screen', { things: payload.ids.map((id) => ({ id, ...place })) });
     if (t === 'editor.rings') {
       drawRings(payload.rings);

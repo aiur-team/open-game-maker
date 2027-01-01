@@ -146,6 +146,7 @@ export const standIns = {
   test: Test,
   controls: Controls,
   sound: Controls,
+  words: Controls,
   look: Controls,
   settings: Settings,
   properties: Properties,

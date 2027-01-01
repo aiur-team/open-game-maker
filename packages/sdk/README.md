@@ -81,6 +81,34 @@ calls `applyDesign`. Each figure needs one line where it is made:
 The colour replaces hue and keeps light and dark, so a green goblin turns a clean blue. The API must know the control
 before a game that declares it is published: it refuses every edit of a build with a control it does not know.
 
+## Texts a player reads
+
+A game that declares one `lines` control lets its creator change every text in place: what people say, hints, an
+announcer, signs. It does four things: give each text an id that never changes, read each text through `say` when it is
+drawn, take the changes in `mount` and in `applyDesign`, and answer `lines`.
+
+```ts
+import { createLines } from '@gm/sdk/lines';
+
+const lines = createLines([
+  { id: 'town.baker.1', text: 'Fresh bread, {name}!', speaker: 'Baker', voiced: true },
+  { id: 'hint.rows', text: 'Clear {count} rows.' }, // nobody says a hint: no speaker
+]);
+
+// controls: { id: 'words.lines', label: 'Lines', scope: 'global', path: '/globals/lines',
+//             widget: { kind: 'lines', maxLength: 90 }, default: {} }
+lines.change(design.globals['words.lines']); // in mount and in applyDesign, then draw the open text again
+box.textContent = lines.say('town.baker.1', { name: player.name });
+if (!lines.isChanged('town.baker.1')) playRecording('town.baker.1');
+
+// on the game's instance; the second argument is what is on screen now
+lines: (ids) => lines.list(ids, dialog.openIds());
+```
+
+`maxLength` is the longest text the smallest box holds. A text is never HTML: draw it as text. Keep the ids when the
+words or the code move, or a creator's change no longer finds its line; the editor then lists it under "Not in the game
+now". Where `{name}` has no value it stays as written. Undo, limits, the search and the keyboard are the editor's.
+
 ## UI sprite measurements
 
 In draft builds, canvas and WebGL UI renderers can report visible sprites to the shell's distortion gate with

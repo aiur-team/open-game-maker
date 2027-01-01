@@ -25,6 +25,8 @@ type PanelNavProps = {
   bare?: boolean;
   /** That section is the list of what is placed, which scrolls by itself under its search. */
   finds?: boolean;
+  /** `children` have a search above what scrolls, and scroll by themselves. */
+  headed?: boolean;
 };
 
 /**
@@ -37,7 +39,7 @@ export function PanelNav(props: PanelNavProps) {
   return props.collapsed ? <Strip {...props} /> : <RightPanel {...props} />;
 }
 
-function Drawer({ collapsed, onCollapse, children, bare, finds, ...panel }: PanelNavProps) {
+function Drawer({ collapsed, onCollapse, children, bare, finds, headed, ...panel }: PanelNavProps) {
   const height = usePanelHeight({
     folded: collapsed,
     onFold: () => onCollapse(true),
@@ -63,19 +65,19 @@ function Drawer({ collapsed, onCollapse, children, bare, finds, ...panel }: Pane
       <div className="grab" aria-hidden="true" />
       <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare ? null : <Chips {...panel} />}
-      {finds ? children : <div className="scr">{children}</div>}
+      {finds || headed ? children : <div className="scr">{children}</div>}
     </section>
   );
 }
 
-function RightPanel({ onCollapse, children, section, bare, finds, ...panel }: PanelNavProps) {
+function RightPanel({ onCollapse, children, section, bare, finds, headed, ...panel }: PanelNavProps) {
   const { thing, openProperties } = useEditorShell();
   const { scroll, isLow } = useLowPanel();
   return (
     <section className="pane strong rp" data-editor-nav="right" aria-label="Catalogue">
       <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare || isLow ? null : <Chips {...panel} />}
-      {bare && finds ? (
+      {(bare && finds) || (headed && !isLow) ? (
         children
       ) : (
         <div className="scr" ref={scroll}>
@@ -118,7 +120,7 @@ function useLowPanel() {
   const isFirst = isLow && shown?.[0] === wide[0];
   useLayoutEffect(() => {
     const box = scroll.current;
-    const list = isFirst && box?.querySelector('.set');
+    const list = isFirst && box?.querySelector('.set, .asked');
     if (box && list) box.scrollTop += list.getBoundingClientRect().top - box.getBoundingClientRect().top;
   }, [isFirst, category?.id, subcategory?.id, settings]);
   return { scroll, isLow };

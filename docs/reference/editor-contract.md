@@ -39,7 +39,7 @@ A control and a test value have the same shape: `label`, `help?`, `icon?`, `grou
 | `asset` | a catalogue pick, or a list of them with `list` |
 | `table { columns, rowLabel }` | rows. Their number is fixed; keys that are no column are kept. A `share` column is weights and can't be all 0 |
 | `curve { min, max, shape?, length, axis?, first? }` | a list of numbers. `length` is a number or `{ control }` |
-| `lines { maxLength }` | `{ [lineId]: text }`, changed lines only. One control per game |
+| `lines { maxLength }` | `{ [lineId]: text }`, changed lines only. One control per game ([texts](../../packages/sdk/README.md)) |
 | `looks { kinds }` | colours by kind and group, control id `look.things` ([recolouring](../../packages/sdk/README.md)) |
 | `hd2d` | `{ [sceneId]: document }`, the light of 2D scenes the creator changed. One control per game ([lighting](../../packages/sdk/README.md)) |
 

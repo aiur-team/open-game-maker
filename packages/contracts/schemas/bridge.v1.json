@@ -8721,6 +8721,10 @@
                         "type": "string",
                         "maxLength": 2000
                       },
+                      "own": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
                       "speaker": {
                         "type": "string",
                         "maxLength": 80
