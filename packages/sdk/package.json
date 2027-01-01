@@ -84,6 +84,10 @@
       "types": "./dist/menu/index.d.ts",
       "import": "./dist/menu/index.js"
     },
+    "./lines": {
+      "types": "./dist/lines/index.d.ts",
+      "import": "./dist/lines/index.js"
+    },
     "./looks": {
       "types": "./dist/looks/index.d.ts",
       "import": "./dist/looks/index.js"
