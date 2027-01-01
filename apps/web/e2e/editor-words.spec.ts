@@ -80,19 +80,20 @@ const mode = (page: Page, name: string) =>
 
 test('the game says each letter at once, one Undo takes back one line, and Play goes on', async ({ page }) => {
   const saved = await open(page, people);
+  const rolls = { text: 'Warm rolls, {name}', speaker: 'Kit' };
   await expect(page.locator('.ev .talks .cap')).toHaveText(['On screen', 'Kit', 'Ari']);
   await line(page, 'Fresh bread').getByRole('button').click();
   await field(page).fill('Warm rolls, {name}');
   await expect.poll(() => said(page)).toBe('Warm rolls, Kim');
   expect(saved()).toEqual([]);
   await field(page).press('Enter');
-  await expect.poll(saved).toEqual([{ 'kit.1': 'Warm rolls, {name}' }]);
+  await expect.poll(saved).toEqual([{ 'kit.1': rolls }]);
 
   await line(page, 'The bridge').getByRole('button').click();
   await field(page).fill('The bridge is back.');
   await field(page).press('Enter');
   await expect.poll(saved).toHaveLength(2);
-  expect(saved()[1]).toEqual({ 'kit.1': 'Warm rolls, {name}', 'ari.1': 'The bridge is back.' });
+  expect(saved()[1]).toEqual({ 'kit.1': rolls, 'ari.1': { text: 'The bridge is back.', speaker: 'Ari' } });
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(line(page, 'The bridge is out.')).toBeVisible();
   await expect(line(page, 'Warm rolls')).toBeVisible();
