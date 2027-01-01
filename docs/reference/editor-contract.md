@@ -120,7 +120,22 @@ first screen that uses them.
   document leaves out. Or `{ refused }` in a few plain words. `liveEdit.applyScene(doc, here)` then shows a changed document
   in that place at once and leaves the player, the camera and the run alone; without `here` it means what it did before.
   `cellOf(ground, point)` and `pointOf(ground, cell)` from `@ogm/contracts/browser` turn points into cells and back. A
-  changed place is saved as a scene, in the game's pool: `from` names the one it came from.
+  changed place is saved as a scene, in the game's pool: `from` names the one it came from. The editor knows the things in
+  it by their scene units, `object:<id>` and `tile:<layer>:<x>,<y>`: `pick`, `worldToScreen`, `setSelection` and `drawRings`
+  use those, and an object keeps its id for as long as the place keeps its key. What the document leaves out is not picked,
+  and `screenToWorld` gives no point on a `taken` cell. With a category whose `canvas` is `scene`, the cards, tools and
+  Undo then work in the place while no scene is open:
+
+  ```ts
+  sceneHere: () => ({
+    key: room.id,
+    doc: room.doc,
+    from: room.savedScene,
+    ground: { origin: room.corner, x: [2, 0, 0], y: [0, 0, 2] },
+    taken: room.stairs,
+  }),
+  liveEdit: { applyScene: (doc, here) => (here === undefined ? nextScene(doc) : showRoom(here, doc)) },
+  ```
 - **Time.** Rates are 0, 0.25, 0.5 and 1; at 0, `step` runs up to 60 fixed steps. It sits beside a pause and the edit hold
   and releases neither. The dt a frame is drawn with
   slows too and is 0 at rate 0; a step draws once. Effects on wall time multiply by `runtime.timeRate`. Every play from the

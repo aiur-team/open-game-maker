@@ -60,6 +60,18 @@ export const useSceneWork = (gameId: string, scene: string): SceneWork =>
   useStore(works, (all) => all[keyOf(gameId, scene)] ?? none);
 export const setSceneDrawing = (gameId: string, scene: string, drawing: SceneDrawing) =>
   change(keyOf(gameId, scene), { drawing });
+/** A drawing that began before its scene did goes on in that scene, with its steps. */
+export function startScene(gameId: string, from: string, { rev, doc }: SceneHead): void {
+  const before = keyOf(gameId, from);
+  const { drawing } = workAt(before);
+  if (!drawing) return;
+  const named = (step: SceneDoc): SceneDoc => ({ ...step, game: doc.game, scene: doc.scene });
+  const { past, present, future } = drawing.history;
+  const history = { past: past.map(named), present: named(present), future: future.map(named) };
+  change(keyOf(gameId, doc.scene), { drawing: { ...drawing, rev, saved: doc, head: { rev, doc }, history } });
+  keepDraft(before, undefined);
+  works.setState({ [before]: undefined });
+}
 export const setSceneSettings = (gameId: string, scene: string, settings: SceneWork['settings'], from?: ListedScene) =>
   change(keyOf(gameId, scene), { settings, settingsFrom: from });
 export const setSceneRefused = (gameId: string, scene: string, refused: string | undefined) =>
