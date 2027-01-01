@@ -1,9 +1,10 @@
-import { diamondPlaces } from '@gm/host';
+import { diamondPlaces, rowSide } from '@gm/host';
 import type { ControlSet } from '@ogm/contracts';
 import { gameManifestSchema } from '@ogm/contracts/game';
 
 import type { GmContext } from './command.js';
 import { checkControls } from './controls-check.js';
+import { knownSharedPlaces } from './controls-known.js';
 import { readControlInputs } from './controls-manifest.js';
 
 type Button = ControlSet['buttons'][number];
@@ -21,6 +22,8 @@ export interface PlannedSet {
 export interface ControlsPlan {
   sets: PlannedSet[];
   warnings: string[];
+  /** Places that two sets give to different actions; each fails the check. */
+  shared: string[];
 }
 
 interface Drawn {
@@ -37,27 +40,31 @@ const SIZE_SUFFIX = /-(?:small|low|wide|tall|portrait|landscape)$/u;
 
 /** Where the host draws each button of a set. */
 function placesOf(set: ControlSet): Drawn['places'] {
-  if (set.layout === 'tap' && set.buttons.some((button) => button.side)) {
-    const sides = { left: 0, right: 0 };
-    const right = set.buttons.filter((button) => button.side !== 'left').length;
-    /* Each side counts from its own screen edge. */
-    return set.buttons.map((button) => {
-      const side = button.side ?? 'right';
-      const index = sides[side]++;
-      return { button, place: `${side} edge ${side === 'left' ? index + 1 : right - index}` };
-    });
-  }
+  const sided = set.layout === 'tap' && set.buttons.some((button) => button.side);
+  /* A sided set lines its buttons up at the edges, each side counting from its own edge; slotted ones join the cluster. */
+  const rows = sided ? set.buttons.filter((button) => rowSide(button)) : [];
+  const right = rows.filter((button) => rowSide(button) === 'right').length;
+  const sides = { left: 0, right: 0 };
+  const rowPlaces = rows.map((button) => {
+    const side = rowSide(button)!;
+    const index = sides[side]++;
+    return { button, place: `${side} edge ${side === 'left' ? index + 1 : right - index}` };
+  });
+  const rest = set.buttons.filter((button) => !rows.includes(button));
   const diamond = diamondPlaces(
-    set.buttons.map((button) => [button.action, button] as const),
+    rest.map((button) => [button.action, button] as const),
     set,
   );
   let index = 0;
-  return set.buttons.map((button) => {
+  /* A second stick on the cluster's side lifts the cluster above it, so those slots are other places. */
+  const cluster = set.layout === 'two-stick' && set.secondStick ? 'cluster over stick' : 'cluster';
+  const placed = rest.map((button) => {
     if (button.position === 'mid-left' || button.position === 'mid-right') return { button, place: button.position };
     index += 1;
     if (button.position) return { button, place: button.position };
-    return { button, place: diamond ? diamond.shift()!.slot : `cluster ${index}` };
+    return { button, place: diamond ? diamond.shift()!.slot : `${cluster} ${index}` };
   });
+  return [...rowPlaces, ...placed];
 }
 
 /** The left side as a player sees it. A set named `menu` never floats its stick (packages/host overlay). */
@@ -130,6 +137,26 @@ function tooManyLayouts(sets: Drawn[], owners: Map<string, string>): string[] {
 }
 
 const isRole = (role: 'confirm' | 'back') => (button: Button) => button.icon === role || button.action === role;
+
+/**
+ * One place, one action, in every set: a player tapping a button in a hurry as the set changes must not press another
+ * one in its spot (5 of 5 rounds at 0.3 s, #4927). A set may leave a place empty.
+ */
+function sharedPlaces(sets: Drawn[]): string[] {
+  const at = new Map<string, Map<string, string[]>>();
+  for (const { name, places } of sets)
+    for (const { button, place } of places) {
+      const actions = at.get(place) ?? new Map<string, string[]>();
+      actions.set(button.action, [...(actions.get(button.action) ?? []), name]);
+      at.set(place, actions);
+    }
+  return [...at]
+    .filter(([, actions]) => actions.size > 1)
+    .map(
+      ([place, actions]) =>
+        `${place} holds ${[...actions].map(([action, names]) => `${action} in ${names.join(', ')}`).join(' and ')}: keep each button's place in every set, or leave it empty`,
+    );
+}
 
 function movedActions(sets: Drawn[]): string[] {
   const main = sets.filter((set) => !set.variantOf);
@@ -240,6 +267,7 @@ export function planControls(controls: Record<string, ControlSet>): ControlsPlan
       ...movedActions(drawn),
       ...drawn.flatMap(({ name }) => outsideDiamond(name, controls[name]!)),
     ],
+    shared: sharedPlaces(drawn),
   };
 }
 
@@ -247,16 +275,25 @@ export function planControls(controls: Record<string, ControlSet>): ControlsPlan
 export function reportControls(
   ctx: Pick<GmContext, 'json' | 'err'>,
   game: string,
-): ControlsPlan & { errors: string[] } {
+): ControlsPlan & { errors: string[]; known: string[] } {
   const errors = checkControls(game);
-  let plan: ControlsPlan = { sets: [], warnings: [] };
+  let plan: ControlsPlan = { sets: [], warnings: [], shared: [] };
   try {
     plan = planControls(gameManifestSchema.shape.inputs.parse(readControlInputs(game)).controls ?? {});
   } catch {
     /* checkControls has reported the manifest. */
   }
-  if (!ctx.json) [...errors, ...plan.warnings.map((warning) => `warning: ${warning}`)].forEach(ctx.err);
-  return { errors, ...plan };
+  let reason: string | undefined;
+  try {
+    reason = plan.shared.length ? knownSharedPlaces(game) : undefined;
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
+  /* A named exception keeps the shared places in the report, marked known, without failing the check. */
+  const known = reason ? plan.shared.map((place) => `known (${reason}): ${place}`) : [];
+  if (!reason) errors.push(...plan.shared);
+  if (!ctx.json) [...errors, ...known, ...plan.warnings.map((warning) => `warning: ${warning}`)].forEach(ctx.err);
+  return { errors, known, ...plan };
 }
 
 /** The plan as aligned rows: set, the layout it shows, left side, buttons, what differs from the home layout. */

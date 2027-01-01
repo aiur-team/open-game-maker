@@ -2,6 +2,7 @@ import { eq, like, inArray, or, sql } from 'drizzle-orm';
 import { schema, type Db } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
+import { prepared } from '../app/prepared.js';
 import { normalizeEmail } from './access.js';
 
 export { isQaAddedBy } from '@ogm/contracts';
@@ -16,14 +17,19 @@ export const QA_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 export const qaAccountEmail = (role: QaAccountRole, appOrigin: string) =>
   `qa-health-${role}@${new URL(appOrigin).hostname}`;
 
-/** Every QA account's address. They never appear in another account's lists. */
-export function qaEmails(db: Db): Set<string> {
-  const listed = db
+const listedQaQuery = prepared((db: Db) =>
+  db
     .select({ email: schema.allowedUsers.email })
     .from(schema.allowedUsers)
     .where(or(inArray(schema.allowedUsers.addedBy, ['qa', 'qa-health']), like(schema.allowedUsers.addedBy, '%:qa:%')))
-    .all();
-  const marked = db.select({ email: schema.qaUsers.email }).from(schema.qaUsers).all();
+    .prepare(),
+);
+const markedQaQuery = prepared((db: Db) => db.select({ email: schema.qaUsers.email }).from(schema.qaUsers).prepare());
+
+/** Every QA account's address. They never appear in another account's lists. */
+export function qaEmails(db: Db): Set<string> {
+  const listed = listedQaQuery(db).all();
+  const marked = markedQaQuery(db).all();
   return new Set([...listed, ...marked].map((row) => row.email));
 }
 
@@ -40,8 +46,16 @@ export function qaUserIds(db: Db): Set<string> {
   return new Set(users.map((user) => user.id));
 }
 
+const emailQuery = prepared((db: Db) =>
+  db
+    .select({ email: schema.user.email })
+    .from(schema.user)
+    .where(eq(schema.user.id, sql.placeholder('userId')))
+    .prepare(),
+);
+
 export function isQaUser(db: Db, userId: string): boolean {
-  const user = db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, userId)).get();
+  const user = emailQuery(db).get({ userId });
   return user !== undefined && isQaEmail(db, user.email);
 }
 

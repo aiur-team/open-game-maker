@@ -261,14 +261,12 @@ export class TouchOverlay {
     const sided =
       selected?.layout === 'tap' && selected.buttons.some((button) => button.side) ? selected.buttons : undefined;
     if (touchGroups || sided) {
-      const left = sided?.filter((button) => button.side === 'left').length ?? 0;
-      const size = sided && style.rowSize(left, sided.length - left);
+      const row = (side: string) => sided?.filter((button) => style.rowSide(button) === side).length ?? 0;
+      const size = sided && style.rowSize(row('left'), row('right'));
       for (const side of ['left', 'right'] as const) {
         const group = (
           sided
-            ? sided
-                .filter((button) => (button.side ?? 'right') === side)
-                .map((button) => [button.action, button] as const)
+            ? sided.filter((button) => style.rowSide(button) === side).map((button) => [button.action, button] as const)
             : (touchGroups?.[side] ?? []).map((action) => [action, undefined] as const)
         ).filter(([action]) => this.inputs.actions[action] === 'button');
         group.forEach(([action, declaration], index) => {
@@ -278,7 +276,7 @@ export class TouchOverlay {
           layer.append(button);
         });
       }
-      return this.refreshVisibility();
+      if (!sided?.some((button) => !style.rowSide(button))) return this.refreshVisibility();
     }
     const sticks = selected
       ? [selected.stick, ...(selected.layout === 'two-stick' ? [selected.secondStick] : [])].filter(
@@ -310,7 +308,7 @@ export class TouchOverlay {
       });
     const buttons = selected
       ? selected.buttons
-          .filter((button) => this.inputs.actions[button.action] === 'button')
+          .filter((button) => this.inputs.actions[button.action] === 'button' && !(sided && style.rowSide(button)))
           .map((button) => [button.action, button] as const)
       : entries
           .filter(([, kind]) => kind === 'button')
