@@ -11,7 +11,7 @@ vi.mock('../../../lib/api/client', async (actual) => ({ ...(await actual<object>
 vi.mock('../../../lib/notify/slice', () => ({ pushToast }));
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
-import { record } from '../map/edit';
+import { record, undo } from '../map/edit';
 import type { ListedScene } from '../scenes/scene-api';
 import { readScene, setSceneDeleted, setSceneDrawing, sceneWork, watchScene } from '../scenes/scene-work';
 import { renderEditor } from '../shell/shell.testing';
@@ -59,11 +59,14 @@ const scene = (id: string, more: Partial<ListedScene> = {}): ListedScene => ({
   ...{ id, rev: 1, author: 'kevin', updatedAt: '2026-12-21T10:00:00.000Z', agents: {}, fields: {} },
   ...{ inPool: false, checked: true, ...more },
 });
+const floor = { id: 'floor', label: 'Floor', asset: 't3:pack/floor' };
 const table = { asset: 't3:pack/table', x: 1, y: 1, layer: 'objects' };
 const doc = (id: string, objects = {}) => ({
   ...{ schemaVersion: 1 as const, game: 'game', scene: id, packAdapter: 'models-3d', hd2d: {}, objects },
   layers: { objects: { kind: 'objects' as const, order: 0 } },
 });
+
+const models = { [floor.asset]: { url: '/floor.glb' } };
 
 /** The scene routes: what is listed, and every request that changes something. */
 let listed: ListedScene[];
@@ -95,7 +98,7 @@ async function answer(url: string, { method = 'GET', json }: { method?: string; 
     return changed;
   }
   const objects = id === 'cave-in' ? { table } : {};
-  return id ? { rev: 1, doc: doc(id, objects), author: null, sprites: {} } : { scenes: listed };
+  return id ? { rev: 1, doc: doc(id, objects), author: null, sprites: {}, models } : { scenes: listed };
 }
 
 let search: string;
@@ -263,6 +266,33 @@ describe('a new scene', () => {
     expect(await screen.findByRole('button', { name: /^Mine shaft/u })).toHaveTextContent('Draft');
     expect(sent.at(-1)).toEqual({ method: 'PATCH', path: '/scene-9', json: { name: 'Mine shaft' } });
     expect(screen.queryByRole('textbox', { name: 'Scene name' })).toBeNull();
+  });
+
+  /* A game without `starts` never gets here: its plus makes the scene at once, as the test above shows. */
+  it('starts from a shape the game declares, as one step that Undo takes back', async () => {
+    const [chip] = map.subcategories;
+    const starts = {
+      tiles: { '#': 'floor' },
+      fields: { type: 'start' },
+      shapes: [{ id: 'temple', label: 'Temple', rows: ['.###.', '.###.', '#####', '#####'] }],
+    };
+    const pieces = { id: 'pieces', label: 'Pieces', kind: 'assets', items: [floor] };
+    renderScenes({ categories: [{ ...map, subcategories: [{ ...chip, starts }, pieces] }] as never });
+    await waitFor(() => expect(button('New scene')).toBeEnabled());
+    await press('New scene');
+    expect(button('New scene')).toHaveAttribute('aria-expanded', 'true');
+    expect(sent, 'nothing is made before one is picked').toEqual([]);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Scene name' }), { target: { value: 'Old temple' } });
+    await press('Temple');
+    await waitFor(() => expect(search).toContain('scene=scene-9'));
+    expect(sent[0]).toEqual({ method: 'POST', path: '', json: { name: 'Old temple' } });
+    const { drawing, settings } = sceneWork('game', 'scene-9');
+    expect(Object.keys(drawing!.history.present.objects)).toHaveLength(16);
+    expect(drawing!.history.past).toHaveLength(1);
+    expect(Object.keys(undo(drawing!.history).present.objects)).toEqual([]);
+    expect(settings).toEqual({ fields: { type: 'start' } });
+    expect(screen.queryByRole('group', { name: 'Start with' })).toBeNull();
   });
 
   it('can be a copy of the open one', async () => {
