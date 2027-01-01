@@ -20,7 +20,6 @@ import {
   type StyleFamilyApi,
 } from '@ogm/asset-cards';
 import { publishedCardStamp } from '@ogm/asset-cards/id-lookup';
-import type { BlobHash, BlobStore } from '@ogm/blob-store';
 import { loadEnv } from '@ogm/config';
 import {
   legacyStyleShowcaseSequenceSchema,
@@ -48,7 +47,6 @@ export { setRequiresPrivateRepository } from './style-collections.js';
 export const prefix = '/api/catalog';
 
 const CACHE_MS = 5 * 60_000;
-const blobHash = /^sha256:[0-9a-f]{64}$/;
 const MEDIA_MIME = new Map([
   ['.gif', 'image/gif'],
   ['.json', 'application/json'],
@@ -58,9 +56,6 @@ const MEDIA_MIME = new Map([
 
 type ShowcaseFile = { path: string; bytes: number; mime: string };
 type DiscoveredShowcase = { showcase: StyleShowcase; files: Map<string, ShowcaseFile> };
-
-/** What `gm packs index --import-previews` (OGM-067) adds to an index entry; card files never carry it. */
-type Imported = { previews?: { blob?: { thumb?: string } }; visibility?: 'private' | 'library' };
 
 function isInside(parent: string, candidate: string): boolean {
   const path = relative(parent, candidate);
@@ -255,26 +250,6 @@ async function discoverShowcase(
     },
     files,
   };
-}
-
-/** A same-origin path only for a public collection whose imported thumb blob the store holds. */
-export async function thumbnailUrl(
-  blobStore: BlobStore,
-  card: (ResolvedCard & Imported) | undefined,
-): Promise<string | null> {
-  const hash = await thumbnailId(blobStore, card);
-  return hash ? `/blobs/sha256/${hash.slice(7)}` : null;
-}
-
-async function thumbnailId(
-  blobStore: BlobStore,
-  card: (ResolvedCard & Imported) | undefined,
-): Promise<BlobHash | null> {
-  const thumb = card?.previews?.blob?.thumb;
-  if (!card || !thumb || !blobHash.test(thumb)) return null;
-  if (card.visibility === 'private' || card.resolved.rights.audience !== 'public') return null;
-  const hash = thumb as BlobHash;
-  return (await blobStore.head(hash)) ? hash : null;
 }
 
 async function styleFamilies(
