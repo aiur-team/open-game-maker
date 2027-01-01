@@ -47,6 +47,9 @@ export type Asset = {
   durationSeconds?: number;
   sound?: AssetSound;
   waveform?: { url: string; source?: string; peaks?: number[] };
+  /** The small picture of its catalogue tile. Only the asset's own page names it. */
+  tile?: string;
+  original?: { format: string; bytes: number };
   sourceResources?: { path: string; url: string }[];
   sprite?: {
     sheet: { frame_w: number; frame_h: number; cols: number; rows: number; spacing_px?: number; margin_px?: number };

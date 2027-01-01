@@ -12,6 +12,7 @@ import type { EditorSessionState } from '../session';
 import { isLocal } from '../session-history';
 import type { EditStep } from '../session-steps';
 import { createIntent, type EditorIntent } from '../transactions';
+import type { ThingsTools } from './apply-things';
 import { askedFor, findSetting, isUnmoved, movedAlong, planChange, valuesNow } from './decide';
 
 /** The open editor, as the chat uses it: the person's own session, with their checks, their lease and their Undo. */
@@ -20,6 +21,10 @@ export type ChangeEditor = {
   sessionStore: StoreApi<EditorSessionState>;
   /** The game's word for when a setting that waits shows, such as "Next floor". */
   next?: string;
+  /** The placed things of the open canvas, as they are now (#4482). */
+  things?: () => ThingsTools;
+  /** How many steps the top bar's Undo can take back on the open canvas, and that Undo. */
+  history?: { depth(): number; undo(): void };
 };
 
 const set = ({ control, to }: { control: string; to: unknown }): EditorCommand => ({

@@ -149,6 +149,7 @@ first screen that uses them.
 | `duplicate` | two entries have one id |
 | `default-invalid`, `preset-invalid` | a value does not fit its widget. A default between two steps only warns |
 | `dial-invalid`, `below-invalid`, `length-invalid` | a relation names the wrong control, or has no room |
+| `start-invalid` | `starts` of a scenes chip: a tile names no item with an asset, a value fits no field, or a shape is empty, over 16 cells, or has a character without a tile |
 | `play-invalid` | a control in `play` is not global and live |
 | `next-missing` | `applies: 'next'` without a word for it |
 | `test-prefix`, `test-default` | a test id without `test.`; a fixed one that is no toggle starting off |

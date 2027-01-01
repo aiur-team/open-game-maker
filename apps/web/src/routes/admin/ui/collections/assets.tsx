@@ -12,6 +12,7 @@ import {
 } from '../../../../components/glass';
 import type { AssetBrowserVote } from '../../../../components/glass/asset-browser/types';
 import { EDITOR_ALBUM_ENTRY } from '../editor-album-entry';
+import { EDITOR_SHAPES_ENTRY } from '../editor-shapes-entry';
 import { CatalogueSearchDemo } from '../search-catalogue';
 import { SlotBrowserDemo } from '../SlotBrowserDemo';
 import { lib, Row, type Collection } from './shared';
@@ -223,13 +224,14 @@ export const ASSETS_COLLECTION: Collection = {
       demo: () => <CatalogueSearchDemo />,
     },
     EDITOR_ALBUM_ENTRY,
+    EDITOR_SHAPES_ENTRY,
     {
       id: 'asset-previews',
-      name: 'AnimationPreview, AudioPreview, MapPreview, ModelPreview, SheetPreview',
+      name: 'AnimationPreview, AssetPicture, AudioPreview, MapPreview, ModelPreview, SheetPreview',
       status: 'use',
-      rule: 'Map previews include a minimap. Animation previews show clip poses and offer a rig switch when a compatible character is available.',
-      importLine: lib('AnimationPreview', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'),
-      exports: ['AnimationPreview', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'],
+      rule: 'AssetPicture shows a plain picture, and its fallback when the file cannot be had. Map previews include a minimap. Animation previews show clip poses and offer a rig switch when a compatible character is available.',
+      importLine: lib('AnimationPreview', 'AssetPicture', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'),
+      exports: ['AnimationPreview', 'AssetPicture', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'],
       material: 'flat',
     },
     {

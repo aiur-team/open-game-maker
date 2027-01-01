@@ -27,6 +27,8 @@ type Visit = {
   detail: TaskDetail['data'];
   page: TicketConversationPage | undefined;
   revision: number;
+  /** When the controller was last asked to read everything shown. */
+  askedAt: number;
   deniedAt: number;
   /** A read was lost, and no complete one has followed yet. */
   lost: boolean;
@@ -34,6 +36,9 @@ type Visit = {
   wantsOlder?: boolean;
   loadingOlder?: boolean;
 };
+
+/** How long a line that was taken back behind the newest page may stay before everything shown is read again. */
+const READ_ALL_MS = 45_000;
 
 const olderPath = (task: Task, cursor: string, limit?: number) =>
   `${conversationPath(task)}?before=${encodeURIComponent(cursor)}${limit ? `&limit=${limit}` : ''}`;
@@ -137,9 +142,13 @@ function useFollowedReads(
     // After a lost read the older lines are read again too, although the newest page may be the same.
     const isBack = mine.lost && !lost;
     if (lost) mine.lost = true;
-    const changed = isBack || mine.detail !== detail.data || mine.page !== page;
-    const { status } = mine.controller.state;
-    if (changed) Object.assign(mine, { detail: detail.data, page, revision: mine.revision + 1 });
+    const { status, history } = mine.controller.state;
+    // The newest page says nothing about the lines before it, so those are read again from time to time (#5144).
+    const oldest = history[CONVERSATION]?.entries[0]?.id;
+    const isBehind = oldest !== undefined && !page?.messages.some(({ id }) => id === oldest);
+    const isDue = isBehind && readAt - mine.askedAt >= READ_ALL_MS;
+    const changed = isBack || isDue || mine.detail !== detail.data || mine.page !== page;
+    if (changed) Object.assign(mine, { detail: detail.data, page, askedAt: readAt, revision: mine.revision + 1 });
     if (status === 'denied') {
       // Only a newer answer says that access is back.
       if (readAt <= mine.deniedAt) return;
@@ -233,7 +242,16 @@ export function useShownTask(
         if (state.status === 'ready' && mine.wantsOlder) void loadOlder();
       });
       const { detail, page, key } = now.current;
-      mine = { controller, lines: new Map(), detail: detail.data, page, revision: 1, deniedAt: 0, lost: false };
+      mine = {
+        controller,
+        lines: new Map(),
+        detail: detail.data,
+        page,
+        revision: 1,
+        askedAt: Date.now(),
+        deniedAt: 0,
+        lost: false,
+      };
       visit.current = mine;
       keepLines(mine, page);
       controller.open(key!);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from 'zustand';
 
-import type { DesignDoc } from '@ogm/contracts/browser';
+import { isThingStep, type ChangedValue, type DesignDoc, type OfferedStep } from '@ogm/contracts/browser';
 
 import { CatalogueIcon, GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { canUndo, type ChangeEditor } from '../editor/chat-change/apply';
@@ -11,6 +11,7 @@ import { chatLimitLine } from './composer-errors';
 import { useChangeEditor } from './context-draft';
 import type { GameConversationTurn } from './game-conversation-turns';
 import type { settingsChanges } from './settings-change';
+import { ThingDid } from './ThingDid';
 import { needsChatConfirmation } from './useChatConfirmation';
 
 type Changes = ReturnType<typeof settingsChanges>;
@@ -27,13 +28,14 @@ export function ChatDid({ settingsKey, ...props }: DidProps & { settingsKey: str
   const { turn } = props;
   /* A message that no setting could do and that a press made a task has only the task's line. */
   if (!turn.change || turn.changing || (!turn.change.length && turn.changed)) return null;
+  if (turn.change.some(isThingStep)) return <ThingDid turn={turn} changes={props.changes} />;
   return editor ? <LiveDid {...props} editor={editor} /> : <Did {...props} />;
 }
 
 function LiveDid({ editor, ...props }: DidProps & { editor: ChangeEditor }) {
   const doc = useStore(editor.sessionStore, (state) => state.doc);
   const readOnly = useStore(editor.sessionStore, (state) => state.readOnly);
-  const hasUndo = canUndo(editor, props.turn.changed ?? []);
+  const hasUndo = canUndo(editor, (props.turn.changed ?? []) as ChangedValue[]);
   return (
     <Did
       {...props}
@@ -58,7 +60,7 @@ function Did({
 }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const line = changeLine({ change: turn.change!, changed: turn.changed }, open);
+  const line = changeLine({ change: turn.change as OfferedStep[], changed: turn.changed as ChangedValue[] }, open);
   const run = (work: () => Promise<void>) => () => {
     setBusy(true);
     setFailure(undefined);

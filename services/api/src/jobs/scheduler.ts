@@ -9,6 +9,16 @@ import { markTerminal } from './spend-cap.js';
 import { SLOT_STATES, transition } from './state.js';
 import { creatorHoldsSlot, runnableQueue } from './creator-slot.js';
 
+const WAITING_REASONS = ['waiting_plan', 'waiting_other_job', 'waiting_slot'] as const;
+const isWaitingReason = (json: string | null) => WAITING_REASONS.some((reason) => json === JSON.stringify([reason]));
+
+/** Why a New Game's child is still queued, in words the maker's Builds menu shows (#5137). */
+function waits(db: Db, row: typeof schema.jobs.$inferSelect, reason: (typeof WAITING_REASONS)[number]) {
+  const reasons = JSON.stringify([reason]);
+  if (row.failureReasons !== reasons)
+    db.update(schema.jobs).set({ failureReasons: reasons }).where(eq(schema.jobs.id, row.id)).run();
+}
+
 export type SchedulerDeps = {
   db: Db;
   sqlite: Sqlite;
@@ -74,7 +84,10 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
             stranded.push({ jobId: row.id, terminal: 'failed', reason: 'planner_base_missing' });
             continue;
           }
-          if (!parent || row.aiurIssueNumber === null || !hasPlannerBase(row.plan)) continue;
+          if (!parent || row.aiurIssueNumber === null || !hasPlannerBase(row.plan)) {
+            waits(deps.db, row, 'waiting_plan');
+            continue;
+          }
         }
         const held = deps.db
           .select({ id: schema.jobs.id })
@@ -87,15 +100,19 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
             ),
           )
           .all().length;
-        if (
-          held >= settings.slots[row.slot] ||
-          creatorHoldsSlot(deps.db, row.creatorId, deps.defaults.creatorJobLimit ?? 1, parentMatch?.[1])
-        )
+        const busy = creatorHoldsSlot(deps.db, row.creatorId, deps.defaults.creatorJobLimit ?? 1, parentMatch?.[1]);
+        if (held >= settings.slots[row.slot] || busy) {
+          if (parentMatch) waits(deps.db, row, busy ? 'waiting_other_job' : 'waiting_slot');
           continue;
+        }
         const state = transition(row.state, 'admit');
         const changed = deps.db
           .update(schema.jobs)
-          .set({ state, updatedAt: now.toISOString() })
+          .set({
+            state,
+            updatedAt: now.toISOString(),
+            ...(parentMatch && isWaitingReason(row.failureReasons) ? { failureReasons: null } : {}),
+          })
           .where(and(eq(schema.jobs.id, row.id), eq(schema.jobs.state, 'queued')))
           .run();
         if (changed.changes === 1) {
