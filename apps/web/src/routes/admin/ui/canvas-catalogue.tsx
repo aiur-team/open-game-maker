@@ -25,6 +25,7 @@ import {
   GlassWorkCard,
   GlassStatus,
 } from '../../../components/glass';
+import { CurveDemo } from './curve-demo';
 import { ImageWorkingDemo, LogoPreviewsDemo } from './logo-demos';
 import type { Collection, Entry } from './catalogue';
 
@@ -402,6 +403,13 @@ export const EDITOR_COLLECTION: Collection = {
       'Group live settings with Revert and Save as default actions.',
       'glass',
       () => <DevActionsDemo />,
+    ),
+    entry(
+      'glass-curve',
+      ['GlassCurve', 'curvePoint'],
+      'One number for each level, lap or wave, in a GlassDevControl with `wide`. A tap picks a point, a drag up or down changes it.',
+      'flat',
+      () => <CurveDemo />,
     ),
     entry(
       'glass-editor-picks',

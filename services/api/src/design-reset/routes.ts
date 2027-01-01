@@ -284,6 +284,8 @@ const routes = new Hono<ApiBindings>()
         );
       }
     const valueDraft = makeTransaction(interim, activeResets, { baseValues });
+    const together = validateCommands(controls, interim, activeResets, valueDraft.doc);
+    if (!together.ok) throw new HttpError(422, 'invalid_transaction', undefined, together.errors);
     patches.push(...valueDraft.patches);
     inverse.unshift(...valueDraft.inverse);
     try {

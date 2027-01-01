@@ -1,4 +1,5 @@
-import type { DesignDoc, EditorCommand } from '@ogm/contracts/browser';
+import type { ControlDecl, DesignDoc, EditorCommand } from '@ogm/contracts/browser';
+import { canonical, linkedChanges } from '@ogm/design-log/browser';
 
 import type { PanelChange } from './panel-changes';
 import type { EditorSessionState } from './session';
@@ -7,7 +8,12 @@ import { createEntityIntent, createIntent, deleteEntityIntent, type EditorIntent
 const LABEL = 'Reverted tuning';
 
 /** Put panel changes back: to the version players have when it is of this build (`live`), else to the build. */
-export async function revertPanel(state: EditorSessionState, changes: readonly PanelChange[], live?: DesignDoc) {
+export async function revertPanel(
+  state: EditorSessionState,
+  changes: readonly PanelChange[],
+  live?: DesignDoc,
+  controls: readonly ControlDecl[] = [],
+) {
   const commands = changes.flatMap(({ resets }) => resets);
   const baseValues = Object.assign({}, ...changes.map((change) => change.baseValues)) as Record<string, unknown>;
   const structural = changes.flatMap((change) => (change.structural ? [change.structural] : []));
@@ -35,7 +41,29 @@ export async function revertPanel(state: EditorSessionState, changes: readonly P
     (command) =>
       command.op === 'invoke' || command.targets === 'global' || command.targets.every((id) => doc.entities[id]),
   );
-  if (values.length) step(createIntent(doc, values, LABEL, { baseValues }));
+  if (values.length) step(createIntent(doc, withLinked(controls, doc, values, baseValues), LABEL, { baseValues }));
   if (intents.length === 1) return state.submit(intents[0]!);
   if (intents.length) return state.commitStroke(intents, LABEL);
+}
+
+/** The commands that put values back, and those for what these take along: a limit moves its partner also on its way back. */
+function withLinked(
+  controls: readonly ControlDecl[],
+  doc: DesignDoc,
+  commands: readonly EditorCommand[],
+  baseValues: Record<string, unknown>,
+): EditorCommand[] {
+  const { globals } = createIntent(doc, commands, LABEL, { baseValues }).doc;
+  const valueOf = (id: string) => globals[id] ?? controls.find((control) => control.id === id)?.default;
+  const back = commands.flatMap((command) =>
+    command.op !== 'invoke' && command.targets === 'global' ? [command.control] : [],
+  );
+  const linked = Object.entries(
+    linkedChanges(controls, valueOf, Object.fromEntries(back.map((id) => [id, valueOf(id)]))),
+  ).filter(([id, value]) => value !== undefined && canonical(value) !== canonical(valueOf(id)));
+  const moved = new Set(linked.map(([id]) => id));
+  return [
+    ...commands.filter((command) => command.op === 'invoke' || !moved.has(command.control)),
+    ...linked.map(([control, value]): EditorCommand => ({ op: 'set', control, targets: 'global', value })),
+  ];
 }

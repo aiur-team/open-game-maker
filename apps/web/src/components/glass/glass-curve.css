@@ -1,0 +1,166 @@
+/* Rows with more than one input, and the curve (prototypes/ui/editor-values, prototype.html). */
+.ogm-dev-control[data-wide] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0 4px 0 14px;
+}
+.ogm-dev-control[data-wide]::before {
+  inset-block-start: 22px;
+}
+.ogm-dev-control-first {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding-inline-end: 6px;
+}
+.ogm-dev-control-first > .ogm-dev-control-label.ogm-dev-control-label {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+/* A name takes two lines at most; a longer one is cut. */
+.ogm-dev-control-first > .ogm-dev-control-label > b {
+  display: -webkit-box;
+  overflow: hidden;
+  font: inherit;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ogm-dev-control-at {
+  color: var(--ogm-ink-muted);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  white-space: nowrap;
+}
+.ogm-dev-control-value {
+  min-width: 22px;
+  color: var(--ogm-ink-ink);
+  font: 700 calc(16px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ogm-dev-control[data-changed='true'] > .ogm-dev-control-first > .ogm-dev-control-value {
+  color: var(--ogm-role-create);
+}
+.ogm-dev-control-first > .ogm-glass-orb.ogm-glass-reset {
+  position: relative;
+  flex: none;
+  margin: 0 -2px 0 -4px;
+  color: var(--ogm-ink-ink);
+}
+/* 48px to touch. */
+.ogm-dev-control-first > .ogm-glass-reset::before {
+  position: absolute;
+  inset: -10px;
+  content: '';
+}
+
+.ogm-curve-plot {
+  --ogm-curve-colour: var(--ogm-role-go);
+  display: block;
+  width: calc(100% - 10px);
+  height: 132px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
+  touch-action: none;
+}
+.ogm-curve-plot[data-changed] {
+  --ogm-curve-colour: var(--ogm-role-create);
+}
+.ogm-curve-plot text {
+  fill: var(--ogm-ink-muted);
+  font: 700 calc(11px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  text-anchor: middle;
+}
+.ogm-curve-picked {
+  fill: color-mix(in srgb, var(--ogm-ink-ink) 10%, transparent);
+}
+.ogm-curve-plot path {
+  fill: none;
+  stroke-linecap: round;
+}
+.ogm-curve-line {
+  stroke: var(--ogm-curve-colour);
+  stroke-linejoin: round;
+  stroke-width: 3px;
+}
+.ogm-curve-normal {
+  stroke: var(--ogm-ink-ink-2);
+  stroke-dasharray: 3 5;
+  stroke-width: 2px;
+}
+.ogm-curve-plot circle {
+  fill: var(--ogm-curve-colour);
+}
+.ogm-curve-plot .ogm-curve-knob {
+  fill: var(--ogm-component-white);
+}
+.ogm-curve-exact {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin-inline-start: -10px;
+}
+.ogm-curve-exact > .ogm-slider-field {
+  flex: 1;
+  margin: 0 10px;
+}
+.ogm-curve-exact > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ogm-ink-ink);
+  cursor: pointer;
+}
+.ogm-curve-exact > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ogm-curve-exact > button:focus-visible {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: -4px;
+}
+
+/* In the editor. The game stays in sight above the drawer; on a phone on its side the plot and its slider fit the panel. */
+.ev[data-size='portrait']:has([data-wide]) .drawer {
+  max-height: min(506px, calc(100cqh - var(--safe-t) - 190px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
+}
+.ev[data-size='landscape'] .ogm-curve-plot {
+  height: 96px;
+}
+
+/* What the finger holds, and where a value that had to move came from. */
+.ev .set .ogm-glass-slider:active::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 7px color-mix(in srgb, var(--ogm-component-white) 22%, transparent),
+    var(--ogm-component-slider-shadow);
+}
+.ev .set .ogm-glass-slider:active::-moz-range-thumb {
+  box-shadow:
+    0 0 0 7px color-mix(in srgb, var(--ogm-component-white) 22%, transparent),
+    var(--ogm-component-slider-shadow);
+}
+.ogm-slider-was {
+  --ogm-slider-room: 50px;
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc((100% - var(--ogm-slider-room)) * var(--ogm-slider-from));
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px dashed var(--ogm-ink-ink-2);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ogm-slider-field:has(> .ogm-glass-reset) > .ogm-slider-was {
+  --ogm-slider-room: 78px;
+}
