@@ -110,3 +110,5 @@ export function inspectHostZones(): { name: string; rect: HudRect }[] {
     ];
   });
 }
+
+export { measureControlSpots } from './control-spots';

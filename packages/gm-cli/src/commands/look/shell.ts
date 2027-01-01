@@ -22,6 +22,7 @@ import { rejectSymlinkDirectories, runChild } from '../capture/shell.js';
 import { findPlayAreaConfig } from '../../play-area-config.js';
 import { findControlsGame } from '../../controls-manifest.js';
 import { REVIEW_VIEWPORTS, VIEWPORTS } from '@ogm/contracts';
+import { readControlSpots, type ShellProblem } from '../../play-area-report.js';
 
 const sizes = [...REVIEW_VIEWPORTS, 'desktop' as const].map((id) => `${VIEWPORTS[id].width}x${VIEWPORTS[id].height}`);
 
@@ -244,11 +245,8 @@ export const command: GmCommand = {
         screen: string;
         reason: string;
       }[];
-      const hud = JSON.parse(readFileSync(resolve(temp, 'hud.json'), 'utf8')) as {
-        viewport: string;
-        screen: string;
-        problem: string;
-      }[];
+      const hud = JSON.parse(readFileSync(resolve(temp, 'hud.json'), 'utf8')) as ShellProblem[];
+      const controlSpots = readControlSpots(temp);
       const screens = ['play', ...(taps.length ? ['ingame'] : []), 'menu', ...(flags.edit ? ['edit'] : [])];
       if (
         !limits.skip &&
@@ -323,6 +321,7 @@ export const command: GmCommand = {
           pixelScales,
           pixelScaleUnchecked,
           hud,
+          controlSpots,
         });
       else {
         ctx.out('App-shell captures complete (mocked sign-in; not production or Safari).');
@@ -345,6 +344,7 @@ export const command: GmCommand = {
         for (const item of pixelScaleUnchecked)
           ctx.out(`pixel scale: ${item.reason} at ${item.viewport} (${item.screen}): unchecked`);
         for (const item of hud) ctx.out(`hud: ${item.problem} at ${item.viewport} (${item.screen}): fail`);
+        for (const item of controlSpots) ctx.out(`control places: ${item.problem} at ${item.viewport}: fail`);
       }
       const gameScreen = taps.length ? 'ingame' : 'play';
       const missingViewport = pixelScaleUnchecked.some(

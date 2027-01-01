@@ -182,7 +182,7 @@ export type GameFrameController = FrameControls & {
   /** Replay from its first keyframe and compare every recorded fingerprint. */
   verifyReplay?(replay: ReplayRecord): Promise<ReplayRunnerResult>;
   dispose(): void;
-};
+} & Partial<Pick<FrameCaptures, 'showControls'>>;
 
 export type MountGameFrameOptions = Pick<GameFrameOptions, 'onEvent'> & {
   container: HTMLElement;

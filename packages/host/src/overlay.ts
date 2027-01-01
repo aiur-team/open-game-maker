@@ -155,9 +155,10 @@ export class TouchOverlay {
     this.refreshVisibility();
   }
 
-  /** The game's choice for its current screen; `menu` keeps only what a menu reads, in the same places. */
-  setLayout(layout: ControlsLayout): void {
-    if (layout === this.layout) return;
+  /** The game's choice for its current screen; `menu` keeps only what a menu reads, in the same places. Returns the set it replaces. */
+  setLayout(layout: ControlsLayout): ControlsLayout {
+    const was = this.layout;
+    if (layout === was) return was;
     this.deactivate(true);
     const menuChanged = (this.layout === 'menu') !== (layout === 'menu');
     style.placeLayer(this.options.layer, (this.layout = layout));
@@ -167,6 +168,7 @@ export class TouchOverlay {
       style.applyLayout(this.outsideMenu, this.layout);
       this.refreshVisibility();
     }
+    return was;
   }
 
   /** Replace the count and availability of the named touch buttons together. */
