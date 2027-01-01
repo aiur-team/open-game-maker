@@ -17,6 +17,7 @@ export type GrantClaims = {
   buildId?: string;
   deviceId?: string;
   agentId?: string;
+  edits?: true;
 };
 export type GrantResult = { ok: true; grant: RoomGrant } | { ok: false; code: 'GRANT_INVALID' | 'GRANT_EXPIRED' };
 

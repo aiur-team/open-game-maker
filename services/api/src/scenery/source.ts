@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { promisify } from 'node:util';
 
+import { readGit, readGitBytes, sameAsHead } from '@ogm/config/checkout-git';
 import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import type { BlobStore } from '@ogm/blob-store';
 import {
@@ -27,10 +26,9 @@ import type { ApiBindings } from '../app/types.js';
 import { libraryOriginal, requireOriginal } from '../asset-originals/policy.js';
 
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
-const runFile = promisify(execFile);
 
 async function branchObject(root: string, ref: string): Promise<string> {
-  const result = await runFile('git', ['-C', root, 'rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], {
+  const result = await readGit(root, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], {
     timeout: 5_000,
   });
   const sha = result.stdout.trim();
@@ -44,7 +42,7 @@ export async function resolveSceneryCommit(checkout: string, gamePath: string, r
 
 async function gitGameRoot(checkout: string, gamePath: string): Promise<string> {
   const base = await realpath(checkout);
-  const top = (await runFile('git', ['-C', base, 'rev-parse', '--show-toplevel'], { timeout: 5_000 })).stdout.trim();
+  const top = (await readGit(base, ['rev-parse', '--show-toplevel'], { timeout: 5_000 })).stdout.trim();
   if ((await realpath(top)) !== base) throw new Error('checkout is not a repository root');
   return contained(base, gamePath);
 }
@@ -52,28 +50,25 @@ async function gitGameRoot(checkout: string, gamePath: string): Promise<string> 
 async function branchFile(root: string, sha: string, path: string): Promise<Buffer> {
   if (isAbsolute(path) || path.split('/').some((part) => part === '..' || part === '.'))
     throw new Error('invalid path');
-  const prefix = (await runFile('git', ['-C', root, 'rev-parse', '--show-prefix'], { timeout: 5_000 })).stdout.trim();
-  const result = await runFile('git', ['-C', root, 'show', `${sha}:${prefix}${path}`], {
+  const prefix = (await readGit(root, ['rev-parse', '--show-prefix'], { timeout: 5_000 })).stdout.trim();
+  const result = await readGitBytes(root, ['show', `${sha}:${prefix}${path}`], {
     timeout: 5_000,
     maxBuffer: MAX_FILE_BYTES,
-    encoding: 'buffer',
   });
   return result.stdout;
 }
 
 async function metadataFolderAt(root: string, sha: string): Promise<string> {
-  const args = ['-C', root, 'ls-tree', '--name-only', sha, '--', 'ogm/gm.manifest.json'];
-  return (await runFile('git', args, { timeout: 5_000 })).stdout.trim() ? 'ogm/' : '';
+  const entry = await readGit(root, ['ls-tree', '--name-only', sha, '--', 'ogm/gm.manifest.json'], { timeout: 5_000 });
+  return entry.stdout.trim() ? 'ogm/' : '';
 }
 
 /** When the scene was last changed. No date when `git` is too slow to say: the file's own is the checkout's. */
 async function sceneUpdatedAt(root: string, path: string): Promise<string | undefined> {
   const modified = (await stat(path)).mtime.toISOString();
   try {
-    const args = ['-C', root];
-    const status = await runFile('git', [...args, 'status', '--porcelain', '--', 'scenery.json'], { timeout: 5_000 });
-    if (status.stdout.trim()) return modified;
-    const log = await runFile('git', [...args, 'log', '-1', '--format=%cI', '--', 'scenery.json'], { timeout: 5_000 });
+    if (!(await sameAsHead(root, 'scenery.json', { timeout: 5_000 }))) return modified;
+    const log = await readGit(root, ['log', '-1', '--format=%cI', '--', 'scenery.json'], { timeout: 5_000 });
     const timestamp = Date.parse(log.stdout.trim());
     return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : modified;
   } catch (error) {

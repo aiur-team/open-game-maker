@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
 import { createGameRow } from '../src/games/games.js';
@@ -20,6 +20,8 @@ function gitIn(root: string) {
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
+
+afterEach(() => vi.unstubAllEnvs());
 
 async function fixture() {
   const { app, deps } = await seededApp();
@@ -43,8 +45,8 @@ async function fixture() {
   // Keep the effective remote URL GitHub-shaped while SSH serves a real local repository.
   const ssh = join(testTempDir('external-source-ssh-'), 'ssh');
   writeFileSync(ssh, '#!/bin/sh\nexec git upload-pack "$1"\n', { mode: 0o700 });
-  git('config', 'core.sshCommand', `${shellQuote(ssh)} ${shellQuote(remote)}`);
-  git('config', 'ssh.variant', 'ssh');
+  vi.stubEnv('GIT_SSH_COMMAND', `${shellQuote(ssh)} ${shellQuote(remote)}`);
+  vi.stubEnv('GIT_SSH_VARIANT', 'ssh');
 
   // The import's pin must be checked against the fetched commit, too.
   writeFileSync(join(remote, 'README.md'), 'Upstream source');

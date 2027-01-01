@@ -1,18 +1,9 @@
 // What a repository's own remote holds right now: branches, tags and pull request heads, never a stale local ref.
-import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 
-import { git } from './scan.ts';
+import { listRemote } from '../../packages/config/src/checkout-git.ts';
+import { git, GIT_LIMIT } from './scan.ts';
 
-const gitIn = (cwd: string, args: string[], input: string): { ok: boolean; out: string } => {
-  const r = spawnSync('git', ['-C', cwd, ...args], {
-    input,
-    encoding: 'utf8',
-    maxBuffer: 1 << 30,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', LC_ALL: 'C' },
-  });
-  return { ok: r.status === 0, out: r.stdout ?? '' };
-};
 const lines = (s: string): string[] => s.split('\n').filter(Boolean);
 
 export class Remotes {
@@ -29,11 +20,13 @@ export class Remotes {
     return r.ok ? realpathSync(r.out.trim()) : undefined;
   }
 
-  private list(ws: string, url: string): string[] | string {
+  private list(url: string): string[] | string {
     let l = this.listed.get(url);
     if (l === undefined) {
-      const r = git(ws, ['ls-remote', url]);
-      l = r.ok ? [...new Set(lines(r.out).map((x) => x.split('\t')[0] as string))] : 'its remote does not answer';
+      const r = listRemote(url, { ...GIT_LIMIT, folders: this.localRemotes });
+      l = r.ok
+        ? [...new Set(lines(r.out.toString()).map((x) => x.split('\t')[0] as string))]
+        : 'its remote does not answer';
       this.listed.set(url, l);
     }
     return l;
@@ -52,11 +45,11 @@ export class Remotes {
       else if (!this.localRemotes && !/^(https:\/\/|ssh:\/\/|git@)/u.test(url))
         t = 'its remote is a folder on this machine';
       else {
-        const all = this.list(ws, url);
+        const all = this.list(url);
         t =
           typeof all === 'string'
             ? all
-            : lines(gitIn(ws, ['cat-file', '--batch-check'], all.join('\n')).out)
+            : lines(git(ws, ['cat-file', '--batch-check'], all.join('\n')).out)
                 .filter((x) => /^[0-9a-f]+ (commit|tag) /u.test(x))
                 .map((x) => x.split(' ')[0] as string);
       }
@@ -70,7 +63,7 @@ export class Remotes {
     const tips = this.tips(ws);
     if (typeof tips === 'string') return tips;
     if (tips.length === 0) return 'its remote holds nothing it knows';
-    const r = gitIn(
+    const r = git(
       ws,
       ['rev-list', '--stdin', ...revs.filter((x) => x.startsWith('--'))],
       [...revs.filter((x) => !x.startsWith('--')), ...tips.map((x) => `^${x}`)].join('\n'),
@@ -85,7 +78,7 @@ export class Remotes {
     const common = Remotes.common(ws) as string;
     let b = this.blobsOf.get(common);
     if (!b) {
-      const r = gitIn(ws, ['rev-list', '--objects', '--no-object-names', '--stdin'], tips.join('\n'));
+      const r = git(ws, ['rev-list', '--objects', '--no-object-names', '--stdin'], tips.join('\n'));
       if (!r.ok) return 'git cannot list pushed objects';
       b = new Set(lines(r.out));
       this.blobsOf.set(common, b);
