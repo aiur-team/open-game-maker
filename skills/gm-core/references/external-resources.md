@@ -148,7 +148,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - SDXL + pixel LoRA + ControlNet (local) — Local diffusion pixel sprite generation · OpenRAIL++ · **rejected (weak consistency, CPU too slow)** · 2026-11-19
 - [Stability image API (Core/Ultra)](https://docs.stability.ai/pricing) — Paid image generation API · ? · **rejected (trains on inputs by default, no advantage over OpenAI)** · 2026-10-21
 
-## 3D & render (58)
+## 3D & render (59)
 
 - [Blender](https://www.blender.org) — Headless 3D render rig for sprite rebuilds · GPL · **in-use** · 2026-11-19 · used by gm-sprite-forge, gm-3d
 - [fal.ai (TRELLIS image-to-3D)](https://fal.ai) — Hosted generation API; TRELLIS image-to-3D ~$0.02/model · ? · **in-use** · 2026-11-20 · used by gm-sprite-forge
@@ -172,6 +172,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [MCP for Blender (ahujasid)](https://github.com/ahujasid/mcp-for-blender) — MCP server letting agents build Blender models · MIT · **available** · 2026-10-21
 - [MPFB2 (MakeHuman for Blender)](https://extensions.blender.org/add-ons/mpfb/) — MakeHuman bodies and CC0 clothing in Blender · ? · **available** · 2026-11-24
 - [Robust Weight Transfer](https://github.com/sentfromspacevr/robust-weight-transfer) — Blender skin weight transfer fixing armpit/crotch · GPL-3 · **available** · 2026-11-24
+- [sand3d](https://github.com/Sandflow-ai/sand3d) — Props written as short Python programs over Blender, exported as GLB with named joints; only when no pack has the prop; needs Python 3.11 or 3.13 and 1 GB, then a compression pass · Apache-2.0 · **available** · 2026-11-06 · tried in #546 (`docs/research/sand3d-props.md`)
 - [SAM 3D Objects / Body (fal)](https://fal.ai/models/fal-ai/sam-3/3d-objects) — Cheapest image-to-3D and human body fit candidate · ? · **available** · 2026-11-20 · used by gm-sprite-forge
 - [SPAR3D](https://github.com/Stability-AI/stable-point-aware-3d) — Stability point-aware image-to-3D · ? · **available** · 2026-11-19
 - [Stable Fast 3D](https://github.com/Stability-AI/stable-fast-3d) — CPU image-to-3D mesh · Stability community licence · **available** · 2026-11-19
@@ -306,7 +307,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) — 2B GPU TTS model · Apache-2.0 · **rejected (needs GPU)** · 2026-10-21
 - YuE2 Studio — AI music generator · ? · **rejected (Tone.js and BeepBox cover music)** · 2026-10-21
 
-## UI & design (33)
+## UI & design (34)
 
 - [anthropic frontend-design](https://github.com/anthropics/claude-plugins-official) — Anti-AI-default front-end design guidance · Apache-2.0 · **reference-only** · 2026-10-24 · gm-ui-hud's new-look.md
 - Claude Design — Anthropic design canvas for UX passes · ? · **in-use** · 2026-12-12
@@ -326,6 +327,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [simple-keyboard](https://github.com/hodgef/simple-keyboard) — On-screen keyboard with custom layouts · MIT · **available** · 2026-10-21
 - [Tabler Icons](https://github.com/tabler/tabler-icons) — Plain solid UI icon set · MIT · **available** · 2026-10-21
 - [Tweakpane](https://github.com/cocopon/tweakpane) — Live parameter tweak panel · MIT · **available** · 2026-10-21
+- [Inspora](https://www.inspora.design/) — Gallery of interface designs to look at for a mood board; no right to reuse its pictures · no reuse licence · **reference-only** · 2026-11-11
 - [lil-gui](https://github.com/georgealways/lil-gui) — Live tuning GUI panel · MIT · **reference-only** · 2026-10-21 · used by gm-tunables
 - [materia-ui](https://www.materia-ui.com/) — Retro JRPG window UI for React 19 (45 components, menu sounds); generic style only · ? (recheck) · **reference-only** · 2026-12-08
 - rexUI (Phaser plugin) — Phaser UI plugin; thin-plugin prior art · ? · **reference-only** · 2026-11-01
