@@ -1206,7 +1206,7 @@
                         },
                         "shapes": {
                           "minItems": 1,
-                          "maxItems": 15,
+                          "maxItems": 24,
                           "type": "array",
                           "items": {
                             "type": "object",
