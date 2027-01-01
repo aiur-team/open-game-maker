@@ -132,8 +132,12 @@
 }
 
 /* The open search stands above the row of breadcrumbs and tools, the width of the column. */
+.asset-browser-nav:has(> .asset-browser-find) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 .asset-browser-find {
-  flex: 1 0 100%;
+  grid-column: 1 / -1;
   order: -1;
   margin-inline-end: calc(-1 * var(--asset-browser-nav-end));
   padding: 0 14px 10px;
