@@ -103,7 +103,7 @@ export function SceneList({
       () => pushToast('Could not read scene'),
     );
   };
-  const create = (what?: { copy?: ListedScene; from?: Start }) =>
+  const create = (what: { copy?: ListedScene; from?: Start } = {}) =>
     start.mutate(what, {
       onSuccess: (scene) => {
         if (scene === undefined) return;
