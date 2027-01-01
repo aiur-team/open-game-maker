@@ -1,3 +1,4 @@
+import { qaFirstPlayableGame } from '@ogm/builder';
 import { schema, type Db, type Sqlite } from '@ogm/db';
 import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 
@@ -14,6 +15,8 @@ export type SchedulerDeps = {
   defaults: BudgetDefaults;
   now?: () => Date;
   log?: (line: Record<string, unknown>) => void;
+  /** Host file naming the one QA test game whose first-playable child may run (#3256). */
+  qaFirstPlayableFile?: string;
 };
 
 type Started = { jobId: string; gameId: string; creatorId: string };
@@ -41,7 +44,10 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
         .select()
         .from(schema.jobs)
         .where(
-          and(runnableQueue(deps.db), or(eq(schema.jobs.start, 'now'), lte(schema.jobs.startAt, now.toISOString()))),
+          and(
+            runnableQueue(deps.db, qaFirstPlayableGame(deps.qaFirstPlayableFile)),
+            or(eq(schema.jobs.start, 'now'), lte(schema.jobs.startAt, now.toISOString())),
+          ),
         )
         .orderBy(asc(schema.jobs.createdAt), sql`rowid`)
         .all();

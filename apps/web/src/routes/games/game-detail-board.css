@@ -121,3 +121,12 @@
     margin-top: 2px;
   }
 }
+
+/* Core 3256: the new game's setup or running job, above Play and Edit. */
+.games-detail-status {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+  color: var(--text-muted);
+}

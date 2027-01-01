@@ -40,6 +40,8 @@ export type BrowserCategory = BrowserNode & { count: number; samples: Asset[]; p
 export type BrowserPage = {
   trail: BrowserNode[];
   categories: BrowserCategory[];
+  /** The categories below this one in which a search found something. */
+  found?: (BrowserNode & { count: number })[];
   packs: Record<string, number>;
   tags?: Record<string, number>;
   assets: Asset[];

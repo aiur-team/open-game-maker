@@ -125,3 +125,17 @@ export function waveformCache(root: string, generate = generateIntakeWaveform, m
     },
   };
 }
+
+/** The peaks of a sound, or that they are still being made: a page never waits for them longer than a second. */
+export async function waveformNow(
+  waveforms: ReturnType<typeof waveformCache>,
+  asset: CatalogAsset,
+  source: CatalogIndex,
+) {
+  return Promise.race([
+    waveforms
+      .get(asset, source)
+      .then((peaks) => (peaks ? { peaks } : { pending: true as const, retryAfterMs: 60_000 })),
+    new Promise<{ pending: true }>((resolve) => setTimeout(() => resolve({ pending: true }), 1000)),
+  ]);
+}

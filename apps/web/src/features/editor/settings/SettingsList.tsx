@@ -10,6 +10,7 @@ import { CompareButton, useCompare, type Compared } from './compare';
 import { hasInput, isLocked } from './control-inputs';
 import { filtered, filtersOf, grouped, type Filter } from './filter';
 import { goAcross, listKeys } from './keys';
+import { LinkedDrafts, useLinkedDrafts } from './linked-draft';
 import { PresetRow } from './PresetRow';
 import { presetControls } from './presets';
 import { SettingRow } from './SettingRow';
@@ -54,6 +55,7 @@ export function SettingsList({
   const pairs = actions.flatMap((_, index) => (index % 2 ? [] : [actions.slice(index, index + 2)]));
   const { onRevert, onSave, revertDisabled, saveDisabled } = list.actions;
   const isSaved = useRef(false);
+  const drafts = useLinkedDrafts();
   /* Without the game's own, a mix is worth keeping from two settings on. */
   const presetRow = (place: 'top' | 'end') =>
     presets.length || light || (!look && kept.length > 1) ? (
@@ -89,7 +91,9 @@ export function SettingsList({
       <ListProblems list={list} />
       {presetRow('top')}
       {look?.rows?.(list, compare)}
-      <FilteredRows key={`${id} rows`} list={list} contexts={rows} compared={compare.compared} />
+      <LinkedDrafts value={drafts}>
+        <FilteredRows key={`${id} rows`} list={list} contexts={rows} compared={compare.compared} />
+      </LinkedDrafts>
       {children}
       {pairs.map((pair) => (
         <ButtonRow key={pair[0]!.id}>
@@ -205,6 +209,7 @@ export function SettingRows({ list, contexts, compared }: RowsProps) {
         context={context}
         disabled={isLocked(session)}
         changed={list.changedIds.has(control.id)}
+        shipped={list.shipped.get(control.id)}
         onReset={() => list.reset(control.id)}
         resetDisabled={list.disabled}
         compared={compared?.get(control.id)}
