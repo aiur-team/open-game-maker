@@ -5,6 +5,7 @@ import { framePoint, useFollowed, useThingBox, type PagePoint } from '../canvas-
 import { useEditorShell } from '../shell';
 import { useHand } from '../tools/hand';
 import { usePress, type Press } from '../tools/press';
+import { useGameRings } from '../tools/rings';
 import { narrow, useWords } from '../words/narrowed';
 
 /**
@@ -26,6 +27,7 @@ function Taps() {
   const thing = useWords(({ narrowed }) => (narrowed && 'thing' in narrowed ? narrowed.thing : undefined));
   useFollowed(frame, thing === undefined ? NOBODY : [thing]);
   const box = useThingBox(thing);
+  const inGame = useGameRings(thing === undefined ? [] : [{ id: thing, thing: {} }]);
   const last = useRef(0);
   const ask = async (at: PagePoint) => {
     const spot = framePoint(compareRoot, at);
@@ -42,7 +44,7 @@ function Taps() {
   return (
     <div className="ogm-board cat ev-canvas">
       <div className="surface" ref={surface} data-tool="words" {...press} />
-      {box ? (
+      {box && !inGame.has(thing!) ? (
         <div className="ent" style={box}>
           <div className="selring" />
         </div>

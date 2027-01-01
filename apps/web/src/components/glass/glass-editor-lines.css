@@ -151,7 +151,13 @@
   padding: 10px 12px;
   resize: none;
   pointer-events: auto;
-  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.35 var(--body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--body);
+}
+/* Safari on an iPhone zooms the page into a field with smaller text. */
+@supports (-webkit-touch-callout: none) {
+  .ev .one textarea.ogm-glass-input {
+    font-size: max(16px, calc(15px * var(--ogm-text-scale, 1)));
+  }
 }
 .ev .one textarea.ogm-glass-input:focus {
   outline: none;
@@ -165,14 +171,14 @@
   align-items: center;
   min-height: 48px;
 }
-.ev .foot .back {
+.ev .foot .put-in {
   min-width: 48px;
   height: 48px;
   padding: 0;
   border: 0;
   background: none;
 }
-.ev .foot .back span {
+.ev .foot .put-in span {
   display: grid;
   place-items: center;
   height: 32px;

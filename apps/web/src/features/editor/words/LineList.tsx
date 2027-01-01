@@ -182,7 +182,7 @@ export function LineField({
       <div className="foot" onPointerDown={keepFocus}>
         {slots.map((slot) => (
           <GlassBoardButton
-            className="back"
+            className="put-in"
             key={slot}
             aria-label={`Put ${slot} in`}
             disabled={disabled}
