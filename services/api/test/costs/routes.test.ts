@@ -86,7 +86,7 @@ describe('GET /admin/costs', () => {
     expect(line(view, 'railway')).toMatchObject({ basis: 'reported', spentUsd: 10, forecastUsd: 31 });
     expect(view.total).toMatchObject({ spentUsd: 54.5, forecastUsd: 79.7, estimatedUsd: 2 });
     expect(totalNote(view)).toBe(
-      '$2.00 is estimated · OpenRouter, ElevenLabs voice, Netlify, Cloudflare R2 and Workers, GitHub Actions not counted',
+      'Forecast $80 · $2.00 of it estimated · OpenRouter, ElevenLabs voice, Netlify, Cloudflare R2 and Workers, GitHub Actions not counted',
     );
   });
 

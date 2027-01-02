@@ -289,6 +289,24 @@ export function createWorkerStartedAt(dir: string): (ref: WorkRef, since?: strin
   };
 }
 
+// A run that died without its closing row stops counting once its log has been silent for this long.
+const SILENT_MS = 60 * 60_000;
+
+/** Whether a run of the ticket is still going: the launcher writes a run's row when it ends (#5211). */
+export function createWorkerBusy(dir: string, now = Date.now): (ref: WorkRef) => Promise<boolean> {
+  return async (ref) => {
+    for (const { folder } of await ticketFolders(dir, ref)) {
+      const files = await readdir(folder).catch(() => [] as string[]);
+      const table = (await readText(join(folder, 'runs.tsv'))) ?? '';
+      const last = runsOf(files, table).at(-1);
+      if (!last || last.end) continue;
+      const info = await lstat(join(folder, last.file)).catch(() => undefined);
+      if (info && now() - info.mtimeMs < SILENT_MS) return true;
+    }
+    return false;
+  };
+}
+
 /**
  * Reads a ticket's run history from `dir` (the launcher's state folder): every run of every folder whose workspace is
  * this ticket, oldest first, in plain words. A missing or unreadable folder reads as no history.

@@ -1,4 +1,4 @@
-"""What an admin paused on Admin > Resources (core #3721), read from the file the API writes (OGM_COST_STOPS_FILE). Asked before every paid call."""
+"""What an admin paused on Settings > Budget (core #3721), read from the file the API writes (OGM_COST_STOPS_FILE). Asked before every paid call."""
 import json, os
 
 FILE = os.environ.get('OGM_COST_STOPS_FILE') or os.path.expanduser('~/.local/share/ogm/cost-stops.json')

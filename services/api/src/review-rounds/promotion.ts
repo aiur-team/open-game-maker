@@ -19,6 +19,7 @@ import {
   type GmRun,
   type PromotionContext,
 } from './promotion-github.js';
+import { advanceFirstBuild, createFirstBuilds, LOOK_AGAIN, LOOK_MS, stopFirstBuild } from './first-build.js';
 import { enqueueApproved, openPromotions, writePromotion, type Promotion } from './promotion-store.js';
 
 export type { GitHubRequest, GmRun } from './promotion-github.js';
@@ -35,15 +36,18 @@ const PROMOTE_RETRY_MS = 20 * 60_000;
 // Errors that are not a known step failure (GitHub refusing a call, say) retry; past this they fail the promotion.
 const STUCK_MS = 60 * 60_000;
 
-export const runGm: GmRun = (args, timeoutMs) =>
-  new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      [gmBin, ...args],
-      { cwd: homedir(), timeout: timeoutMs, maxBuffer: 8_388_608 },
-      (error, stdout) => resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout }),
-    );
-  });
+/** Runs gm, or the host's own program in its place, which gets gm's path and arguments. */
+export const gmRunner =
+  (command?: string): GmRun =>
+  (args, timeoutMs) =>
+    new Promise((resolve) => {
+      execFile(
+        command ?? process.execPath,
+        [gmBin, ...args],
+        { cwd: homedir(), timeout: timeoutMs, maxBuffer: 8_388_608 },
+        (error, stdout) => resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout }),
+      );
+    });
 
 function lastJson(stdout: string): Record<string, unknown> | null {
   const line = stdout
@@ -69,13 +73,14 @@ function existingRelease(ctx: PromotionContext, game: GameRow, sha: string) {
     );
 }
 
-async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion>> {
+async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion> | null> {
   const done = existingRelease(ctx, game, row.mergeSha!);
   if (done) {
     recordStage(ctx, game, row.ticket, 'cdn_verified', new Date(ctx.now()).toISOString(), done.version);
     return { step: 'promoting', version: done.version };
   }
   const result = await ctx.gm(['publish', game.slug!, '--sha', row.mergeSha!, '--json'], PUBLISH_TIMEOUT_MS);
+  if (result.code === LOOK_AGAIN) return null;
   const out = lastJson(result.stdout);
   // A skipped or pending release is not a published one.
   if (result.code !== 0 || out?.state !== 'done' || out.publishResult || typeof out.buildId !== 'string')
@@ -97,11 +102,17 @@ async function promote(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
 }
 
 function advance(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
+  if (row.kind) return advanceFirstBuild(ctx, row, game, repo);
   if (row.step === 'queued') return requestMerge(ctx, row, game, repo);
   if (row.step === 'merging') return awaitMerge(ctx, row, game, repo);
   if (row.step === 'publishing') return publish(ctx, row, game);
   if (row.step === 'promoting') return promote(ctx, row, game);
   return null;
+}
+
+async function repair(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string): Promise<void> {
+  if (row.kind) await stopFirstBuild(ctx, row, game);
+  writePromotion(ctx.deps.db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
 }
 
 async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
@@ -111,7 +122,7 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
   const repo = `${game.githubOwner}/${game.githubRepo}`;
   const at = () => new Date(ctx.now()).toISOString();
   if (row.step === 'failed') {
-    writePromotion(db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
+    await repair(ctx, row, game, repo);
     return;
   }
   try {
@@ -123,22 +134,50 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
     // Record the failure first: a repair ticket the tracker refuses now is filed on a later pass.
     const failed: Promotion = { ...row, step: 'failed', failedStep: row.step, error: reason, stepAt: at() };
     writePromotion(db, failed);
-    writePromotion(db, { ...failed, repairTicket: await fileRepair(ctx, failed, game, repo) });
+    await repair(ctx, failed, game, repo);
   }
 }
 
-export const promotionsWithToken = (deps: AppDeps, token: string) =>
-  createPromotions(deps, { github: createReviewGitHubRequest(token, globalThis.fetch) });
+export const promotionsWithToken = (deps: AppDeps, token: string, gmCommand?: string, firstBuilds = false) =>
+  createPromotions(deps, {
+    github: createReviewGitHubRequest(token, globalThis.fetch),
+    gm: gmRunner(gmCommand),
+    firstBuilds,
+  });
 
-export function createPromotions(deps: AppDeps, io: { github: GitHubRequest; gm?: GmRun; now?: () => number }) {
-  const ctx: PromotionContext = { deps, github: io.github, gm: io.gm ?? runGm, now: io.now ?? Date.now };
+export function createPromotions(
+  deps: AppDeps,
+  // `firstBuilds`: also merge and publish finished first builds (OGM_LAND_FIRST_BUILDS).
+  io: { github: GitHubRequest; gm?: GmRun; now?: () => number; firstBuilds?: boolean },
+) {
+  const ctx: PromotionContext = {
+    deps,
+    github: io.github,
+    gm: io.gm ?? gmRunner(),
+    now: io.now ?? Date.now,
+    runs: new Map(),
+  };
+  const looked = new Map<string, number>();
+  const queueFirstBuilds = createFirstBuilds(ctx);
   let running = false;
   return async (): Promise<void> => {
     if (running) return;
     running = true;
     try {
       enqueueApproved(deps.db, ctx.now());
+      if (io.firstBuilds) await queueFirstBuilds();
       for (const row of openPromotions(deps.db)) {
+        if (row.kind && !io.firstBuilds) {
+          // Time spent switched off is not time it was stuck.
+          writePromotion(deps.db, { ...row, stepAt: new Date(ctx.now()).toISOString() });
+          continue;
+        }
+        // Each look at a merge that waits is several GitHub reads, so it is taken once a minute.
+        const key = `${row.gameId}:${row.ticket}`;
+        if (row.step === 'merging') {
+          if (ctx.now() - (looked.get(key) ?? -Infinity) < LOOK_MS) continue;
+          looked.set(key, ctx.now());
+        } else looked.delete(key);
         await step(ctx, row).catch((error: unknown) => {
           // A transient GitHub error leaves the step to retry on the next pass.
           deps.log({
