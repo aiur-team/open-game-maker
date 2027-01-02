@@ -131,7 +131,7 @@ describe('external game remote update checks', () => {
       parameters: expect.objectContaining({ owner: 'alice', repo: 'game', tree_sha: tree }),
     });
     expect(fetcher).toHaveBeenCalledWith(
-      `https://api.github.com/repos/upstream/example/compare/${imported}...${remotePin}?per_page=1`,
+      `https://api.github.com/repos/upstream/example/compare/${imported}...${remotePin}?per_page=1&page=2`,
       expect.anything(),
     );
   });

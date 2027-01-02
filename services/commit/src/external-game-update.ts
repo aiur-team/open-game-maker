@@ -209,7 +209,8 @@ async function remotePin(request: GitHubRequest, repository: GameRepository, inp
 
 /** How many commits `head` has on top of `base`, or 0 when it does not simply follow it. */
 async function ahead(original: Original, base: string, head: string): Promise<number> {
-  const data = await original.read(`/compare/${base}...${head}?per_page=1`);
+  /* Page 2: the first one also lists the changed files, which can be too large to read. */
+  const data = await original.read(`/compare/${base}...${head}?per_page=1&page=2`);
   return !!data &&
     typeof data === 'object' &&
     'status' in data &&
