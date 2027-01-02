@@ -115,7 +115,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
 // Contexts prod mounts read-only: their GET and HEAD routes plus these player writes (`METHOD /path` in the context).
 export const prodReadOnly: Readonly<Record<string, readonly string[]>> = {
   games: ['POST /games/:id/play'],
-  'identity-sync': ['POST /intake/taken'],
+  'identity-sync': ['POST /intake/taken', 'POST /notices'],
   releases: [],
 };
 

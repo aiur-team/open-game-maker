@@ -58,6 +58,7 @@ async function pushOne(
   deps: DeliverDeps,
   subscription: StoredPushSubscription,
   notification: Notification,
+  patient = false,
 ): Promise<boolean> {
   const payload = JSON.stringify({
     id: notification.id,
@@ -82,7 +83,9 @@ async function pushOne(
       deleteSubscriptionById(deps.sqlite, subscription.id);
       return true;
     }
-    recordSubscriptionFailure(deps.sqlite, subscription.id);
+    // Tried every half minute, a short outage of the push service would otherwise count as a phone that is gone.
+    const passes = status === undefined || status === 429 || status >= 500;
+    if (!patient || !passes) recordSubscriptionFailure(deps.sqlite, subscription.id);
     return false;
   }
 }
@@ -133,4 +136,15 @@ export async function deliverStored(
     if (!(await pushOne(deps, subscription, notification))) failed = true;
   });
   if (failed && options.retryFailures) throw new Error('push_delivery_failed');
+}
+
+/** Tells the person's phones. False when none could be reached for now: then it is worth another try, later. */
+export async function reachPhones(deps: DeliverDeps, notification: Notification): Promise<boolean> {
+  deps.stream.publish(notification.userId, notification);
+  const phones = subscriptionsFor(deps.sqlite, notification.userId);
+  let reached = 0;
+  await runWithConcurrency(phones, 8, async (subscription) => {
+    if (await pushOne(deps, subscription, notification, true)) reached += 1;
+  });
+  return reached > 0 || phones.length === 0;
 }
