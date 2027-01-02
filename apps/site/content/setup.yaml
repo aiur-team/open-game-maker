@@ -98,7 +98,7 @@ steps:
         text: Generate each service env file, add the documented ports and roots, and copy the commit env example without printing secrets.
         command: |-
           pnpm --filter @ogm/config build
-          for unit in api rooms games voice-host intake backup drive-sync; do pnpm --filter @ogm/config exec ogm-env-init "$unit"; done
+          for unit in api rooms games voice-host intake backup drive-sync; do node packages/config/bin/ogm-env-init.mjs "$unit"; done
           cp services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-commit.env
           # Fill OGM_API_PORT=4300, OGM_PUBLIC_API_PORT=4306, OGM_COMMIT_PORT=4301,
           # OGM_ROOMS_PORT=4302, OGM_GAMES_PORT=<unused-loopback-port>,
@@ -188,17 +188,27 @@ steps:
     title: Set up the instance repository
     time: ~30 min, mostly hand steps
     outcome: Builder and intake automation can update games and shared packages in one private instance repository, with the GitHub App installed on that repository only.
-    preconditions: Step 3 is complete and a GitHub owner is chosen.
+    preconditions: Step 3 is complete and the app's address is chosen.
     agent_prompt: *agent_prompt
     substeps:
       - kind: hand
-        text: Choose the GitHub account or free organization and create one private <github-owner>/<instance-repo> repository for this running Game Maker instance. Games live under games/<game-slug>/ and components shared by this instance's games live under packages/<name>/.
-        command: '# In GitHub, choose or create <github-owner>, then create one private <github-owner>/<instance-repo> repository.'
-        writes: ['<github-owner>/<instance-repo>']
-        check: <github-owner>/<instance-repo> is recorded in the instance environment for the remaining setup steps
-        cites: [services/builder/src/provision.ts, packages/game-repo-template, packages/config/src/names.ts]
+        text: Install gh and sign in to GitHub with the account that will own the instance repository, or that may create repositories in its organization. Without a GitHub account skip this; the next step then keeps the repository on this machine, and 4.3 and 4.4 wait.
+        command: |-
+          sudo apt install gh
+          gh auth login -h github.com -s workflow
+        writes: [~/.config/gh]
+        check: gh auth status
+        cites: [docs/reference/cli.md]
+      - kind: run
+        text: From the checkout's root, make the private instance repository for this running Game Maker instance and record it. Games live under games/<game-slug>/ and components shared by this instance's games live under packages/<name>/. The command names it after the app's address, and a second run changes nothing. Add --org <github-owner> for an organization. Without a GitHub account it stays on this machine; then 4.3 and 4.4 wait until the person has signed in to gh and you have run the instance connect command it prints and restarted ogm-api. Go on with the other steps until then.
+        command: |-
+          node packages/gm-cli/dist/index.js instance setup --app <app-origin>
+          systemctl --user restart ogm-api
+        writes: ['<github-owner>/<instance-repo>', ~/games/<instance-repo>, ~/.config/ogm/env/api.env]
+        check: grep '^OGM_INSTANCE_REPO=.' ~/.config/ogm/env/api.env, or the command said the repository is on this computer only
+        cites: [packages/gm-cli/src/instance-setup.ts, packages/game-repo-template, packages/config/src/names.ts]
       - kind: hand
-        text: Create a free machine user with repo-and-issues access for intake and builder work, or use separate machine users if desired. Put only the selected tokens and logins in api.env and ~/.aiur/.env; one bot account may supply both roles.
+        text: Once the instance repository is on GitHub, create a free machine user with repo-and-issues access for intake and builder work, or use separate machine users if desired. Put only the selected tokens and logins in api.env and ~/.aiur/.env; one bot account may supply both roles.
         command: |-
           # Create one or two machine users and scoped PATs in GitHub.
           # Set OGM_INTAKE_GITHUB_TOKEN, OGM_INTAKE_BOT_LOGIN,
@@ -207,7 +217,7 @@ steps:
         check: grep -E '^(OGM_INTAKE_BOT_LOGIN|OGM_BUILDER_BOT_LOGIN)=' ~/.config/ogm/env/api.env
         cites: [.env.example, docs/ops/runbook.md]
       - kind: hand
-        text: Create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create repositories. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation.
+        text: Once the instance repository is on GitHub, create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create this repository; it creates others only for games that get a repository of their own, which needs the wider access in services/commit/README.md. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation.
         command: |-
           # Open https://github.com/settings/apps/new; Setup URL: <app-origin>/connect/github, tick Redirect on update and Request user authorization (OAuth) during installation; install the App only on <github-owner>/<instance-repo>.
           # Copy the App's client id and client secret into GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET.
@@ -274,7 +284,7 @@ steps:
         text: Import free permissive packs first from Kenney, KayKit, itch.io, or Poly Pizza, and never run downloaded files.
         command: |-
           python3 -I scripts/assets/import_kenney_bundle.py --help
-          pnpm --filter @ogm/gm-cli exec gm packs sync kaykit --dry-run
+          node packages/gm-cli/dist/index.js packs sync kaykit --dry-run
           python3 -I scripts/assets/fetch_itch_free.py <page> <out>
           python3 -I scripts/assets/fetch_polypizza_bundle.py --licenses CC0
         writes: [assets-local/packs]
@@ -291,7 +301,7 @@ steps:
         command: |-
           python3 -I scripts/assets/build_catalog.py
           python3 -I scripts/assets/build_collection_cards.py
-          pnpm --filter @ogm/gm-cli exec gm assets search <words>
+          node packages/gm-cli/dist/index.js assets search <words>
           python3 -I scripts/assets/pack_thumbnails.py --help
         writes: [assets-local/catalog.json, assets-local/cards]
         check: your pack id appears in assets-local/catalog.json
@@ -304,7 +314,7 @@ steps:
           ]
       - kind: hand
         text: Confirm every licence from the author's page and keep paid packs, keys, serials, download links, and all assets-local content off git and cloud models.
-        command: pnpm --filter @ogm/gm-cli exec gm packs blocklist --help
+        command: node packages/gm-cli/dist/index.js packs blocklist --help
         writes: [assets-local/pack-blocklist.json]
         check: git status --short contains nothing under assets-local/
         cites: [docs/reference/local-asset-library.md, packages/gm-cli, AGENTS.md]
@@ -322,7 +332,7 @@ steps:
       - kind: run
         text: Configure and restart the intake worker so it de-duplicates drops and waits for human licence confirmation when required.
         command: |-
-          pnpm --filter @ogm/config exec ogm-env-init intake
+          node packages/config/bin/ogm-env-init.mjs intake
           systemctl --user restart ogm-intake
         writes: [~/.config/ogm/env/intake.env, ~/.local/state/ogm/intake/status.json]
         check: cat ~/.local/state/ogm/intake/status.json
@@ -389,7 +399,7 @@ steps:
         text: Create the Netlify site on a custom app hostname. Record the site ID, configure the API proxy and asset origins, build the town, and approve the manual deployment.
         command: |-
           # Write the Netlify site id to apps/web/.netlify-site-id.
-          pnpm --filter @ogm/config exec ogm-env-init web
+          node packages/config/bin/ogm-env-init.mjs web
           # Set OGM_PUBLIC_APP_ORIGIN=<app-origin> in web.env; each instance uses its own subdomain or domain.
           # List any other domain the site answers on in OGM_APP_ALIAS_ORIGINS in web.env; deploy.sh 301s each to the app origin.
           # OGM_INSTANCE_ALL_ASSETS=1 is the generated instance default; licensed files stay gitignored and are staged only for this deploy.
