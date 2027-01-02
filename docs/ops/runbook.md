@@ -796,6 +796,7 @@ gm publish blobs                 # build the registered game "blobs" at its repo
 cd games/blobs && gm publish     # the same, from the game's folder
 gm publish blobs --sha <sha>     # build a specific commit
 gm publish blobs --keep          # keep the worktree and the archive for inspection
+gm publish blobs --hold          # no version until gm build release <build>; its makers can play it
 gm publish blobs --dry-run       # confirm registration without building or publishing
 gm publish blobs --json          # one JSON line with build details, exact-build play URL and prototypeReview status
 ```

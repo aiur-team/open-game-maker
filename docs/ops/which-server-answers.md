@@ -35,6 +35,7 @@ In the tables, `:id` is a game.
 | Games list, a game's page | `GET /api/v1/games`, `/games/:id`, `/games/resolve/…`, `/games/:id/controls`, `/credits` |
 | Start a game | `POST /api/v1/games/:id/play`, `/games/:id/play-token`, `GET …/builds/:build/design` for the live version |
 | The creator's scenes in the version somebody plays | `GET /api/v1/games/:id/scenes`, `/scenes/:scene`, `/scene-access`. They come with the promotion; a maker gets the home server's answer, drafts included |
+| The published copies of a game | `GET /api/v1/games/:id/forks`, without copying a game or offering changes back. A maker gets the home server's answer |
 | Saves, achievements | `/api/v1/games/:id/saves…`, `/saves/:id…`, `/games/:id/achievements…` |
 | Rooms, invitations, shared links and moments | `/api/v1/games/:id/rooms`, `/rooms/…`, `/join/…`, `/invites…`, `/short-links…`, `/games/:id/snapshots…`, `/link-preview/…` |
 | Notifications | `/api/v1/notifications…`, `/push/…` |
@@ -68,7 +69,7 @@ there. A visitor or a player gets the same answer either way, and nothing of the
 | **Editor:** open, change and save | `/api/v1/games/:id/branches/:b/{design,lease,transactions,editor/…}`, `/editor/saved/…` | `design`, `design-reset`, `editor-saved` |
 | Scenes and scenery | `/api/v1/games/:id/{editor/scenes,editor/stage,editor/fallback,scenery}…`, and `/scenes` for a maker | `scenery`, `scenes` |
 | Assets | `/api/v1/games/:id/assets/…`, `/editor/library`, `/editor/originals` | `asset-allowlist`, `asset-scope`, `editor-library` |
-| Versions and forks | `/api/v1/games/:id/branches…`, `/forks`, `/fork`, `/offers…`, `GET /api/v1/forkable-games` | `branches`, `forks` |
+| Versions and forks | `/api/v1/games/:id/branches…`, `/forks` for a maker, `/fork`, `/offers…`, `GET /api/v1/forkable-games` | `branches`, `forks` |
 | Upload a finished build from outside, with `gm publish` | `/api/v1/games/:id/uploads…` | `uploads` |
 | Publish, restore | `POST /api/v1/games/:id/publish`, `/rollback`. The studio then [brings the version to production](runbook.md#bring-a-new-version-of-a-game-to-production) | `releases` |
 | **Admin:** mail, budgets, settings, builds, intake, all games, import | `/api/v1/admin/{mail,budget,allowances,settings,gameplay,assets,builds,intake,game-imports}…`, `/admin/games` but for early access | `admin`, `gameplay`, `asset-originals` |

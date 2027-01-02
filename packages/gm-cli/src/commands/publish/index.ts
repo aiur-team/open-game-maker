@@ -15,7 +15,7 @@ import {
   renameSync,
   rmSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -72,6 +72,7 @@ import { stageMiniForPublish } from '../../handheld/publish-step.js';
 import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe, readGamePackage } from '../../fork-build.js';
 import { runLocalTests } from '../../publish-test-retry.js';
 import { testedElsewhere } from '../../publish-remote-tests.js';
+import { tellStaged } from '../../publish-staged.js';
 
 /*
  * The operator's publish for a game registered against a repository whose own tickets are not Game Maker jobs: no
@@ -165,7 +166,7 @@ export const command: GmCommand = {
   name: 'publish',
   summary: 'build a game and publish it: here and through the app when signed in, or on the host of a studio',
   usage:
-    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>] [--build <id>]',
+    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>] [--hold] [--build <id>]',
   example: 'publish blobs --sha 4a3e51ee',
   flags: {
     build: { type: 'string', help: 'go on with a build uploaded with your sign-in: its state, then its release' },
@@ -174,6 +175,7 @@ export const command: GmCommand = {
     'expected-binding': { type: 'string', help: 'require the verified standalone registration through upload' },
     api: { type: 'string', help: 'API base URL (default http://127.0.0.1:$OGM_API_PORT from api.env)' },
     keep: { type: 'boolean', default: false, help: 'keep the scratch worktree and the archive' },
+    hold: { type: 'boolean', default: false, help: 'no version until gm build release; its makers can play it' },
     'dry-run': { type: 'boolean', default: false, help: 'show registered game facts without building or publishing' },
     check: { type: 'boolean', default: false, help: 'check the committed game tree without publishing' },
     'repo-visibility': { type: 'string', help: 'verified GitHub repository visibility for --check' },
@@ -182,6 +184,8 @@ export const command: GmCommand = {
     if (args.length > 1) throw new UsageError('gm publish takes at most one game slug', 'gm help publish');
     if (typeof flags['expected-binding'] === 'string' && (flags.check || flags['dry-run']))
       throw new UsageError('--expected-binding requires a publish', 'gm help publish');
+    if (flags.hold && (flags.check || flags['dry-run']))
+      throw new UsageError('--hold requires a publish', 'gm help publish');
     const slug = args[0] ?? slugFromCwd(ctx.cwd);
     if (flags.check) return (await import('../../publish-check.js')).checkPublish(ctx, slug, flags);
     if (flags['repo-visibility']) throw new UsageError('use --repo-visibility with --check', 'gm help publish');
@@ -817,6 +821,7 @@ export const command: GmCommand = {
             'x-ogm-internal': token,
             'x-gm-sha': commit,
             'x-gm-check-id': checkId,
+            ...(flags.hold ? { 'x-gm-hold': userInfo().username } : {}),
             ...(binding ? { 'x-gm-expected-binding': binding } : {}),
             'x-gm-request-id': requestId,
             'content-type': 'application/gzip',
@@ -1177,20 +1182,11 @@ export const command: GmCommand = {
         }
         if (awaitingRelease) {
           if (publishAttention) ctx.err(`attention: ${publishAttention}`);
-          if (ctx.json)
-            printJson(ctx, {
-              state: 'done',
-              slug: facts.slug,
-              gameId: facts.gameId,
-              sha: commit,
-              ...(binding ? { artifactSha256 } : {}),
-              buildId,
-              jobId: answer.jobId,
-              publishResult: 'pending',
-              prototypeReview: { state: reviewState },
-            });
-          else ctx.err(`build ${buildId} is staged and awaiting a passing release check`);
-          return EXIT.host;
+          return tellStaged(ctx, flags.hold === true, {
+            ...{ slug: facts.slug, gameId: facts.gameId, sha: commit, ...(binding ? { artifactSha256 } : {}) },
+            ...{ buildId, jobId: answer.jobId, prototypeReview: { state: reviewState }, play },
+            place: `${facts.repoPath || '.'} at ${commit}: build ${buildId}${core}`,
+          });
         }
         // Whoever started this publish may end it during the long play check, which needs none of these files.
         cleanUp();
