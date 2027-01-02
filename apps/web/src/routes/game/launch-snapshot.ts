@@ -40,7 +40,7 @@ export function useStableLaunchSnapshot(
   return [stable.current.launched, editing];
 }
 
-const isUnsaved = ({ saved }: Pick<EditorSessionState, 'saved'>) => saved === 'saving' || saved === 'retrying';
+export const isUnsaved = ({ saved }: Pick<EditorSessionState, 'saved'>) => saved === 'saving' || saved === 'retrying';
 
 /**
  * What a restarted game opens with: the creator's design once it is newer than the one the page loaded, or still being

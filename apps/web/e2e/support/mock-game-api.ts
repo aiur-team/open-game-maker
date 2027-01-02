@@ -30,6 +30,13 @@ const released = { buildId, released: true, live: null };
 /* The Draft path starts from the fixture build's folded design, as the API's base doc does for a real build. */
 const buildDesign = new URL('../fixtures/bridge-game/design/design.json', import.meta.url);
 
+const gameOf = (id: string, title: string) => ({
+  ...{ id, ownerId: 'u1', title, canEdit: true },
+  ...{ visibility: 'private', repoVisibility: 'private' },
+});
+/** A build that came without anything to ask its maker (#5277). */
+const NOTHING_TO_ASK = { carried: [], renamed: [], needsChoice: [], conflicts: [], dropped: [] };
+
 export async function installGameApi(
   page: Page,
   initialDesign?: DesignDoc,
@@ -59,14 +66,7 @@ export async function installGameApi(
     if (path === '/notifications/stream') return eventStream(route);
     if (path === '/notifications' && request.method() === 'GET') return json(route, []);
     if (path === '/games/game' && request.method() === 'GET') {
-      return json(route, {
-        id: gameId,
-        ownerId: 'u1',
-        title,
-        canEdit: true,
-        visibility: 'private',
-        repoVisibility: 'private',
-      });
+      return json(route, gameOf(gameId, title));
     }
     if (path === '/jobs' && request.method() === 'GET') return json(route, { jobs: [] });
     if (path === '/games/game/workers' && request.method() === 'GET') return json(route, { workers: [] });
@@ -82,6 +82,8 @@ export async function installGameApi(
     }
     if (path === '/games/game/branches/main/editor/baseline')
       return json(route, { ...released, rev, doc: baseline, overrides: Object.keys(working.entries).sort() });
+    if (/^\/games\/game\/branches\/main\/reapply\/[^/]+$/u.test(path) && request.method() === 'GET')
+      return json(route, NOTHING_TO_ASK);
     if (path === '/games/game/branches/main/lease') {
       if (request.method() === 'POST') lease += 1;
       leaseTaken = false;

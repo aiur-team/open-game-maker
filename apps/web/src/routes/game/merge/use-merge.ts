@@ -197,6 +197,9 @@ async function startAgain(gameId: string, plan: MergePlan, chosen: ResolutionMap
   return next.id;
 }
 
+/** Somebody else is editing the version. */
+export class LeaseTaken extends Error {}
+
 /** Does what changes the version `target` with a lease on it. */
 export async function withLease<Result>(
   gameId: string,
@@ -205,7 +208,10 @@ export async function withLease<Result>(
 ): Promise<Result> {
   const sessionId = globalThis.crypto.randomUUID();
   const lease = await acquireLease(gameId, target, sessionId);
-  if (!lease.ok) throw new Error('Could not acquire the target version lease.');
+  if (!lease.ok) {
+    const text = 'Could not acquire the target version lease.';
+    throw lease.kind === 'lease-lost' ? new LeaseTaken(text) : new Error(text);
+  }
   try {
     return await change({ sessionId, token: lease.lease.token });
   } finally {

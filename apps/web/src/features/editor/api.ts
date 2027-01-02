@@ -6,7 +6,6 @@ import type {
   IngestResponse,
   MemberJob,
   Patch,
-  ReapplyReport,
   SaveSlot,
   SceneDoc,
   Transaction,
@@ -369,24 +368,6 @@ export async function getOptionalPublished(gameId: string, etag?: string): Promi
   return { available: true, modified: true, etag: nextEtag, value: { gameId, buildId, id: releaseId, version } };
 }
 
-export function getOptionalReapply(
-  gameId: string,
-  branch: string,
-  fromBuildId: string,
-  toBuildId: string,
-): Promise<OptionalCapability<ReapplyReport>> {
-  const query = new URLSearchParams({ from: fromBuildId, to: toBuildId });
-  return optionalApi(`${branchPath(gameId, branch, '/reapply')}?${query}`);
-}
-
-export function submitReapply(
-  gameId: string,
-  branch: string,
-  choices: Record<string, unknown>,
-): Promise<OptionalCapability<{ accepted: true }>> {
-  return optionalApi(branchPath(gameId, branch, '/reapply'), { method: 'POST', json: { choices } });
-}
-
 export function parseTransactionEvent(event: MessageEvent<string>): Transaction {
   return JSON.parse(event.data) as Transaction;
 }
@@ -406,11 +387,11 @@ async function leaseCall(path: string, init: RequestInit & { json: unknown }): P
   }
 }
 
-function branchPath(gameId: string, branch: string, suffix: string): string {
+export function branchPath(gameId: string, branch: string, suffix: string): string {
   return `/games/${segment(gameId)}/branches/${segment(branch)}${suffix}`;
 }
 
-function segment(value: string): string {
+export function segment(value: string): string {
   return encodeURIComponent(value);
 }
 
