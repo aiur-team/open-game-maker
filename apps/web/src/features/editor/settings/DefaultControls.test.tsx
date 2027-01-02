@@ -23,9 +23,10 @@ const plain: EditorCategory = {
   icon: 'sliders',
   subcategories: [{ id: 'run', label: 'Run', kind: 'controls', controls: [] }],
 };
+const withGear: EditorCategory = { ...plain, settings: { controls: [] } };
 
 function openEditor({
-  categories = [plain],
+  categories = [withGear],
   given = inputs,
   session = {},
 }: {
@@ -96,5 +97,6 @@ it.each([
   ],
 ])('leaves it out when %s', (_, given) => {
   openEditor(given);
-  expect(gear()).toBeNull();
+  fireEvent.click(gear()!);
+  expect(canvas()).toBeNull();
 });
