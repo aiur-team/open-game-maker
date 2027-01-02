@@ -60,7 +60,7 @@ expect_status 75 locked web_deploy_allowed nightly "$new"
 expect_status 75 locked web_deploy_allowed manual "$new"
 [[ ! -e "$HS_ATTENTION" ]]
 
-# An admin has paused Netlify on Admin > Resources: no upload, by hand or at night, and the daily slot stays open.
+# An admin has paused Netlify on Settings > Budget: no upload, by hand or at night, and the daily slot stays open.
 scenario stopped
 stops="$HOME/.local/share/ogm/cost-stops.json"
 mkdir -p "$(dirname "$stops")"

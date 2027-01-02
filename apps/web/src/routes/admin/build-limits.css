@@ -1,0 +1,20 @@
+/* The sheets of Settings > Budget > Limits, and every row with an amount to change (the BudgetProvider board). */
+.limit-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.limit-step {
+  justify-content: center;
+  gap: 24px;
+}
+.limit-step > output {
+  min-width: 34px;
+  text-align: center;
+  font: 700 calc(24px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+}
+.limit-amount > .ogm-glass-input {
+  width: 116px;
+  height: 44px;
+  text-align: end;
+}

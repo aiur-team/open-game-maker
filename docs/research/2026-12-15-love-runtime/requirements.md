@@ -5,8 +5,8 @@ Spike: 2026-12-15, run with `research-spike` + `gm-research`. Labels: **decided*
 
 ## Context
 
-An external LÖVE 11.5 (Lua) game has been forked privately to `its-everdred/everybody-loves-pitman` (upstream: Adam's
-collaboration repo). It is the second external game after House of Loki and the first that is not an emulator game.
+An external LÖVE 11.5 (Lua) game has been forked privately (upstream: its author's
+repository). It is the second external game after House of Loki and the first that is not an emulator game.
 Kevin's direction (2026-12-03, 2026-12-12): external games live in their own repositories behind a standard shim
 layer; core owns reusable shims, each game repo holds a thin adapter ([#2629](../2629.md)).
 

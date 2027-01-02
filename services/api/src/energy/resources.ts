@@ -11,10 +11,10 @@ import { NETLIFY_CREDITS_PER_DEPLOY } from './netlify.js';
 import type { ProviderReading } from './providers.js';
 
 // Caps an admin sets on this dashboard; everything else (aiur's caps, the fal stop) is owned elsewhere.
-export const EDITABLE_CAPS = ['netlify/credits', 'claude/plan', 'codex/plan'] as const;
+export const EDITABLE_CAPS = ['claude/plan', 'codex/plan'] as const;
 export type EditableCapId = (typeof EDITABLE_CAPS)[number];
 export type EnergyCaps = Record<EditableCapId, number | null>;
-export const emptyCaps = (): EnergyCaps => ({ 'netlify/credits': null, 'claude/plan': null, 'codex/plan': null });
+export const emptyCaps = (): EnergyCaps => ({ 'claude/plan': null, 'codex/plan': null });
 export type CapsUpdate = EnergyCapsUpdate;
 
 // Below this share left a resource is limited, matching the ring.
@@ -254,7 +254,7 @@ export function energyResources(inputs: ResourceInputs): EnergyResource[] {
       serves: ['deploy'],
       unit: 'credits',
       used: deploys === null ? null : deploys * NETLIFY_CREDITS_PER_DEPLOY,
-      limit: inputs.caps['netlify/credits'],
+      limit: null,
       basis: deploys === null ? 'unknown' : 'estimate',
       resetsAt: inputs.resetsAt.month,
       observedAt: deploys === null ? null : observedAt,
@@ -280,15 +280,6 @@ export function energyCaps(caps: EnergyCaps, falCapMicroUsd: number | null): Ene
       editable: false,
       origin: 'ogm.ledger',
       layer: 'OGM_FAL_STOP_USD',
-    },
-    {
-      id: 'netlify/credits',
-      label: 'Netlify credits a month',
-      unit: 'credits',
-      limit: caps['netlify/credits'],
-      editable: true,
-      origin: 'admin',
-      layer: null,
     },
     {
       id: 'claude/plan',

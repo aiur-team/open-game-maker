@@ -3,15 +3,10 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-  EnergyAdminView,
-  EnergyView,
-  ResourceAdminContexts,
-  ResourceContexts,
-  ResourceGame,
-} from '@ogm/contracts/browser';
+import type { EnergyView, ResourceAdminContexts, ResourceContexts, ResourceGame } from '@ogm/contracts/browser';
 
-import { ResourcesScreen, ResourceShares } from './ResourcesScreen';
+import { ResourcesScreen } from './ResourcesScreen';
+import { UsedByGame, UsedByPerson } from './UsedBy';
 
 const account = vi.hoisted(() => ({ role: 'none' as 'admin' | 'none' }));
 vi.mock('../../lib/api/capability', () => ({ useCapability: () => ({ data: { platformRole: account.role } }) }));
@@ -78,54 +73,6 @@ const admin: ResourceAdminContexts = {
     },
   ],
 };
-const adminView = {
-  ...view,
-  resources: [
-    {
-      id: 'codex/default',
-      label: 'Codex',
-      provider: 'codex',
-      account: null,
-      kind: 'subscription_window',
-      serves: ['coding'],
-      unit: 'percent',
-      used: 38,
-      limit: 100,
-      left: 62,
-      range: null,
-      basis: 'reported',
-      resetsAt: '2026-12-17T17:00:00.000Z',
-      observedAt: null,
-      ageMs: null,
-      freshness: 'fresh',
-      state: 'available',
-      origin: 'aiur.usage',
-      editable: false,
-    },
-    {
-      id: 'fal/ledger',
-      label: 'fal',
-      provider: 'fal',
-      account: null,
-      kind: 'metered_spend',
-      serves: ['images'],
-      unit: 'usd',
-      used: 3,
-      limit: 5,
-      left: 2,
-      range: null,
-      basis: 'estimate',
-      resetsAt: null,
-      observedAt: null,
-      ageMs: null,
-      freshness: 'fresh',
-      state: 'available',
-      origin: 'ogm.ledger',
-      editable: false,
-    },
-  ],
-} as unknown as EnergyAdminView;
-
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -142,7 +89,6 @@ function open(shown: 'my-games' | 'everyone' | Editor, energy: EnergyView = view
   account.role = shown === 'everyone' ? 'admin' : 'none';
   const replies: Record<string, unknown> = {
     '/energy': energy,
-    '/energy/admin': adminView,
     '/energy/resources': games,
     '/energy/resources/admin': admin,
   };
@@ -154,7 +100,13 @@ function open(shown: 'my-games' | 'everyone' | Editor, energy: EnergyView = view
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        {typeof shown === 'string' ? <ResourceShares of={shown} /> : <ResourcesScreen {...shown} />}
+        {shown === 'my-games' ? (
+          <UsedByGame />
+        ) : shown === 'everyone' ? (
+          <UsedByPerson />
+        ) : (
+          <ResourcesScreen {...shown} />
+        )}
         <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -162,31 +114,20 @@ function open(shown: 'my-games' | 'everyone' | Editor, energy: EnergyView = view
 }
 
 describe('Resources by context (#3050)', () => {
-  it('lists my games for Budget, then one game split into its tasks', async () => {
+  it('lists my games for Budget, then one game with its tasks', async () => {
     open('my-games');
     const row = await screen.findByRole('button', { name: /Goblin Cellar/ });
-    expect(row).toHaveTextContent('1 working · 1 shipped');
-    expect(row).toHaveTextContent('17.7%');
-    expect(row).not.toHaveTextContent('46.6%');
-    expect(screen.getByRole('button', { name: /Dusk Helm/ })).toBeVisible();
-
+    expect(row).toHaveTextContent('1 working · 1 finished');
+    expect(row).toHaveTextContent('46.6%');
     fireEvent.click(row);
-    const detail = screen.getByRole('region', { name: 'Goblin Cellar' });
-    expect(within(detail).getByRole('region', { name: 'Working now' })).toHaveTextContent('Torch light flicker');
-    // Previous work stays folded until asked for.
-    expect(within(detail).queryByText('Health potion pickup')).toBeNull();
-    fireEvent.click(within(detail).getByRole('button', { name: /Previous work/ }));
-    expect(within(detail).getByText('Health potion pickup')).toBeVisible();
-
-    // The phone's back orb returns to the list.
-    fireEvent.click(within(detail).getByRole('button', { name: 'All games' }));
-    expect(screen.getByRole('button', { name: /Dusk Helm/ })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: /Dusk Helm/ }));
-    expect(screen.getByText('No agents working')).toBeVisible();
+    const sheet = screen.getByRole('dialog', { name: 'Goblin Cellar' });
+    expect(within(sheet).getByText('Minerals 46.6% · Gas 22%')).toBeVisible();
+    expect(within(sheet).getByRole('region', { name: 'Working now' })).toHaveTextContent('Torch light flicker');
+    expect(within(sheet).getByRole('region', { name: 'Finished' })).toHaveTextContent('Health potion pickup');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     // Members never ask for the admin ledger, so no dollars can reach them.
-    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContainEqual(
-      expect.stringContaining('/energy/admin'),
-    );
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContainEqual(expect.stringContaining('/admin'));
   });
 
   it('opens from a game’s editor with only that game: its share, its tasks and its previous work', async () => {
@@ -210,40 +151,14 @@ describe('Resources by context (#3050)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(back);
   });
 
-  it('scales game shares by the weekly Minerals window, not a fuller five-hour one', async () => {
-    const fiveHour = { ...view.sources![0]!, id: 'claude:five_hour', usedPercent: 90 };
-    open('my-games', { ...view, sources: [fiveHour, ...view.sources!] });
-    // The rows are this week's use, so they follow the weekly 38%.
-    expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toHaveTextContent('17.7%');
-  });
-
-  it('still lists the games when the energy bundle predates sources (#1217)', async () => {
-    const legacy: Partial<EnergyView> = { ...view };
-    delete legacy.sources;
-    open('my-games', legacy as EnergyView);
-    expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toBeVisible();
-  });
-
-  it('opens from admin with players, asset uses and sources, each with its drill-down', async () => {
+  it('lists the people for an admin, then one person with the games', async () => {
     open('everyone');
-    fireEvent.click(await screen.findByRole('button', { name: /Kit/ }));
-    const kit = screen.getByRole('region', { name: 'Kit' });
-    expect(within(kit).getByText('Games, this period')).toBeVisible();
-    expect(within(kit).getByText('Goblin Cellar')).toBeVisible();
-    fireEvent.click(within(kit).getByRole('button', { name: 'Back to the list' }));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Assets' }));
-    const models = screen.getByRole('button', { name: /3D models/ });
-    expect(models).toHaveTextContent('6 made · fal');
-    expect(models).toHaveTextContent('24%');
-    fireEvent.click(models);
-    expect(screen.getByRole('region', { name: '3D models' })).toHaveTextContent('Merchant stall');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Sources' }));
-    expect(await screen.findByText('Codex')).toBeVisible();
-    expect(screen.getByText('62% left')).toBeVisible();
-    expect(screen.getByText('40% left')).toBeVisible();
-    expect(screen.getByText(/\$3\.00 of \$5\.00/)).toBeVisible();
+    const row = await screen.findByRole('button', { name: /Kit/ });
+    expect(row).toHaveTextContent('2 games · 3 tasks');
+    expect(row).toHaveTextContent('27.5%');
+    fireEvent.click(row);
+    expect(screen.getByRole('dialog', { name: 'Kit' })).toHaveTextContent(
+      /Goblin Cellar1 working · 1 finished · Minerals 46.6% · Gas 22%/,
+    );
   });
 });

@@ -58,7 +58,7 @@ web_deploy_allowed() {
   local mode=$1 sha=$2 receipt="$OGM_EXECUTOR_DIR/.last-web-deploy" now today last_day epoch last_sha qa
   local -a last=()
   if cost_stopped netlify; then
-    printf 'deploy: paused by an admin (Admin > Resources, Netlify); nothing was uploaded\n' >&2
+    printf 'deploy: paused by an admin (Settings > Budget, Netlify); nothing was uploaded\n' >&2
     return 75
   fi
   [[ -e "$receipt" ]] || return 0

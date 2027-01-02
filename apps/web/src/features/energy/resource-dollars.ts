@@ -1,7 +1,7 @@
 import type { EnergyResource } from '@ogm/contracts/browser';
 import { useCapability } from '../../lib/api/capability';
 import { useEnergyAdmin } from './api';
-import { amount } from './EnergyAdmin';
+import { amount } from './resource-format';
 
 function dollars(resource: EnergyResource | undefined): string | null {
   if (!resource) return null;

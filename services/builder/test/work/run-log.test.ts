@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createRunLogHistory, createWorkerStartedAt } from '../../src/work/run-log.js';
+import { createRunLogHistory, createWorkerBusy, createWorkerStartedAt } from '../../src/work/run-log.js';
 import { plainWords } from '../../src/work/run-log-words.js';
 import { createGitHubWorkRunner } from '../../src/work/github-runner.js';
 import { fakeGitHub } from './fake-github.js';
@@ -158,4 +158,14 @@ it("gives a ticket's first run start since it was queued, finished or still goin
   expect(await startedAt(ref, '2026-12-18T11:00:01.000Z')).toBeUndefined();
   // Only a run file so far: the launcher writes its table row when the run ends.
   expect(await startedAt({ repo: 'owner/other', issue: 12 })).toBe('2026-12-18T12:00:00.000Z');
+});
+
+it('says a worker is busy until the launcher closes its run, or the log went silent (#5211)', async () => {
+  const dir = fixture();
+  expect(await createWorkerBusy(dir)(ref)).toBe(false);
+  // Only a run file so far: this run has not ended.
+  const going = { repo: 'owner/other', issue: 12 };
+  expect(await createWorkerBusy(dir)(going)).toBe(true);
+  expect(await createWorkerBusy(dir, () => Date.now() + 2 * 60 * 60_000)(going)).toBe(false);
+  expect(await createWorkerBusy(join(dir, 'missing'))(ref)).toBe(false);
 });

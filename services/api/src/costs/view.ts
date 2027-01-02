@@ -55,7 +55,7 @@ function readingFields(row: CostRow | undefined, now: Date, monthEnd: string) {
   };
 }
 
-/** The fixed monthly plans an admin entered on Resources. Neither entered: no reading. */
+/** The fixed monthly plans an admin entered. Neither entered: no reading. */
 function planMicro(db: Db): number | null {
   const caps = readCaps(db);
   const plans = [caps['claude/plan'], caps['codex/plan']].filter((plan) => plan !== null);
