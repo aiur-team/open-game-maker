@@ -19,7 +19,8 @@ const files: Record<string, string> = {
   'design/design.json': 'application/json; charset=utf-8',
 };
 
-createServer(async (request, response) => {
+/* It never closes a quiet connection: a request that came at that moment would be cut off (ECONNRESET), as in #4353. */
+createServer({ keepAliveTimeout: 0 }, async (request, response) => {
   const pathname = new URL(request.url ?? '/', `http://${host}:${port}`).pathname;
   if (pathname === '/health') {
     response.writeHead(204).end();
