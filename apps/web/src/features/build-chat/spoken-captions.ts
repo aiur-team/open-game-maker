@@ -51,7 +51,7 @@ export function useSpokenCaption(
     const state = reply.current;
     const update = () => {
       // With no reply audio (the game's own chat), the browser reading the reply aloud.
-      const run = state.done ? undefined : (playback() ?? speechProgress());
+      const run = state.done ? undefined : (playback() ?? speechProgress(latest.text));
       // A shorter run than the earlier reply's is a new one.
       if (run && run.received < state.earlier) state.earlier = 0;
       let drained = false;
