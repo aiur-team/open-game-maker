@@ -8,6 +8,10 @@ export function numbersIn(value: unknown, path = ''): Map<string, number> {
 /** Where the player's own figure stands, as a game reports it: `hero.x`, `player.position.z`, `players.0.x`. */
 export const heroPlace = (path: string): boolean => /\.(?:hero|player)s?\.(?:.*\.)?[xyz]$/iu.test(path);
 
+/** The same, also where a game counts its axes, or reports players as the SDK does: `players.0.position.0`, `entities.p0.p.0`. */
+export const playerPlace = (path: string): boolean =>
+  /\.(?:hero|player)[^.]*\.(?:.*\.)?(?:[xyz]|[0-2])$|\.entities\.[^.]+\.p\.[0-2]$/iu.test(path);
+
 /** Whether a game reports a hero at all, be it none at this moment, as on a card between two lives. */
 export const reportsHero = (state: unknown): boolean =>
   typeof state === 'object' &&

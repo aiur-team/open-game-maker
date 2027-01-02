@@ -4,8 +4,10 @@ import { schema } from '@ogm/db';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { reviewRepoPath } from './github.js';
-import { landing, mergeHead, readPull, type PullDetail } from './landing.js';
+import { landing, mergeHead, readPull, ticketRepo, type PullDetail } from './landing.js';
+import type { PlayCheck } from './nobody-plays.js';
 import type { Promotion } from './promotion-store.js';
+import { latestRoundForTicket, type ReviewRound } from './store.js';
 
 // The GitHub side of a creator-edit promotion (#3326): mark its PR ready, merge it once it is green, file repairs.
 
@@ -15,6 +17,7 @@ export type PromotionContext = {
   deps: AppDeps;
   github: GitHubRequest;
   gm: GmRun;
+  plays: PlayCheck;
   now: () => number;
   runs: Map<string, { code?: number }>;
 };
@@ -48,16 +51,20 @@ export async function findPull(ctx: PromotionContext, repo: string, owner: strin
   return pull ? readPull(ctx, repo, pull.number) : null;
 }
 
-/** Whether the PR head carries the commit the creator approved. */
-export async function contains(ctx: PromotionContext, repo: string, sha: string, head: string): Promise<boolean> {
-  if (!/^[a-f0-9]{40}$/u.test(sha) || sha === head) return true;
+/** Where `head` stands from `sha`: `ahead` holds it, `behind` is older, `diverged` is neither; undefined for an unknown commit. */
+export async function compare(ctx: PromotionContext, repo: string, sha: string, head: string) {
+  if (!/^[a-f0-9]{40}$/u.test(sha) || sha === head) return 'identical';
   // GitHub answers 404 for a commit the branch never received.
   const value = (await ctx.github('GET', `${reviewRepoPath(repo)}/compare/${sha}...${head}`).catch((error: Error) => {
     if (error.message === 'github_review_http_404') return {};
     throw error;
   })) as { status?: string };
-  return value.status === 'ahead' || value.status === 'identical';
+  return value.status;
 }
+
+/** Whether the PR head carries the commit the creator approved. */
+export const contains = async (...look: Parameters<typeof compare>): Promise<boolean> =>
+  ['ahead', 'identical'].includes((await compare(...look)) ?? '');
 
 /** Finds the PR that carries the approved commit and marks it ready; `awaitMerge` merges it on green. */
 export async function requestMerge(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
@@ -77,8 +84,16 @@ export async function requestMerge(ctx: PromotionContext, row: Promotion, game: 
   return { step: 'merging', pr: pull.number } satisfies Partial<Promotion>;
 }
 
+/** A thumbs up, also one with a note and no further round: that is saved as work to do, which its commit answers. */
+export const isSettled = (round: Pick<ReviewRound, 'verdict' | 'reReview' | 'changedPerNotesSha'>) =>
+  round.verdict === 'approved' || (round.reReview === false && round.changedPerNotesSha !== null);
+
 export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
   let pull = await readPull(ctx, repo, row.pr!);
+  // A change from the chat whose worker asks about something more waits for that answer too (#4981).
+  const newest = row.jobId && !row.kind ? latestRoundForTicket(ctx.deps.db, row.gameId, row.ticket) : undefined;
+  // The worker may be busy with what was sent back, so this is no time the checks need.
+  if (newest && newest.id !== row.roundId && !isSettled(newest) && pull.state === 'open') return {};
   const state = await landing(ctx, game, repo, row.ticket, pull);
   // A hold stops the clock too: lifting it lets the merge go on.
   if (state === 'held') return {};
@@ -89,7 +104,12 @@ export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: Ga
   }
   if (pull.merged_at && pull.merge_commit_sha) {
     recordStage(ctx, game, row.ticket, 'merged', pull.merged_at, pull.merge_commit_sha);
-    return { step: 'publishing', mergeSha: pull.merge_commit_sha } satisfies Partial<Promotion>;
+    return {
+      step: 'publishing',
+      mergeSha: pull.merge_commit_sha,
+      mergedAt: pull.merged_at,
+      ...(newest?.verdict === 'approved' && { roundId: newest.id }),
+    } satisfies Partial<Promotion>;
   }
   if (pull.state === 'closed') throw new StepFailure('pr_closed');
   if (ctx.now() - Date.parse(row.stepAt) > MERGE_WAIT_MS) throw new StepFailure('merge_timeout');
@@ -97,7 +117,11 @@ export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: Ga
 }
 
 /** One repair ticket per game: a later failure comments on it while it is open. */
-export async function fileRepair(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
+export async function fileRepair(ctx: PromotionContext, row: Promotion, game: GameRow) {
+  // Where the game's tickets are, which for a game in a repository of its own is not where its pull request is.
+  const repo = ticketRepo(ctx, game);
+  const code = `${game.githubOwner}/${game.githubRepo}`;
+  const of = repo.toLowerCase() === code.toLowerCase() ? '' : code;
   const key = `creator-promotion-repair:${game.id}`;
   const known = ctx.deps.db.select().from(schema.appMeta).where(eq(schema.appMeta.key, key)).get();
   const text = [
@@ -107,17 +131,19 @@ export async function fileRepair(ctx: PromotionContext, row: Promotion, game: Ga
       : row.kind
         ? 'Its maker still opens the empty starter.'
         : 'Prod still serves the previous version.',
-    ...(row.pr ? [`PR: #${row.pr}`] : []),
+    ...(row.pr ? [`PR: ${of}#${row.pr}`] : []),
     ...(row.mergeSha ? [`Merge: ${row.mergeSha}`] : []),
     ...(row.version ? [`Version: ${row.version}`] : []),
   ].join('\n\n');
-  if (known) {
-    const issue = (await ctx.github('GET', `${reviewRepoPath(repo)}/issues/${known.value}`).catch(() => ({}))) as {
+  // A number without its repository was filed where the game's code is.
+  const [knownRepo, number] = known?.value.includes('#') ? known.value.split('#') : [code, known?.value];
+  if (number && knownRepo!.toLowerCase() === repo.toLowerCase()) {
+    const issue = (await ctx.github('GET', `${reviewRepoPath(repo)}/issues/${number}`).catch(() => ({}))) as {
       state?: string;
     };
     if (issue.state === 'open') {
-      await ctx.github('POST', `${reviewRepoPath(repo)}/issues/${known.value}/comments`, { body: text });
-      return Number(known.value);
+      await ctx.github('POST', `${reviewRepoPath(repo)}/issues/${number}/comments`, { body: text });
+      return Number(number);
     }
   }
   const created = (await ctx.github('POST', `${reviewRepoPath(repo)}/issues`, {
@@ -127,7 +153,7 @@ export async function fileRepair(ctx: PromotionContext, row: Promotion, game: Ga
     body: text,
     labels: ['bug'],
   })) as { number: number };
-  const value = String(created.number);
+  const value = `${repo}#${created.number}`;
   ctx.deps.db
     .insert(schema.appMeta)
     .values({ key, value })

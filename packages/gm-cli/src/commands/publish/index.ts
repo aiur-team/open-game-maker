@@ -560,7 +560,7 @@ export const command: GmCommand = {
       checks.push({ name: 'dependency install', result: 'passed' });
       if (overlay) assertForkBuildOutput(sourceDirectory, game);
       if (standalone) rmSync(join(game, 'dist'), { recursive: true, force: true });
-      const build = exec(manager, publishBuildArgs(script, standalone, !!recipe), game, buildEnv, buildTimeout);
+      const build = exec(manager, publishBuildArgs(script, !!recipe), game, buildEnv, buildTimeout);
       if (!build.ok) await failCheck(`${manager} run build`);
       if (build.timedOut)
         throw new CommandError(
@@ -712,7 +712,7 @@ export const command: GmCommand = {
         await record(checks);
         throw new CommandError(problems[0]!);
       }
-      const appCheck = { env: ctx.env, home, fallbackOrigin: env.OGM_APP_ORIGIN, checks, failCheck };
+      const appCheck = { env: ctx.env, home, fallbackOrigin: env.OGM_APP_ORIGIN, checks, failCheck, tell: ctx.err };
       await assertPublishAppAbilities(join(productionSnapshot, 'manifest.json'), appCheck);
 
       await stageMiniForPublish({

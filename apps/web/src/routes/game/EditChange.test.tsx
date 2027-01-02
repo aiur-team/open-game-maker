@@ -92,6 +92,7 @@ const show = (job: Partial<MemberJob> = {}, chat?: string) =>
           chatDisabledReason={chat}
           change={
             <EditChange
+              gameId="game"
               job={buildChatJob({ progressPercent: 40, ...job })}
               folded={{ current: false }}
               onReviewOpen={() => {}}

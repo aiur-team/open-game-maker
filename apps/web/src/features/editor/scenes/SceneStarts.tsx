@@ -35,9 +35,8 @@ export function SceneStarts({
           const { fields } = starts;
           onStart({
             name: name.trim(),
-            ...(shape && {
-              shape: { rows: shape.rows, tiles: startTiles(category, starts), ...(fields && { fields }) },
-            }),
+            ...(shape && { shape: { rows: shape.rows, tiles: startTiles(category, starts) } }),
+            ...(fields && { fields }),
           });
         }}
       />

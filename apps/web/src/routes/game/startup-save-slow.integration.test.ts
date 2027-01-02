@@ -7,6 +7,7 @@ import type { GameManifest, SaveData } from '@ogm/contracts/browser';
 import type { GameFrameController } from '../../features/editor/frame';
 import { dismissToast, notifyState } from '../../lib/notify/slice';
 import { PlayerSaves, SAVE_CONFLICT } from './player-saves';
+import { readAway, type AwaySnapshot } from './away-storage';
 import { lendRemount, saveOptions, UNFETCHED_SAVE } from './startup-save';
 
 /*
@@ -92,12 +93,12 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
-const open = (room: { current: string | undefined } = { current: undefined }) =>
-  saveOptions('game_one', room, { current: false }, undefined, undefined, undefined, saves, 'user_one');
+const open = (room: { current: string | undefined } = { current: undefined }, away?: AwaySnapshot) =>
+  saveOptions('game_one', room, { current: false }, away, undefined, undefined, saves, 'user_one');
 /** What the frame does with a start: the save, or the error handed to the player. */
-async function start(options = open()) {
+async function start(options = open(), game = manifest) {
   try {
-    return await options.startupRestore(manifest);
+    return await options.startupRestore(game);
   } catch (error) {
     options.onStartupRestoreError(error);
     return undefined;
@@ -180,6 +181,24 @@ it('opens the stored save on Try again', async () => {
   choose('Try again');
   expect(remount).toHaveBeenCalledOnce();
   await expect(start()).resolves.toMatchObject({ data: { level: 8 } });
+});
+
+it.each<[string, Partial<AwaySnapshot>, object, string | undefined, AwaySnapshot | undefined]>([
+  ['a player who was in play under the pause menu', {}, {}, undefined, { buildId: 'build_one', at: 1 }],
+  ['a player who was in the menus as usual', { inPlay: false }, {}, undefined, undefined],
+  ['a player of a game that pauses by itself as usual', {}, { comeBack: { run: ['run'] } }, undefined, undefined],
+  ['a player who is in a room by now as usual', {}, {}, 'room_one', undefined],
+])('brings %s back on Try again (#5337)', async (_name, left, game, joined, note) => {
+  sessionStorage.clear();
+  waits.list = [Infinity, Infinity];
+  const room: { current: string | undefined } = { current: undefined };
+  const started = start(open(room, { buildId: 'build_one', at: 1, ...left }), { ...manifest, ...game });
+  await pass(41_000);
+  await started;
+  room.current = joined;
+  choose('Try again');
+  expect(remount).toHaveBeenCalledOnce();
+  expect(readAway('game_one', 'build_one', 'user_one')).toEqual(note);
 });
 
 // With the list here and only the save missing, the app knows the stored version: it must not name it.

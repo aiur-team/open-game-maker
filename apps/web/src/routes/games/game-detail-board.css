@@ -130,3 +130,15 @@
   font-size: calc(13px * var(--ogm-text-scale, 1));
   color: var(--text-muted);
 }
+
+/* With the settings open the title is its field (small-states board logo-cog-phone). */
+.games-screen .games-name {
+  flex: 1 1 auto;
+  max-width: 270px;
+  min-width: 0;
+}
+
+.games-screen .games-name .ogm-glass-input {
+  width: 100%;
+  font: 600 calc(20px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
+}

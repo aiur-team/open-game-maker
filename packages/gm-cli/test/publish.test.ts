@@ -25,7 +25,7 @@ import { gm, tempDir } from './helpers.js';
 import { isTestPath } from '../src/pr-review-check.js';
 import { ReviewSubmission } from '@ogm/contracts';
 import { git, operatorGame, restrictedAsset, writeGame, writePublishRightsFixtures } from './publish-game-fixture.js';
-import { leftForPlayCheck, listingPlayCheck, type ListedGame } from './publish-game-fixture.js';
+import { builtManifest, leftForPlayCheck, listingPlayCheck, type ListedGame } from './publish-game-fixture.js';
 
 const TOKEN = 'internal-token-for-publish-tests';
 
@@ -505,11 +505,9 @@ describe('gm publish', () => {
       const upload = requests.find(({ url }) => url.endsWith('/builds'))!;
       const archive = join(root, 'npm-publish.tgz');
       writeFileSync(archive, upload.body);
-      expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './manifest.json'], { encoding: 'utf8' }))).toEqual({
-        id: 'blobs',
-        sdk: '1.0.0',
-        uiLibrary: 'ui-library/index.html',
-      });
+      expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './manifest.json'], { encoding: 'utf8' }))).toEqual(
+        builtManifest,
+      );
       expect(execFileSync('tar', ['-xzOf', archive, './ui-library/index.html'], { encoding: 'utf8' })).toContain(
         '<title>Game UI gallery</title>',
       );

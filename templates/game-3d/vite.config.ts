@@ -46,6 +46,8 @@ const buildManifest = {
 } satisfies typeof manifest;
 
 export default defineConfig(({ mode }) => ({
+  /* A game is served from a folder of its own, so the page loads its files from beside itself. */
+  base: './',
   define: {
     __GM_SCENERY_PALETTE__: JSON.stringify(palette),
     __GM_PAINTED_SCENERY__: JSON.stringify(painted),

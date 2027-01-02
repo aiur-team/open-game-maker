@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
-node --test "$(dirname -- "${BASH_SOURCE[0]}")/blobs-online.test.ts"
+here=$(dirname -- "${BASH_SOURCE[0]}")
+node --test "$here/blobs-online.test.ts" "$here/online-match-attack.test.ts"

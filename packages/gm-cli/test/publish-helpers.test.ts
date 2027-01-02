@@ -6,11 +6,11 @@ import { publishBuildArgs } from '../src/publish-build-args.js';
 import { copyPublishNpmCache, copyRegularTree } from '../src/publish-cache.js';
 import { tempDir } from './helpers.js';
 
-it('preserves publisher build arguments for standalone, shared and npm recipes', () => {
-  expect(publishBuildArgs('vite build', true, false)).toEqual(['run', 'build', '--base=./', '--mode=published']);
-  expect(publishBuildArgs('vite build --base=/game', true, false)).toEqual(['run', 'build', '--mode=published']);
-  expect(publishBuildArgs('vite build --mode=custom', false, false)).toEqual(['run', 'build', '--', '--base=./']);
-  expect(publishBuildArgs('custom build', true, true)).toEqual(['run', 'build']);
+it('adds the options a build script leaves out, and none to an npm recipe', () => {
+  expect(publishBuildArgs('vite build')).toEqual(['run', 'build', '--base=./', '--mode=published']);
+  expect(publishBuildArgs('vite build --base=/game')).toEqual(['run', 'build', '--mode=published']);
+  expect(publishBuildArgs('vite build --mode=custom')).toEqual(['run', 'build', '--base=./']);
+  expect(publishBuildArgs('custom build', true)).toEqual(['run', 'build']);
 });
 
 it('copies cache files without following links left by a build', () => {

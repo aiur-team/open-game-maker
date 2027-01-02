@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { job as fixture } from './support/build-chat-fixtures';
-import { openShell } from './support/editor-shell';
+import { closesChat, openConversation, openShell } from './support/editor-shell';
 
 // #5217: the editor's chat has the Chat / Tasks switch. Tasks lists what is in flight in this game, in two groups.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -61,9 +61,9 @@ for (const size of [
     await expect(box).toHaveValue('And new music');
     /* Folded from Tasks, the message bar stands there again, and Escape puts the keys in it. */
     await tab('Tasks').click();
-    await chat.getByRole('button', { name: 'Minimise' }).click();
+    await chat.getByRole('button', { name: closesChat }).click();
     await expect(box).toHaveValue('And new music');
-    await box.click();
+    await openConversation(page);
     await tab('Tasks').click();
     await tab('Tasks').press('Escape');
     await expect(box).toBeFocused();
@@ -120,6 +120,6 @@ async function openChat(page: Page) {
       );
     },
   });
-  await page.locator('aiur-composer textarea').filter({ visible: true }).click();
+  await openConversation(page);
   return page.locator('#edit-chat');
 }

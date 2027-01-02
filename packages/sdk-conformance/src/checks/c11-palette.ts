@@ -26,7 +26,7 @@ export const c11Palette: Check = {
     const items = manifest.palette.items;
     if (items.length === 0) return unchecked('the palette has no items');
     const entities = Object.values((design.entities ?? {}) as Record<string, Entity>);
-    if (entities.length === 0) return fail('design has no entity to model a palette placement on');
+    if (entities.length === 0) return unchecked('the design has no entity to model a palette placement on');
     return withSession(ctx, {}, async (session) => {
       const baseline = await session.text();
       const answers: string[] = [];

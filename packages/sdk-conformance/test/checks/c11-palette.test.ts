@@ -22,4 +22,10 @@ describe('C11 palette-undo', () => {
     const ctx = fakeContext({ manifest: { palette: { ...MANIFEST.palette, items: [] } } });
     expect((await c11Palette.run(ctx)).status).toBe('unchecked');
   });
+
+  it('is unchecked when the starter level is empty, as in the 3D template', async () => {
+    const ctx = fakeContext();
+    const game = { ...ctx.game, design: { ...ctx.game.design, entities: {} } };
+    expect((await c11Palette.run({ ...ctx, game })).status).toBe('unchecked');
+  });
 });
