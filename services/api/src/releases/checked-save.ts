@@ -51,6 +51,7 @@ export function publishWhenChecked(deps: AppDeps, save: Save): boolean {
       if (save.liveReleaseId !== undefined && save.liveReleaseId !== game.publishedReleaseId)
         throw new ReleaseError('pointer_moved', 409);
       const id = saveId(buildId, rev, game.publishedReleaseId);
+      forgetEndedScenes(deps);
       deps.db
         .insert(schema.publishChecks)
         .values({
@@ -75,6 +76,18 @@ export function publishWhenChecked(deps: AppDeps, save: Save): boolean {
       return true;
     })
     .immediate();
+}
+
+/** The scenes of a save can be 2 MiB, and nobody reads them once it has ended. */
+function forgetEndedScenes(deps: AppDeps): void {
+  deps.sqlite
+    .prepare(
+      `UPDATE app_meta SET value = json_remove(value, '$.scenes')
+       WHERE key >= 'game-save:' AND key < 'game-save;' AND json_type(value, '$.scenes') = 'text'
+         AND NOT EXISTS (SELECT 1 FROM publish_checks p
+           WHERE 'game-' || p.id = app_meta.key AND p.publish_result = 'pending')`,
+    )
+    .run();
 }
 
 /**

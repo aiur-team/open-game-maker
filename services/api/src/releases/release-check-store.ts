@@ -161,3 +161,14 @@ export function requireReleaseCheck(deps: AppDeps, buildId: string, designRev?: 
   recordReleaseCheck(deps, buildId, 'pending');
   throw new ReleaseError('release_check_required', 409);
 }
+
+/** Every release of a design that failed, whatever its scenes (#3947). */
+export function recordFailedDesign(deps: AppDeps, buildId: string, designHash: string): void {
+  const releases = deps.sqlite
+    .prepare<[string, string], { id: string; hash: string }>(
+      `SELECT r.id, ${RELEASE_HASH} AS hash FROM releases r JOIN override_snapshots s ON s.id = r.snapshot_id
+       WHERE r.build_id = ? AND s.sha256 = ?`,
+    )
+    .all(buildId, designHash);
+  for (const { id, hash } of releases) recordFailedRelease(deps, id, buildId, hash);
+}

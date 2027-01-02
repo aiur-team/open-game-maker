@@ -128,6 +128,17 @@ it('keeps what players had of a changed scene with a newer build as well', async
   expect(await played(undefined, ids.build2)).toEqual([hall]);
 });
 
+it('keeps the newer finished scene of a new build while the creator changes it once more', async () => {
+  const { paint, release, played, pack } = await game();
+  paint('hall');
+  await release();
+  const packed = paint('hall');
+  await pack(ids.build2);
+  paint('hall', {}, false);
+  await release(ids.build2);
+  expect(await played(undefined, ids.build2)).toEqual([packed]);
+});
+
 it('takes the scenes along to a newer build, which starts from its own', async () => {
   const { paint, release, played } = await game([{ rev: 1, doc: blankScene(SLUG, 'from-the-first-build') }]);
   const hall = paint('hall');

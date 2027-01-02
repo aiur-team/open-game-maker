@@ -93,7 +93,8 @@ export async function packageScenePool(
 
 /**
  * The scenes a release of this build takes along (#3947): the build's own, with what the creator finished or took out
- * since. Players keep what they have of a scene that still waits for the game's check. Undefined when that is what the
+ * since. Of a scene that still waits for the game's check, the newer of what players have
+ * and what this build holds stays. Undefined when that is what the
  * build's own file holds. A build whose manifest can't be read is still released, with the scenes players had of it.
  */
 export async function poolForRelease(
@@ -116,8 +117,9 @@ export async function poolForRelease(
   );
   const content = decidedPool(deps, gameId, built, (scene, pool) => {
     const entry = players.get(scene);
-    if (entry) pool.set(scene, entry);
-    else if (sameBuild) pool.delete(scene);
+    const own = pool.get(scene);
+    if (entry && (sameBuild || !own || own.rev < entry.rev)) pool.set(scene, entry);
+    else if (sameBuild && !entry) pool.delete(scene);
   });
   if (content === (await packagedPool(directory(buildId)))) return undefined;
   /* Nothing is left of the scenes that the build's own file still holds. */

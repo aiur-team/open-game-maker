@@ -29,7 +29,17 @@ async function checkedGame() {
     return (await answer.json()) as { publishResult: string; releaseId?: string };
   };
   const live = () => deps.db.select({ id: schema.games.publishedReleaseId }).from(schema.games).get()!.id;
-  return { ...world, verdict, live };
+  /** The press on Publish while the check has not passed. */
+  const press = async () => {
+    deps.sqlite.prepare("DELETE FROM app_meta WHERE key LIKE 'game-release-check%'").run();
+    const answer = await app.request(`/api/v1/games/${ids.game}/publish`, {
+      method: 'POST',
+      headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+      body: JSON.stringify({ buildId: ids.build, rev: 0, liveReleaseId: live() }),
+    });
+    expect(answer.status, await answer.clone().text()).toBe(202);
+  };
+  return { ...world, verdict, live, press };
 }
 
 it('steps back to the scenes before when a release fails for its new ones, and lets better ones through', async () => {
@@ -52,18 +62,41 @@ it('steps back to the scenes before when a release fails for its new ones, and l
   expect(await played()).toEqual([good]);
 });
 
-it('publishes the scenes of the press when it waited for the check', async () => {
-  const { app, deps, paint, played, verdict, live } = await checkedGame();
-  deps.sqlite.prepare("DELETE FROM app_meta WHERE key LIKE 'game-release-check%'").run();
+it('publishes the scenes of the press when it waited for the check, and keeps no copy of them', async () => {
+  const { deps, paint, played, verdict, press } = await checkedGame();
   const pressed = paint('hall');
-  const answer = await app.request(`/api/v1/games/${ids.game}/publish`, {
-    method: 'POST',
-    headers: { ...asUser(ids.user), 'content-type': 'application/json' },
-    body: JSON.stringify({ buildId: ids.build, rev: 0, liveReleaseId: live() }),
-  });
-  expect(answer.status, await answer.clone().text()).toBe(202);
+  await press();
   paint('hall');
   paint('crypt');
   expect(await verdict({ result: 'passed', designRev: 0 })).toMatchObject({ publishResult: 'published' });
   expect(await played()).toEqual([pressed]);
+  await press();
+  const kept = deps.sqlite.prepare("SELECT 1 FROM app_meta WHERE key LIKE 'game-save:%' AND value LIKE '%scenes%'");
+  expect(kept.all()).toHaveLength(1);
+});
+
+it('does not step back to another release of a design that failed', async () => {
+  const { paint, release, verdict, live } = await checkedGame();
+  paint('hall');
+  await release();
+  paint('crypt');
+  await release();
+  expect(await verdict({ result: 'failed', designRev: 0 })).toMatchObject({ publishResult: 'failed' });
+  expect(live()).toBeNull();
+});
+
+it('ends only the save when its scenes are known to be bad, so better ones can go out', async () => {
+  const { paint, release, played, verdict, press } = await checkedGame();
+  const good = paint('hall');
+  await release();
+  paint('crypt');
+  const bad = await release();
+  await verdict({ result: 'failed', releaseId: bad.id });
+  await press();
+  expect(await verdict({ result: 'passed', designRev: 0 })).toMatchObject({ publishResult: 'failed' });
+  expect(await played()).toEqual([good]);
+  paint('crypt', { inPool: false });
+  const better = paint('tower');
+  await release();
+  expect(await played()).toEqual([good, better]);
 });

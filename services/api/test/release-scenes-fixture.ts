@@ -5,6 +5,7 @@ import type { SceneEntry, ScenePool } from '@ogm/contracts';
 import { sha256Canonical } from '@ogm/design-log';
 import { expect } from 'vitest';
 
+import { packageScenePool } from '../src/scenes/packaged-pool.js';
 import { decideScene, recordSceneCheck, type SceneDecision } from '../src/scenes/settings.js';
 import { blankScene, readSceneHead, writeScene } from '../src/scenes/store.js';
 import { asUser } from './helpers.js';
@@ -37,6 +38,11 @@ export async function game(packed?: ScenePool['scenes'], declared = true) {
     if (accepted) recordSceneCheck(deps.db, ids.game, scene, { rev: head.rev, fields, refused: null });
     return { scene, rev: head.rev, hash: sha256Canonical(head.doc) };
   };
+  /** Puts the finished scenes into the files of a build, as a publish on the host does. */
+  const pack = async (build: string) => {
+    const directory = join(deps.config.gamesRoot, ids.game, build);
+    await packageScenePool(deps, ids.game, directory, manifest);
+  };
   const release = async (build: string = ids.build) => {
     const answer = await publish(app, build);
     expect(answer.status).toBe(201);
@@ -58,5 +64,5 @@ export async function game(packed?: ScenePool['scenes'], declared = true) {
   };
   const read = (ref: Ref, grant?: string) =>
     app.request(`${at}/scenes/${ref.scene}?build=${ids.build}&rev=${ref.rev}&hash=${ref.hash}`, as(grant));
-  return { app, deps, clock, file, paint, release, rollback, played, read };
+  return { app, deps, clock, file, paint, pack, release, rollback, played, read };
 }

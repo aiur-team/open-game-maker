@@ -12,6 +12,8 @@ export function currentRelease(deps: AppDeps, gameId: string) {
     .get(gameId);
 }
 
-/** Whether this design is live. A save that waits for its check can still have new scenes for it (#3947). */
-export const isLive = (live: ReturnType<typeof currentRelease>, buildId: string, designRev: number | undefined) =>
-  live?.buildId === buildId && live.designRev === designRev;
+/** The live release, when it is of exactly this build and design. */
+export function liveDesign(deps: AppDeps, gameId: string, buildId: string, designRev: number | undefined) {
+  const live = currentRelease(deps, gameId);
+  return live?.buildId === buildId && live.designRev === designRev ? live : undefined;
+}
