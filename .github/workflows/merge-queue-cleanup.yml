@@ -1,0 +1,33 @@
+name: merge queue cleanup
+
+# When the merge queue is rebuilt, the checks of its old states go on and keep their runners (#4830). This cancels them.
+# A rebuild starts checks for the new states and removes the old branches, so both events look.
+on:
+  merge_group:
+    branches: [main]
+  delete:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency: merge-queue-cleanup
+
+jobs:
+  cancel:
+    name: cancel abandoned queue runs
+    if: ${{ github.event_name == 'merge_group' || startsWith(github.event.ref, 'gh-readonly-queue/') }}
+    # GitHub's own runner: it must not wait behind the runs it is there to cancel.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The code that may cancel runs comes from main, never from a pull request in the queue.
+          ref: main
+          sparse-checkout: .github/scripts
+      # The old branches go at about the time the new checks start.
+      - run: sleep 45
+      - run: node .github/scripts/cancel-abandoned-queue-runs.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
