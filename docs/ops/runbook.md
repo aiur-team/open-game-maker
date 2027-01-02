@@ -652,6 +652,15 @@ and the game's inbox read that instance's aiur and no other's.
 The row's `status` defaults to `running`, because the instance the game is registered against is already up. Nothing
 else changes — the game appears in the games picker and opens from its play link as soon as it is registered.
 
+## Let the daily check read a private original
+
+The API compares each imported game with its original once a day
+([Source and updates](../reference/external-game-import.md#source-and-updates-in-games)). For a private original, install the
+GitHub App on the account that owns it and select that repository. Nothing else is needed, and no token is stored. The API
+log has `external_update_check_failed` when a check got no answer (it is repeated after two hours),
+`external_update_record_unreadable` for a damaged import record, and `external_update_check_behind` when there are more than
+72 imported games, which is more than one day holds.
+
 ## Register an existing game as an operator
 
 Run `gm games register <slug> --repo <owner>/<repo> --folder games/<slug> --title "<title>"` on the API host. It reads the API token from `api.env` and the daemon port from the checkout's `.aiur/config`; the checkout defaults to `~/games/<repo>` and can be set with `--checkout`. The repository origin must match `--repo`. Without `--owner`, a game already registered keeps its owner; a new game takes `OGM_INSTANCE_OWNER_ID` from the API environment, or the one owner of the repository's other games, and is refused when neither settles it. The owner must be a signed-up maker or admin on the allow list. Use `--visibility listed` to show the game in the picker (the default is private). The repository's visibility is read from GitHub with `gh`; when `gh` cannot read it, the command stops and asks for `--repo-visibility public|private`. Repeating the command updates the title, owner, visibility, repository visibility and daemon details for the same game; conflicting slugs or daemon registrations are refused. To change only the owner, on production too, use [`gm games owner`](../reference/cli.md#give-a-game-to-another-owner). Before you make a repository public on GitHub, run the command with `--repo-visibility public`: from then on unreleased work stays in the studio, and the command stops with the versions and draft scenes that the repository already holds. Name them to the games' owners, then repeat it with `--unreleased-named` and change the repository. Daemon endpoint changes are refused while an open or agreed New Game draft uses that repository; finish or abandon the draft before changing the endpoint.

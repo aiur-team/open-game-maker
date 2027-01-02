@@ -256,16 +256,24 @@ independent builds when reproducibility is required.
 
 An owner can open **Source & updates** from an imported game's settings cog. It shows the recorded fork and upstream;
 the browser build and adapter coverage remain **Not checked** until there is evidence for those claims. The app checks
-for a newer GitHub default-branch commit when this page opens. It reads the import recipe from the registered game's remote
+for a newer GitHub default-branch commit when this page opens, and once a day on the server. It reads the import recipe from the registered game's remote
 main branch and checks both repository IDs against the import receipt before comparing the declared pin with upstream
-history. It does not verify that the vendored files match that pin. Private upstreams remain unknown until the app can
-verify the current editor's access to that specific repository.
-A missing receipt or recipe, an identity mismatch, an unreachable upstream, or divergent history leaves the update
-unknown or shows a check failure. Older local import records identify their source as unverified. The app does not
-monitor in the background; successful checks are cached for 15 minutes, with repository identity, the game's main
-revision and public visibility rechecked before a cached result is shown. Update checks are rate limited.
+history. It does not verify that the vendored files match that pin.
 
-**Later** is saved for that account in the current browser. **Integrate with an agent** sends a request describing the
+A private original is read as the GitHub App, if the App is installed on the account that owns it and may read that
+repository. An account that another maker connected for their own games is not used. Without access the page says that
+the original can't be read and what to do. The original's name is shown to the game's owner and the instance's owner;
+other editors see it only when the check finds the original public.
+
+A missing receipt or recipe, an identity mismatch, an unreachable upstream, or divergent history leaves the update
+unknown or shows a check failure. Older local import records identify their source as unverified. Successful checks are cached for 15 minutes, with repository identity, the game's main
+revision and the original's visibility rechecked before a cached result is shown. Update checks are rate limited.
+
+The daily check needs no agent and no model. It takes one game every 20 minutes, so up to 72 games a day, and compares only
+games with an import receipt. The game's owner gets one notice for each new revision, with the number of new commits and the
+latest commit's first line. The notice offers the same two choices as the page. An unclear answer is never an update.
+
+**Later** is saved for that account on the server and keeps quiet until the next revision. **Integrate with an agent** sends a request describing the
 specific revisions to the agent and opens its chat for the response. It requests a fresh rights approval for the new pin
 before copying source. The job and review flow decide the outcome, and a completed job alone does not prove that a new source
 pin was integrated. When the same pin pair is still shown after a finished job, review the previous conversation and
