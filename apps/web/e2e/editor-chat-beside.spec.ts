@@ -38,28 +38,40 @@ test('a click leaves the message bar where it is; a sent message glides to the r
   await expect(close).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('typed.png') });
 
-  /* Where the chat is drawn, frame by frame. */
+  /* The slide waits at its start, so that it is seen at times of its own on a slow machine too. */
   await chat.evaluate((sheet) => {
-    const seen: number[] = [];
-    (window as unknown as { seen: number[] }).seen = seen;
-    const look = () => {
-      const { x, width } = sheet.getBoundingClientRect();
-      seen.push(x + width / 2);
-      requestAnimationFrame(look);
+    const animate = sheet.animate.bind(sheet);
+    sheet.animate = (...how) => {
+      const motion = animate(...how);
+      motion.pause();
+      return motion;
     };
-    look();
   });
-  const seen = () => page.evaluate(() => (window as unknown as { seen: number[] }).seen);
   const moves = () => chat.evaluate((sheet) => sheet.getAnimations().length);
   await field.press('Enter');
   await expect(close).toBeVisible();
+  await expect.poll(moves).toBe(1);
+  const middles = await chat.evaluate((sheet) => {
+    const [motion] = sheet.getAnimations();
+    const length = Number(motion!.effect!.getComputedTiming().duration);
+    const seen = [0, 0.1, 0.25, 0.5, 1].map((part) => {
+      /* A hair before its end, where it still holds the chat. */
+      motion!.currentTime = Math.min(part * length, length - 0.01);
+      const { x, width } = sheet.getBoundingClientRect();
+      return x + width / 2;
+    });
+    motion!.finish();
+    /* From here on it plays as it is. */
+    delete (sheet as { animate?: unknown }).animate;
+    return seen;
+  });
   await expect.poll(moves).toBe(0);
   const sheet = (await chat.boundingBox())!;
-  const [from, to] = [bar.x + bar.width / 2, sheet.x + sheet.width / 2];
   expect(sheet.x + sheet.width).toBe(size.width - 16);
-  const between = (await seen()).filter((x) => x > from + 5 && x < to - 5);
-  expect(between.length, 'it is seen on its way').toBeGreaterThan(2);
-  expect(between, 'and only moves right').toEqual(between.toSorted((a, b) => a - b));
+  expect(middles[0], 'it starts where the message bar was').toBeCloseTo(bar.x + bar.width / 2, 0);
+  expect(middles.at(-1), 'and ends at its place').toBeCloseTo(sheet.x + sheet.width / 2, 0);
+  for (const [index, middle] of middles.slice(1).entries())
+    expect(middle, 'and only moves right').toBeGreaterThan(middles[index]!);
 
   /* It stays: the game beside it takes clicks. */
   await page.mouse.click(600, 300);
