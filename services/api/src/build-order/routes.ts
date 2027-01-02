@@ -131,7 +131,8 @@ routes.post('/games/:gameId/build-order/plan/move', createBodyLimit, async (c) =
   if (principal.capability !== 'creator' || principal.platformRole === 'qa') throw new HttpError(403, 'forbidden');
   const game = authorizedReviewGame(c);
   const deps = c.get('deps');
-  if (game.ownerId !== principal.userId && !isReviewAdmin(deps, principal)) throw new HttpError(403, 'forbidden');
+  if (!isOwner(deps.db, game, principal.userId) && !isReviewAdmin(deps, principal))
+    throw new HttpError(403, 'forbidden');
   const move = await parseBody(c, PlanStepMove);
   // While Aiur runs the build order is its own, and OGM has no plan whose steps it could order.
   if (!aiurOff(deps)) throw new HttpError(404, 'build_order_not_found');
