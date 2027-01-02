@@ -27,7 +27,9 @@ function offer({ settings, panels, context }: Showable, wanted: ChatShow): Offer
     const found = settings.find(({ setting }) => setting.id === wanted.control);
     if (!found?.panel) return undefined;
     const { id, label } = found.setting;
-    if (wanted.suggest === undefined) return { control: id, label };
+    /* `false` is a value for a switch only. Elsewhere the model filled in what it leaves out. */
+    const isBlank = wanted.suggest === false && found.setting.widget.kind !== 'toggle';
+    if (wanted.suggest === undefined || isBlank) return { control: id, label };
     const suggest = suggested(found, wanted.suggest);
     if (suggest === undefined) return undefined;
     return { control: id, label, ...(suggest !== found.now && { suggest }) };
@@ -52,6 +54,10 @@ export function fitShow(showable: Showable, wanted: unknown): OfferedShow[] | un
     const parsed = ChatShow.safeParse(withoutBlanks(each));
     return (parsed.success && offer(showable, parsed.data)) || [];
   });
-  const shown = [...new Map(offered.map((each) => [JSON.stringify({ ...each, suggest: undefined }), each])).values()];
+  const meant = (each: OfferedShow) => JSON.stringify({ ...each, suggest: undefined });
+  /* Of two that mean the same, the one with a value stays, in the first one's place. */
+  const shown = [...new Map(offered.map((each) => [meant(each), each]))].map(
+    ([key, last]) => offered.find((each) => 'suggest' in each && meant(each) === key) ?? last,
+  );
   return shown.length ? shown.slice(0, MAX_SHOWN) : undefined;
 }

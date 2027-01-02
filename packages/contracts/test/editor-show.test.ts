@@ -18,7 +18,13 @@ it('finds the first place of a setting, a chip before the gear', () => {
         { ...chip, id: 'pace', label: 'Pace', controls: ['board.speed'] },
       ],
     },
+    {
+      ...{ id: 'score', label: 'Score', icon: 'swords-crossed' },
+      subcategories: [{ ...chip, id: 'tiles', label: 'Tiles', controls: ['board.tiles'] }],
+    },
   ]);
+  /* The gear of an earlier category is behind a chip of a later one. */
+  expect(controlPanel(categories, 'board.tiles')).toBe('score/tiles');
   expect(controlPanel(categories, 'board.speed')).toBe('board/rules');
   expect(controlPanel(categories, 'board.hints')).toBe('board');
   expect(controlPanel(categories, 'nothing')).toBeUndefined();

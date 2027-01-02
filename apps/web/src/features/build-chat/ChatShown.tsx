@@ -31,11 +31,12 @@ export function ChatShown(props: ShownProps) {
   return shower && editor ? <Shown {...props} shower={shower} editor={editor} /> : null;
 }
 
-/** The step a press makes, from what the setting is now. Nothing where it has that value already. */
-function stepFor(shown: OfferedShow, { controls }: ChangeEditor, now: unknown): OfferedStep | undefined {
+/** The step a press makes, from what the setting is now. Nothing where it has that value already, or where nothing can change. */
+function stepFor(shown: OfferedShow, { controls, sessionStore }: ChangeEditor, now: unknown) {
   if (!('control' in shown) || shown.suggest === undefined || now === shown.suggest) return undefined;
-  if (!findSetting(controls, shown.control)) return undefined;
-  return { control: shown.control, to: shown.suggest, label: shown.label, from: now as Settable };
+  if (!findSetting(controls, shown.control) || sessionStore.getState().readOnly) return undefined;
+  const step: OfferedStep = { control: shown.control, to: shown.suggest, label: shown.label, from: now as Settable };
+  return step;
 }
 
 type Taken = { turn: GameConversationTurn; at: number };

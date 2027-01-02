@@ -3,7 +3,7 @@ import { useEffect, useRef, type ComponentProps, type HTMLAttributes, type React
 import type { ControlDecl } from '@ogm/contracts/browser';
 
 import { GlassDevControl, type GlassSlider } from '../../../components/glass';
-import { useHailed } from '../chat-context/show-request';
+import { hailSeen, useHailed } from '../chat-context/show-request';
 import type { ControlContext } from '../Inspector';
 import { useEditorShell } from '../shell';
 
@@ -51,6 +51,7 @@ export function SettingFrame({
   const hailed = useHailed(({ control: id, at }) => (id !== undefined && id === control.id ? at : undefined));
   useEffect(() => {
     if (hailed === undefined) return;
+    hailSeen();
     row.current?.querySelector<HTMLElement>(INPUT)?.focus({ preventScroll: true });
     /* The row itself has no box (`display: contents`). */
     row.current?.firstElementChild?.scrollIntoView?.({ block: 'center' });

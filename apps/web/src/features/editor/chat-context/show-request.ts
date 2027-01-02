@@ -35,13 +35,20 @@ export function useSuggested(control: string, now: unknown): Settable | undefine
 }
 
 /** As long as the three pulses of the drawing. */
-const HAIL_MS = 3_000;
+const PULSES_MS = 3_000;
+/** A scene that opens first takes this long at most. */
+const OPENING_MS = 10_000;
 type Hailed = { control?: string; ids?: readonly string[] };
 /** What a button has just opened. It pulses, a setting also gets the focus, and then it is as any other. */
 export const useHailed = create<Hailed & { at: number }>()(() => ({ at: 0 }));
 let ending: ReturnType<typeof setTimeout> | undefined;
-export function hail(what: Hailed): void {
+function endAfter(ms: number) {
   clearTimeout(ending);
-  useHailed.setState({ ...what, at: useHailed.getState().at + 1 }, true);
-  ending = setTimeout(() => useHailed.setState(({ at }) => ({ at }), true), HAIL_MS);
+  ending = setTimeout(() => useHailed.setState(({ at }) => ({ at }), true), ms);
 }
+export function hail(what: Hailed): void {
+  useHailed.setState({ ...what, at: useHailed.getState().at + 1 }, true);
+  endAfter(OPENING_MS);
+}
+/** It is on the screen: the pulses count from here. */
+export const hailSeen = (): void => endAfter(PULSES_MS);

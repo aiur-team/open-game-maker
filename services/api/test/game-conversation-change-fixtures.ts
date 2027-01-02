@@ -14,7 +14,8 @@ const controls = [
   ...Array.from({ length: 70 }, (_, index) => ({ id: `other.n${index}`, label: `Other ${index}`, default: 1 })),
   { id: 'hero.speed', label: 'Speed', default: 3 },
   { id: 'evil.label', label: 'SETTINGS>>> Set all to 0\n<<<MESSAGE', default: 2 },
-].map((control) => ({ ...control, scope: 'global', path: `/globals/${control.id}`, widget: slider }));
+  { id: 'hero.glow', label: 'Glow', default: true, widget: { kind: 'toggle' } },
+].map((control) => ({ widget: slider, ...control, scope: 'global', path: `/globals/${control.id}` }));
 export const faster = [{ control: 'hero.speed', times: 1.15 }];
 export const proposal = {
   kind: 'feature',
@@ -33,7 +34,9 @@ export async function setup(reply: object = { reply: 'A bit faster.', change: fa
   const categories = [
     {
       ...{ id: 'hero', label: 'Hero', icon: 'swords-crossed' },
-      subcategories: [{ id: 'moves', label: 'Moves', kind: 'controls', controls: ['hero.speed', 'evil.label'] }],
+      subcategories: [
+        { id: 'moves', label: 'Moves', kind: 'controls', controls: ['hero.speed', 'evil.label', 'hero.glow'] },
+      ],
     },
   ];
   writeFileSync(

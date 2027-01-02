@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
-import { buildPrompt } from '../src/game-conversation/headless.js';
-import { creator } from './design-route-fixtures.js';
+import { insertJob, NOW } from './budget/fixture.js';
+import { creator, ids } from './design-route-fixtures.js';
 import { context, faster, path, proposal, setup } from './game-conversation-change-fixtures.js';
 import { asUser } from './helpers.js';
 
@@ -57,10 +57,22 @@ it('has no buttons beside a change or work, nor for a page that cannot show them
   expect(old.prompt).not.toContain('PANELS');
 });
 
-it('asks for no buttons from a player or in a task’s chat', () => {
-  const signal = new AbortController().signal;
-  const input = { threadKey: 't', turnId: 'u', gameId: 'g', message: 'Where?', sentAt: '', recent: [], signal };
-  expect(buildPrompt({ ...input, scope: { kind: 'play', releaseId: 'r' } }, { title: 'Example' })).not.toContain(
-    '"show"',
-  );
+it('suggests switching something off, and keeps the value where a setting is named twice', async () => {
+  const show = [speed, { control: 'hero.speed' }, { control: 'hero.glow', suggest: false }];
+  const { send } = await setup({ reply: 'Without the glow?', show });
+  expect((await (await send(asked('Too bright'))).json()).show).toEqual([
+    { ...speed, label: 'Speed' },
+    { control: 'hero.glow', suggest: false, label: 'Glow' },
+  ]);
+  const filled = await setup({ reply: 'In Moves.', show: [{ control: 'hero.speed', suggest: false }] });
+  expect((await (await filled.send(asked('Where?'))).json()).show).toEqual([{ control: 'hero.speed', label: 'Speed' }]);
+});
+
+it('has no buttons in a task’s chat', async () => {
+  const { deps, run, send } = await setup({ reply: 'In Moves.', show: [speed] });
+  const ended = { terminalAt: NOW.toISOString(), releasedAt: NOW.toISOString() };
+  insertJob(deps, { id: 'j_done', gameId: ids.game, creatorId: creator.userId, state: 'done', ...ended });
+  const turn = await (await send(asked('Where?'), 'branch=main&job=j_done')).json();
+  expect(turn).toMatchObject({ reply: 'In Moves.', show: null });
+  expect(run.mock.calls[0]![0]).not.toContain('PANELS');
 });

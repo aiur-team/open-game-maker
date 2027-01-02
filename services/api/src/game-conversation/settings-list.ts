@@ -99,7 +99,9 @@ export function settingsLines(settings: readonly ChatSetting[]): string[] {
 export const withoutBlanks = (step: unknown): unknown =>
   typeof step === 'object' && step !== null
     ? Object.fromEntries(
-        Object.entries(step).filter(([key, value]) => value !== null && !(value === false && key !== 'to')),
+        Object.entries(step).filter(
+          ([key, value]) => value !== null && !(value === false && key !== 'to' && key !== 'suggest'),
+        ),
       )
     : step;
 

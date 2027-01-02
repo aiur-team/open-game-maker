@@ -23,11 +23,12 @@ export type OfferedShow = { label: string } & (
   | { panel: string }
 );
 
-/** Where a control is: `category/chip`, or `category` alone for the settings behind its gear. The first place it has. */
+/** Where a control is: the first `category/chip` that has it, else `category` alone for the settings behind its gear. */
 export function controlPanel(categories: readonly EditorCategory[], control: string): string | undefined {
-  for (const category of categories) {
-    const set = editorControlSets(category).find(({ controls }) => controls.includes(control));
-    if (set) return 'id' in set ? `${category.id}/${set.id}` : category.id;
-  }
-  return undefined;
+  const places = categories.flatMap((category) =>
+    editorControlSets(category)
+      .filter(({ controls }) => controls.includes(control))
+      .map((set) => ('id' in set ? `${category.id}/${set.id}` : category.id)),
+  );
+  return places.find((place) => place.includes('/')) ?? places[0];
 }
