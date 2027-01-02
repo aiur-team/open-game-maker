@@ -378,8 +378,37 @@
   padding-inline-end: 52px;
 }
 /* One of the two at a time. */
-.ev[data-catalogue]:not([data-size='portrait']) [data-editor-nav='right'] {
+.edit-workspace > .ogm-board.ev[data-catalogue]:not([data-size='portrait']) [data-editor-nav='right'][data-editor-nav] {
   visibility: hidden;
+}
+/* With the chat open on the right it lies along the bottom, on the chat's left (the creator, 2027-01-02, issue 5150). */
+@media (min-width: 1024px) {
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])) > [data-beside] {
+    --catalogue-height: min(340px, 45%);
+    --catalogue-end: calc(max(16px, var(--safe-r)) + 432px);
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden]))
+    > [data-beside]
+    > .ogm-glass-sheet.editor-asset-browser.beside {
+    inset: auto var(--catalogue-end) calc(16px + var(--safe-b)) calc(max(16px, var(--safe-l)) + 68px);
+    width: auto;
+    height: var(--catalogue-height);
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden]))
+    > [data-beside]
+    > .editor-asset-browser-back.ogm-size-sm {
+    top: auto;
+    right: calc(var(--catalogue-end) + 10px);
+    bottom: calc(16px + var(--safe-b) + var(--catalogue-height) - 46px);
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has(> [data-beside]):has(> .ev) {
+    --edit-beside-panel: calc(max(16px, var(--safe-r)) + 432px);
+    background: var(--ogm-ground-night);
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has(> [data-beside]) .game-stage {
+    align-self: flex-start;
+    width: calc(100% - var(--edit-beside-panel));
+  }
 }
 /* A piece on its way into the room needs to see it. */
 .ogm-glass-sheet.editor-asset-browser {

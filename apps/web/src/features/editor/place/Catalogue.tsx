@@ -1,4 +1,5 @@
 import { useEffect, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
 
 import { editorSubcategories, type EditorCategory } from '@ogm/contracts/browser';
 
@@ -37,8 +38,19 @@ export function Catalogue() {
   return open && chip && category && !editor.suspendEditorPortals ? <Panel category={category} chip={chip} /> : null;
 }
 
+/** An upright phone folds the tools meanwhile, and the button that opened it with them. Another one takes its place. */
+function useFocusAfterwards() {
+  useEffect(
+    () => () => {
+      if (document.activeElement === document.body)
+        document.querySelector<HTMLElement>('.ev :is(.tools .catalogue, .orb.tools)')?.focus({ preventScroll: true });
+    },
+    [],
+  );
+}
+
 function Panel({ category, chip }: { category: EditorCategory; chip: AssetsChip }) {
-  const { gameId, editor, size, fold, subcategory, open: openChip } = useEditorShell();
+  const { gameId, editor, size, fold, subcategory, settings, open: openChip } = useEditorShell();
   const { opener, onUpload, hide } = useCatalogueOpen();
   const attach = useAttach();
   const target = usePlaceTarget();
@@ -52,7 +64,16 @@ function Panel({ category, chip }: { category: EditorCategory; chip: AssetsChip 
         return landed;
       },
     },
+    /* A card in hand belongs to the open chip, so the chip is open before the card is picked. */
+    () => {
+      if (subcategory?.id === chip.id && settings === undefined) return;
+      const group = category.subcategories.find(
+        (entry) => entry.kind === 'group' && entry.subcategories.some(({ id }) => id === chip.id),
+      );
+      flushSync(() => openChip(category.id, ...(group ? [group.id] : []), chip.id));
+    },
   );
+  useFocusAfterwards();
   const { packs, loading } = useCataloguePacks(gameId, chip.catalogue);
   const cardOf = (item: AssetBrowserItem): PlaceCard => ({
     ...{
@@ -95,8 +116,6 @@ function Panel({ category, chip }: { category: EditorCategory; chip: AssetsChip 
       readOnly={editor.session.readOnly}
       carry={{
         press(item, event: PointerEvent) {
-          /* A card in hand belongs to the open chip. */
-          if (subcategory?.id !== chip.id) openChip(category.id, chip.id);
           drag.press(cardOf(item), event);
         },
         tapped: drag.tapped,

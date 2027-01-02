@@ -61,3 +61,50 @@ for (const [name, viewports] of Object.entries(sizes))
       await expect.poll(async () => (await arenaGame(page)).arena).toEqual([]);
       await shot('closed');
     });
+
+test('a piece the build has no model for is refused, with the reason', async ({ page }, info) => {
+  const upright = info.project.name === 'phone';
+  await openArena(page);
+  await openCatalogue(page);
+  const ogre = page.locator('.editor-asset-browser .asset-browser-asset', { hasText: 'Ogre' });
+  await ogre.scrollIntoViewIfNeeded();
+  const hand = await creator(page, upright);
+  await hand.down(await middle(ogre));
+  if (upright) await expect(page.locator('.ev .overlay .held')).toBeVisible();
+  await hand.move(pointAt(await cell(page, 3, 4), upright));
+  await hand.up();
+  await expect(page.locator('.ogm-glass-toast')).toHaveText('This build has no model for it.');
+  expect((await arenaGame(page)).arena ?? []).toEqual([]);
+  /* The arena takes the piece before its game answers, so on an upright phone the catalogue is closed by then. */
+  await expect(page.locator('.editor-asset-browser')).toHaveCount(upright ? 0 : 1);
+});
+
+for (const width of [1100, 1440])
+  test(`beside the open chat it lies along the bottom left at ${width}px`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'a phone has the chat over the whole page');
+    await page.setViewportSize({ width, height: 900 });
+    await openArena(page);
+    await page.locator('#edit-chat aiur-composer textarea').click();
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    await expect(page.getByRole('button', { name: 'Minimise' })).toBeVisible();
+    await openCatalogue(page);
+    const orc = page.locator('.editor-asset-browser .asset-browser-asset', { hasText: 'Orc' });
+    await orc.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`chat-${width}x900.png`) });
+    const [sheet, chat, tools] = [await box('.editor-asset-browser'), await box('#edit-chat'), await box('.ev .tools')];
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(chat.x);
+    expect(sheet.x).toBeGreaterThanOrEqual(tools.x + tools.width);
+    expect(sheet.width).toBeGreaterThan(sheet.height);
+    /* The game goes on behind it, up to the chat. */
+    const game = await box('.game-stage');
+    expect(Math.abs(game.x + game.width - sheet.x - sheet.width)).toBeLessThanOrEqual(1);
+    await expect(page.locator('[data-editor-nav="right"]')).toBeHidden();
+
+    const hand = await creator(page, false);
+    await hand.down(await middle(orc));
+    await hand.move(await cell(page, 3, 4));
+    await hand.up();
+    await expect.poll(async () => (await arenaGame(page)).arena).toHaveLength(1);
+    await page.getByRole('button', { name: 'Close the catalogue' }).click();
+    await expect(page.locator('.editor-asset-browser')).toHaveCount(0);
+  });

@@ -102,6 +102,58 @@ describe.each(['portrait', 'landscape', 'desktop'] as const)('the catalogue (%s)
   });
 });
 
+/** Carries the Ghost to a free cell with the mouse. */
+function carryGhost() {
+  const mouse = pointer(button('Ghost'), 'mouse');
+  mouse.down(60, 700);
+  mouse.move(200, 244);
+  mouse.up(200, 244);
+}
+
+it('places a piece while the category’s settings are open, and a press alone leaves them open', async () => {
+  const editor = open('desktop');
+  const gear = () => document.querySelector<HTMLElement>('.ev .rp [aria-label="Settings"]')!;
+  fireEvent.click(gear());
+  await openCatalogue();
+  const mouse = pointer(button('Ghost'), 'mouse');
+  mouse.down(60, 700);
+  mouse.up(60, 700);
+  expect(gear()).toHaveAttribute('aria-pressed', 'true');
+  carryGhost();
+  await waitFor(() => expect(editor.arena().layout).toMatchObject([{ enemy: 'monsters', asset: ghost.id }]));
+});
+
+it('places a piece of a chip that is in a group, from another chip', async () => {
+  const [arena] = arenaCategories;
+  const [monsters, ...others] = arena!.subcategories;
+  const group = { kind: 'group', id: 'all', label: 'All', subcategories: [others[0]!, monsters!] };
+  const editor = open('desktop', {
+    categories: [{ ...arena!, subcategories: [...others, group] as typeof arena.subcategories }],
+  });
+  await openCatalogue();
+  carryGhost();
+  await waitFor(() => expect(editor.arena().layout).toMatchObject([{ enemy: 'monsters', asset: ghost.id }]));
+});
+
+it('keeps the sheet still under a finger that carries a piece, from the first time it opens', async () => {
+  open('portrait');
+  await openCatalogue();
+  vi.useFakeTimers();
+  const finger = pointer(button('Ghost'), 'touch');
+  finger.down(60, 700);
+  act(() => vi.advanceTimersByTime(500));
+  expect(fireEvent.touchMove(button('Ghost'))).toBe(false);
+});
+
+it('leaves the focus on a button of the editor when it closes on an upright phone', async () => {
+  open('portrait');
+  await openCatalogue();
+  fireEvent.click(button('Back to the editor'));
+  await waitFor(() =>
+    expect(document.querySelector('.ev .tools')).toContainElement(document.activeElement as HTMLElement),
+  );
+});
+
 it('stays open when the game refuses the spot, on an upright phone too', async () => {
   const editor = open('portrait', { project: vi.fn(async () => null) });
   await openCatalogue();
