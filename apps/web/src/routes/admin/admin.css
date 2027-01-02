@@ -320,6 +320,11 @@ form.admin-card > .ogm-glass-button {
   border-radius: 3px;
 }
 
+/* Cream on a light card needs an edge. */
+:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .admin-rollup-legend i {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ogm-ink-ink) 45%, transparent);
+}
+
 .admin-rollup-row {
   display: grid;
   grid-template-columns: minmax(9rem, 0.7fr) minmax(12rem, 2fr) 5rem;

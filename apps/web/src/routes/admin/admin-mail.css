@@ -56,6 +56,9 @@
   font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
   font-variant-numeric: tabular-nums;
 }
+:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .admin-mail-row-meta > .ogm-unread-dot {
+  background: color-mix(in srgb, var(--ogm-role-working) 45%, black);
+}
 .admin-mail-message {
   display: flex;
   flex-direction: column;
