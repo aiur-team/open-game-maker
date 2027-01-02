@@ -3,11 +3,39 @@
 # with the deploy key. Version promotions and the identity sync use it through OGM_PROD_API_URL. So /internal gets no
 # public address; Railway gives a service only one, and players use it.
 # Runs as ogm-prod-tunnel.service. A Railway deploy ends the connection, and the unit opens it again.
-# Environment: OGM_PROD_TUNNEL_PORT (default 14300), OGM_ENV_DIR, OGM_RAILWAY_SSH_KEY.
+# A connection can also stay up and pass nothing, which ssh doesn't notice (#4894). So this asks the API through it once a
+# minute and ends after three misses in a row. While production itself is down, that is one new connection in three minutes.
+# Environment: OGM_PROD_TUNNEL_PORT (default 14300), OGM_ENV_DIR, OGM_RAILWAY_SSH_KEY, OGM_PROD_TUNNEL_CHECK_SECONDS
+# (default 60).
 set -euo pipefail
 env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
 # shellcheck source=../railway/remote.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../railway/remote.sh"
 relay=$(api_relay)
-exec ssh -N "${railway_ssh_options[@]}" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
-  -L "127.0.0.1:${OGM_PROD_TUNNEL_PORT:-14300}:127.0.0.1:4300" "$relay"
+port=${OGM_PROD_TUNNEL_PORT:-14300}
+ssh -N "${railway_ssh_options[@]}" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
+  -L "127.0.0.1:$port:127.0.0.1:4300" "$relay" &
+ssh=$!
+nap=
+# shellcheck disable=SC2086 # no nap yet is no argument
+trap 'kill "$ssh" $nap 2> /dev/null || :' EXIT
+misses=0
+while ((misses < 3)); do
+  sleep "${OGM_PROD_TUNNEL_CHECK_SECONDS:-60}" &
+  nap=$!
+  wait -n "$ssh" "$nap" || :
+  if ! kill -0 "$ssh" 2> /dev/null; then
+    code=0
+    wait "$ssh" || code=$?
+    exit "$code"
+  fi
+  # Any answer will do, also one that says the API is unwell: it came through the tunnel.
+  if curl -s --noproxy '*' -o /dev/null --max-time 10 "http://127.0.0.1:$port/healthz"; then
+    misses=0
+  else
+    misses=$((misses + 1))
+    echo "ogm-prod-tunnel: no answer through the tunnel ($misses of 3)" >&2
+  fi
+done
+echo 'ogm-prod-tunnel: the connection is up but passes nothing; starting over' >&2
+exit 1
