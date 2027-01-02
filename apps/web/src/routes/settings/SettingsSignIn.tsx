@@ -5,7 +5,6 @@ import { Link } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassRow } from '../../components/glass';
 import { authClient, authErrorMessage, getAuthCapabilities } from '../../lib/api/auth';
-import kit from '../glass-kit.module.css';
 
 export function SettingsSignIn({ email, userId }: { email: string; userId: string }) {
   // The preview can use existing passkeys for sign-in. Enrollment stays on the app origin.
@@ -37,7 +36,7 @@ export function SettingsSignIn({ email, userId }: { email: string; userId: strin
 
   return (
     <section className="account-sec" aria-labelledby="account-sign-in">
-      <h2 className={kit.cap} id="account-sign-in">
+      <h2 className="settings-cap" id="account-sign-in">
         Sign-in
       </h2>
       <GlassRow>

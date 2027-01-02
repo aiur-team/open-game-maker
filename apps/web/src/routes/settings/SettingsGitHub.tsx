@@ -4,7 +4,6 @@ import { Link } from 'react-router';
 import { GlassRow, GlassSegmented } from '../../components/glass';
 import { useRepoVisibilityPreference } from '../../features/settings/useRepoVisibilityPreference';
 import { getGitHubStatus, GITHUB_UNAVAILABLE, type GitHubStatus } from '../../lib/api/auth';
-import kit from '../glass-kit.module.css';
 
 const visibilityOptions = [
   {
@@ -99,7 +98,7 @@ export function SettingsGitHub() {
 
   return (
     <section className="account-sec" aria-labelledby="account-github">
-      <h2 className={kit.cap} id="account-github">
+      <h2 className="settings-cap" id="account-github">
         GitHub
       </h2>
       {/* A row that leads nowhere is no link. */}

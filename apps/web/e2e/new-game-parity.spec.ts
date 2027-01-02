@@ -16,7 +16,7 @@ test('Assets preserves a selection from phone to desktop and back from Music and
   const next = page.getByRole('button', { name: 'Next', exact: true });
   const knight = page.getByRole('checkbox', { name: 'Select Knight', exact: true });
   await expect(assets).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeInViewport();
+  await expect(next).toBeInViewport();
   await page.getByRole('button', { name: /^Pixel Art,/ }).click();
   await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
   await page.getByRole('button', { name: /^Characters,/ }).click();

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { CommandError, UsageError, type GmCommand } from '../../command.js';
 import { progressRequest } from '../../work-progress-api.js';
-import { turnEnd } from '../../work-progress-turn-end.js';
+import { checkoutTicket, turnEnd } from '../../work-progress-turn-end.js';
 
 type Missing = { repo: string; issue: number; agent: string; step: string; error: string; at: string };
 
@@ -11,7 +11,7 @@ export const command: GmCommand = {
   name: 'work progress',
   summary: "report a ticket's progress in percent, or list the tickets with no number",
   usage:
-    '<owner/name>#<issue> (<percent> <reason> | --failed <step> --error <text>) [--agent <name>] | --missing [--api <url>] | [<owner/name>#<issue>] --turn-end [--agent <name>]',
+    '[<owner/name>#<issue>] (<percent> <reason> | --failed <step> --error <text>) [--agent <name>] | --missing [--api <url>] | [<owner/name>#<issue>] --turn-end [--agent <name>]',
   example: 'work progress its-everdred/open-games#42 40 "built, not tested"',
   flags: {
     failed: { type: 'string', help: 'the step at which no percent could be had' },
@@ -37,8 +37,7 @@ export const command: GmCommand = {
       return 0;
     }
     const usage = (message: string) => new UsageError(message, 'gm help work progress');
-    const [target, percent, ...words] = args;
-    const ref = /^([\w.-]+\/[\w.-]+)#([1-9][0-9]*)$/u.exec(target ?? '');
+    const ref = /^([\w.-]+\/[\w.-]+)#([1-9][0-9]*)$/u.exec(args[0] ?? '');
     if (flags['turn-end'] === true) {
       const event = JSON.parse(readFileSync(0, 'utf8') || '{}') as { stop_hook_active?: boolean };
       const ticket = ref ? { repo: ref[1]!, issue: Number(ref[2]) } : undefined;
@@ -46,9 +45,12 @@ export const command: GmCommand = {
       if (answer) ctx.out(JSON.stringify(answer));
       return 0;
     }
-    if (!ref) throw usage('one ticket is required as <owner/name>#<issue>');
+    // Without a ticket, the checkout's own: the one the ticket body's first call needs no number for (#5195).
+    const named = ref ? { repo: ref[1]!, issue: Number(ref[2]) } : await checkoutTicket(ctx).catch(() => null);
+    if (!named) throw usage("one ticket is required as <owner/name>#<issue>, or run it in the ticket's checkout");
+    const [percent, ...words] = ref ? args.slice(1) : args;
     const agent = typeof flags.agent === 'string' ? { agent: flags.agent } : {};
-    const ticket = { repo: ref[1]!, issue: Number(ref[2]), ...agent };
+    const ticket = { ...named, ...agent };
     if (typeof flags.failed === 'string') {
       if (typeof flags.error !== 'string') throw usage('--failed needs --error <text>');
       await send('', { ...ticket, failed: { step: flags.failed, error: flags.error } });

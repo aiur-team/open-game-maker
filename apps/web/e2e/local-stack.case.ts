@@ -161,7 +161,7 @@ for (const viewport of [
         await tap('Solo');
         await tap('Next');
         await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
-        await tap('Skip');
+        await tap('Next');
         await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
         await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
         await expect(page.getByRole('heading', { name: 'Fonts' })).toBeVisible();
