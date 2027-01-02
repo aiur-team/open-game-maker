@@ -164,6 +164,16 @@ export const FORMS_COLLECTION: Collection = {
       ),
     },
     {
+      id: 'glass-input-plain',
+      name: 'GlassInput (plain)',
+      status: 'use',
+      rule: 'The browser’s own field, for a colour.',
+      importLine: lib('GlassInput'),
+      exports: ['GlassInput'],
+      material: 'flat',
+      demo: () => <GlassInput aria-label="Colour" type="color" variant="plain" />,
+    },
+    {
       id: 'glass-textarea',
       name: 'GlassTextarea',
       status: 'use',

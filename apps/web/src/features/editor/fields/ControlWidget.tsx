@@ -157,7 +157,8 @@ export function ControlWidget({
       );
     case 'color':
       return (
-        <input
+        <GlassInput
+          variant="plain"
           aria-label={control.label}
           type="color"
           disabled={disabled}

@@ -368,10 +368,12 @@ export function GlassSwitch({
   );
 }
 
-type GlassInputProps = ComponentPropsWithRef<'input'> & { variant?: 'glass' | 'flat' };
+/** `plain` is the browser's own field, for a colour. */
+type GlassInputProps = ComponentPropsWithRef<'input'> & { variant?: 'glass' | 'flat' | 'plain' };
 
 export function GlassInput({ variant = 'glass', className, ...props }: GlassInputProps) {
-  return <input {...props} className={classes('ogm-glass-input', variant === 'flat' && 'ogm-input-flat', className)} />;
+  const own = variant !== 'plain' && 'ogm-glass-input';
+  return <input {...props} className={classes(own, variant === 'flat' && 'ogm-input-flat', className) || undefined} />;
 }
 
 export function GlassTextarea({ className, ...props }: ComponentPropsWithRef<'textarea'>) {

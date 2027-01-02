@@ -53,9 +53,6 @@
   "apps/web/src/features/editor/GizmoOverlay.tsx": {
     "own-button": 3
   },
-  "apps/web/src/features/editor/Inspector.tsx": {
-    "own-input": 1
-  },
   "apps/web/src/features/editor/Palette.tsx": {
     "own-button": 1
   },
