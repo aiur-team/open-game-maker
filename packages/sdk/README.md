@@ -340,7 +340,8 @@ What a game can declare for its editor, and every hook, is in
 [the editor contract](../../docs/reference/editor-contract.md). At `ready` the SDK sends the list of what this build can do,
 worked out from its hooks. A game that runs on `runtime.onStep` gets slow, pause and single steps without any work; one
 whose engine runs by itself boots with `ownLoop: true` and implements `setTime`. The dt of
-`runtime.onFrame` slows with the clock and is 0 while it stands still; one step draws once. Move effects by that dt, or
+`runtime.onFrame` is the real time since the last frame, whatever the screen's frame rate. It slows with the clock and is 0
+on the first frame and while the clock stands still; one step draws once. Move effects by that dt, or
 multiply what runs on wall time by `runtime.timeRate`. In a scene of `createPhaserGame` the tweens, timers and animations
 slow by themselves.
 
