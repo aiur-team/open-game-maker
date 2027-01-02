@@ -13,6 +13,7 @@ import type { MediaSigner } from '../build-chat/store.js';
 import { isForCreator, isTextOnly } from '../job-commands/correlate.js';
 import { optionMediaFromAiur, type ResolvedOptionMedia } from './aiur-media.js';
 import { blockedForMissingPlay, isDisplayable, isOpen, needsPublishedPlay } from './open-decision.js';
+import { withOwnGame } from './played-game.js';
 import { gameTicketFilter, hasOpenGameTickets, readsNoDaemon } from './scope.js';
 import type { GameRow } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
@@ -226,5 +227,5 @@ export async function gameCommandsFromAiur(
       ),
     ),
   );
-  return commands.filter((command) => command !== null);
+  return commands.filter((command) => command !== null).map((command) => withOwnGame(deps, game, command));
 }

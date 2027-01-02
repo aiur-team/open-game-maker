@@ -32,6 +32,7 @@ it('asks for the game outside a game, and only there', async () => {
   expect(await checkout(false).ask({ playable: [] })).toBeUndefined();
   expect(await checkout(false).ask({}, 'j_1')).toBeUndefined();
   expect(await checkout(true).ask({})).toBeUndefined();
+  await expect(checkout(true).ask({ game: 'forest' })).rejects.toThrow('plays its own game');
 });
 
 it('refuses a game that the signed-in person does not have', async () => {

@@ -17,6 +17,7 @@ import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
 import { getChatRow, insertChatRow, listSince, markMirror } from '../build-chat/store.js';
 import { toGameCommand } from './aiur.js';
 import { coreEntries, listCoreCommands, openCoreDecision } from '../tasks/core-commands.js';
+import { withPlayedGames } from './played-game.js';
 import { coreTicketFilter } from './core-scope.js';
 import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
 import { currentRung, deliverQueuedAdvance, discardAdvance, queueAdvance } from './advance.js';
@@ -397,7 +398,7 @@ export default new Hono<ApiBindings>()
     const { client, repo, daemon } = owner(c);
     const expected = expectedMediaTask(c.req.query());
     const decision = await coreCall(() => client.decision(c.req.param('id')));
-    const command = validated(decision);
+    const command = withPlayedGames(c.get('deps'), validated(decision), requirePrincipal(c, ['user']));
     if (!(await coreTicketFilter(c.get('deps'), repo, true))(command.ticket!))
       throw new HttpError(404, 'command_not_found');
     if (!hasMissingDeclaredMedia(decision, command)) throw new HttpError(409, 'media_present');
@@ -470,7 +471,7 @@ async function reviewWorkers(
 // Declared media may still be copying: never tell the worker it is missing until a card has no source at all.
 export function hasMissingDeclaredMedia(decision: Decision, command: GameCommand): boolean {
   return command.options.some((option) => {
-    if (option.playable) return false;
+    if (option.playable?.game) return false;
     const raw = decision.options.find((item) => item.id === option.id);
     return !(raw?.media ?? []).some(
       (media) =>

@@ -34,8 +34,11 @@ export async function playedGame(
   const plays = strings(flags, 'playable').length > 0;
   if (game && !plays) throw new UsageError('--game needs --playable', 'add --playable <id>=<scenario query>');
   if (!plays) return undefined;
+  if (jobId !== null || inGame(ctx.cwd, root)) {
+    if (game) throw new UsageError('this request plays its own game', 'leave out --game');
+    return undefined;
+  }
   if (!game) {
-    if (jobId !== null || inGame(ctx.cwd, root)) return undefined;
     throw new UsageError("--playable needs --game outside a game's own repository", 'pass --game <slug>');
   }
   const credential = readCredential(ctx);
