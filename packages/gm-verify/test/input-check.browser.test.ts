@@ -111,6 +111,13 @@ const start = () => { playing = true; controls('${fault === 'menu' ? 'menu' : 'g
   save();
   setTimeout(() => { playing = false; over = true; if (${fault === 'resumes-over'}) save(); controls('none'); draw(); }, ROUND_MS);
 };`;
+/** How it answers for its state. */
+const stateScript = (fault: Fault) => `
+    /* The check asks for the game's state first. A published game refuses at once; an imported engine never answers and
+       is waited for, some 45 s a way. The phone stands for the second. */
+    if (t === 'test.renderGameToText' && ${fault === 'sideways'})
+      send('test.result', { ok: true, value: { tick: Math.round(performance.now() / 16), state: { hero, lamp } } }, id);
+    else if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);`;
 const script = (fault: Fault) => `
 const ROUND_MS = ${ROUND_MS};
 const root = document.getElementById('canvas');
@@ -184,11 +191,7 @@ let held = false;
 let confirmed = false;
 setInterval(() => {
   for (const { t, payload, id } of fixture.messages.slice(read)) {
-    /* The check asks for the game's state first. A published game refuses at once; an imported engine never answers and
-       is waited for, some 45 s a way. The phone stands for the second. */
-    if (t === 'test.renderGameToText' && ${fault === 'sideways'})
-      send('test.result', { ok: true, value: { tick: Math.round(performance.now() / 16), state: { hero, lamp } } }, id);
-    else if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
+    ${stateScript(fault)}
     if (t === 'save.restore') {
       send('save.restored', {}, id);
       over = payload.data.over;
