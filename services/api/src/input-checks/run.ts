@@ -12,19 +12,58 @@ import { holdOf } from '../releases/build-hold.js';
 import { ReleaseError } from '../releases/errors.js';
 import { uploadRecord } from '../uploads/store.js';
 import { proofOf, storeProof } from './gate.js';
+import { countTry, forgetTries, keepParts, partsPassed, triesNow, triesOf } from './kept.js';
+import { nextInputCheck } from './queue.js';
 import { buildFilesHash, type InputProof } from './record.js';
 
 type Results = NonNullable<InputProof['results']>;
+type PlayOptions = {
+  /** The parts to play; without it all of them. */
+  only?: readonly string[];
+  /** Whether a run that can't pass any more should stop, because another build waits for its place. */
+  giveWay?: () => boolean;
+};
 /** Plays the files in `dist` and answers what it found. Tests put their own in its place. */
-export type PlayInputs = (deps: AppDeps, dist: string, out: string, alone?: boolean) => Promise<Results>;
+export type PlayInputs = (
+  deps: AppDeps,
+  dist: string,
+  out: string,
+  alone?: boolean,
+  options?: PlayOptions,
+) => Promise<Results>;
+
+/** As the runner writes it: `final` is a part that did not pass and is not played again. */
+type Found = Results[number] & { final?: boolean };
+/** What a run that stopped early found. A failure that was still to be played again says nothing yet. */
+export const foundSoFar = (results: readonly Found[]): Results =>
+  results.map((result) =>
+    result.verdict === 'fail' && !result.final ? { ...result, verdict: 'inconclusive' as const } : result,
+  );
+
+const LOOK_MS = 5_000;
+/** Calls `stop` once the results in `file` hold a part that can't pass any more and the place is wanted. */
+export function watchRun(file: string, giveWay: () => boolean, stop: () => void, everyMs = LOOK_MS): () => void {
+  const timer = setInterval(() => {
+    void readFile(file, 'utf8')
+      .then((text) => (JSON.parse(text) as Found[]).some(({ final }) => final) && giveWay() && stop())
+      /* Not there yet, or half written: the next look reads it. */
+      .catch(() => undefined);
+  }, everyMs);
+  return () => clearInterval(timer);
+}
 
 const RUN_MS = 3 * 60 * 60_000;
 /** Nothing under a dot folder is ever served. The pictures of a build that failed stay for whoever fixes it. */
 export const picturesOf = (deps: AppDeps, buildId: string) => join(deps.config.gamesRoot, '.input-checks', buildId);
 
 let playing: ChildProcess | undefined;
+/** APIs that are about to stop: a run that one cut off is no try. */
+const stopping = new WeakSet<AppDeps>();
 /** An API that stops takes its check along; the next one starts it again. */
-export const stopPlaying = (): void => void playing?.kill();
+export const stopPlaying = (deps: AppDeps): void => {
+  stopping.add(deps);
+  playing?.kill();
+};
 
 /**
  * Runs a command in a network of its own that holds nothing but itself: code from outside then reaches no service of
@@ -42,13 +81,15 @@ const bareEnv = () =>
   );
 
 /** `alone`: the game's own page server is all that the browsers can reach. */
-export const playInBrowsers: PlayInputs = async (_deps, dist, out, alone = false) => {
+export const playInBrowsers: PlayInputs = async (deps, dist, out, alone = false, { only, giveWay } = {}) => {
   const { acquireSlot, INPUT_CHECK_RESULT } = await import('@ogm/gm-verify');
   const slot = await acquireSlot();
   try {
+    const file = join(out, INPUT_CHECK_RESULT);
+    let gaveWay = false;
     const runner = fileURLToPath(import.meta.resolve('@ogm/gm-verify/app-capture/input-check'));
     await new Promise<void>((resolve, reject) => {
-      const args = [runner, out, JSON.stringify({ dist, software: false, sandbox: alone })];
+      const args = [runner, out, JSON.stringify({ dist, software: false, sandbox: alone, only })];
       const [command, given] = alone ? ['unshare', [...ALONE, process.execPath, ...args]] : [process.execPath, args];
       const child = spawn(command, given, {
         ...{ stdio: 'ignore', timeout: RUN_MS },
@@ -57,13 +98,21 @@ export const playInBrowsers: PlayInputs = async (_deps, dist, out, alone = false
       playing = child;
       // Players and the API come first.
       if (child.pid) setPriority(child.pid, 10);
+      const unwatch =
+        giveWay &&
+        watchRun(file, giveWay, () => {
+          gaveWay = true;
+          child.kill();
+        });
       child.once('error', reject);
       child.once('close', () => {
+        unwatch?.();
         playing = undefined;
         resolve();
       });
     });
-    return JSON.parse(await readFile(join(out, INPUT_CHECK_RESULT), 'utf8')) as Results;
+    const found = JSON.parse(await readFile(file, 'utf8')) as Found[];
+    return gaveWay || stopping.has(deps) ? foundSoFar(found) : found;
   } finally {
     slot.release();
   }
@@ -77,25 +126,32 @@ export async function runInputCheck(
   deps: AppDeps,
   build: { gameId: string; buildId: string },
   play: PlayInputs = playInBrowsers,
+  giveWay?: () => boolean,
 ): Promise<'passed' | 'failed' | 'inconclusive'> {
   const { gameId, buildId } = build;
-  const { inputVerdict, INPUT_CHECK_VERSION } = await import('@ogm/gm-verify');
+  const { inputVerdict, INPUT_CASE_IDS, INPUT_CHECK_VERSION } = await import('@ogm/gm-verify');
   const dist = buildDir(deps.config.gamesRoot, gameId, buildId);
   const files = buildFilesHash(deps, gameId, buildId);
   const out = picturesOf(deps, buildId);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   const alone = uploadRecord(deps, buildId) !== undefined;
-  const results = (await play(deps, dist, out, alone)).map((result) => ({
-    ...result,
-    reason: result.reason.slice(0, 400),
-  }));
+  /* Only what has not passed yet with these files is played. */
+  const before = partsPassed(deps, buildId, files, INPUT_CHECK_VERSION);
+  const only = before.length ? INPUT_CASE_IDS.filter((part) => !before.some(({ id }) => id === part)) : undefined;
+  const found = (await play(deps, dist, out, alone, { ...(only && { only }), ...(giveWay && { giveWay }) })).map(
+    ({ id, verdict, reason }) => ({ id, verdict, reason: reason.slice(0, 400) }),
+  );
+  const results = [...before.filter(({ id }) => !found.some((result) => result.id === id)), ...found];
   const verdict = inputVerdict(results);
   const { open } = stateOf(deps);
   open.set(buildId, results);
-  if (verdict === 'inconclusive' || files !== buildFilesHash(deps, gameId, buildId)) return 'inconclusive';
-  open.delete(buildId);
+  if (files !== buildFilesHash(deps, gameId, buildId)) return 'inconclusive';
   const passed = verdict === 'pass';
+  /* With a pass the next check, which somebody asks for, plays everything again. */
+  keepParts(deps, build, files, INPUT_CHECK_VERSION, passed ? [] : results);
+  if (verdict === 'inconclusive') return 'inconclusive';
+  open.delete(buildId);
   storeProof(deps, {
     ...{ kind: 'check', gameId, buildId, files, passed, results },
     at: new Date().toISOString(),
@@ -104,30 +160,6 @@ export async function runInputCheck(
   deps.log({ event: passed ? 'input_check_passed' : 'input_check_failed', gameId, buildId });
   if (passed) await rm(out, { recursive: true, force: true });
   return passed ? 'passed' : 'failed';
-}
-
-/**
- * The next build to play: first one that a release waits for, then a game's newest build, which its private players
- * wait for, and last what is playable without a pass, so that the list of exceptions says why.
- */
-export function nextInputCheck(deps: AppDeps, skip: ReadonlySet<string>) {
-  const rows = deps.sqlite
-    .prepare<[], { gameId: string; buildId: string; rank: number }>(
-      `SELECT gameId, buildId, MIN(rank) AS rank FROM (
-         SELECT p.game_id AS gameId, p.build_id AS buildId, 0 AS rank, b.created_at AS at FROM publish_checks p
-           JOIN builds b ON b.id = p.build_id WHERE p.publish_result = 'pending' AND b.status = 'tested' AND b.artifact = 'present'
-         UNION ALL
-         SELECT g.id, b.id, 1, b.created_at FROM games g JOIN branches br ON br.game_id = g.id AND br.name = 'main'
-           JOIN builds b ON b.id = br.latest_build_id
-           WHERE g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
-             AND (b.job_id IS NOT NULL OR g.forked_from_game_id IS NOT NULL)
-         UNION ALL
-         SELECT g.id, b.id, 2, b.created_at FROM games g JOIN releases r ON r.id = g.published_release_id
-           JOIN builds b ON b.id = r.build_id WHERE g.delisted_at IS NULL AND b.artifact = 'present'
-       ) GROUP BY buildId ORDER BY rank, MAX(at) DESC`,
-    )
-    .all();
-  return rows.find(({ buildId }) => !skip.has(buildId) && !proofOf(deps, 'check', buildId));
 }
 
 /** How long a build that the host could not play waits for the next try, and how often it is tried by itself. */
@@ -145,7 +177,6 @@ type State = {
   /** A turn is under way; `running` is the build it plays. */
   busy?: boolean;
   running?: string;
-  tried: Map<string, { times: number; at: number }>;
   /** What a run without a result found, so that a person who looks knows which way of playing and which buttons. */
   open: Map<string, Results>;
   /** Why the release that waited was refused all the same. */
@@ -153,23 +184,22 @@ type State = {
 };
 const states = new WeakMap<AppDeps, State>();
 const stateOf = (deps: AppDeps): State => {
-  const known = states.get(deps) ?? { asked: new Set(), tried: new Map(), open: new Map(), refused: new Map() };
+  const known = states.get(deps) ?? { asked: new Set(), open: new Map(), refused: new Map() };
   states.set(deps, known);
   return known;
 };
 
 /** Asks for a check of this build now, also one that failed or that the host could not play. */
 export function askInputCheck(deps: AppDeps, buildId: string): void {
-  const state = stateOf(deps);
-  state.asked.add(buildId);
-  state.tried.delete(buildId);
+  stateOf(deps).asked.add(buildId);
+  forgetTries(deps, buildId);
 }
 
 export const noteRefused = (deps: AppDeps, buildId: string, errors: string[]): void =>
   void stateOf(deps).refused.set(buildId, errors);
 
 export function inputCheckStatus(deps: AppDeps, buildId: string) {
-  const { asked, running, tried, refused, busyHost } = stateOf(deps);
+  const { asked, running, refused, busyHost } = stateOf(deps);
   const waits = busyHost ? { reason: busyHost } : {};
   if (running === buildId) return { state: 'checking' as const };
   if (asked.has(buildId)) return { state: 'checking' as const, ...waits };
@@ -180,8 +210,9 @@ export function inputCheckStatus(deps: AppDeps, buildId: string) {
       results: proof.results ?? [],
       errors: refused.get(buildId) ?? [],
     };
-  const given = (tried.get(buildId)?.times ?? 0) >= TRIES;
-  const results = stateOf(deps).open.get(buildId);
+  const tries = triesOf(deps, buildId);
+  const given = (tries?.times ?? 0) >= TRIES;
+  const results = stateOf(deps).open.get(buildId) ?? tries?.results;
   const found = results ? { results } : {};
   return given ? { state: 'not_playable_here' as const, ...found } : { state: 'waiting' as const, ...waits, ...found };
 }
@@ -228,12 +259,14 @@ async function oneTurn(
     await done(gameId, buildId).catch((error: unknown) =>
       deps.log({ event: 'waiting_release_error', gameId, buildId, reason: (error as Error).message }),
     );
-  const resting = new Set(
-    [...state.tried].filter(([, { times, at }]) => times >= TRIES || now - at < AGAIN_MS).map(([id]) => id),
-  );
+  const { INPUT_CHECK_VERSION } = await import('@ogm/gm-verify');
+  const rests = (build: { gameId: string; buildId: string }) => {
+    const tries = triesNow(deps, build, INPUT_CHECK_VERSION);
+    return tries !== undefined && (tries.times >= TRIES || now - tries.at < AGAIN_MS);
+  };
   state.busyHost = tooBusy();
   if (state.busyHost) {
-    const waits = [...state.asked][0] ?? nextInputCheck(deps, resting)?.buildId;
+    const waits = [...state.asked][0] ?? nextInputCheck(deps, rests, now)?.buildId;
     state.held = waits ? (state.held ?? { since: now, told: false }) : undefined;
     if (state.held && !state.held.told && now - state.held.since >= TELL_AFTER_MS) {
       state.held.told = true;
@@ -250,20 +283,22 @@ async function oneTurn(
         "SELECT game_id AS gameId, id AS buildId FROM builds WHERE id = ? AND status = 'tested' AND artifact = 'present'",
       )
       .get(first);
-  const next = asked || nextInputCheck(deps, resting);
+  const next = asked || nextInputCheck(deps, rests, now);
   if (first) state.asked.delete(first);
   if (!next) return otherwise();
   const { buildId } = next;
   state.running = buildId;
   try {
-    const outcome = await runInputCheck(deps, next, play);
+    /* Once it can't pass, a run makes room for a build that a release waits for. */
+    const giveWay = () => nextInputCheck(deps, (one) => one.buildId === buildId || rests(one), Date.now())?.rank === 0;
+    const outcome = await runInputCheck(deps, next, play, giveWay);
     if (outcome === 'inconclusive') throw new ReleaseError('input_check_inconclusive', 409);
-    state.tried.delete(buildId);
+    forgetTries(deps, buildId);
     /* Still "checking" until the release that waited is made, so that whoever asks gets both answers at once. */
     await done(next.gameId, buildId);
   } catch (error) {
-    const times = (state.tried.get(buildId)?.times ?? 0) + 1;
-    state.tried.set(buildId, { times, at: now });
+    if (stopping.has(deps)) return buildId;
+    const times = countTry(deps, next, INPUT_CHECK_VERSION, now, state.open.get(buildId));
     if (times === TRIES)
       await noteAttention(
         deps,

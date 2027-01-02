@@ -171,7 +171,12 @@ each version that `gm promote` or the studio brings. There is no setting that tu
   each way of playing with its reason. What the last check found, inconclusive ones included, is in
   `.input-checks/<build>` in the games folder: `inputs.json` and a picture of the moment it failed.
 - **When the host could not play it** (inconclusive), nothing opens and nothing counts as failed. The API tries again
-  every quarter of an hour, four times, then writes a line for the operator and waits to be asked.
+  every quarter of an hour, four times, then writes a line for the operator and waits to be asked. The count stays
+  over a restart of the API and starts anew with other files or another version of the check. Only the parts that have
+  not passed yet are played again; the proof still needs all of them.
+- **The order:** first every build that a release waits for, a private game's too, then a game's newest build, last what
+  is playable without a pass. While a publish runs, only the first kind starts. A run that can't pass any more stops as
+  soon as a release waits for another build, and keeps what its parts found.
 - **Browsers on another computer:** a host without a graphics card draws too slowly to play some games. With
   `OGM_INPUT_CHECK_WEBKIT=ws://127.0.0.1:9323/<secret path>` in `api.env`, every part is played in the browsers that
   `ops/webkit-server/serve.sh` serves there, through the SSH tunnel of `ogm-webkit-tunnel.service`: Safari's engine in a

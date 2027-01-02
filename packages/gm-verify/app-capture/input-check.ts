@@ -33,7 +33,7 @@ import { openBrowser } from './elsewhere';
 import { InputPlay } from './input-play';
 import { IDLE_MS, LOAD_MS, SLOW_START_MS, STARTED_MS, STAY_MS, TITLE_MS } from './input-times';
 import { openShell } from './open-shell';
-import { playAgain } from './play-again';
+import { markFinal, playAgain } from './play-again';
 import { GameFault, LONGEST_PLAY_MS, NothingMoved } from './play-terms';
 
 /** Held presses in one direction, some four seconds of walking. */
@@ -457,7 +457,11 @@ const tell = ({ id, verdict, reason }: InputResult, started: number) => {
   console.error(`${id} ${verdict} in ${Math.round((Date.now() - started) / 1000)} s: ${reason}`);
   keep();
 };
-const keep = () => writeFileSync(resolve(out, INPUT_CHECK_RESULT), JSON.stringify(results, null, 2));
+/** Parts that were played again in twice the time. */
+const replayed = new Set<string>();
+/** Whoever waits for the host can stop a run as soon as one part is lost, so the result says which are (#4902). */
+const keep = () =>
+  writeFileSync(resolve(out, INPUT_CHECK_RESULT), JSON.stringify(markFinal(results, unsure, replayed), null, 2));
 keep();
 if (plan.tap) {
   const server = await serveStatic(web);
@@ -476,7 +480,10 @@ if (plan.tap) {
       results.push(result);
       tell(result, started);
     }
-    const again = (item: InputCase, times: number) => playCase(item, server, plan, Date.now() + times * caseMs, times);
+    const again = (item: InputCase, times: number) => {
+      replayed.add(item.id);
+      return playCase(item, server, plan, Date.now() + times * caseMs, times);
+    };
     await playAgain(results, unsure, again, tell);
   } finally {
     await server.close();

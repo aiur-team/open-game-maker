@@ -41,7 +41,7 @@ export function startInputChecks(deps: AppDeps, intervalMs = 15_000): { stop: ()
   return {
     stop: () => {
       clearInterval(timer);
-      stopPlaying();
+      stopPlaying(deps);
     },
   };
 }

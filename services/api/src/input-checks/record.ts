@@ -22,9 +22,9 @@ const Result = z.object({
 const Proof = z.strictObject({
   /**
    * `check`: the API played it. `before`: people could play it before this check existed. `override`: the owner let it
-   * go out without a pass.
+   * go out without a pass. `parts`: what passed in a check that is not done; it never lets a build go out.
    */
-  kind: z.enum(['check', 'before', 'override']),
+  kind: z.enum(['check', 'before', 'override', 'parts']),
   gameId: z.string().max(200),
   buildId: z.string().max(200),
   /** The build's own files, so that a record says nothing about other files under the same id. */

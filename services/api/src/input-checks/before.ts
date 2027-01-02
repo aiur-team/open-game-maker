@@ -65,7 +65,7 @@ export function inputExceptions(deps: AppDeps): InputException[] {
     const check = proofOf(deps, 'check', game.buildId);
     if (check?.passed) return [];
     const proof = proofOf(deps, 'override', game.buildId) ?? proofOf(deps, 'before', game.buildId);
-    if (!proof || proof.kind === 'check') return [];
+    if (!proof || proof.kind === 'check' || proof.kind === 'parts') return [];
     const faults = check?.results
       ?.filter(({ verdict }) => verdict !== 'pass')
       .map(({ id, reason }) => `${id}: ${reason}`);
