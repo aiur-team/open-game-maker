@@ -66,6 +66,8 @@ export type Game = {
   /** How long the app takes to give the game's state, and how much longer its whole recording takes per second of play. */
   stateMs?: number;
   recordingMs?: number;
+  /** The look in which this round ends, counted from 0, takes 15 s longer: the machine is busy. */
+  slowEnd?: number;
   /** So many random numbers more per new round: another stream of the same game. */
   shift?: number;
 };
@@ -175,6 +177,18 @@ function gridMoves({ w, piece, scramble }: ReturnType<typeof fakeWorld>, game: G
   return { step, shift };
 }
 
+/** The page it runs in, which gives the game's state. */
+const fakePage = ({ piece, state }: ReturnType<typeof fakeWorld>, game: Game, wait: (ms: number) => Promise<void>) => ({
+  waitForTimeout: wait,
+  evaluate: async (ask: unknown) => {
+    if (String(ask).includes('ControlSets')) return ['gameplay'];
+    if (!game.state || !String(ask).includes('captureReplay')) return void (await wait(30));
+    const recording = String(ask).includes('captureState') ? 0 : ((game.recordingMs ?? 0) * clock) / 1_000;
+    await wait((game.stateMs ?? 30) + recording);
+    return { tick: Math.floor(clock / 16), state: game.pieces ? { ...piece } : structuredClone(state) };
+  },
+});
+
 /** Somebody who plays it: its controls answer or not. */
 export function fakePlayer(seed: number, game: Game) {
   const world = fakeWorld(seed, game);
@@ -236,26 +250,19 @@ export function fakePlayer(seed: number, game: Game) {
     hold,
     item: { id: 'touch-phone-chromium', way: 'touch', browser: game.browser ?? 'chromium', width: 390, height: 844 },
     plan: { then: ['host:b'], keys: [], pad: [] },
-    page: {
-      waitForTimeout: wait,
-      evaluate: async (ask: unknown) => {
-        if (String(ask).includes('ControlSets')) return ['gameplay'];
-        if (!game.state || !String(ask).includes('captureReplay')) return void (await wait(30));
-        const recording = String(ask).includes('captureState') ? 0 : ((game.recordingMs ?? 0) * clock) / 1_000;
-        await wait((game.stateMs ?? 30) + recording);
-        return { tick: Math.floor(clock / 16), state: game.pieces ? { ...piece } : structuredClone(state) };
-      },
-    },
+    page: fakePage(world, game, wait),
     hand: { tries, closers: () => [], textBox, uncover: async () => (box = await textBox()) },
     titleSet: 'gameplay',
     async watch(ms: number) {
       const grids: number[][] = [];
       const until = clock + ms;
+      const late = w.rounds === game.slowEnd && clock < w.roundEnd;
       do {
         if (grids.length) await wait(150);
         await wait(game.frameMs ?? 40);
         grids.push([...grid]);
       } while (clock < until);
+      if (late && clock >= w.roundEnd) await wait(15_000);
       return grids;
     },
     inPlay,
