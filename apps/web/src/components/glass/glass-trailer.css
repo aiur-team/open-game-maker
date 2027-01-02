@@ -39,7 +39,7 @@
   container: ogm-trailer / size;
 }
 
-@container ogm-trailer (max-height: 131px) and (min-width: 340px) {
+@container ogm-trailer (max-height: 139px) and (min-width: 310px) {
   .ogm-trailer-fs-trigger.ogm-trailer-fs-trigger {
     right: 150px;
   }
