@@ -105,6 +105,11 @@ players too.
 
 `gameplay` shows until the game picks another set.
 
+When a screen needs other controls on a phone held sideways, give its set `"landscape": "gameplay-low"` and declare
+`gameplay-low` as a whole set of its own. The host draws that one while the screen is wider than tall and swaps them as
+the phone turns. The game never asks for it and needs no code. It may leave a control out, but every action needs a
+control upright. A controller keeps the buttons of the first set.
+
 ```json
 "controls": {
   "gameplay": {

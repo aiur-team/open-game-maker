@@ -72,6 +72,35 @@ A control set gives a controller only its own buttons. Name the other keys a con
 gets only what it maps, so every control set needs an entry; `gm check controls` names a set without one. `none` is
 not a declared set, so the check cannot see it: give it an entry too if the game switches to it.
 
+### Other controls on a phone held sideways
+
+Sideways there is no room under the picture, so a screen may need another set than upright. Declare both, and name the
+second one in the first one's `landscape`:
+
+```json
+"controls": {
+  "gameplay": { "layout": "stick", "stick": "move", "buttons": [...], "landscape": "gameplay-low" },
+  "gameplay-low": { "layout": "dpad", "stick": "move", "buttons": [...] }
+}
+```
+
+The game goes on calling `love.ogm.controls('gameplay')`. The host draws `gameplay-low` instead while the area of the
+controls is wider than tall, also on a tablet or a computer, and changes them by itself as the phone is turned. What was
+held on the changed controls is let go. The game needs no code for it and is not told.
+
+- `gameplay-low` is a whole set: a control that it leaves out is not on the screen. Leave out only what a player can do
+  without there. Every action needs a control upright, or another way in `inputs.shortcuts`.
+- The game never asks for `gameplay-low` itself, and it names no `landscape` of its own. Any set may have one, a menu
+  too. Keep the same actions for confirm and back there.
+- A controller has the buttons of `gameplay` either way, so `gameplay-low` needs no entry in `externalGamepadMappings`,
+  and its `padButtons` do nothing.
+- Both have the same `pointer` and `pc`, or neither has one. `touchEvents` may differ.
+- An older host ignores `landscape` and draws `gameplay` both ways.
+
+`gm check controls` names a `landscape` that the host cannot use.
+
+### Touches
+
 Set `touchEvents: true` on a control set to pass touch contacts to the game, so SDL observes taps, drags and two-finger
 pinch and twist. The host batches the contacts to stay under the bridge's rate limit and keeps each contact's ID and
 position:
