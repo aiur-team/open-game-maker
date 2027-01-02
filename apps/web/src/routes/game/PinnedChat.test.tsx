@@ -87,6 +87,10 @@ it('opens on a computer only once a message is sent, slides to the right, and it
   expect(sheet()).toHaveClass('library-composer');
   expect(slides).toHaveLength(2);
   expect(container.querySelector('aiur-composer')).toBe(composer);
+  /* Play has no panel chat; back from it, the chat is still closed. */
+  rerender(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} lastSent={1} panelChat={false} />);
+  rerender(workspace(1));
+  expect(sheet()).toHaveClass('library-composer');
   /* Another message opens it again. */
   rerender(workspace(2));
   expect(sheet()).not.toHaveClass('library-composer');

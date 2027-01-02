@@ -394,8 +394,8 @@
   right: max(16px, var(--safe-r));
   bottom: calc(var(--safe-b) + 16px);
 }
-/* What is attached waits in it for words. The open conversation sends it without any too. */
-.edit-workspace:has(> .ogm-board.ev) > .library-composer [slot='asset-send'] {
+/* What is attached waits in it for words. The open conversation sends it without any too, on a computer also the bar. */
+.edit-workspace:has(> .ogm-board.ev:not([data-size='desktop'])) > .library-composer [slot='asset-send'] {
   display: none;
 }
 /* While it shows, the game's touch controls end above it (packages/host overlay-style.ts). They keep the safe area. */

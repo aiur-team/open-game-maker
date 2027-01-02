@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { asset } from '../editor/place/place.testing';
 import { readChatAssets, resetChatAssetDrafts, sentAssets, stageChatAssets, withChatAssetIds } from './asset-draft';
+import { AiurComposer } from './AiurComposer';
 import { ComposerAssetTags, SentAssetTags } from './ComposerAssetTags';
 
 const catalogueAsset = vi.hoisted(() => vi.fn());
@@ -35,6 +36,7 @@ afterEach(() => {
   cleanup();
   resetChatAssetDrafts();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   catalogueAsset.mockReset();
 });
 
@@ -67,6 +69,36 @@ describe('the pieces in the message', () => {
   });
 });
 
+describe('the review of a piece in the message', () => {
+  const composer = (count: number) => {
+    stageChatAssets(draft, pieces(count));
+    const postText = vi.fn().mockResolvedValue(undefined);
+    render(<AiurComposer jobId="draft" assetDraftKey={draft} postText={postText} />);
+    return postText;
+  };
+
+  it('keeps Enter in its note to itself', () => {
+    const postText = composer(1);
+    fireEvent.click(button('Review Torch'));
+    const note = within(screen.getByRole('dialog')).getByRole('textbox');
+    fireEvent.keyDown(note, { key: 'Enter' });
+    expect(postText).not.toHaveBeenCalled();
+    expect(readChatAssets(draft)).toHaveLength(1);
+  });
+
+  it('leaves the focus on a tag when the stack is gone by the time its list closes', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    composer(5);
+    const stack = button('Review Torch + 4 more');
+    stack.focus();
+    fireEvent.click(stack);
+    const list = within(screen.getByRole('dialog'));
+    fireEvent.click(list.getAllByRole('button', { name: /remove|clear/iu })[0]!);
+    fireEvent.click(list.getByRole('button', { name: 'Close ratings' }));
+    await waitFor(() => expect(button('Review Barrel')).toHaveFocus());
+  });
+});
+
 describe('a sent message', () => {
   const sent = [
     { id: 't1:cellar/wall-torch@1', name: 'Torch', review: 'want' as const, note: 'By the door' },
@@ -82,7 +114,10 @@ describe('a sent message', () => {
   });
 
   it('keeps words that only look like it', () => {
-    for (const words of ['Asset IDs: [oops]', 'Asset IDs: which ones?', 'Hello'])
+    for (const words of [
+      ...['Asset IDs: [oops]', 'Asset IDs: which ones?', 'Asset IDs: [1]', 'Asset IDs: []', 'Hello'],
+      ...['Asset categories: [null]', 'Asset categories: [{"note":"x"}]', 'Asset notes: [{"ids":3}]'],
+    ])
       expect(sentAssets(words)).toEqual({ words, assets: [] });
   });
 

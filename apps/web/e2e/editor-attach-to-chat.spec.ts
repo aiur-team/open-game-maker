@@ -50,7 +50,7 @@ test('the second of two gravestones goes to the chat and out with the message', 
   await expect(chips).toContainText('Gravestone');
   /* The bar keeps it for the words, and the game stays in view. */
   await expect(page.getByRole('button', { name: closesChat })).toHaveCount(0);
-  await expect(button('Send tagged assets')).toBeHidden();
+  await expect(button('Send tagged assets')).toBeVisible({ visible: info.project.name !== 'phone' });
   const box = page.locator('aiur-composer textarea').filter({ visible: true });
   await openConversation(page);
   /* The page read its history before the answer above was there. */

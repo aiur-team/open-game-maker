@@ -162,8 +162,12 @@ export function EditWorkspace({
     if (!chatDisabledReason) setOpen(!open);
   };
   const openOnSend = useEffectEvent(() => setOpen(true));
+  const openedFor = useRef(0);
   useEffect(() => {
-    if (lastSent && (panelChat || barUntilSent)) openOnSend();
+    /* Each message opens it once: closed again, it stays closed over Play and back. */
+    if (lastSent === openedFor.current || !(panelChat || barUntilSent)) return;
+    openedFor.current = lastSent;
+    openOnSend();
   }, [lastSent, panelChat, barUntilSent]);
   /* Escape does what Minimise does, unless a nearer layer in the chat (a dialog, a dictation) took the key. */
   const minimiseOnEscape = (event: KeyboardEvent) => {

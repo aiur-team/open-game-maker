@@ -49,6 +49,11 @@ for (const [name, viewports] of Object.entries(sizes))
       const tag = (label: string | RegExp) => message.getByRole('button', { name: label });
       await attach(page, pieces.slice(0, 2));
       await expect(tag(/^Review /)).toHaveCount(2);
+      /* On a computer the bar itself sends pieces without words; a phone's opens first. */
+      await expect(message.getByRole('button', { name: 'Send tagged assets' })).toBeVisible({
+        visible: viewport.width >= 1024,
+      });
+      const overflow = () => message.locator('aiur-composer').evaluate((node) => node.scrollWidth - node.clientWidth);
       await shot('message-tags');
 
       /* A tag opens its review, which stays in view and leaves the message bar where it is. */
@@ -64,6 +69,7 @@ for (const [name, viewports] of Object.entries(sizes))
       await attach(page, pieces.slice(2));
       await expect(tag('Review Goblin scout + 4 more')).toBeVisible();
       await expect(tag(/^Review /)).toHaveCount(1);
+      expect(await overflow(), 'the hidden tags take no room').toBeLessThanOrEqual(0);
       await shot('message-stack');
       await tag('Review Goblin scout + 4 more').click();
       const all = page.getByRole('dialog');

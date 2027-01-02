@@ -2,9 +2,15 @@
 .composer-asset-tags > [role='group'][data-stacked] {
   position: absolute;
   display: flex;
-  width: max-content;
-  max-width: none;
+  /* No size of its own: it would be room to scroll to beside the message. */
+  width: 0;
+  height: 0;
+  overflow: hidden;
   visibility: hidden;
+}
+.composer-asset-tags > [role='group'][data-stacked] > .ogm-glass-asset-chip {
+  flex: none;
+  max-width: none;
 }
 .ogm-glass-asset-chip[data-opens-review] {
   position: relative;

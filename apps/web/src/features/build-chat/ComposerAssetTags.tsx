@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { asBrowserItem } from '../../components/asset-browser/data';
 import { GlassAssetChip, GlassPane } from '../../components/glass';
@@ -25,6 +25,20 @@ function AssetStack({ assets, onOpen }: { assets: readonly ChatAsset[]; onOpen?(
       <GlassAssetChip label={`${first!.name} + ${more.length} more`} image={first!.image} onOpen={onOpen} />
     </span>
   );
+}
+
+/** Once a review closes whose tag is gone or in the stack by now, the focus goes to what stands there instead. */
+function useFocusAfterReview(list: RefObject<HTMLElement | null>, open: boolean) {
+  useEffect(() => {
+    const composer = open && list.current?.closest<HTMLElement>('aiur-composer');
+    if (!composer) return;
+    return () =>
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return;
+        const tags = [...composer.querySelectorAll<HTMLElement>('.ogm-glass-asset-chip-open')];
+        (tags.find((tag) => !tag.closest('[data-stacked]')) ?? composer).focus({ preventScroll: true });
+      });
+  }, [list, open]);
 }
 
 /**
@@ -58,6 +72,7 @@ export function ComposerAssetTags({ draftKey, assets }: { draftKey: string; asse
     observer.observe(room);
     return () => observer.disconnect();
   }, [assets]);
+  useFocusAfterReview(list, open !== undefined);
   const stacked = assets.length >= STACK_FROM || tooTall;
   const change = (asset: ChatAsset, vote: AssetBrowserVote | null | undefined, note?: string) => {
     const now = readChatAssets(draftKey).find(({ id }) => id === asset.id) ?? asset;

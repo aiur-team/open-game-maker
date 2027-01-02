@@ -148,6 +148,23 @@ export function withChatAssetIds(
 
 export type SentAsset = { id?: string; name?: string; note?: string; review?: 'want' | 'avoid' };
 
+/** A list with something in it. The creator can type anything, so nothing about it is sure. */
+function listOf(json: string): unknown[] | undefined {
+  try {
+    const list: unknown = JSON.parse(json);
+    return Array.isArray(list) && list.length ? list : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const isSentAsset = (value: unknown): value is SentAsset & { ids?: string[] } => {
+  if (!value || typeof value !== 'object') return false;
+  const { id, ids, name, note, review } = value as Record<string, unknown>;
+  const words = [id, name, note].every((word) => word === undefined || typeof word === 'string');
+  const many = ids === undefined || (Array.isArray(ids) && ids.every((one) => typeof one === 'string'));
+  return words && many && [undefined, 'want', 'avoid'].includes(review as string) && Boolean(id ?? ids ?? name);
+};
+
 /** What a paragraph of `withChatAssetIds` names, or nothing when it is the creator's own words. */
 function namedAssets(paragraph: string): SentAsset[] | undefined {
   const assets = new Map<string, SentAsset>();
@@ -156,17 +173,20 @@ function namedAssets(paragraph: string): SentAsset[] | undefined {
   for (const line of paragraph.split('\n')) {
     const [, kind, json] = /^Asset (IDs|notes|reviews|categories): (\[.*\])$/u.exec(line) ?? [];
     if (!json) return undefined;
-    try {
-      const list = JSON.parse(json) as unknown[];
-      if (kind === 'IDs') (list as string[]).forEach((id) => add(id, {}));
-      else if (kind === 'categories') categories.push(...(list as SentAsset[]));
+    const list = listOf(json);
+    if (!list) return undefined;
+    if (kind === 'IDs') {
+      if (!list.every((id) => typeof id === 'string')) return undefined;
+      list.forEach((id) => add(id, {}));
+    } else {
+      if (!list.every(isSentAsset)) return undefined;
+      if (kind === 'categories') categories.push(...list);
       else
-        for (const { ids, id, ...rest } of list as (SentAsset & { ids?: string[] })[])
-          (ids ?? [id!]).forEach((one) => add(one, rest));
-    } catch {
-      return undefined;
+        for (const { ids, id, note, review } of list)
+          (ids ?? [id!]).forEach((one) => add(one, { ...(note && { note }), ...(review && { review }) }));
     }
   }
+  if (categories.some(({ name }) => !name)) return undefined;
   return [...assets.values(), ...categories.map(({ name, note, review }) => ({ name, note, review }))];
 }
 

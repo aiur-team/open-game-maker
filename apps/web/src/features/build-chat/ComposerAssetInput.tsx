@@ -135,6 +135,8 @@ export function ComposerAssetInput({
       event.key !== 'Enter' ||
       event.shiftKey ||
       event.nativeEvent.isComposing ||
+      /* A tag's review lies over the page, and its note bubbles here too. */
+      !event.currentTarget.contains(event.target as Node) ||
       !(event.nativeEvent.composedPath()[0] instanceof HTMLTextAreaElement) ||
       !element ||
       !canSendOnlyTags(element)
