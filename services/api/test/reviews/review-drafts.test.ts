@@ -11,7 +11,13 @@ import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 const ids = {
   owner: 'u_63100000-0000-4000-8000-000000000001',
   other: 'u_63100000-0000-4000-8000-000000000002',
+  admin: 'u_63100000-0000-4000-8000-000000000003',
+  player: 'u_63100000-0000-4000-8000-000000000004',
   game: 'g_63100000-0000-4000-8000-000000000001',
+};
+const editor = {
+  ...{ gameId: ids.game, email: 'creator1@example.test', access: 'edit' as const },
+  ...{ updatedBy: ids.owner, updatedAt: '2026-11-08T10:00:00.000Z' },
 };
 const AT = '2026-11-08T10:00:00.000Z';
 const KEY = 'dec_blobs_voices:1';
@@ -25,18 +31,18 @@ async function setup() {
       id: ids.game,
       ownerId: ids.owner,
       title: 'Blobs',
-      visibility: 'private',
+      visibility: 'listed',
       repoVisibility: 'private',
       createdAt: AT,
     })
     .run();
   installUsers(
     deps,
-    [ids.owner, ids.other].map((userId, index) => ({
+    [ids.owner, ids.other, ids.admin, ids.player].map((userId, index) => ({
       kind: 'user' as const,
       userId,
-      platformRole: 'none' as const,
-      capability: 'creator' as const,
+      platformRole: userId === ids.admin ? ('admin' as const) : ('none' as const),
+      capability: userId === ids.player ? ('player' as const) : ('creator' as const),
       email: `creator${index}@example.test`,
     })),
   );
@@ -94,6 +100,19 @@ describe('review deck drafts', () => {
     const { put } = await setup();
 
     expect((await put(ids.other, oneVote)).status).toBe(403);
+  });
+
+  // The same people who may answer the card (#4914): its game's owner or an administrator, never the instance owner as such.
+  it('keeps drafts for the owner and an administrator, and refuses an editor and a player', async () => {
+    const { deps, put, list } = await setup();
+    deps.config.instanceOwnerId = 'someone-else';
+    deps.db.insert(schema.gameAccess).values(editor).run();
+
+    for (const userId of [ids.owner, ids.admin]) {
+      expect((await put(userId, oneVote)).status).toBe(204);
+      expect(await list(userId)).toHaveLength(1);
+    }
+    for (const userId of [ids.other, ids.player]) expect((await put(userId, oneVote)).status).toBe(403);
   });
 
   it('refuses a deck that is not a deck and saves nothing', async () => {

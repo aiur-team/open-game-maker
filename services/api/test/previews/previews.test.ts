@@ -916,7 +916,7 @@ describe('review round previews', () => {
       headers: asUser(ids.user),
     });
     expect(await list.json()).toMatchObject({
-      rounds: [{ buildId: `live-${id}`, playUrl: null, playUnchecked: true }],
+      rounds: [{ buildId: `live-${id}`, playUrl: null, playUnchecked: false }],
     });
     deps.reviewPlayGate = () => ({ state: 'pass', generation: '00000000-0000-0000-0000-000000000000' });
     deps.reviewLiveVersion = async () => '00000000-0000-0000-0000-000000000000';

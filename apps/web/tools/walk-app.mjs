@@ -83,7 +83,6 @@ function screens({ id, slug } = {}) {
     ['tools', '/settings/tools'],
     ['import', '/settings/tools/import'],
     ['builds', '/settings/tools/builds'],
-    ['invites', '/settings/tools/invites'],
     ['intake', '/settings/tools/intake'],
     ['mail', '/settings/tools/mail'],
     ['ui', '/settings/tools/ui'],

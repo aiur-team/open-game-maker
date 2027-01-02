@@ -22,6 +22,21 @@ export function sliceUrl(appOrigin: string, gameId: string, buildId: string, sce
   return url.toString();
 }
 
+/* The preview build of one commit, started in the reviewed scenario: a live round's card plays it in place (#5213). */
+export function previewPlayUrl(
+  appOrigin: string,
+  gameId: string,
+  ticket: string,
+  buildId: string,
+  scenario?: string,
+): string {
+  const url = new URL(`/g/${encodeURIComponent(gameId)}/review-play-test`, appOrigin);
+  url.searchParams.set('build', buildId);
+  url.searchParams.set('preview', ticket);
+  if (scenario) url.searchParams.set('scenario', scenario);
+  return url.toString();
+}
+
 /* The app's address of this path: for `/<game>/build/<code>` the long link of that build, else the path as it is. */
 export function longBuildLink(deps: AppDeps, game: { id: string }, path: string): URL {
   /* Joined, not resolved: a path that starts with two slashes must not name another host. */

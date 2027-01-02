@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { use } from 'react';
 import { createMemoryRouter, type RouteObject, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { route as admin } from '../admin/route';
 import { LastSettingsTab, SettingsShell } from './SettingsShell';
 import { route as settings } from './route';
+import { lastTab } from './tabs';
 
 type Role = 'player' | 'maker' | 'admin';
 const account = vi.hoisted(() => ({ data: undefined as { capability: string; platformRole: string } | undefined }));
@@ -92,6 +94,28 @@ it('opens on Account first, then on the tab used last, unless this role no longe
   as('maker');
   at = open('/settings');
   await waitFor(() => expect(at()).toBe('/settings/account'));
+});
+
+it('comes back to the tab that was chosen, also when its page had not shown yet', () => {
+  const never = new Promise<never>(() => {});
+  const Slow = () => use(never);
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/settings',
+        element: <SettingsShell />,
+        children: [
+          { path: 'display', element: <p>Display page</p> },
+          { path: 'people', element: <Slow /> },
+        ],
+      },
+    ],
+    { initialEntries: ['/settings/display'] },
+  );
+  render(<RouterProvider router={router} />);
+  fireEvent.click(screen.getByRole('link', { name: 'People' }));
+  expect(screen.getByText('Display page')).toBeVisible();
+  expect(lastTab('admin')).toBe('people');
 });
 
 it.each([
