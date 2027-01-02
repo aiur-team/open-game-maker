@@ -434,3 +434,8 @@ body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-works
     right: calc(var(--safe-r) + var(--edit-bubble-gap) + 56px);
   }
 }
+
+/* On a computer the chat comes from its message bar (useChatSlide), so a sheet's own entrance would be a second move. */
+.edit-workspace:has(> .ogm-board.ev[data-size='desktop']) > .edit-workspace-chat:not(.library-composer) {
+  animation: none;
+}

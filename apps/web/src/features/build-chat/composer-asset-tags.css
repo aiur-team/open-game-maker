@@ -1,0 +1,52 @@
+/* The tags keep their width while one stack stands for them. */
+.composer-asset-tags > [role='group'][data-stacked] {
+  position: absolute;
+  display: flex;
+  /* No size of its own: it would be room to scroll to beside the message. */
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.composer-asset-tags > [role='group'][data-stacked] > .ogm-glass-asset-chip {
+  flex: none;
+  max-width: none;
+}
+.ogm-glass-asset-chip[data-opens-review] {
+  position: relative;
+}
+.ogm-glass-asset-chip-open {
+  position: absolute;
+  inset: -4px 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.ogm-glass-asset-chip[data-opens-review] > .ogm-glass-orb {
+  z-index: 1;
+}
+.asset-tag-stack {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  padding: 0 16px 8px 0;
+}
+.asset-tag-stack > .ogm-glass-asset-chip:last-child {
+  padding-inline-end: 14px;
+}
+.asset-tag-stack > .asset-tag-behind {
+  position: absolute;
+  inset: 8px 0 auto 16px;
+  opacity: 0.5;
+}
+.asset-tag-stack > .asset-tag-behind + .asset-tag-behind {
+  inset: 4px 8px auto 8px;
+  opacity: 0.8;
+}
+.asset-tags-sent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
