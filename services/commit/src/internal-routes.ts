@@ -6,6 +6,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { createExternalUpdateChecker, type ExternalUpdateInput } from './external-game-update.js';
 import type { OperationContext, RepositoryResolver } from './ops/context.js';
 import { hasPlaceForCopy } from './ops/fork-game.js';
+import { clearVisibility } from './repo-visibility.js';
 import { registerSourceRoutes } from './source/routes.js';
 
 export type RefuseCaller = (context: Context) => Response | undefined;
@@ -65,6 +66,13 @@ export function registerExternalUpdateRoute(
   });
 }
 
+function registerVisibilityRoute(app: Hono, refuseCaller: RefuseCaller, github: OperationContext['app']): void {
+  app.get('/internal/repositories/:owner/:name/visibility', async (context) => {
+    const { owner, name } = context.req.param();
+    return refuseCaller(context) ?? context.json({ visibility: await clearVisibility(github, { owner, name }) });
+  });
+}
+
 /** What the API reads of one game's repository. */
 export function registerGameRoutes(
   app: Hono,
@@ -91,6 +99,7 @@ export function registerGameRoutes(
       return context.json({ error: 'copy_place_unavailable' }, 503);
     }
   });
+  registerVisibilityRoute(app, refuseCaller, github);
   registerExternalUpdateRoute(app, refuseCaller, { app: github, repos: sourceRepos ?? repos });
   registerSourceRoutes(app, refuseCaller, { app: github, repos, checkouts });
 }

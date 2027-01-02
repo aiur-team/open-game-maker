@@ -67,6 +67,18 @@ it('leaves a private copy’s offer with the copy while everyone can read the or
   expect(refs(original.directory)).toContain(`refs/ogm/${OFFER}`);
 });
 
+it('commits nothing unreleased to a copy that was made public on GitHub', async () => {
+  const { original, copy, games, bring, refs } = world();
+  expect(await bring(4, { unreleased: true })).toMatchObject({ ok: true });
+  const before = [refs(original.directory), refs(copy.directory)];
+  games.g_copy!.visibility = 'public';
+  expect(await bring(5, { offer: 'offer/next', unreleased: true })).toMatchObject({
+    ok: false,
+    verdict: { reasons: [{ detail: expect.stringContaining('everyone can read this repository') }] },
+  });
+  expect([refs(original.directory), refs(copy.directory)]).toEqual(before);
+});
+
 it('refuses a copy with another history or without a repository of its own, and leaves nothing behind', async () => {
   const other = world({ related: false });
   expect(await other.bring(4)).toMatchObject({ ok: false, unrelated: true });

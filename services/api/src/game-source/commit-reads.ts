@@ -56,6 +56,16 @@ export async function readChangeState(deps: AppDeps, gameId: string, change: num
   return state.data;
 }
 
+const VisibilitySchema = z.object({ visibility: z.enum(['private', 'public', 'unknown']) });
+
+/** What GitHub says about a repository now; `unknown` also when nobody answers. */
+export async function readRepositoryVisibility(deps: AppDeps, owner: string, name: string) {
+  const path = `/internal/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/visibility`;
+  const response = await read(deps, path, 'visibility_unavailable', STATE_MS).catch(() => undefined);
+  const answer = VisibilitySchema.safeParse(response?.ok ? await response.json().catch(() => null) : null);
+  return answer.success ? answer.data.visibility : 'unknown';
+}
+
 const CheckoutSchema = z.object({ path: z.string().min(1), commit: z.string() });
 
 /** Where the studio keeps `main` of a game in a repository of its own, brought up to date. */
