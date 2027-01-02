@@ -8,10 +8,11 @@ import {
   unknownControlKeys,
 } from '../src/input.js';
 
-const set = (more: object = {}) => ({ layout: 'tap' as const, buttons: [], ...more });
+type Set = { layout: 'tap'; buttons: never[]; landscape?: string };
+const set = (more: object = {}): Set => ({ layout: 'tap', buttons: [], ...more });
 const upright = set({ landscape: 'low' });
 const [low, menu] = [set({ touchEvents: true }), set()];
-const controls: Record<string, { landscape?: string }> = { gameplay: upright, low, menu };
+const controls: Record<string, Set> = { gameplay: upright, low, menu };
 
 it('draws the set that `landscape` names only on a screen wider than tall', () => {
   expect(controlsFor(controls, false)).toBe(controls);
