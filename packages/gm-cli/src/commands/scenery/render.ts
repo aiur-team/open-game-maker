@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { collectionParts } from '@ogm/asset-cards/lock-entry';
 import { buildPackIndex } from '@ogm/asset-cards';
+import { assetFolders } from '../../asset-game-paths.js';
+import { gameFolder } from '../../capture-folders.js';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { readLock } from '../../lock.js';
 import { resolveEntry } from '../../resolve.js';
@@ -19,10 +21,11 @@ export const command: GmCommand = {
   flags: { out: { type: 'string', default: 'scenery.png', help: 'output PNG path' } },
   async run(ctx, args, flags) {
     if (args.length) throw new UsageError('unexpected argument', 'gm scenery render --out scenery.png');
-    const { scene } = await readScene(ctx.cwd);
-    const lock = await readLock(ctx.cwd);
+    const { metadata: game, files } = assetFolders(ctx.cwd);
+    const { scene } = await readScene(game);
+    const lock = await readLock(game);
     if (!lock) throw new CommandError('assets.lock.json is required to render scenery');
-    const temp = await mkdtemp(ctx.config.verifyQueue ? join(ctx.cwd, '.gm-scenery-') : join(tmpdir(), 'gm-scenery-'));
+    const temp = await mkdtemp(ctx.config.verifyQueue ? join(game, '.gm-scenery-') : join(tmpdir(), 'gm-scenery-'));
     let retain = false;
     try {
       const assets: Record<string, string> = {};
@@ -36,7 +39,7 @@ export const command: GmCommand = {
       for (const [index, id] of ids.entries()) {
         const entry = entries[index]!;
         const source = await resolveEntry(entry, {
-          cwd: ctx.cwd,
+          cwd: files,
           assetsRoot: ctx.assetsRoot,
           blobRoot: ctx.blobRoot,
           ...(collections ? { collections } : {}),
@@ -69,16 +72,16 @@ export const command: GmCommand = {
         `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"></head><body><script type="module" src="./browser.js"></script></body></html>`,
       );
       const verify = await import('@ogm/gm-verify');
-      const output = resolve(ctx.cwd, typeof flags.out === 'string' ? flags.out : 'scenery.png');
+      const output = gameFolder(ctx.cwd, typeof flags.out === 'string' ? flags.out : 'scenery.png', 'scenery.png');
       if (ctx.config.verifyQueue) {
         const runId = verify.newRunId();
-        const requestDir = verify.submitRequest(ctx.cwd, {
+        const requestDir = verify.submitRequest(files, {
           v: 1,
           runId,
           ...(ctx.config.jobId ? { jobId: ctx.config.jobId } : {}),
           ...(ctx.config.aiurIssue !== undefined ? { aiurIssue: ctx.config.aiurIssue } : {}),
           ...(ctx.config.aiurRunId ? { aiurRunId: ctx.config.aiurRunId } : {}),
-          serveDir: relative(ctx.cwd, temp),
+          serveDir: relative(files, temp),
           args: { viewport: 'desktop', frame: 'bare', tier: 'desktop', frames: [0] },
         });
         retain = true;

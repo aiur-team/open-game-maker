@@ -8,6 +8,7 @@ import { gameManifestSchema } from '@ogm/contracts/game';
 import { creditsDocumentSchema } from '@ogm/contracts/credits';
 
 import { ZipWriter } from '../../assets-export/zip-write.js';
+import { gameFolder } from '../../capture-folders.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { bundleOfflinePage } from '../../offline-export/bundle.js';
 import { stageOfflineInputs } from '../../offline-export/inputs.js';
@@ -34,7 +35,7 @@ export const command: GmCommand = {
     const mode = flags.mode ?? 'shareable';
     if (mode !== 'personal' && mode !== 'shareable')
       throw new UsageError('--mode must be personal or shareable', `gm export html ${USAGE}`);
-    const source = resolve(ctx.cwd, typeof flags.dist === 'string' ? flags.dist : 'dist');
+    const source = gameFolder(ctx.cwd, typeof flags.dist === 'string' ? flags.dist : 'dist', 'dist');
     for (const folder of [ctx.cwd, dirname(existsSync(source) ? realpathSync(source) : source)])
       refuseSharedLinks(folder);
     const stage = await mkdtemp(join(tmpdir(), 'ogm-export-html-'));
