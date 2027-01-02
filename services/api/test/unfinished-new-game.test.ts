@@ -1,6 +1,7 @@
 import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { signIn } from './auth-helpers.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const person = (userId: string): TestUser => ({
@@ -78,4 +79,20 @@ it('forgets it after a week', async () => {
   vi.useFakeTimers({ now: Date.now() + 8 * 24 * 60 * 60 * 1000, toFake: ['Date'] });
   expect(await ask('kim', 'GET')).toEqual(none);
   expect((await ask('kim', 'PUT', { version: 'b', picks })).status).toBe(204);
+});
+
+// The app ends the game with the last sign-in by this answer (apps/web/src/lib/api/auth.ts).
+it('tells a maker which of their sign-ins are live', async () => {
+  const { app, deps } = await makeApp();
+  const outbox = () => deps.sqlite.prepare('SELECT * FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
+  const phone = await signIn(app, outbox, 'kim@example.com');
+  const live = async () => {
+    const response = await app.request('/auth/list-sessions', { headers: { cookie: phone.session } });
+    return (await response.json()) as { id: string; userId: string }[];
+  };
+  const [only, ...others] = await live();
+  expect(only).toMatchObject({ id: expect.any(String), userId: expect.any(String) });
+  expect(others).toEqual([]);
+  await signIn(app, outbox, 'kim@example.com');
+  expect(await live()).toHaveLength(2);
 });
