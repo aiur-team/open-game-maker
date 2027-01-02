@@ -33,6 +33,7 @@ import { getRound, latestPublishedPrototypeRound, latestRoundForTicket } from '.
 import { latestTaskRound } from '../review-rounds/task-links.js';
 import { assignCommandAnswer, releaseCommandAttempt, roundAlreadyHandled } from './round-answer.js';
 import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
+import { answerOnce } from './answer-once.js';
 import { requireAnswerer, requireCommandOwner } from './owner.js';
 import {
   dismissInbox,
@@ -44,9 +45,8 @@ import {
 } from './dismissals.js';
 import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
 export const prefix = '/api/v1';
-// The Commands inbox (M3): one game's open aiur Commands across its tickets, in the shape the embeddable
-// `<aiur-commands>` component consumes (aiur#7487). A job's Commands answer through the job's Command route; a
-// registered game's Commands have no job and answer through this route, which calls aiur's Decision API directly.
+// The Commands inbox (M3): one game's open aiur Commands, shaped for the `<aiur-commands>` component (aiur#7487).
+// Without a job, a registered game's Commands answer here, straight through aiur's Decision API; a job's use its route.
 const AnswerCommandBody = CommandAnswerBody.extend({
   // The version the player saw. Aiur refuses an answer to a newer version, so a stale inbox shows its conflict.
   version: z.number().int().positive(),
@@ -339,7 +339,7 @@ export default new Hono<ApiBindings>()
       );
     try {
       // A review's answer is its like/dislike map; aiur takes one of an option or a response, never both.
-      await client.answerAsCreator(decisionId, {
+      await answerOnce(client, decisionId, {
         ticket: canonical.ticket,
         principal: requirePrincipal(c, ['user']).userId,
         expected_version: body.version,

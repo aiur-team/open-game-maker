@@ -45,8 +45,8 @@ export function userMayEdit(db: Db, game: Owned & { id: string }, userId: string
 }
 
 /**
- * Who is told that a game's reviews wait: its owner, and the instance owner while they are an administrator, because
- * only they can answer a review Command. Other administrators find the cards without a notification for every game.
+ * Who is told that a game's reviews wait: its owner, and the instance owner while they are an administrator. Other
+ * administrators can answer too, but find the cards without a notification for every game.
  */
 export function reviewRecipients(db: Db, game: Owned & { test: boolean }, instanceOwnerId?: string): string[] {
   const also =

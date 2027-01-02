@@ -226,6 +226,24 @@ if [ -f "$queue" ]; then
 fi
 ```
 
+### A first build lands by itself
+
+When the worker of a new game's first playable has ended and its pull request is ready, the studio API merges it and
+publishes it to the game's own draft (#5211). It looks once a minute and merges only the exact head it checked: `required`
+and, in a shared repository, `ogm/boundary` passed, every changed file is the game's own, no other check is red or
+running, no conflict, no run of its worker going on, and no `hold*` label on the pull request or its ticket. The maker then opens the built game and gets "Your game is playable". Nothing goes to
+players, and a game that is already listed is left alone. An approved edit is merged by the same rule.
+
+- It is off until `OGM_LAND_FIRST_BUILDS=true` stands in `api.env` and the API has restarted. Off, nothing of a first build
+  is merged or published, also one that had begun. Approved edits don't read it.
+- To stop one: put a `hold` label on the pull request. Taking it off lets the merge go on.
+- A merge GitHub refuses for an hour, or a publish that fails twice 20 minutes apart, files one repair ticket and the task
+  says Stopped (`agent:error`). After a failed merge a new push with `agent:ci-wait` is tried again; after a failed
+  publish, a build somebody publishes with the merge in it counts.
+- `OGM_PUBLISH_COMMAND` in `api.env` names a host program that runs `gm` for these publishes, so the build doesn't run in
+  the API's own slice. It is called with gm's path and arguments and keeps stdout for gm. Exit 75 says that another publish
+  of the game ran while it waited: the API looks again. Empty: the API runs `gm` itself.
+
 ## Status
 
 ```
@@ -1210,8 +1228,8 @@ checks go on. Move it to the unit, or stop that broker by hand.
 
 ## Review cards without aiur
 
-With `OGM_REVIEW_CARDS_DIR` set in `api.env` to the host's `assets-local/review/pr-looks`, the instance owner's Tasks
-and Reviews screens list each `<round>/card.json` changed in the last 14 days (newest 40) whose `repo` and `ticket`
+With `OGM_REVIEW_CARDS_DIR` set in `api.env` to the host's `assets-local/review/pr-looks`, the Tasks and
+Reviews screens of the instance owner and the administrators list each `<round>/card.json` changed in the last 14 days (newest 40) whose `repo` and `ticket`
 are still open. The list leaves out a card the owner already answered or dismissed.
 The `repo` must be one this instance knows: the core repository, the instance's own, or a game's. A round with two or more media files shows one
 card per file, to like or dislike with a note. A round with one file asks its `options` (default Approve / Needs
@@ -1225,7 +1243,7 @@ passed, to go on with its own recommendation; a closed ticket hears nothing. Rew
 ## Check the review deck on prod
 
 `gm qa review-e2e` checks a review round and a three-option Command in the deployed app. Review decisions and
-Command answers require the configured instance owner; the dedicated QA maker cannot perform those owner-only steps. The current QA creator is its own account: a maker
+Command answers require the instance owner or an administrator; the dedicated QA maker cannot perform those owner-only steps. The current QA creator is its own account: a maker
 that owns one private game (`QA Review`), never a person's account. It is separate from the account used
 for play checks. The QA game has no repository and no aiur instance: its rounds and Commands are seeded on the host, and what
 the app sends to aiur for it is recorded on the host instead of starting an agent.

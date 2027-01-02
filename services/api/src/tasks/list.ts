@@ -237,7 +237,7 @@ export async function listTasks(deps: AppDeps, user: UserPrincipal, origin?: str
   } catch {
     incomplete = true;
   }
-  // The relay's review cards (#3441); `/me/tasks` is the instance owner's alone, like the core daemon's Commands.
+  // The relay's review cards (#3441); `/me/tasks` is for those who may answer the core daemon's Commands.
   const cards = await listCardCommands(deps, origin);
   incomplete ||= cards.incomplete;
   for (const { repo, ...command } of cards.commands) {

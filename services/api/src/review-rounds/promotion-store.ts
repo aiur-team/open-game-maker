@@ -5,8 +5,11 @@ import type { ReviewRound } from './store.js';
 // A thumbs-up on a creator-edit round promotes it (#3326): merge, CDN publish (#3307), prod promotion (#3321). One
 // record per game ticket in app_meta, so a second approval or a replayed sync finds the first and starts nothing.
 
-export type PromotionStep = 'queued' | 'merging' | 'publishing' | 'promoting' | 'live' | 'failed';
+export type PromotionStep = 'queued' | 'merging' | 'publishing' | 'promoting' | 'live' | 'drafted' | 'failed';
 export type Promotion = {
+  /** A new game's first build (first-build.ts) ends as the game's draft; without a kind it is an approved edit. */
+  kind?: 'first-build';
+  jobId?: string;
   roundId: string;
   gameId: string;
   ticket: string;
@@ -16,6 +19,8 @@ export type Promotion = {
   stepAt: string;
   pr?: number;
   mergeSha?: string;
+  mergedAt?: string;
+  retryAt?: string;
   version?: string;
   failedStep?: PromotionStep;
   error?: string;
@@ -40,13 +45,23 @@ export function enqueuePromotion(db: Db, round: ReviewRound, at: string): boolea
     createdAt: at,
     stepAt: at,
   };
+  return addPromotion(db, value);
+}
+
+export function addPromotion(db: Db, value: Promotion): boolean {
   return (
     db
       .insert(schema.appMeta)
-      .values({ key: key(round.gameId, round.ticket), value: JSON.stringify(value) })
+      .values({ key: key(value.gameId, value.ticket), value: JSON.stringify(value) })
       .onConflictDoNothing()
       .run().changes === 1
   );
+}
+
+export function dropPromotion(db: Db, { gameId, ticket }: Promotion): void {
+  db.delete(schema.appMeta)
+    .where(eq(schema.appMeta.key, key(gameId, ticket)))
+    .run();
 }
 
 // Approvals older than this are never queued: the first run on a host must not promote every edit approved before it.
@@ -96,12 +111,17 @@ export function openPromotions(db: Db): Promotion[] {
     .where(like(schema.appMeta.key, `${PREFIX}%`))
     .all()
     .map((row) => JSON.parse(row.value) as Promotion)
-    .filter((row) => row.step !== 'live' && !(row.step === 'failed' && (row.repairTicket || row.error === STOPPED)));
+    .filter(
+      (row) =>
+        row.step !== 'live' &&
+        row.step !== 'drafted' &&
+        !(row.step === 'failed' && (row.repairTicket || row.error === STOPPED)),
+    );
 }
 
-/** What the review card shows. */
+/** What the review card shows. A first build goes to no player, so its card says nothing about going live. */
 export function promotionStatus(promotion: Promotion | undefined) {
-  return promotion
+  return promotion && !promotion.kind
     ? {
         step: promotion.step,
         ...(promotion.version ? { version: promotion.version } : {}),

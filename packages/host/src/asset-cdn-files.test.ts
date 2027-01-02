@@ -24,7 +24,11 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
   });
   const objects = new Map(Object.values(files).map((text) => [`${sha(text)}.bin`, text]));
   const asked: string[] = [];
-  const state = { list, token: 'token-1', refuse: 0, hold: Promise.resolve(), offline: false, restarting: false };
+  const state = {
+    ...{ list, token: 'token-1', refuse: 0, hold: Promise.resolve(), offline: false, restarting: false },
+    /** A newer version came out: the API registers only a frame that shows its play token. */
+    replaced: false,
+  };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
@@ -32,10 +36,13 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
       const url = new URL(input);
       if (url.origin === API) {
         asked.push(`API ${url.pathname.split('/').at(-1)}`);
-        if (init?.method === 'POST')
-          return state.restarting
-            ? new Response(null, { status: 503 })
-            : Response.json({ binding: BINDING, renewInMs: 3_600_000 });
+        if (init?.method === 'POST') {
+          const { held } = JSON.parse(String(init.body)) as { held?: string };
+          if (held) asked.push(`with ${held}`);
+          if (state.restarting) return new Response(null, { status: 503 });
+          if (state.replaced && held !== state.token) return new Response(null, { status: 404 });
+          return Response.json({ binding: BINDING, renewInMs: 3_600_000 });
+        }
         const bound = new Headers(init?.headers).get('x-ogm-frame-binding') === BINDING;
         return new Response('from the games host', { status: bound ? 200 : 404 });
       }
@@ -81,6 +88,7 @@ async function run() {
   const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'b1', {
     files: (await cdnFrameFiles(ROOT, 'files/game/b1', token))!,
     frameBinding: true,
+    playToken: token,
     assetApiUrl: (path) => API + path,
   });
   let sent = 0;
@@ -228,6 +236,22 @@ it('lets a running game go on from the games host when the Worker stops giving f
   expect(await read('song.mp3')).toBe('200 from the games host');
   const hero = `${sha('enemy')}.bin`;
   expect(asked).toEqual([hero, hero, 'API frame-bindings', 'API hero.png', 'API song.mp3']);
+  stop();
+});
+
+it('goes on from the games host after a newer version came out, with the play token it has (#3830)', async () => {
+  const { asked, state } = worker({ 'index.html': 'start', 'hero.png': 'enemy', 'song.mp3': 'song' });
+  const { read, stop } = await run();
+  expect(await read('index.html')).toBe('200 start');
+  state.refuse = 2;
+  state.replaced = true;
+  asked.length = 0;
+  expect(await read('hero.png')).toBe('200 from the games host');
+  expect(await read('song.mp3')).toBe('200 from the games host');
+  expect(asked.slice(2)).toEqual([
+    ...['API frame-bindings', 'API frame-bindings', 'with token-1'],
+    ...['API hero.png', 'API song.mp3'],
+  ]);
   stop();
 });
 

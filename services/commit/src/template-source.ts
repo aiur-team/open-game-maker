@@ -13,6 +13,8 @@ export interface TemplateSource {
   render(
     templateRef: string,
     context: { gameId: string; owner: string; visibility: Visibility },
+    /** The core commit whose packages the game gets; its starter is the one of that commit. */
+    coreSha?: string,
   ): Promise<RenderedTemplate>;
 }
 
@@ -54,7 +56,8 @@ const labels: TemplateLabel[] = [
 // `game-*` refs render the game-repo template (OGM-036); anything else goes to `fallback`.
 export function withGameTemplates(game: TemplateSource, fallback: TemplateSource): TemplateSource {
   return {
-    render: (templateRef, context) => (templateRef.startsWith('game-') ? game : fallback).render(templateRef, context),
+    render: (templateRef, context, coreSha) =>
+      (templateRef.startsWith('game-') ? game : fallback).render(templateRef, context, coreSha),
   };
 }
 

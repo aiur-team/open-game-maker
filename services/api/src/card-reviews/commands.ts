@@ -83,7 +83,7 @@ async function openOf(deps: AppDeps, cards: Card[]): Promise<{ cards: Card[]; in
 }
 
 /**
- * The relay's review cards (`card.json` rounds and worker questions) as core Commands for the instance owner, so the
+ * The relay's review cards (`card.json` rounds and worker questions) as core Commands, so the
  * Tasks and Reviews screens show them without aiur (#3441): recent, not yet answered or dismissed in the app, on an open ticket.
  * Empty when `OGM_REVIEW_CARDS_DIR` is unset. Never throws: anything unreadable is left out and marks the read
  * incomplete.
@@ -147,7 +147,8 @@ const Answer = CommandAnswerBody.extend({
 /**
  * Deliver the creator's answer to an open card's ticket through the work runner: the words stay in OGM behind an
  * opaque `ogm-msg` key and `gm work ingest` resumes the ticket's worker with them. The key is the card's, so a
- * repeated send never posts twice.
+ * repeated send (a double tap, a lost reply) never posts twice, and another answer after the first is refused: several
+ * people may answer (#4915), and only the first one counts.
  */
 export async function answerCard(c: Context<ApiBindings>, card: Card): Promise<Response> {
   const deps = c.get('deps');
@@ -162,7 +163,13 @@ export async function answerCard(c: Context<ApiBindings>, card: Card): Promise<R
     const problem = reviewProblem(options, body.review);
     if (problem) throw new HttpError(400, 'command_review_invalid', problem);
   }
-  await tell(deps, card, answerText(card, body.option_id, body.review), answerKey(card.id));
+  const text = answerText(card, body.option_id, body.review);
+  const key = answerKey(card.id);
+  const counted = () => createWorkEventLog(deps.db).find(refOf(card), 'message.posted', key)?.detail.text;
+  if (counted() === undefined) await tell(deps, card, text, key);
+  // Read again: the runner keeps the first of two answers that came at the same moment.
+  const kept = counted();
+  if (typeof kept === 'string' && kept !== text) throw new HttpError(409, 'command_answer_conflict');
   return c.json({ delivered: true });
 }
 
