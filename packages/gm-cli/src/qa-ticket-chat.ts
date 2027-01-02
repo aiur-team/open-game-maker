@@ -116,8 +116,7 @@ export async function ticketChat(config: TicketChatConfig, fetcher: typeof fetch
     let version = 0;
     await step('reply', async () => {
       const page = await json<{ commands: { decision_id: string; version: number; ticket: string | null }[] }>(
-        // By game id: the QA game is a test game, which no person's own list names (#3005).
-        `/api/v1/games/${encodeURIComponent(fixture.gameId)}/commands`,
+        `/api/v1/games/${encodeURIComponent(fixture.gameId)}/commands`, // No list names a test game (#3005).
       );
       const reply = page.commands.find((item) => item.decision_id === fixture.decisionId);
       if (!reply || reply.ticket !== fixture.ticket) throw new StepFailed("the worker's reply is not on the ticket");

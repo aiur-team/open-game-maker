@@ -32,10 +32,7 @@ export const command: GmCommand = {
     api: { type: 'string', help: 'the API the host reaches (default: http://127.0.0.1:<OGM_API_PORT>)' },
     out: { type: 'string', help: 'stills folder (default: assets-local/review/app/qa-e2e/<sha>)' },
     'inject-regression': { type: 'boolean', help: 'test only: hide the round note box, which the run must catch' },
-    'creator-only': {
-      type: 'boolean',
-      help: 'check ticket details and review reads as the QA creator; owner verdicts are not checked',
-    },
+    'creator-only': { type: 'boolean', help: 'check ticket details and review reads as the QA creator; no verdicts' },
     'break-media': { type: 'boolean', help: 'test only: the review picture answers 404, which the run must catch' },
     daemon: { type: 'boolean', help: 'run verdict delivery through a disposable isolated Aiur daemon' },
   },

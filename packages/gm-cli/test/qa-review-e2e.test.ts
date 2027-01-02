@@ -379,21 +379,7 @@ async function runAnswerReceiptCase(
         reportReads += 1;
         let report: Report;
         if (delivery === 'late' && reportReads === 1) report = { round: waitingRound, received: [] };
-        else if (delivery === 'immediate' && reportReads === 1)
-          report = {
-            round: waitingRound,
-            received: [
-              {
-                kind: 'answer',
-                response: JSON.stringify({
-                  kind: 'question_answers',
-                  answers: [{ option_id: 'b', verdict: 'like' }],
-                  notes: PICK_NOTE,
-                }),
-              },
-            ],
-          };
-        else if (delivery === 'immediate' && reportReads === 2)
+        else if (delivery === 'immediate' && reportReads <= 2)
           report = {
             round: waitingRound,
             received: [
