@@ -23,6 +23,14 @@ export class BrowserStoppedError extends Error {
   }
 }
 
+export class FrameControlError extends Error {}
+
+/** Only a browser that is gone or stalled says nothing; any other error of the page is a selection that is missing. */
+export function stopWithoutAnswer(name: string, error: unknown, browser: { isConnected(): boolean }): void {
+  if (error instanceof BrowserStoppedError || !browser.isConnected())
+    throw new FrameControlError(`inconclusive: ${name}: no answer: ${(error as Error).message}`);
+}
+
 /** Executed inside the page: preserve an already-visible selection without waiting for a new frame. */
 export async function sampleResumeSelection(gameId: string): Promise<number | null> {
   const start = performance.now();

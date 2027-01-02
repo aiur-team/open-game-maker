@@ -78,6 +78,13 @@ test('an attack that went in any other way did not pass', () => {
   }
 });
 
+test('an older attack that a clear cancelled does not stand for a new one that never arrived', () => {
+  const follow = followAttack(names, waiting);
+  follow(both(260, '2200', { sums: { 240: 'x' } }));
+  const later = look({ ticks: 320, earned: 10, sums }, { ticks: 320, cells: '2200', sums });
+  assert.deepEqual(follow(later), { seen: "it earned by B, never on A's board" });
+});
+
 test('an attack that landed and came back to the attacker passes as landed', () => {
   const follow = followAttack(names, start);
   const hit = { id: '1:0:9:landed', from: 1, to: 0, landed: true };

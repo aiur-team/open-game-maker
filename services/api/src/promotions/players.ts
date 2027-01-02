@@ -199,7 +199,11 @@ async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, game
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get()!;
     const bundle = await readBundle(deps, source, game, release.version);
     // An approved edit waits until nobody plays (#5324). This looks again in a minute.
-    if (!had && (await holdForPlayers(deps, game, buildId))) return false;
+    if (!had && (await holdForPlayers(deps, game, buildId))) {
+      // Whatever kept it back before is over; now it waits for the players alone.
+      state.status = { state: 'saving', ...(version && { version }) };
+      return false;
+    }
     if (moved()) return false;
     const { changelog } = here.find((row) => row.id === release.id)!;
     const notes = [changelog.summary, ...changelog.items.map(({ text }) => `- ${text}`)].filter(Boolean).join('\n');

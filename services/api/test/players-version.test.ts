@@ -291,7 +291,17 @@ it('keeps an approved edit from players until nobody plays, also when its promot
   answers(75);
   vi.stubEnv('OGM_PLAY_CHECK_COMMAND', program);
   w.net.posts.length = 0;
-  await w.later(70);
+  const reaches = (state: object) =>
+    vi.waitFor(async () => {
+      await w.later(5);
+      expect(await w.shown()).toEqual({ ...state, version: w.v1.version });
+    }, 20_000);
+  await reaches({ state: 'saving' });
+  /* Production fails in between, and after that it waits for the players as before. */
+  w.net.down = true;
+  await reaches({ state: 'retrying', reason: 'unreachable' });
+  w.net.down = false;
+  await reaches({ state: 'saving' });
   await vi.waitFor(() => expect(readPromotion(w.studio.db, ids.game, '12')).toMatchObject({ waitsFor: 'somebody' }));
   expect((await w.gmPromote()).players).toEqual({ state: 'saving', version: w.v1.version });
   expect(w.net.posts).toEqual([]);

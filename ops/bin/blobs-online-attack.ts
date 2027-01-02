@@ -31,6 +31,8 @@ export function followAttack(names: { from: string; to: string }, first: Look): 
   let base = earned(first.from) ?? 0;
   let last = first;
   let waited = false;
+  /** One that waited before this check began, or one that joined it, says nothing about the attack that is followed. */
+  let older = waits(first);
   /** The board's clock at its newest clear, until the attack is gone. */
   let clearedAt: number | undefined;
   let cancelled = false;
@@ -51,11 +53,13 @@ export function followAttack(names: { from: string; to: string }, first: Look): 
     if (restarted(from, last.from) || restarted(to, last.to)) {
       /* A new round drops what waited in the old one; nobody cancelled it. */
       forget();
+      older = false;
       base = 0;
     }
     const { ticks } = to.board;
     if (goneAt === undefined && filled(to) < filled(last.to)) clearedAt = ticks;
-    if (waits(look)) {
+    if (older) older = waits(look);
+    else if (waits(look)) {
       /* One that is seen again after it was gone is a new one. */
       if (goneAt !== undefined) forget();
       waited = true;

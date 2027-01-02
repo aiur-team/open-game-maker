@@ -9,19 +9,19 @@ import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-
 import {
   boundedResume,
   BrowserStoppedError,
+  FrameControlError,
   NoBrowserElsewhere,
   openResumeBrowser,
   resumeFailures,
   RESUME_RESULTS,
   VIEWPORTS,
   sampleResumeSelection,
+  stopWithoutAnswer,
   withoutLostSamples,
   waitForBackground,
   type ResumeSample,
 } from '../../qa-resume-check.js';
 import { readEnvFile } from '../publish/index.js';
-
-class FrameControlError extends Error {}
 
 export const command: GmCommand = {
   name: 'qa resume-check',
@@ -306,7 +306,7 @@ export const command: GmCommand = {
                   try {
                     elapsedMs = await boundedResume(page.evaluate(sampleResumeSelection, id), 5_000);
                   } catch (error) {
-                    if (elsewhere) throw new FrameControlError(`inconclusive: ${name}: no answer: ${describe(error)}`); // else a missing selection
+                    if (elsewhere) stopWithoutAnswer(name, error, browser); // else a missing selection
                   }
                   if (elapsedMs !== null) {
                     try {
@@ -567,6 +567,7 @@ export const command: GmCommand = {
       const lost = Boolean(elsewhere) && !browser.isConnected();
       failures.push(...resumeFailures(lost ? withoutLostSamples(samples) : samples));
       const controlFailures: string[] = [];
+      if (lost) controlFailures.push('inconclusive: the browser on the other computer ended');
       for (const reason of viewportErrors) {
         const target = reason instanceof FrameControlError || lost ? controlFailures : failures;
         const message =
