@@ -13,7 +13,7 @@ export function ConnectAgent() {
   if (realRole(account.data) === 'player') return null;
   return (
     <>
-      <GlassButton tone="create" onClick={() => setOpen(true)}>
+      <GlassButton tone="create" labelStyle="display" glow block onClick={() => setOpen(true)}>
         <Icon name="plus" />
         Connect an agent
       </GlassButton>

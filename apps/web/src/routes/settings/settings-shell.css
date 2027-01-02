@@ -15,14 +15,107 @@
 }
 .settings-columns {
   display: grid;
-  gap: 20px 24px;
+  gap: 18px 24px;
   align-items: start;
 }
 .settings-columns > * {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   min-width: 0;
+}
+.settings-columns > .settings-section {
+  gap: 8px;
+}
+/* The page's own kit makes every button inherit its font; here the library's buttons and choices keep theirs. */
+.settings-shell-content .ogm-glass-button:not(.ogm-button-canvas) {
+  font: var(--ogm-component-button-font);
+}
+.settings-shell-content .ogm-glass-button.ogm-size-sm:not(.ogm-button-canvas) {
+  font: var(--ogm-component-button-font-sm);
+}
+.settings-shell-content .ogm-glass-segmented > button {
+  font: var(--ogm-component-segment-font);
+}
+.settings-shell-content .ogm-glass-segmented > button:not([aria-pressed='true']) {
+  color: var(--ogm-ink-muted);
+}
+.settings-shell-content :is(.ogm-cost-bar, .ogm-glass-progress) {
+  --ogm-component-progress-track: var(--ogm-ink-rule);
+}
+/* The boards' quiet arrow at the end of a row. */
+.settings-shell-content :is(.settings-row, .ogm-glass-row) > :is(.icon, svg):last-child {
+  color: var(--ogm-ink-muted);
+}
+.settings-shell-content .settings-row .ogm-button-canvas.ogm-tone-ghost {
+  color: var(--ogm-ink-ink);
+}
+.settings-shell-content .ogm-user-name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.settings-shell-content .resource-amount {
+  color: var(--ogm-ink-ink-2);
+  font-weight: 600;
+}
+:is(.settings-shell-content, .settings-sheet) :is(.ogm-glass-button, .ogm-glass-orb) > .icon {
+  width: 20px;
+  height: 20px;
+}
+/* Choices that do not fit beside each other at a large text size go on a second line. */
+:is(.settings-shell-content, .settings-sheet) .ogm-glass-segmented {
+  flex-wrap: wrap;
+  border-radius: 26px;
+}
+:is(.settings-shell-content, .settings-sheet) .ogm-glass-segmented > button {
+  min-width: min-content;
+}
+.settings-sheet .ogm-glass-segmented > button {
+  height: 40px;
+  min-height: 40px;
+}
+.settings-sheet .ogm-glass-orb.ogm-size-sm {
+  width: 44px;
+  height: 44px;
+}
+.settings-sheet .ogm-glass-orb > .icon {
+  width: 18px;
+  height: 18px;
+}
+.settings-sheet :is(.ogm-cost-bar, .ogm-glass-progress) {
+  --ogm-component-progress-track: var(--ogm-ink-rule);
+}
+/* The boards' `.cap`, `.ic`, count and text size. */
+.settings-shell-content .settings-cap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  font-size: calc(12px * var(--ogm-text-scale, 1));
+}
+.settings-shell-content .settings-icon:not([class*='resource-icon-']) {
+  width: 36px;
+  height: 36px;
+  color: var(--ogm-ink-ink-2);
+  background: var(--ogm-component-segment-fill);
+}
+.settings-shell-content .settings-icon > .icon {
+  width: 20px;
+  height: 20px;
+}
+.settings-shell-content .settings-none {
+  color: var(--ogm-ink-ink-2);
+}
+.settings-columns .settings-count {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-role-needs-you);
+}
+.settings-columns .text-size {
+  color: var(--ogm-ink-ink);
+  font-family: var(--ogm-font-body);
+}
+.settings-columns .text-size > .ogm-glass-slider {
+  --ogm-component-progress-track: var(--ogm-ink-rule);
 }
 @media (width >= 700px), (orientation: landscape) and (height <= 600px) {
   .settings-shell-body {
@@ -46,9 +139,13 @@
 @media (width >= 1100px) {
   .settings-shell-body {
     gap: 32px;
+    padding-inline: max(32px, var(--safe-l)) max(32px, var(--safe-r));
   }
   .settings-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-columns > * {
+    gap: 20px;
   }
 }
 .settings-shell-content .ogm-glass-select > select {

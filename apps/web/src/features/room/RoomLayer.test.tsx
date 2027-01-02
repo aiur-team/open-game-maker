@@ -298,3 +298,19 @@ it('keeps the editor out of a running match that goes on without a player', () =
   expect(playsWithOthers(snapshot, { initialPhase: 'playing' }, { net })).toBe(true);
   expect(playsWithOthers(snapshot, { initialPhase: 'playing' }, { net: { authority: 'host' } })).toBe(false);
 });
+
+it('tells a player whose own line went quiet in a match that it reconnects, and says nothing outside a match', () => {
+  const inMatch = (running: boolean) =>
+    renderLayer({
+      ...watcher,
+      phase: 'playing',
+      quiet: true,
+      matchWaiting: [0],
+      matchLobby: { seats: [], hasStarted: true, running },
+    });
+  const match = inMatch(true);
+  expect(screen.getByRole('status')).toHaveTextContent('Reconnecting…');
+  match.unmount();
+  inMatch(false);
+  expect(screen.queryByText('Reconnecting…')).toBeNull();
+});

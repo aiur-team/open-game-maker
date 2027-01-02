@@ -59,18 +59,16 @@ export function GlassUsers({
               Members <span className={kit.cnt}>{active.length}</span>
             </h2>
             <GlassUserList label="Members" material="canvas">
-              {active.map((user) => {
-                const own = user.email === currentEmail;
-                return (
-                  <GlassUserRow
-                    key={user.email}
-                    name={personName(user)}
-                    role={user.role}
-                    detail={memberText(user, own)}
-                    onClick={() => setOpened(user.email)}
-                  />
-                );
-              })}
+              {active.map((user) => (
+                <GlassUserRow
+                  key={user.email}
+                  name={personName(user)}
+                  role={user.role}
+                  detail={memberText(user, user.email === currentEmail)}
+                  arrow={user.email !== currentEmail}
+                  onClick={() => setOpened(user.email)}
+                />
+              ))}
             </GlassUserList>
           </section>
         )}
@@ -98,6 +96,7 @@ export function GlassUsers({
                       material="canvas"
                       size="sm"
                       tone="ghost"
+                      labelStyle="display"
                       disabled={busy}
                       aria-label={`Resend the invite to ${user.email}`}
                       onClick={() => onResend(user)}

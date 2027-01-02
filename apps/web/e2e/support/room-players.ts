@@ -98,10 +98,18 @@ export async function withRoom(
   {
     maxPlayers = 2,
     seatReconnectSec = 1,
+    seatSilentSec = defaultTimings.seatSilentSec,
+    seatLateSec = defaultTimings.seatLateSec,
     initialPhase = 'playing',
-  }: { maxPlayers?: number; seatReconnectSec?: number; initialPhase?: 'playing' | 'editing' } = {},
+  }: {
+    maxPlayers?: number;
+    seatReconnectSec?: number;
+    seatSilentSec?: number;
+    seatLateSec?: number;
+    initialPhase?: 'playing' | 'editing';
+  } = {},
 ): Promise<void> {
-  const harness = await startHarness({ timings: { ...defaultTimings, seatReconnectSec } });
+  const harness = await startHarness({ timings: { ...defaultTimings, seatReconnectSec, seatSilentSec, seatLateSec } });
   try {
     const room = await newRoom(harness.testServer, {
       ...pin,

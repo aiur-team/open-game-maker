@@ -121,52 +121,45 @@ function DeviceActions({
     <>
       {session && part === 'files' && (
         <GlassMenuItem className="settings-row" onClick={showPacks} disabled={busy}>
-          <svg
-            viewBox="0 0 24 24"
-            width="20"
-            height="20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <rect x="6" y="3" width="12" height="18" rx="2" />
-            <path d="M11 18h2" />
-          </svg>
+          <span className="settings-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <rect x="6" y="3" width="12" height="18" rx="2" />
+              <path d="M11 18h2" />
+            </svg>
+          </span>
           <span className="settings-grow">
             This device <small>Game files</small>
           </span>
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M9 5l7 7-7 7" />
-          </svg>
+          <Icon name="forward" />
         </GlassMenuItem>
       )}
       {part === 'sign-out' && (
         <GlassMenuItem className="account-sign-out" onClick={() => void requestSignOut()} disabled={busy}>
           {/* Account.dc.html line 41 draws this glyph off the circle-button centring grid; copied as drawn. */}
-          <svg
-            viewBox="0 0 24 24"
-            width="20"
-            height="20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />
-          </svg>
+          <span className="settings-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />
+            </svg>
+          </span>
           <span className="account-t account-grow">Sign out</span>
         </GlassMenuItem>
       )}

@@ -13,8 +13,8 @@ const line = (body: string) =>
 /** A 24-unit line icon drawn on the 256 grid (16 / 10.667 keeps the stroke weight). */
 const mock = (body: string, stroke = 1.5) => line(`<g transform="scale(10.667)" stroke-width="${stroke}">${body}</g>`);
 const newGame = (body: string) => mock(body, 2);
-const touchButtons = (cx: number) =>
-  newGame(`<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="${cx}" cy="12" r="2.5" fill="currentColor"/>`);
+const touchButtons = (cx: number, r = 2.5) =>
+  newGame(`<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="${cx}" cy="12" r="${r}" fill="currentColor"/>`);
 
 const duo = (fill: string, body: string) =>
   svg(
@@ -49,6 +49,17 @@ const artwork: Record<string, string> = {
   menuCredits: newGame('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
   toastReady: line('<g transform="scale(10.667)" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></g>'),
   toastPlay: svg('<path d="M69.33 58.67v138.66L186.67 128z"/>'),
+  /* Settings' boards: Build history, Asset intake, UI library and the choices of Playing by touch. */
+  clock: newGame('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  box: newGame('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'),
+  sheets: newGame('<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>'),
+  controlsAuto: newGame('<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'),
+  controlsShow: newGame('<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  controlsHide: newGame(
+    '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12zM4 4l16 16"/><circle cx="12" cy="12" r="3"/>',
+  ),
+  buttonSideLeft: touchButtons(7.5, 1.8),
+  buttonSideRight: touchButtons(16.5, 1.8),
   activityList: mock(
     '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
     2,
@@ -454,6 +465,7 @@ const CENTRE: Record<string, [number, number]> = {
   roof: [0, 5],
   chest: [0, 5],
   sparkle: [5, -11],
+  sheets: [0, -16],
   undo: [-4, -8],
   redo: [4, -8],
   check: [0, 4],

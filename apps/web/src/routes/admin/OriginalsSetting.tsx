@@ -27,6 +27,7 @@ export function OriginalsSetting() {
           Makers can download original files
         </span>
         <GlassSwitch
+          material="canvas"
           aria-labelledby={label}
           checked={settings.data.originals === 'members'}
           disabled={save.isPending}
