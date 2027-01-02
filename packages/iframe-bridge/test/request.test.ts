@@ -39,6 +39,29 @@ describe('request correlation', () => {
     vi.useRealTimers();
   });
 
+  it('reads an answer that arrived while the page was frozen past the limit (issue 5230)', async () => {
+    const [local, peer] = ports();
+    opened.push(local, peer);
+    const bridge = attachPort(local, { validate, onMessage: vi.fn() });
+    const reply = bridge.request(message('restore'), 50);
+    peer.postMessage(JSON.stringify({ ...message('restored'), replyTo: 'restore' }));
+    const frozenUntil = performance.now() + 600;
+    while (performance.now() < frozenUntil); // the page is frozen: the answer waits behind the expired timer
+
+    await expect(reply).resolves.toMatchObject({ replyTo: 'restore' });
+  });
+
+  it('still times out a game that stays silent after a freeze', async () => {
+    const [local, peer] = ports();
+    opened.push(local, peer);
+    const bridge = attachPort(local, { validate, onMessage: vi.fn() });
+    const reply = bridge.request(message('silent'), 50);
+    const frozenUntil = performance.now() + 600;
+    while (performance.now() < frozenUntil);
+
+    await expect(reply).rejects.toEqual(new BridgeError('timeout'));
+  });
+
   it('rejects every pending request when closed', async () => {
     const [local, peer] = ports();
     opened.push(local, peer);
