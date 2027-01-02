@@ -102,6 +102,10 @@ export const RESUME_RESULTS = [
   ...VIEWPORTS.flatMap(({ name }) => [`${name}-30000.png`, `${name}-300000.png`]),
 ];
 
+/** When the other computer ended its browser, a selection that was not seen says nothing about the app. */
+export const withoutLostSamples = (samples: ResumeSample[]): ResumeSample[] =>
+  samples.filter(({ elapsedMs }) => elapsedMs !== null);
+
 /** The computer that was to draw the page is off, busy or refuses, so nothing can be said. */
 export class NoBrowserElsewhere extends Error {}
 

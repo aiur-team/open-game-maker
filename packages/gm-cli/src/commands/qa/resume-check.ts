@@ -15,6 +15,7 @@ import {
   RESUME_RESULTS,
   VIEWPORTS,
   sampleResumeSelection,
+  withoutLostSamples,
   waitForBackground,
   type ResumeSample,
 } from '../../qa-resume-check.js';
@@ -304,8 +305,8 @@ export const command: GmCommand = {
                   let elapsedMs: number | null = null;
                   try {
                     elapsedMs = await boundedResume(page.evaluate(sampleResumeSelection, id), 5_000);
-                  } catch {
-                    /* Recorded as a missing selection. */
+                  } catch (error) {
+                    if (elsewhere) throw new FrameControlError(`inconclusive: ${name}: no answer: ${describe(error)}`); // else a missing selection
                   }
                   if (elapsedMs !== null) {
                     try {
@@ -563,10 +564,11 @@ export const command: GmCommand = {
           }),
         )
       ).flat();
-      failures.push(...resumeFailures(samples));
+      const lost = Boolean(elsewhere) && !browser.isConnected();
+      failures.push(...resumeFailures(lost ? withoutLostSamples(samples) : samples));
       const controlFailures: string[] = [];
       for (const reason of viewportErrors) {
-        const target = reason instanceof FrameControlError ? controlFailures : failures;
+        const target = reason instanceof FrameControlError || lost ? controlFailures : failures;
         const message =
           reason instanceof FrameControlError ? reason.message : `resume check failed: ${describe(reason)}`;
         if (!target.includes(message)) target.push(message);
