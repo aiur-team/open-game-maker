@@ -16,7 +16,6 @@ import type { TicketVoiceTarget } from './ticket.js';
 import { jobFor, targetKey } from './target.js';
 import { pausedWords } from './paused-words.js';
 export { editAdmissionKey, jobFor, targetKey } from './target.js';
-
 export type { VoiceTarget } from '@ogm/contracts';
 
 export type Briefing = BriefingPush & {
