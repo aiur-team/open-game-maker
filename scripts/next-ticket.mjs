@@ -11,6 +11,9 @@ const REPOS = {
 };
 const PLACES = { cloud: 'a cloud agent', pc: 'the machine for browsers and renders', nuc: 'the studio machine' };
 
+// The creator's order; every other epic comes after these (docs/build-order/README.md).
+const EPIC_ORDER = ['editor', 'settings', 'catalog', 'make'];
+
 /** What the plan section of a ticket says. */
 export function readPlan(body = '') {
   const plan = body.split('<!-- plan:').at(-1);
@@ -30,12 +33,13 @@ const sameFile = (a, b) => {
   return a === b || ((a.includes('*') || a.endsWith('/')) && b.startsWith(x)) || ((b.includes('*') || b.endsWith('/')) && a.startsWith(y));
 };
 
-/** Free tickets, most urgent first. A ticket whose files somebody is changing right now is left out. */
+/** Free tickets, in the creator's order of epics and then most urgent first. A ticket whose files somebody is changing right now is left out. */
 export function free(tickets, { roles = [], place } = {}) {
   const taken = tickets.filter((t) => t.labels.includes('agent:in-progress'));
   const busy = (t) =>
     taken.some((other) => other.repo === t.repo && other.plan.files.some((a) => t.plan.files.some((b) => sameFile(a, b))));
   const rank = (t) => Number(t.labels.find((l) => l.startsWith('priority:'))?.slice(9) ?? 9);
+  const turn = (t) => Math.min(...EPIC_ORDER.map((epic, i) => (t.labels.includes(`epic:${epic}`) ? i : EPIC_ORDER.length)));
   return tickets
     .filter(
       (t) =>
@@ -48,7 +52,7 @@ export function free(tickets, { roles = [], place } = {}) {
         (!place || t.plan.place === PLACES[place]) &&
         !busy(t),
     )
-    .sort((a, b) => rank(a) - rank(b) || b.unblocks - a.unblocks || a.number - b.number);
+    .sort((a, b) => turn(a) - turn(b) || rank(a) - rank(b) || b.unblocks - a.unblocks || a.number - b.number);
 }
 
 /**

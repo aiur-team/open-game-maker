@@ -8,7 +8,7 @@
 node scripts/next-ticket.mjs --claim "<your name>" [--role ui,app] [--on cloud|pc|nuc]
 ```
 
-It reads the live tickets, leaves out what is held, blocked or being changed in the same files, and claims the most urgent one. `--list 10` only looks. `--release core#123` gives one back.
+It reads the live tickets, leaves out what is held, blocked or being changed in the same files, and claims the next one: first the editor, then Settings, the catalog and New Game, then everything else; within each, the most urgent first. `--list 10` only looks. `--release core#123` gives one back.
 
 1. Read the ticket and its newest comments, and search the open pull requests: it may be done or changed since this page.
 2. `gm skills preload --ticket <n>` prints the guides to load. A label is no proof that you read them.
