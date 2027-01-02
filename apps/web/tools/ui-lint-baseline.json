@@ -108,9 +108,6 @@
   "apps/web/src/routes/admin/ConfirmDialog.tsx": {
     "own-modal-sheet": 1
   },
-  "apps/web/src/routes/admin/GlassUsers.tsx": {
-    "own-modal-sheet": 1
-  },
   "apps/web/src/routes/admin/ui/catalogue.tsx": {
     "own-chip-tag": 1
   },

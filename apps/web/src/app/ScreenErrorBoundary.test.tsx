@@ -54,6 +54,25 @@ it('keeps a game’s editor as it was behind its Resources and its assets, and s
   expect(screen.getByRole('button')).toHaveTextContent('0');
 });
 
+it('keeps what is around the tabs of Settings, and starts a tool of Settings afresh', () => {
+  render(
+    <MemoryRouter initialEntries={['/settings/display']}>
+      <Link to="/settings/people">People</Link>
+      <Link to="/settings/tools/builds">Build history</Link>
+      <ScreenErrorBoundary>
+        <button>Back</button>
+      </ScreenErrorBoundary>
+    </MemoryRouter>,
+  );
+  const back = screen.getByRole('button', { name: 'Back' });
+  back.focus();
+  fireEvent.click(screen.getByRole('link', { name: 'People' }));
+  expect(screen.getByRole('button', { name: 'Back' })).toBe(back);
+  expect(back).toHaveFocus();
+  fireEvent.click(screen.getByRole('link', { name: 'Build history' }));
+  expect(screen.getByRole('button', { name: 'Back' })).not.toBe(back);
+});
+
 it('opens the editor again after its Resources crashed', () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   function Game() {

@@ -32,6 +32,7 @@ const signs = {
 
 const exceptions: Record<keyof typeof signs, string[]> = {
   'lists assets': [
+    'features/editor/SlotBrowser.tsx', // What a slot holds, selected when the browser opens.
     'features/editor/SlotClips.tsx', // Finds the character that a clip moves.
     'features/editor/fields/AssetField.tsx', // Names what a slot holds.
     'features/editor/library/AssetLibrary.tsx', // The pieces that a creator drags into a scene.

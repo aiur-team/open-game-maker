@@ -80,6 +80,31 @@ it('lets the creator play and answer a live gameplay round', async () => {
   );
 });
 
+it('plays the exact commit over the card and keeps the unsent note (#5213)', async () => {
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RoundReviews
+        gameId="game"
+        rounds={[
+          {
+            ...{ id: 'round', ticket: '42', buildId: 'live-round', question: 'How does it feel?', media: [] },
+            sliceUrl: 'https://app.test/g/game/review-play-test?build=preview-1&preview=42',
+          },
+        ]}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Jump higher' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  expect(screen.getByTitle('Play the build for task 42')).toHaveAttribute(
+    'src',
+    '/g/game/review-play-test?build=preview-1&preview=42&start=1',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByLabelText('Review note')).toHaveValue('Jump higher');
+});
+
 it('sends a checked re-review with approval even without a note', async () => {
   render(
     <QueryClientProvider client={queryClient}>
@@ -228,6 +253,7 @@ it('shows published prototype details and lets the creator submit a verdict', as
               works: ['Walk around'],
               limitations: ['No attack yet'],
               decisionIds: ['enemy-lineup'],
+              questions: [{ question: 'Which enemies come first?', recommendation: 'Slimes' }],
               clipStatus: 'unchecked',
               media: [],
             },
@@ -250,7 +276,8 @@ it('shows published prototype details and lets the creator submit a verdict', as
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByText(/Walk around/)).toBeVisible();
   expect(screen.getByText(/No attack yet/)).toBeVisible();
-  expect(screen.getByText(/enemy-lineup/)).toBeVisible();
+  expect(screen.getByText(/Which enemies come first\? Recommended: Slimes/)).toBeVisible();
+  expect(screen.queryByText(/enemy-lineup/)).toBeNull();
   expect(screen.getByText('Clip: unchecked')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send review' }));

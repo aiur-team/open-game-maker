@@ -59,6 +59,10 @@ export async function submitReviewRelay(
           throw new CommandError(
             `game_mismatch: token game ${result.tokenGame}, requested game ${result.requestedGame}`,
           );
+        if (result.error === 'preview_not_found')
+          throw new CommandError(
+            'preview_not_found: the creator has no build of this commit to play; run gm preview, then post the round again',
+          );
         throw new CommandError(result.error || 'review submission refused');
       }
       if (result.state === 'done' && result.id === submission.id && Number.isInteger(result.round))

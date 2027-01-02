@@ -31,14 +31,21 @@ export function slotPicks({ value }: Slot): SlotPick[] {
 }
 
 /**
- * The slot's value with these picks: more of them in a pool, another one in a single slot. A slot never holds the same
+ * The slot's value with these picks: another one in a single slot; in a pool the whole selection, where a track that was
+ * `offered` selected and is no longer chosen goes, and the kept ones stay in their order. A slot never holds the same
  * pick twice, so `undefined` means that nothing changes.
  */
-export function withPicks(slot: Slot, chosen: readonly SlotPick[]): SlotPick | SlotPick[] | undefined {
+export function withPicks(
+  slot: Slot,
+  chosen: readonly SlotPick[],
+  offered: readonly string[] = [],
+): SlotPick | SlotPick[] | undefined {
   const picks = slotPicks(slot);
   const added = chosen.filter(({ id, clip }) => !picks.some((pick) => pick.id === id && pick.clip === clip));
-  if (added.length === 0) return undefined;
-  return isPool(slot.control) ? [...picks, ...added] : added[0];
+  if (!isPool(slot.control)) return added[0];
+  const kept = picks.filter(({ id }) => !offered.includes(id) || chosen.some((pick) => pick.id === id));
+  if (added.length === 0 && kept.length === picks.length) return undefined;
+  return [...kept, ...added];
 }
 
 /**

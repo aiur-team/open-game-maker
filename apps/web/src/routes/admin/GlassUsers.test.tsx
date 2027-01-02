@@ -50,7 +50,7 @@ it('opens the People dialog outside the scrolling directory and returns focus on
   expect(member).toHaveFocus();
 });
 
-it('draws the rows of People as its board: arrows, own row and when an invite went out (#4822)', () => {
+it('draws the rows of People as its board: arrows and when an invite went out (#4822)', () => {
   render(
     <MemoryRouter>
       <GlassUsers
@@ -73,8 +73,7 @@ it('draws the rows of People as its board: arrows, own row and when an invite we
     </MemoryRouter>,
   );
   const [own, maker, player] = within(screen.getByRole('list', { name: 'Members' })).getAllByRole('listitem');
-  expect(within(own!).queryByRole('button')).toBeNull();
-  expect(own!.querySelector('.ogm-user-chevron')).toBeNull();
+  expect(own!.querySelector('.ogm-user-chevron')).not.toBeNull();
   expect(maker!.querySelector('.ogm-user-chevron')).not.toBeNull();
   expect(player!.querySelector('.ogm-user-chevron')).not.toBeNull();
   expect(player!.querySelector('.ogm-user-avatar')).toHaveTextContent('P');

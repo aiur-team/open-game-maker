@@ -172,6 +172,7 @@ export const prototypeRound = () => ({
   works: ['The gate opens at full moon', 'Phone controls'],
   limitations: ['No sound yet'],
   decisionIds: ['gate-colour'],
+  questions: [{ question: 'Which colour is the gate?', recommendation: 'Silver' }],
   media: [
     {
       kind: 'clip',

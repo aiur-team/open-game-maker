@@ -60,6 +60,9 @@ function renderNew(entry?: string) {
   return render(newRoute(entry));
 }
 
+/** The wizard opens once the server has said whether another device went on with the game. */
+const gameTitle = () => screen.findByRole('textbox', { name: 'Game title' });
+
 describe('new game route', () => {
   it('redirects a player who follows a creation link', async () => {
     access.capability = 'player';
@@ -70,12 +73,12 @@ describe('new game route', () => {
     expect(screen.queryByText('Creation')).toBeNull();
   });
 
-  it('opens creation for a game maker', () => {
+  it('opens creation for a game maker', async () => {
     access.capability = 'creator';
     access.failed = false;
     access.attested = true;
     renderNew();
-    expect(screen.getByText('Creation')).toBeVisible();
+    expect(await screen.findByText('Creation')).toBeVisible();
   });
 
   it('does not expose creation when the account lookup fails', () => {
@@ -95,13 +98,13 @@ describe('new game route', () => {
     expect(screen.queryByText('Games')).toBeNull();
   });
 
-  it('keeps the same creator’s draft while the renewed session is being verified', () => {
+  it('keeps the same creator’s draft while the renewed session is being verified', async () => {
     abandonDraft.mockClear();
     access.capability = 'creator';
     access.failed = false;
     access.attested = true;
     const { rerender } = renderNew();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Game title' }), { target: { value: 'Lantern Bay' } });
+    fireEvent.change(await gameTitle(), { target: { value: 'Lantern Bay' } });
 
     access.attested = false;
     rerender(newRoute());
@@ -113,13 +116,13 @@ describe('new game route', () => {
     expect(screen.getByRole('textbox', { name: 'Game title' })).toHaveValue('Lantern Bay');
   });
 
-  it('keeps an opened wizard through an account lookup failure while hiding its controls', () => {
+  it('keeps an opened wizard through an account lookup failure while hiding its controls', async () => {
     abandonDraft.mockClear();
     access.capability = 'creator';
     access.failed = false;
     access.attested = true;
     const { rerender } = renderNew();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Game title' }), { target: { value: 'Lantern Bay' } });
+    fireEvent.change(await gameTitle(), { target: { value: 'Lantern Bay' } });
 
     access.failed = true;
     rerender(newRoute());

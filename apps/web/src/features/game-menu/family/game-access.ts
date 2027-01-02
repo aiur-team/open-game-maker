@@ -8,6 +8,8 @@ export type AccessUser = {
   userId: string | null;
   role: 'player' | 'maker' | 'admin';
   access: 'hide' | 'play' | 'edit';
+  /** An invitation by email waits unopened. */
+  invited?: true;
 };
 export const accessPath = (gameId: string) => `/games/${encodeURIComponent(gameId)}/access`;
 export const gameAccessKey = (gameId: string) => ['game-access', gameId] as const;

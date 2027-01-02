@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { access as fileAccess, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-
 import {
   builtGameManifestSchema,
   creditsDocumentSchema,
@@ -12,7 +11,6 @@ import {
 } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete } from '@ogm/games-host/layout';
-
 import type { AppDeps } from '../app/types.js';
 import { withArtifactMutation } from '../builds/artifact-lock.js';
 import { completeBuildCache } from '../builds/cache-plan.js';
@@ -23,6 +21,7 @@ import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
 import { answerRound, getRound, latestRoundForTicket, roundForBuild, submitRound } from '../review-rounds/store.js';
 import { markReviewAnswered } from '../review-rounds/answer-guard.js';
+import { bindRoundBuild } from '../review-rounds/round-build.js';
 import { recordTaskSource, setLatestPreview } from '../review-rounds/task-provenance.js';
 import { queueReviewDelivery, deliverReview, type ReviewDelivery } from '../commands/review-delivery.js';
 
@@ -236,6 +235,7 @@ export async function assertReviewMayPost(deps: AppDeps, gameId: string, submiss
     throw new Error('review_hold_unavailable');
   }
   if (held) throw new Error('review_ticket_held');
+  await bindRoundBuild(deps, gameId, submission);
 }
 
 export async function submitReviewRound(

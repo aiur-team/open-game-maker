@@ -8,6 +8,7 @@ import { releaseCheck, releaseCheckEnabled } from '../releases/release-check-sto
 import type { findGameBySlugOrId } from '../games/slug.js';
 import { submitRound } from '../review-rounds/store.js';
 import { logReviewPublish } from '../review-rounds/feed-log.js';
+import { keepRoundQuestions } from '../review-rounds/round-questions.js';
 import { isReviewStill } from '../review-rounds/still.js';
 import {
   heldRound,
@@ -151,6 +152,7 @@ export async function postPrototypeReview(deps: AppDeps, game: Game, submission:
     game.id,
     unheld ? { ...submission, works, ticket: unheld[0]!, sourceTickets: unheld } : { ...submission, works },
   );
+  await keepRoundQuestions(deps.db, game, { ...submission, ticket: unheld?.[0] ?? submission.ticket });
   releaseHeldRound(deps.db, build.id);
   deps.db.update(schema.builds).set({ prototypeReviewState: 'posted' }).where(eq(schema.builds.id, build.id)).run();
   await logReviewPublish(
