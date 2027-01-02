@@ -7,6 +7,8 @@ let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.();
   document.body.replaceChildren();
+  /* jsdom has none; a test that needs one sets it. */
+  Reflect.deleteProperty(document, 'elementFromPoint');
 });
 
 function place(element: HTMLElement, x: number, y: number) {
@@ -435,6 +437,30 @@ describe('controller focus over controls that overlap', () => {
     fireEvent.keyDown(select!, { key: 'ArrowDown' });
 
     expect(hand).toHaveFocus();
+  });
+
+  it('goes on inside a panel over the canvas, while the canvas in sight beside a panel is still a step', () => {
+    document.body.innerHTML =
+      '<main><div tabindex="0" aria-label="Canvas"></div><section><button>Chip</button><button>Add</button></section></main>';
+    const canvas = document.querySelector<HTMLElement>('[aria-label="Canvas"]')!;
+    const panel = document.querySelector('section')!;
+    const [chip, add] = document.querySelectorAll('button');
+    box(canvas, 0, 0, 390, 844);
+    box(chip!, 24, 274, 61, 36);
+    box(add!, 312, 365, 44, 44); // ahead, but far to the side
+    const atMiddle = vi.fn<() => Element>(() => panel);
+    document.elementFromPoint = atMiddle;
+    dispose = installControllerFocus();
+
+    chip!.focus();
+    fireEvent.keyDown(chip!, { key: 'ArrowDown' });
+    expect(add).toHaveFocus();
+    expect(atMiddle).toHaveBeenCalledWith(195, 422);
+
+    atMiddle.mockReturnValue(canvas);
+    chip!.focus();
+    fireEvent.keyDown(chip!, { key: 'ArrowDown' });
+    expect(canvas).toHaveFocus();
   });
 
   it('goes up from a card to the button inside its corner before a control above the card', () => {

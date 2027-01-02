@@ -19,6 +19,9 @@ function available(element: HTMLElement): boolean {
 
 type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
+const holds = (outer: Box, inner: Box) =>
+  outer.left <= inner.left && outer.top <= inner.top && outer.right >= inner.right && outer.bottom >= inner.bottom;
+
 /**
  * How far `to` lies from `from` in the pressed direction, measured between their edges, or undefined when it is not
  * ahead. `cone`: within 45° of straight ahead; a control overlapping the pressed one's row or column is straight ahead.
@@ -33,8 +36,7 @@ export function stepTo(from: Box, to: Box, key: string): { score: number; cone: 
   if ((middle(to, start, end) - middle(from, start, end)) * sign <= 0) return undefined;
   const gap = sign > 0 ? to[start] - from[end] : from[start] - to[end];
   // A control the pressed one sits on (a canvas behind a tool column) is as far as its middle; one inside it is near.
-  const holds = to.left <= from.left && to.top <= from.top && to.right >= from.right && to.bottom >= from.bottom;
-  const forward = gap >= 0 ? gap : holds ? Math.abs(middle(to, start, end) - middle(from, start, end)) : 0;
+  const forward = gap >= 0 ? gap : holds(to, from) ? Math.abs(middle(to, start, end) - middle(from, start, end)) : 0;
   const sideways = Math.max(0, to[side] - from[sideEnd], from[side] - to[sideEnd]);
   return {
     score: forward + sideways * 2,
@@ -107,6 +109,18 @@ function cutOff(element: Element, from: Element): boolean {
   return false;
 }
 
+/**
+ * Whether the panel with the pressed control lies over the middle of the canvas behind it, as the editor's drawer does
+ * on a phone. What else lies there, a handle on the canvas, covers nothing.
+ */
+function underPanel(canvas: Element, from: Element): boolean {
+  const [box, origin] = [canvas.getBoundingClientRect(), from.getBoundingClientRect()];
+  if (!holds(box, origin) || composedContains(canvas, from)) return false;
+  let top = document.elementFromPoint?.((box.left + box.right) / 2, (box.top + box.bottom) / 2) ?? null;
+  while (top && !composedContains(top, from)) top = parentOf(top);
+  return top !== null && !composedContains(top, canvas);
+}
+
 function overlap(one: Element, other: Element): boolean {
   const [a, b] = [one.getBoundingClientRect(), other.getBoundingClientRect()];
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -117,7 +131,8 @@ function overlap(one: Element, other: Element): boolean {
  * scrolling page, its own controls come before a pinned header or bar, which would otherwise stand nearest and stop the
  * walk at the edge of the screen; the bars are reached once nothing of the page lies that way, and only straight ahead.
  * From a bar, its own controls come before what has scrolled under it. From outside a scrolling list, its rows that are
- * out of sight come after everything in sight; inside the list up and down go on to them.
+ * out of sight come after everything in sight; inside the list up and down go on to them. So does a canvas that the
+ * pressed control's own panel covers.
  */
 export function nearest<T extends Element>(from: Element, candidates: T[], key: string): T | undefined {
   const origin = from.getBoundingClientRect();
@@ -134,7 +149,8 @@ export function nearest<T extends Element>(from: Element, candidates: T[], key: 
     const home = bar ? composedContains(bar, candidate) || !overlap(bar, candidate) : !pinnedBar(candidate);
     // A bar off to the side is no step in the pressed direction: from the page, a bar counts only straight ahead.
     if (!bar && !home && !step.cone) continue;
-    const rank = Number(!cutOff(candidate, from)) * 4 + Number(step.cone) * 2 + Number(home);
+    const inSight = !cutOff(candidate, from) && !underPanel(candidate, from);
+    const rank = Number(inSight) * 4 + Number(step.cone) * 2 + Number(home);
     const better =
       !best ||
       rank > best.rank ||
