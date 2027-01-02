@@ -326,7 +326,10 @@ it('fails a promotion stuck on a GitHub error after an hour and files the repair
   expect(issues).toHaveLength(1);
 });
 
-it('files no repair ticket for a request its creator stopped (#3682)', async () => {
+it.each([
+  ['stopped', { terminalState: 'cancelled' }],
+  ['is stopping just now', { cancelRequestedAt: now }],
+] as const)('files no repair ticket for a request its creator %s (#3682)', async (_when, stop) => {
   const { deps } = setup();
   const { github: base, issues } = fakeGitHub();
   const github = vi.fn<GitHubRequest>(async (method, path, body) => {
@@ -343,7 +346,7 @@ it('files no repair ticket for a request its creator stopped (#3682)', async () 
   const ticket = { jobId: 'j_1', key: 't0', issueNumber: 12, repo: 'example/games', sig: 's' };
   deps.db
     .insert(schema.jobTickets)
-    .values({ ...ticket, terminalState: 'cancelled' })
+    .values({ ...ticket, ...stop })
     .run();
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
   const run = createPromotions(deps, {

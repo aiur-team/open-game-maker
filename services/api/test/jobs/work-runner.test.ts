@@ -431,9 +431,13 @@ it('still follows and settles a job whose queueing was never recorded', async ()
 });
 
 // #3682: the poller may have noted the merge already, while the job runs on until the game serves it.
-it.each([null, 'done'] as const)('says a merged change can no longer be stopped (noted: %s)', async (terminalState) => {
+it.each([
+  ['its ticket closes in a moment', null, { state: 'in_progress' }],
+  ['not noted yet', null, { state: 'closed', outcome: 'delivered' }],
+  ['noted', 'done', { state: 'closed', outcome: 'delivered' }],
+] as const)('says a merged change can no longer be stopped (%s)', async (_when, terminalState, facts) => {
   const { deps, runner, job, set } = setup('running', [142]);
-  set(142, { state: 'closed', outcome: 'delivered', pr: { number: 50, merged: true } });
+  set(142, { ...facts, pr: { number: 50, merged: true } });
   deps.db.update(schema.jobTickets).set({ terminalState }).run();
   runner.cancel.mockImplementation(async (ref, _reason, key) => ({ ...receiptFor(ref, key), applied: false }));
   deps.registry.workRunner = runner;

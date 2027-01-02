@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { schema, type Db } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
@@ -106,13 +106,16 @@ function advance(ctx: PromotionContext, row: Promotion, game: GameRow, repo: str
 
 function wasStopped(db: Db, repo: string, { ticket }: Promotion): boolean {
   const { jobTickets } = schema;
-  const ofTicket = and(eq(jobTickets.repo, repo), eq(jobTickets.issueNumber, Number(ticket)));
+  const ofTicket = and(
+    sql`lower(${jobTickets.repo}) = ${repo.toLowerCase()}`,
+    eq(jobTickets.issueNumber, Number(ticket)),
+  );
   return db
     .select()
     .from(jobTickets)
     .where(ofTicket)
     .all()
-    .some(({ terminalState }) => terminalState === 'cancelled');
+    .some((row) => row.terminalState === 'cancelled' || (row.cancelRequestedAt && !row.terminalState));
 }
 
 async function step(ctx: PromotionContext, row: Promotion): Promise<void> {

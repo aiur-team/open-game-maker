@@ -115,16 +115,38 @@ async function commentOnce(request: GitHubRequest, ref: WorkRef, body: string, m
   });
 }
 
-/** Closes what the stopped ticket's worker had open, so none of it can merge (#3682). Its branch stays. */
-async function closePulls(request: GitHubRequest, ref: WorkRef, reason: string, marker: string): Promise<void> {
+/**
+ * Closes what the stopped ticket's worker had open, so none of it can merge (#3682). Its branch stays. Says whether one
+ * merged in the same moment.
+ */
+async function closePulls(request: GitHubRequest, ref: WorkRef, reason: string, marker: string): Promise<boolean> {
+  let isMerged = false;
   for (const pull of await workerPulls(request, ref)) {
     const route = 'PATCH /repos/{owner}/{repo}/pulls/{pull_number}';
     const { data } = await request(route, { ...split(ref), pull_number: pull, state: 'closed' });
-    // It merged in the same moment, and is left as it is.
-    if (record(data).merged_at) continue;
+    if (record(data).merged_at) {
+      isMerged = true;
+      continue;
+    }
     const note = `${reason} This pull request is closed so that it can't merge. Its branch is kept.`;
     await commentOnce(request, { repo: ref.repo, issue: pull }, note, marker);
   }
+  return isMerged;
+}
+
+/**
+ * The worker takes a while to end and can still open one until then. The cancel itself is done by now and stands.
+ * ponytail: a restart of the server in these minutes drops it; a durable outbox if that is ever seen to happen.
+ */
+function closeLatePulls(...[request, ref, reason, marker]: Parameters<typeof closePulls>): void {
+  let tries = 3;
+  const sweep = () =>
+    void closePulls(request, ref, reason, marker).catch((error: unknown) => {
+      tries -= 1;
+      if (tries > 0) return void setTimeout(sweep, WORKER_END_MS).unref();
+      console.error(JSON.stringify({ event: 'late_pulls_not_closed', issue: ref.issue, error: (error as Error).name }));
+    });
+  setTimeout(sweep, WORKER_END_MS).unref();
 }
 
 /** Whether the ticket was open and is now cancelled, with what its worker had open. */
@@ -138,15 +160,13 @@ async function cancelTicket(
   // A closed ticket is never re-closed: a merged one stays delivered, a cancelled one stays as it was.
   if (view.state === 'closed') return false;
   // Before the ticket closes: a cancel that fails here can be asked for again.
-  await closePulls(deps.request, ref, reason, marker);
+  if (await closePulls(deps.request, ref, reason, marker)) return false;
   await commentOnce(deps.request, ref, reason, marker);
   await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
   await closeAsNotPlanned(deps.request, ref.repo, ref.issue);
   // After the close, so the launcher cannot start the ticket again.
   await deps.stopWorker?.(ref);
-  // The worker takes a while to end and can still open one until then. The cancel itself is done by now and stands.
-  const sweep = () => void closePulls(deps.request, ref, reason, marker).catch(() => undefined);
-  setTimeout(sweep, WORKER_END_MS).unref();
+  closeLatePulls(deps.request, ref, reason, marker);
   return true;
 }
 

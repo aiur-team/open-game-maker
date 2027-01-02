@@ -59,7 +59,10 @@ async function isMerged(deps: AppDeps, runner: WorkRunner, row: JobRow): Promise
   const rest = recorded.length ? liveTickets(deps, row) : [{ repo: row.aiurRepo!, issue: row.aiurIssueNumber! }];
   if (recorded.some(({ terminalState }) => terminalState !== null && terminalState !== 'done')) return false;
   const facts = await Promise.all(rest.map((ref) => runner.read(ref).catch(() => undefined)));
-  return facts.every((fact) => fact?.outcome === 'delivered' && (fact.landed || fact.pr?.merged));
+  /* Its ticket closes a moment after the merge. */
+  return facts.every(
+    (fact) => (fact?.state !== 'closed' || fact.outcome === 'delivered') && (fact?.landed || fact?.pr?.merged),
+  );
 }
 
 const filedAndLive = (row: JobRow) =>
@@ -98,6 +101,13 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
       ? await halfFiledTickets(deps, current).catch((error: unknown) => unconfirmed(deps, jobId, error))
       : liveTickets(deps, current);
     let closedFirst = false;
+    /* First, because its PRs close before its ticket does, and a promotion that runs then asks for no repair. */
+    if (!halfFiled)
+      deps.db
+        .update(schema.jobTickets)
+        .set({ cancelRequestedAt: new Date().toISOString() })
+        .where(and(eq(schema.jobTickets.jobId, jobId), isNull(schema.jobTickets.terminalState)))
+        .run();
     for (const ref of tickets) {
       let applied: boolean;
       try {
