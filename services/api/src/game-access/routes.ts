@@ -56,6 +56,7 @@ const routes = new Hono<ApiBindings>()
     const members = memberGames().includes(game.id);
     const qa = qaEmails(db);
     const listed = new Set(users.map(({ email }) => email));
+    const waiting = invitedAddresses(db, game.id);
     return c.json({
       users: users
         .filter((user) => !qa.has(user.email))
@@ -79,9 +80,13 @@ const routes = new Hono<ApiBindings>()
             ).ok
               ? 'play'
               : 'hide'),
-        })),
+        }))
+        // Opening the email still lets them in, so it can be taken back (#5123).
+        .map((user) =>
+          user.access === 'hide' && waiting.includes(user.email) ? { ...user, invited: true as const } : user,
+        ),
       // They join the list above once they open the email.
-      invited: invitedAddresses(db, game.id).filter((email) => !listed.has(email)),
+      invited: waiting.filter((email) => !listed.has(email)),
     });
   })
   // Whoever sent it: the game's owner decides who may still open one (#5123).
