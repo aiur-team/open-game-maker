@@ -1,7 +1,7 @@
 import type { GameManifest, SaveData } from '@ogm/contracts/browser';
 import { readAway, type AwaySnapshot } from './away-pause';
 import { comeBackOf, comeBackSave } from './come-back';
-import { clearAway, rememberStored, scopedAway, storageKey, wentOnFrom, writeAway } from './away-storage';
+import { clearAway, leaveAgain, rememberStored, scopedAway, storageKey, wentOnFrom, writeAway } from './away-storage';
 
 import { UnreadableSave } from '../../features/editor/save-api';
 import { askToast, pushToast } from '../../lib/notify/slice';
@@ -211,7 +211,10 @@ export function saveOptions(
       // A network fault is not an unreadable save: the save may be fine, so it is another question.
       if (unreadable && playerSaves && remountGame) askAboutUnreadable(playerSaves, remountGame, unreadable.revision);
       else if (error instanceof SaveNotFetched && playerSaves && remountGame)
-        askAboutUnfetched(playerSaves, remountGame, room, leftInPlay ? () => writeAway(key, away!) : undefined);
+        askAboutUnfetched(playerSaves, remountGame, room, () => {
+          // A match has its own rules, and its game never reads the note.
+          if (leftInPlay && room.current === undefined) leaveAgain(key, away!);
+        });
       else pushToast('Could not restore save; saving is off');
       // The game's own words may quote the save: report only why.
       onRestoreError?.(unreadable ?? (error instanceof SaveNotFetched ? error.cause : error));
@@ -264,11 +267,11 @@ function askAboutUnfetched(
   saves: PlayerSaves,
   remount: () => void,
   room: { current: string | undefined },
-  rememberLeft?: () => void,
+  rememberLeft: () => void,
 ): void {
   closeNotice?.();
   const tryAgain = () => {
-    rememberLeft?.();
+    rememberLeft();
     remount();
   };
   closeNotice = askToast(UNFETCHED_SAVE, [

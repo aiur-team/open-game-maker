@@ -2,6 +2,7 @@ import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readAway } from './away-pause';
+import { leavesAgain } from './away-storage';
 import { fakeFrame, mount, setVisibility } from './away-pause.test-fixture';
 
 beforeEach(() => sessionStorage.clear());
@@ -69,5 +70,33 @@ describe('a tab the browser closes again before the player is back (#5337)', () 
     act(() => setVisibility('visible'));
     expect(openMenu).not.toHaveBeenCalled();
     expect(frame.resume).toHaveBeenCalled();
+  });
+
+  it('counts from now when the player saw the page load before they left', () => {
+    note(save);
+    setVisibility('visible');
+    const { rerender, initial } = mount({ frame: undefined });
+    setVisibility('hidden');
+    rerender({ ...initial, frame: fakeFrame({}).controller });
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(readAway('game', 'b1')!.at).toBeGreaterThan(left);
+  });
+
+  it.each([true, false])('still knows it after Try again, with the pause menu open: %s', (menuOpen) => {
+    note();
+    const { rerender, initial, openMenu } = mount({ frame: fakeFrame({}).controller, menuOpen: true });
+    rerender({ ...initial, menuOpen });
+    openMenu.mockClear();
+    // What Try again does, before the next frame comes.
+    note();
+    leavesAgain.add('ogm.away.game');
+    rerender({ ...initial, menuOpen, frame: undefined });
+    const next = fakeFrame({});
+    rerender({ ...initial, menuOpen, frame: next.controller });
+    expect(openMenu).toHaveBeenCalled();
+    expect(next.frame.pause).toHaveBeenCalled();
+    act(() => setVisibility('hidden'));
+    expect(readAway('game', 'b1')).not.toHaveProperty('inPlay');
+    expect(leavesAgain.size).toBe(0);
   });
 });

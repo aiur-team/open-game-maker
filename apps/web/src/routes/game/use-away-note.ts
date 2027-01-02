@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { SaveData } from '@ogm/contracts/browser';
 import type { GameFrameController } from '../../features/editor/frame';
 import { scopedAway, writeAway, type AwaySnapshot } from './away-storage';
@@ -24,12 +24,17 @@ export type AwayNote = {
   comesBack(left: AwaySnapshot): void;
   /** Whether such a player has not gone on yet. */
   waiting(): boolean;
-  /** The player sees the page again: leaving from here counts anew. */
-  seen(): void;
   wentOn(): void;
 };
 
 export function useAwayNote({ frame, key, buildId, solo, scopeUser, scopeBranch }: Source): AwayNote {
+  /** Once the player has seen this page, leaving it counts anew. */
+  const seen = useRef(document.visibilityState !== 'hidden');
+  useEffect(() => {
+    const look = () => void (seen.current ||= document.visibilityState !== 'hidden');
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, []);
   return useMemo(() => {
     let back: { at?: number } | undefined;
     const inPlay = () => (solo ? frame?.state().inPlay : undefined);
@@ -38,11 +43,10 @@ export function useAwayNote({ frame, key, buildId, solo, scopeUser, scopeBranch 
       keep: (save) => {
         if (!solo || buildId === undefined) return;
         const note = scopedAway(buildId, save, scopeUser, scopeBranch, back ? true : inPlay());
-        writeAway(key, { ...note, at: back?.at });
+        writeAway(key, { ...note, at: seen.current ? undefined : back?.at });
       },
-      comesBack: ({ at }) => void (back = document.visibilityState === 'hidden' ? { at } : {}),
+      comesBack: ({ at }) => void (back = { at }),
       waiting: () => back !== undefined,
-      seen: () => void (back &&= {}),
       wentOn: () => void (back = undefined),
     };
   }, [frame, key, buildId, solo, scopeUser, scopeBranch]);

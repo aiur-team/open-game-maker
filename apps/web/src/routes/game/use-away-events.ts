@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SaveData } from '@ogm/contracts/browser';
 import type { GameFrameController } from '../../features/editor/frame';
-import { clearAway } from './away-storage';
+import { clearAway, leavesAgain } from './away-storage';
 import type { AwayNote } from './use-away-note';
 
 type Options = {
@@ -55,9 +55,7 @@ export function useAwayEvents({
       openMenuRef.current();
     };
     const comeBack = () => {
-      if (document.visibilityState === 'hidden') return;
-      note.seen();
-      if (!leftMenus) return;
+      if (!leftMenus || document.visibilityState === 'hidden') return;
       leftMenus = away.current = false;
       if (!awaitingPersistence.current) clearAway(key);
       if (mayResumeRef.current?.() !== false) frame.resume();
@@ -81,7 +79,7 @@ export function useAwayEvents({
         away.current = false;
         note.wentOn();
         releaseHold?.();
-        if (!awaitingPersistence.current) clearAway(key);
+        if (!awaitingPersistence.current && !leavesAgain.has(key)) clearAway(key);
       }
     };
   }, [buildId, frame, gameId, key, note, solo]);

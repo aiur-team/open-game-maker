@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
-import { clearAway, readAway, rememberStored, storageKey, type AwayScope } from './away-storage';
+import { clearAway, leavesAgain, readAway, rememberStored, storageKey, type AwayScope } from './away-storage';
 import { useActiveFrame } from './use-active-frame';
 import { useAwayEvents } from './use-away-events';
 import { useAwayNote } from './use-away-note';
@@ -75,7 +75,8 @@ export function useAwayPause({
 
   useEffect(() => {
     const restoreKey = `${key}\n${buildId}\n${scopeUser}\n${scopeBranch}`;
-    if (!gameId || !frame || buildId === undefined || !solo || restoredFor.current === restoreKey) return;
+    if (!gameId || !frame || buildId === undefined || !solo) return;
+    if (!leavesAgain.delete(key) && restoredFor.current === restoreKey) return;
     restoredFor.current = restoreKey;
     const whose = scopeUser === undefined ? undefined : { userId: scopeUser, branch: scopeBranch ?? '' };
     const snapshot = readAway(gameId, buildId, playerId, whose);
