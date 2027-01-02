@@ -39,6 +39,12 @@ gated by activation or the host's audio mirror and cannot resume the context whi
 `hostPress()` when the host passes on a press, so that sound also starts for a player who only uses the host's buttons
 or a controller; the browser still decides.
 
+For glue that calls `new AudioContext()` itself, use `capturePrebuiltAudio(page, hosted?)`. It wraps the page's
+`AudioContext` and `webkitAudioContext` until `dispose()`, so each context the glue makes is registered with a controller
+and plays through its master gain. Call it before the glue runs. It returns `hostPress()`, `setPaused(paused)`,
+`setVolume(settings)` and `dispose()`. Synthetic key, touch and mouse events on the `hosted` targets count as host
+presses.
+
 ## Node staging
 
 Import `ShimStageV1<Config>` from `@gm/sdk/shim-core/stage` in staging code. Its `stage(config, pins)` receives the expected upstream version and root-relative paths with SHA-256 hashes. Its result records the upstream version and output paths and hashes. The family stage implementation verifies containment, exact versions and hashes, and any required native patch anchors before exposing build output. Browser shims import their runtime contract from `@gm/sdk/shim-core`. [mGBA staging example](shim-mgba.md#what-a-game-supplies)
