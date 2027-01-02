@@ -1,17 +1,8 @@
 // The seven steps of the online Blobs check, each through the app as two players take it.
 import { gameFrame, install, rematch, seated, start } from '../../skills/gm-qa/journeys/two-accounts/blobs.mjs';
+import { followAttack, type Look } from './blobs-online-attack.ts';
 import type { Link } from './blobs-online-link.ts';
-import {
-  agreement,
-  hands,
-  landings,
-  openFrame,
-  press,
-  received,
-  view,
-  type Player,
-  type View,
-} from './blobs-online-play.ts';
+import { agreement, hands, openFrame, press, received, view, type Player, type View } from './blobs-online-play.ts';
 import { Blocked, Fault, Late, Spent } from './blobs-online-report.ts';
 
 type Page = import('playwright').Page;
@@ -241,18 +232,22 @@ export async function startMatch(match: Match): Promise<string> {
   return `both boards take input; fighters ${heights.join(', ')}`;
 }
 
-/** One player attacks while the other avoids chains, which would cancel it, until it lands and both apps know of it. */
+/** One player attacks while the other avoids chains, which would cancel it, until both pages agree what became of it. */
 async function attack(match: Match, from: Player, to: Player): Promise<string> {
-  const known = new Set((await view(to)).attacks.map(({ id }) => id));
+  const look = async (): Promise<Look> => {
+    const [own, other, fromGot, toGot] = await Promise.all([view(from), view(to), received(from), received(to)]);
+    return { from: own, to: other, fromGot, toGot };
+  };
+  const follow = followAttack({ from: from.name, to: to.name }, await look());
   [from.aim, to.aim] = ['attack', 'take'];
+  let became = '';
   try {
     const took = await until(match, `an attack from ${from.name} on ${to.name}'s board`, 75_000, async () => {
-      const [seen, passedOn] = await Promise.all([view(to), received(from)]);
-      if (landings(seen, passedOn, known).length) return undefined;
-      const landed = seen.attacks.some(({ id, landed }) => landed && !known.has(id));
-      return landed ? `it on ${to.name}'s board only; ${from.name}'s app never got it` : 'no attack on that board';
+      const fate = follow(await look());
+      became = fate.done === 'cancelled' ? `, cancelled by ${to.name}'s clear` : '';
+      return fate.done ? undefined : fate.seen;
     });
-    return `${from.name} to ${to.name} in ${took} s`;
+    return `${from.name} to ${to.name} in ${took} s${became}`;
   } finally {
     from.aim = to.aim = 'rest';
   }

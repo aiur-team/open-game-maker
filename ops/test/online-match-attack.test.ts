@@ -1,0 +1,67 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+
+import { followAttack, type Look } from '../bin/blobs-online-attack.ts';
+import type { View } from '../bin/blobs-online-play.ts';
+
+// What both pages showed, look by look, as in the recording of December 31 (#5079): B earns an attack, A clears.
+
+type Seen = { ticks: number; cells?: string; earned?: number; waits?: boolean; sums?: Record<string, string> };
+const page = (seat: number, { ticks, cells = '', earned = 0, waits = false, sums = {} }: Seen): View => ({
+  ...{ screen: null, heading: '', reason: '', sides: [], connection: '', fps: [], attacks: [], seat, epoch: '1' },
+  board: {
+    ...{ style: 'colour-pair', cols: 6, cells, ticks },
+    engine: { outgoingTotal: earned, incoming: waits ? [{ from: 1 - seat, strength: 5 }] : [] } as never,
+  },
+  sums: Object.fromEntries(Object.entries(sums).map(([tick, sum]) => [`1:${tick}`, [sum]])),
+});
+/** B (seat 1) attacks A (seat 0); `got` is the earned attack as A's page has it from B. */
+const look = (b: Seen, a: Seen, got = b.earned): Look => ({
+  from: page(1, b),
+  to: page(0, a),
+  fromGot: page(0, a),
+  toGot: page(1, { ...b, earned: got }),
+});
+const names = { from: 'B', to: 'A' };
+const start = look({ ticks: 100 }, { ticks: 100, cells: '11112200' });
+const waiting = look({ ticks: 200, earned: 5 }, { ticks: 200, cells: '11112200', waits: true });
+
+test('an attack that a clear on the other board cancelled passes, once both games agree again', () => {
+  const follow = followAttack(names, start);
+  assert.deepEqual(follow(waiting), { seen: "it waiting on A's board, not landed" });
+  const gone = { ticks: 260, cells: '2200', sums: { 240: 'x' } };
+  assert.equal(follow(look({ ticks: 260, earned: 5, sums: { 240: 'x' } }, gone)).done, undefined);
+  const sums = { 240: 'x', 300: 'y' };
+  assert.deepEqual(follow(look({ ticks: 320, earned: 5, sums }, { ticks: 320, cells: '2200', sums })), {
+    done: 'cancelled',
+  });
+});
+
+test('an attack that one page earned and the other never got is lost', () => {
+  const follow = followAttack(names, start);
+  const sums = { 240: 'x', 300: 'y' };
+  const lost = look({ ticks: 320, earned: 5, sums }, { ticks: 320, cells: '2200', sums }, 0);
+  assert.deepEqual(follow(lost), { seen: "it lost: B's page earned it, A's page never got it" });
+  assert.deepEqual(follow(lost), { seen: "it lost: B's page earned it, A's page never got it" });
+});
+
+test('an attack that is gone without a clear, with a new round or from games that differ did not pass', () => {
+  const sums = { 240: 'x', 300: 'y' };
+  const after = (ticks: number, cells: string, other = sums) => [
+    look({ ticks, earned: 5, sums: { 240: 'x' } }, { ticks, cells, sums: { 240: 'x' } }),
+    look({ ticks: ticks + 60, earned: 5, sums }, { ticks: ticks + 60, cells, sums: other }),
+  ];
+  for (const looks of [after(260, '11112200'), after(10, ''), after(260, '2200', { 240: 'x', 300: 'z' })]) {
+    const follow = followAttack(names, start);
+    follow(waiting);
+    for (const each of looks) assert.equal(follow(each).done, undefined);
+  }
+});
+
+test('an attack that landed and came back to the attacker passes as landed', () => {
+  const follow = followAttack(names, start);
+  const hit = { id: '1:0:9:landed', from: 1, to: 0, landed: true };
+  const landed = { ...waiting, to: { ...waiting.to, attacks: [hit] } };
+  assert.deepEqual(follow(landed), { seen: "it on A's board only; B's app never got it" });
+  assert.deepEqual(follow({ ...landed, fromGot: { ...landed.fromGot, attacks: [hit] } }), { done: 'landed' });
+});

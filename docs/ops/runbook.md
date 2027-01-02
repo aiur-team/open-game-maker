@@ -1320,6 +1320,8 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    one in WebKit and one in Chromium: room and Copy link, join, start, attacks both ways, 10 seconds without a
    connection, one winner, rematch, leave and return. It takes at most about six minutes and spends one of an account's
    ten room invitations a day. Exit 75 is inconclusive (a slow machine, no session or no invitation left), never a pass.
+   An attack passes when it landed, or when the other player's clear cancelled it and both pages name the same attack and
+   state; `report.json` says which, and an attack that one page earned and the other never got fails as lost (#5079).
    Pictures and traces of a step that did not pass are in `~/.local/state/ogm/qa/blobs-online/`; the traces hold
    session cookies, so they stay on the host. `--public` runs it once against the public app, and `--chromium --minutes 28`
    looks into a fault on a machine too slow for the real run; no hook passes either.
