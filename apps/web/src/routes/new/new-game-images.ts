@@ -1,5 +1,6 @@
 import type { AssetBrowserItem } from '../../components/glass/asset-browser/types';
 import { useKept } from '../../features/scope-chat/wizard-memory';
+import { useRenamedLogo } from './useRenamedLogo';
 import { useNewGameLogo, type LogoContext, type LogoImage, type LogoLook, type LogoSelection } from './new-game-logo';
 import { audioDirectionFrom, choiceLabels, type NewGameChoices } from './options';
 
@@ -29,6 +30,7 @@ export function newGameLogoLook(choices: NewGameChoices, assetPicks: readonly As
 export function useNewGameImages(enabled: boolean, title: string, look: LogoLook) {
   const logo = useNewGameLogo(enabled, title, look);
   const background = useNewGameLogo(enabled, title, { ...look, kind: 'background' });
+  const renamed = useRenamedLogo(enabled, look, logo);
   const [chosenBackground, setChosenBackground] = useKept<string | undefined>('chosenBackground', undefined);
   const layer = logo.selected && { requestId: logo.selected.requestId, index: logo.selected.index };
   return {
@@ -38,6 +40,7 @@ export function useNewGameImages(enabled: boolean, title: string, look: LogoLook
       logo: logo.selected?.url,
       background: background.turns.find(({ batch }) => batch && batch.id === chosenBackground)?.batch?.options[0]?.url,
     },
+    renamed: renamed.offer,
     background: {
       ...background,
       send: (value: string, image?: LogoImage) => background.send(value, image, layer),
@@ -45,7 +48,7 @@ export function useNewGameImages(enabled: boolean, title: string, look: LogoLook
         setChosenBackground(action === 'next' ? background.selected?.requestId : undefined),
     },
     finishSelection: async (agreedTitle: string): Promise<LogoSelection> => {
-      const selection = await logo.finishSelection(agreedTitle);
+      const selection = renamed.selection(agreedTitle) ?? (await logo.finishSelection(agreedTitle));
       return chosenBackground ? { ...selection, background: chosenBackground } : selection;
     },
   };

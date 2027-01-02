@@ -1,5 +1,5 @@
 /* The creator's change over the editor's message bar, from docs/design/ux-canvas/project/EditorReviewLoop.dc.html
-   (.ev .rl, .rl-hd, .rl-stage) and glass.css 95 (.bar.thin). The review in it is the shared card
+   (.ev .rl, .rl-hd, .rl-stage, .rl-steps, .rl-row, .rl-alert) and glass.css 95 (.bar.thin). The review in it is the shared card
    (glass-review-card.css). The bar's real height moves it, as the navs. */
 .ogm-board.editor-change {
   position: absolute;
@@ -68,7 +68,7 @@
   border-radius: 22px;
 }
 /* The working step hangs from its own bottom edge, as on the board. */
-.ogm-board.editor-change > .rl {
+.ogm-board.editor-change .rl {
   position: absolute;
   right: 0;
   bottom: 0;
@@ -97,6 +97,107 @@
 }
 .editor-change .bar.thin {
   height: 6px;
+}
+.editor-change .rl.you {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--blue) 55%, transparent),
+    0 18px 44px color-mix(in srgb, black 40%, transparent);
+}
+/* These cards start on a whole pixel. */
+.editor-change .rl:not(:has(.rl-stage)) .rl-hd b {
+  top: 0;
+}
+/* chat.css .cwrap .orb.send */
+.editor-change .rl-row .orb.send {
+  background: var(--blue);
+  box-shadow: 0 0 18px -2px var(--blue);
+  color: var(--dark);
+}
+.editor-change .pill.work svg {
+  margin-left: -2px;
+}
+.editor-change .rl-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.editor-change .rl-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.3 var(--body);
+  color: var(--muted);
+}
+.editor-change .rl-dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--rule);
+  color: transparent;
+}
+.editor-change .rl-steps .done .rl-dot {
+  background: var(--blue);
+  box-shadow: none;
+  color: var(--dark);
+}
+.editor-change .rl-steps .now {
+  color: var(--ink);
+}
+.editor-change .rl-steps .now .rl-dot {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.editor-change .rl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.editor-change .rl-row .sp {
+  flex: 1;
+}
+/* glass.css .btn, .btn.sm and .btn.info, with the card's own font (chat.css .cwrap). */
+.editor-change .rl .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--blue);
+  box-shadow: 0 12px 30px -10px var(--blue);
+  font: 600 calc(16px * var(--ogm-text-scale, 1))/1.35 var(--body);
+  color: var(--dark);
+}
+.editor-change .rl .btn::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: var(--ogm-component-rim);
+  pointer-events: none;
+}
+.editor-change .rl .btn:disabled {
+  opacity: 0.45;
+  filter: saturate(0.4);
+}
+.editor-change .rl-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.35 var(--body);
+  color: var(--ink);
+}
+.editor-change .rl-alert svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--blue);
 }
 /* On an upright phone the open drawer takes this place, so the work's progress waits until it folds. The board draws
    the folded one. A folded request stands between the message bar and the drawer, which makes room for it. */

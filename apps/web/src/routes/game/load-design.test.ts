@@ -38,7 +38,11 @@ it.each([{ wantsEdit: true }, { wantsEdit: false, branch: 'other' }])(
 
 it('opens the draft for its maker where drafts are kept', async () => {
   vi.mocked(getDesignSnapshot).mockResolvedValue(snapshot);
-  expect(await loadGameDesign({ ...maker, wantsEdit: false })).toEqual({ snapshot, release: undefined });
+  const draft = { snapshot, release: undefined };
+  /* Where the draft is the released build, it starts as that (#5067). */
+  expect(await loadGameDesign({ ...maker, wantsEdit: false })).toEqual({ ...draft, live: release.value });
+  vi.mocked(getOptionalPublished).mockReturnValue(new Promise(() => {}));
+  expect(await loadGameDesign({ ...maker, wantsEdit: false })).toEqual(draft);
 });
 
 it('opens the live version from a link without a mode while the studio does not answer', async () => {

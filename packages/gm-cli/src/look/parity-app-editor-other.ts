@@ -129,16 +129,24 @@ const tuned = [
   control('run.bosses', 'Bosses only', { kind: 'toggle' }, false),
 ];
 
-type Declared = { categories: (board: Board) => object[]; controls?: (board: Board) => object[]; shape?: object };
+/** What House of Loki shows on a touchscreen, so its first category has the gear for the default controls (#3402). */
+const onScreen = { move: 'stick', attack: 'button' };
 
-function gameOf(screen: string, { categories, controls = () => [], shape }: Declared): BoardGame {
+type Declared = {
+  categories: (board: Board) => object[];
+  controls?: (board: Board) => object[];
+  shape?: object;
+  actions?: object;
+};
+
+function gameOf(screen: string, { categories, controls = () => [], shape, actions = {} }: Declared): BoardGame {
   const board = boardOf(screen);
   const { title, picture, sections, cards, tile } = board;
   const id = 'other';
   const css = `left:0;top:0;width:100%;height:100%;${picture.fit ? 'object-fit:contain;background:#000' : `object-fit:cover;${picture.style}`}`;
   const shown = { file: picture.src.replace(/^assets\//u, ''), css };
   const manifest = {
-    ...{ id, sdk: '^1.0.0', title, inputs: { actions: {} }, view: 'topdown', dimension: '2d', capabilities: [] },
+    ...{ id, sdk: '^1.0.0', title, inputs: { actions }, view: 'topdown', dimension: '2d', capabilities: [] },
     presentation: { orientation: 'any', ...(shape ?? { minLogical: { w: 100, h: 60 }, fit: 'responsive' }) },
     ...{ palette: { categories: [], items: [] }, tools: ['select', 'place'], gizmos: {} },
     ...{ grid: { size: 1, units: 'tile' }, saves: false, overrides: { aliases: {}, retired: [] } },
@@ -316,6 +324,7 @@ export const OTHER_FIXTURES: Record<string, AppFixture> = Object.fromEntries([
       categories: () => [fights, tuning, hush],
       controls: () => tuned,
       shape: { minLogical: { w: 992, h: 661 }, fit: 'fixed' },
+      actions: onScreen,
     },
     async () => {},
   ),
@@ -325,6 +334,7 @@ export const OTHER_FIXTURES: Record<string, AppFixture> = Object.fromEntries([
       categories: () => [fights, tuning, hush],
       controls: () => tuned,
       shape: { minLogical: { w: 992, h: 558 }, fit: 'fixed' },
+      actions: onScreen,
     },
     async (page) => {
       await page.getByRole('button', { name: 'Tuning', exact: true }).click(timeout);

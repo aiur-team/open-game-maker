@@ -57,6 +57,18 @@ pick. When the creator then plays from the editor, the app plays that song with 
 own music is silent, so a song that was just picked is heard before the next version. An effect with `missing` only gets
 the mark "In the next version". `slot` changes nothing in what the game plays, and in a player's own run nothing is sent.
 
+## What a game promises the editor
+
+`gm-sdk check <game> --editor` also names each thing that cannot be placed, moved or undone, each hook that is missing
+for something the game declares, and each setting that does nothing in four seconds of play. `--only <control>` looks at
+one setting. Where a setting cannot show in the normal start or in a scenario, say why in `design/editor-check.json`:
+
+```json
+{ "noEffectSeen": { "rules.targeting": "only with three or more players" } }
+```
+
+An excuse without a reason, or for a setting that works, fails.
+
 ## Colours of figures
 
 A game that lists its kinds of figures once lets the creator recolour one kind or a whole group ("all enemies blue") as
@@ -376,8 +388,8 @@ setTest(values) { cheats.safe = values['test.safe'] === true; cheats.still = val
   `restore`.
 - The one card of a Test button comes with the position `[0, 0, 0]`, which means no place: put it where a fight starts.
 - "Clear all" sends `edit` with an empty layout, or `play` with one while the fight runs.
-- Report how a fight ends with `attemptStart('arena')` and `attemptEnd('arena', 'complete' | 'fail')` of `createAnalytics`, so
-  the chat can tell how often the person lost.
+- `testRun` of `@gm/sdk/core` does the phases and reports each try, so the chat can tell how often the person lost:
+  [example](../../docs/reference/editor-arena.md#one-test-run).
 
 **Waves.** Declare `editor: { waves: true }` and the properties of a placed enemy get a "Wave" row, 1 to 20; each
 placement then has its `wave`, absent for the first. `arenaWaves(layout)` of `@gm/sdk/core` gives the ids of each wave in

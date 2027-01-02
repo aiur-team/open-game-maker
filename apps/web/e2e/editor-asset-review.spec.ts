@@ -151,8 +151,13 @@ test('reviews one asset with its picture and a selection in one window from the 
   await expect(drawer).toBeHidden();
   const tags = composer.getByLabel('Tagged assets', { exact: true });
   await expect(tags.locator('.ogm-glass-asset-chip')).toHaveCount(6);
-  await expect(tags.getByRole('img', { name: 'Thumbs up' })).toHaveCount(4);
-  await expect(tags.getByRole('img', { name: 'Thumbs down' })).toHaveCount(1);
+  // Six are one stack, which opens the list of all with what was said about each.
+  await composer.getByRole('button', { name: /^Review .+ \+ 5 more$/u }).click();
+  const all = page.getByRole('dialog', { name: 'Ratings' });
+  await expect(all.getByRole('button', { name: /^Thumbs up/u, pressed: true })).toHaveCount(4);
+  await expect(all.getByRole('button', { name: /^Thumbs down/u, pressed: true })).toHaveCount(1);
+  await expect(all.getByRole('textbox', { name: 'Note on Barbarian' })).toHaveValue('Too bulky for this game');
+  await shot('the stack opened');
   expect(saved).toEqual([
     {
       path: '/api/v1/games/game/assets/allowlist',

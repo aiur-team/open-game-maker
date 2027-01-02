@@ -41,7 +41,8 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await page.keyboard.press('Enter');
     await expect(chat).toBeVisible();
     if (phone) await expect(main).toHaveCSS('opacity', '0');
-    /* Longer than the chat takes to arrive. */ else await page.waitForTimeout(900);
+    /* A slow machine draws the chat's arrival late, so this waits for the picture and not for a time. */
+    await page.waitForFunction(() => (window as unknown as Recorded).frames.some(({ chat }) => chat === 'there'));
     await page.keyboard.press('Escape');
     await expect(chat).toHaveCount(0);
 

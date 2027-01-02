@@ -10,14 +10,19 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { withHostControls, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
+import {
+  CONTROLLER_CONTROL,
+  withHostControls,
+  type EditorCategory,
+  type EditorSubcategory,
+} from '@ogm/contracts/browser';
 
 // First: the styles of the editor's own parts, which come with the imports below, go on top of the board's.
 import '../../../components/glass/glass-editor-board.css';
 
 import { useHasChips } from '../../build-chat/context-draft';
 import { focusFirstControl, FocusZone } from '../../../lib/input';
-import { designerFits } from '../../controller-editor/designer/design-layout';
+import { designerFits, hasDrawnControls } from '../../controller-editor/designer/design-layout';
 import { NO_BUILD_ID } from '../api';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { FindThings } from '../find/FindThings';
@@ -49,7 +54,7 @@ import { editorSlots, panelSlot, type EditorSlots } from './slots';
 import { standIns } from './stand-ins';
 import { ToolNav } from './ToolNav';
 import { TopBar } from './TopBar';
-import { usePlayAfterPlace } from '../scenes/scene-here';
+import { usePlayAfterSave } from '../play-after-save';
 import '../../../components/glass/glass-editor-beside.css';
 
 type Group = Extract<EditorSubcategory, { kind: 'group' }>;
@@ -65,6 +70,8 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
 const canSetControls = ({ manifest, session }: GameEditorProps) =>
   manifest.inputs !== undefined &&
   designerFits(manifest.inputs) &&
+  /* What was saved stays within reach, even if the game no longer shows controls of its own. */
+  (hasDrawnControls(manifest.inputs) || session.doc.globals[CONTROLLER_CONTROL.id] != null) &&
   !session.readOnly &&
   !session.ephemeral &&
   session.buildId !== NO_BUILD_ID;
@@ -122,7 +129,7 @@ export function EditorShell({
   const catalogueOpen = useCatalogueOpen(({ open }) => open);
   const nav = useNavState(gameId, size);
   usePlayMark(sessionStore, bar.playing);
-  const play = usePlayAfterPlace(gameId, bar.onPlay);
+  const play = usePlayAfterSave(gameId, bar.onPlay);
   const controls = useMemo(() => withHostControls(manifestControls(manifest)), [manifest]);
   const categories = (manifest.editorCategories ?? []).filter(({ id }) => editor.panelState?.[id]?.visible !== false);
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
@@ -131,7 +138,7 @@ export function EditorShell({
   const sceneOpen = showsScenes(category) && scene !== undefined && slots.sceneSettings !== undefined;
   const hasSettings = (of: EditorCategory | undefined) =>
     Boolean(of?.settings || of?.canvas || showsTests(of, arena?.tests));
-  const controlsHome = canSetControls(editor) ? categories.find(hasSettings) : undefined;
+  const controlsHome = canSetControls(editor) ? (categories.find(hasSettings) ?? categories[0]) : undefined;
   const hasDefaultControls = category !== undefined && category === controlsHome;
   const gear = sceneOpen ? 'scene' : hasSettings(category) || hasDefaultControls ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);

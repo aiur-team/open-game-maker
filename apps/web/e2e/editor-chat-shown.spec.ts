@@ -54,6 +54,9 @@ for (const size of [
     expect((await button('Shield window').boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await still('one');
     await button('Shield window').click();
+    /* From 1200px on the panel stands beside the chat, which stays until its X (#5150). Else the chat makes way. */
+    const stays = size.width >= 1200;
+    await expect(button('Shield window')).toBeVisible({ visible: stays });
     await expect(row).toContainText('Shield window');
     await expect(row).toBeInViewport({ ratio: 1 });
     await expect(row.locator('input').first()).toBeFocused();

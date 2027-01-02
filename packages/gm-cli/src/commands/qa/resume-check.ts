@@ -9,19 +9,19 @@ import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-
 import {
   boundedResume,
   BrowserStoppedError,
+  FrameControlError,
+  NoBrowserElsewhere,
+  openResumeBrowser,
   resumeFailures,
+  RESUME_RESULTS,
+  VIEWPORTS,
   sampleResumeSelection,
+  stopWithoutAnswer,
+  withoutLostSamples,
   waitForBackground,
   type ResumeSample,
 } from '../../qa-resume-check.js';
 import { readEnvFile } from '../publish/index.js';
-
-class FrameControlError extends Error {}
-
-const VIEWPORTS = [
-  { name: 'phone', width: 390, height: 844 },
-  { name: 'tablet', width: 820, height: 1180 },
-];
 
 export const command: GmCommand = {
   name: 'qa resume-check',
@@ -45,6 +45,9 @@ export const command: GmCommand = {
       return EXIT.failed;
     }
     const out = resolve(ctx.cwd, flags.out);
+    /* The browsers of the input check, on a computer that is fast enough to judge (ops/webkit-server). */
+    const elsewhere = ctx.env?.OGM_INPUT_CHECK_WEBKIT || readEnvFile(join(envDir, 'api.env')).OGM_INPUT_CHECK_WEBKIT;
+    const ranOn = elsewhere ? 'another computer' : 'this computer';
     const describe = (error: unknown) => (error instanceof Error ? error.message.split('\n')[0] : String(error));
     let inconclusive = false;
     const controls: { viewport: string; backgroundMs: number | null; kind: 'blank' | 'rendered'; fps: number }[] = [];
@@ -54,7 +57,7 @@ export const command: GmCommand = {
         try {
           writeFileSync(
             join(out, 'resume-check.json'),
-            `${JSON.stringify({ verdict: inconclusive ? 'inconclusive' : failures.length ? 'fail' : 'pass', samples, failures, controls, note: 'Simulated visibility events; physical iOS backgrounding is unchecked.' }, null, 2)}\n`,
+            `${JSON.stringify({ verdict: inconclusive ? 'inconclusive' : failures.length ? 'fail' : 'pass', browser: ranOn, samples, failures, controls, note: 'Simulated visibility events; physical iOS backgrounding is unchecked.' }, null, 2)}\n`,
           );
           reportWritten = true;
         } catch (error) {
@@ -65,6 +68,7 @@ export const command: GmCommand = {
         printJson(ctx, {
           verdict: inconclusive ? 'inconclusive' : failures.length ? 'fail' : 'pass',
           out,
+          browser: ranOn,
           samples,
           failures,
           controls,
@@ -73,29 +77,23 @@ export const command: GmCommand = {
       else {
         for (const failure of failures) ctx.err(failure.startsWith('inconclusive:') ? failure : `fail: ${failure}`);
         ctx.out(
-          `${inconclusive ? 'inconclusive' : failures.length ? 'fail' : 'pass'}: simulated WebKit resume; ${reportWritten ? `report in ${out}` : 'report unavailable'}`,
+          `${inconclusive ? 'inconclusive' : failures.length ? 'fail' : 'pass'}: simulated WebKit resume, browser on ${ranOn}; ${reportWritten ? `report in ${out}` : 'report unavailable'}`,
         );
       }
       return inconclusive ? EXIT.host : failures.length ? EXIT.failed : EXIT.ok;
     };
     try {
       mkdirSync(out, { recursive: true });
-      for (const name of [
-        'resume-check.json',
-        'phone-30000.png',
-        'phone-300000.png',
-        'tablet-30000.png',
-        'tablet-300000.png',
-      ])
-        rmSync(join(out, name), { force: true });
+      for (const name of RESUME_RESULTS) rmSync(join(out, name), { force: true });
     } catch (error) {
       return report([], [`resume check failed: ${describe(error)}`], false);
     }
-    let browser: Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launchWebkit']>>;
+    let browser: Awaited<ReturnType<typeof openResumeBrowser>>;
     try {
-      browser = await (await import('@ogm/gm-verify')).launchWebkit();
+      browser = await openResumeBrowser(app, elsewhere);
     } catch (error) {
-      return report([], [`resume check failed: ${describe(error)}`]);
+      inconclusive = error instanceof NoBrowserElsewhere;
+      return report([], [`${inconclusive ? 'inconclusive' : 'resume check failed'}: ${describe(error)}`]);
     }
     let samples: ResumeSample[] = [];
     const failures: string[] = [];
@@ -307,8 +305,8 @@ export const command: GmCommand = {
                   let elapsedMs: number | null = null;
                   try {
                     elapsedMs = await boundedResume(page.evaluate(sampleResumeSelection, id), 5_000);
-                  } catch {
-                    /* Recorded as a missing selection. */
+                  } catch (error) {
+                    if (elsewhere) stopWithoutAnswer(name, error, browser); // else a missing selection
                   }
                   if (elapsedMs !== null) {
                     try {
@@ -566,10 +564,12 @@ export const command: GmCommand = {
           }),
         )
       ).flat();
-      failures.push(...resumeFailures(samples));
+      const lost = Boolean(elsewhere) && !browser.isConnected();
+      failures.push(...resumeFailures(lost ? withoutLostSamples(samples) : samples));
       const controlFailures: string[] = [];
+      if (lost) controlFailures.push('inconclusive: the browser on the other computer ended');
       for (const reason of viewportErrors) {
-        const target = reason instanceof FrameControlError ? controlFailures : failures;
+        const target = reason instanceof FrameControlError || lost ? controlFailures : failures;
         const message =
           reason instanceof FrameControlError ? reason.message : `resume check failed: ${describe(reason)}`;
         if (!target.includes(message)) target.push(message);

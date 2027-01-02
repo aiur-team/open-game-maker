@@ -44,7 +44,7 @@ describe('gm preview', () => {
       mkdirSync(join(root, '.gm', 'context'), { recursive: true });
       writeFileSync(
         join(bin, 'pnpm'),
-        `#!/bin/sh\nset -eu\ntest -z "\${OGM_HOOK_SECRET_FILE:-}"\nmkdir -p dist/design\ncp current.txt dist/index.html\necho '${gallery ? '{"uiLibrary":"ui-library/index.html"}' : '{}'}' > dist/manifest.json\necho '{"folded":true}' > dist/design/design.json\necho '{}' > dist/credits.json\n${gallery ? `echo '{"runtime":true}' > dist/assets.lock.json\n` : ''}${
+        `#!/bin/sh\nset -eu\ntest "$*" = 'run build --base=./ --mode=published'\ntest -z "\${OGM_HOOK_SECRET_FILE:-}"\nmkdir -p dist/design\ncp current.txt dist/index.html\necho '${gallery ? '{"uiLibrary":"ui-library/index.html"}' : '{}'}' > dist/manifest.json\necho '{"folded":true}' > dist/design/design.json\necho '{}' > dist/credits.json\n${gallery ? `echo '{"runtime":true}' > dist/assets.lock.json\n` : ''}${
           proof ? 'mkdir -p dist/ui-library\ncp assets.lock.json dist/ui-library/.ogm-assets.lock.json\n' : ''
         }`,
       );

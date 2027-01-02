@@ -199,6 +199,23 @@ function shift({ editor }: EditorShell, ids: readonly string[], change: Change):
   };
 }
 
+/** Turns a thing. The game shows it turning; the layout changes once, when it is let go. */
+function turning({ editor }: EditorShell, id: string, change: Change): Held<number> {
+  const { arena, manifest } = editor;
+  let clockwise = 0;
+  const go = (entry: ArenaPlacement, by: number) => ({ ...entry, rotationY: turned(entry.rotationY, by, manifest) });
+  const show = (by: number) => arena?.preview((entry) => (by && entry.id === id ? go(entry, by) : entry));
+  return {
+    to(degrees) {
+      clockwise = degrees;
+      show(degrees);
+    },
+    /* Back where it was is no step. */
+    drop: () => void (Math.round(clockwise) % 360 ? change([id], (entry) => go(entry, clockwise)) : show(0)),
+    cancel: () => show(0),
+  };
+}
+
 /**
  * The arena's things. The game shows a layout, not a drag, so a held thing's ring goes with the finger and the thing
  * follows when it is let go. The spot is the game's own answer, as when it was placed: the grid is not laid over it.
@@ -261,15 +278,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
         },
       });
     },
-    turn(id) {
-      let clockwise = 0;
-      return {
-        to: (degrees) => void (clockwise = degrees),
-        drop: () =>
-          void change([id], (entry) => ({ ...entry, rotationY: turned(entry.rotationY, clockwise, manifest) })),
-        cancel: () => {},
-      };
-    },
+    turn: (id) => turning(shell, id, change),
     shift: (ids) => shift(shell, ids, change),
     put: (id, to) => void change([id], (entry) => ({ ...entry, position: to(entry.position) })),
     set: (ids, { facing, wave, thing, data }) =>

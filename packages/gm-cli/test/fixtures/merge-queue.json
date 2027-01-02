@@ -1,0 +1,55 @@
+{
+  "recorded": "2027-01-02T06:13Z, GET /actions/workflows/ci.yml/runs?event=merge_group and git ls-remote",
+  "runs": [
+    {
+      "id": 53258608405,
+      "event": "merge_group",
+      "status": "queued",
+      "head_branch": "gh-readonly-queue/main/pr-5293-c36baf8f2692a6c81cb566b738443769a4ac5fad",
+      "head_sha": "bdc740811f9942ea5b66ac23630574595ab0fbfb"
+    },
+    {
+      "id": 53258211862,
+      "event": "merge_group",
+      "status": "in_progress",
+      "head_branch": "gh-readonly-queue/main/pr-5288-8a991852bc1ae40c43dffee8a74767c46b32ddc8",
+      "head_sha": "c36baf8f2692a6c81cb566b738443769a4ac5fad"
+    },
+    {
+      "id": 53257686840,
+      "event": "merge_group",
+      "status": "queued",
+      "head_branch": "gh-readonly-queue/main/pr-5273-a142e8e8ebd2f3c95f332c5c04855a44ba96572d",
+      "head_sha": "8a991852bc1ae40c43dffee8a74767c46b32ddc8"
+    },
+    {
+      "id": 53257183943,
+      "event": "merge_group",
+      "status": "in_progress",
+      "head_branch": "gh-readonly-queue/main/pr-5292-0f5c9e6e0f3498a7abc193d657fdc73cc058bb6c",
+      "head_sha": "a142e8e8ebd2f3c95f332c5c04855a44ba96572d"
+    },
+    {
+      "id": 53256142801,
+      "event": "merge_group",
+      "status": "in_progress",
+      "head_branch": "gh-readonly-queue/main/pr-5274-dce2f146d0198d64a686bcb8cb6301738d51d9ad",
+      "head_sha": "0f5c9e6e0f3498a7abc193d657fdc73cc058bb6c"
+    },
+    {
+      "id": 53254734574,
+      "event": "merge_group",
+      "status": "completed",
+      "head_branch": "gh-readonly-queue/main/pr-5282-c8ea00372788be179db59ceb601434db19e25e36",
+      "head_sha": "3675c8e14a8ae21e13c231943a0aaced32d73d90"
+    }
+  ],
+  "branches": [
+    "7f7a260eb217f2fde358074d56d1a4962a6dd996\trefs/heads/gh-readonly-queue/main/pr-5180-c15fb8d97cc9579f7b045ab8a7e5dd54eb93d1c6",
+    "bdc740811f9942ea5b66ac23630574595ab0fbfb\trefs/heads/gh-readonly-queue/main/pr-5293-c36baf8f2692a6c81cb566b738443769a4ac5fad",
+    "c36baf8f2692a6c81cb566b738443769a4ac5fad\trefs/heads/gh-readonly-queue/main/pr-5288-8a991852bc1ae40c43dffee8a74767c46b32ddc8",
+    "8a991852bc1ae40c43dffee8a74767c46b32ddc8\trefs/heads/gh-readonly-queue/main/pr-5273-a142e8e8ebd2f3c95f332c5c04855a44ba96572d",
+    "a142e8e8ebd2f3c95f332c5c04855a44ba96572d\trefs/heads/gh-readonly-queue/main/pr-5292-0f5c9e6e0f3498a7abc193d657fdc73cc058bb6c",
+    "0f5c9e6e0f3498a7abc193d657fdc73cc058bb6c\trefs/heads/gh-readonly-queue/main/pr-5274-dce2f146d0198d64a686bcb8cb6301738d51d9ad"
+  ]
+}
