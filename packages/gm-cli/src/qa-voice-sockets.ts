@@ -5,8 +5,9 @@ type Socket = {
 type Page = { on(event: 'websocket', listener: (socket: Socket) => void): unknown };
 
 /**
- * Collects what each voice socket of the page receives: `liveSockets` is the caller's. `stepSockets` has those the running step opened; the check
- * empties it between steps, so that an error counts for the step it belongs to and never for the next one (#4987).
+ * Collects what each voice socket of the page receives: `liveSockets` is the caller's. `stepSockets` has those the
+ * running step opened; the check empties it between steps, so that an error counts for the step it belongs to and never
+ * for the next one (#4987).
  */
 export function watchVoiceSockets(page: Page, liveSockets: string[][]) {
   const dictationSockets: string[][] = [];
