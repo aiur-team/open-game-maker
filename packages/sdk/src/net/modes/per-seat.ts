@@ -282,9 +282,9 @@ export class PerSeatMode {
     for (const copy of this.resync.due(tick)) this.restoreCopy(copy);
     if (tick % this.stateEveryTicks === 0) this.publishState(tick);
     if (tick % CHECKSUM_EVERY_TICKS === 0) this.publishChecksum(tick);
-    const owed = this.owed;
-    this.owed = [];
-    for (const { message, from } of owed) this.answerRecovery(message, from);
+    const due = this.owed.filter(({ message }) => message.tick <= tick);
+    this.owed = this.owed.filter((ask) => !due.includes(ask));
+    for (const { message, from } of due) this.answerRecovery(message, from);
     this.syncDiagnostics();
   }
 
@@ -338,12 +338,11 @@ export class PerSeatMode {
       return;
     }
     if (type === 'net.recovery.request') {
-      this.answerRecovery(payload as { scope: RecoveryScope; tick: number; seat?: number }, from);
+      const asked = payload as { scope: RecoveryScope; tick: number; seat?: number };
+      if (!this.recovery.repeats(asked, from, this.options.now())) this.answerRecovery(asked, from);
       return;
     }
-    if (type === 'net.recovery') {
-      this.applyRecovery(payload as RecoveryAnswer);
-    }
+    if (type === 'net.recovery') this.applyRecovery(payload as RecoveryAnswer);
   }
 
   /** How fast to run: above 1 while this seat is behind the others. */
@@ -553,9 +552,9 @@ export class PerSeatMode {
   }
 
   /**
-   * The arbiter answers with the state the checksum covered. A shared disagreement is about the whole state — the
-   * shared sum folds every seat's words — so a shared answer carries each seat's owned state too, restored as given
-   * (D-N2-6) by every seat but the one that owns it (#3424). It waits for the asked tick, where the requester holds.
+   * The arbiter answers with the state the checksum covered. A shared sum folds every seat's words, so a shared answer
+   * carries each seat's owned state too, restored as given (D-N2-6) by every seat but the one that owns it (#3424).
+   * It waits for the asked tick, where the requester holds. Input goes out at once and again then, not in between (#5325).
    */
   private answerRecovery(message: { scope: RecoveryScope; tick: number; seat?: number }, from?: number): void {
     if (this.spectator || this.lost) return;

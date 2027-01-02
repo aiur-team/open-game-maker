@@ -1,4 +1,4 @@
-import type { GameManifest, NetSeat } from '@ogm/contracts';
+import { LIMITS_V2, type GameManifest, type NetSeat } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
 import { createNetController, describeWaiting, WAIT_LABEL_AFTER_MS, WAIT_RING_AFTER_MS } from '../index.js';
@@ -276,4 +276,68 @@ it('keeps wire checksums identical on loopback with and without reading waiting 
   const withRead = run(true);
   expect(withRead.checksums.length).toBeGreaterThan(0);
   expect(withRead).toEqual(without);
+});
+
+it('sends input that was asked for ahead of its own tick at once and when it gets there, not with every tick between', () => {
+  const sent: { type: string; payload: unknown }[] = [];
+  const seats = [makeSeat(0, 'Alice'), makeSeat(1, 'Bob')];
+  const { controller, game } = seatedController(
+    1,
+    seats,
+    () => 0,
+    (type, payload) => sent.push({ type, payload }),
+  );
+  sent.length = 0;
+  /* Seat 0 is ahead and waits for tick 3. A repeat with every tick until then overran the room's limit (#5325). */
+  controller.handleMessage('net.recovery.request', { epoch: 'epoch-1', scope: 'seat', tick: 3, seat: 1 }, 0);
+  for (const tick of [1, 2, 3]) {
+    deliverInput(controller, 0, tick);
+    controller.beforeStep(tick, []);
+    game.step(tick, []);
+    controller.afterStep(tick);
+  }
+  const resent = sent.filter(
+    ({ type, payload }) => type === 'net.inputs' && (payload as { firstTick: number }).firstTick === 3,
+  );
+  expect(resent).toHaveLength(2);
+  expect(sent.filter(({ type }) => type === 'net.recovery')).toMatchObject([{ payload: { tick: 3, seat: 1, to: 0 } }]);
+  controller.dispose();
+});
+
+it.each([1, 2, 3, 4])('goes on for good after a line that stood still for five seconds (run %i)', (seed) => {
+  const [stallAt, flowsAt] = [5_000, 10_000];
+  const perSec: number = LIMITS_V2.inputsPerSec;
+  const buckets = [0, 1].map(() => ({ tokens: perSec, atMs: 0 }));
+  const lastStep: number[] = [];
+  let refused = 0;
+  let longestStand = 0;
+  const room = createRuntimeRoom({
+    fps: [60, 60],
+    seed,
+    press: (seat, nowMs) => nowMs % (2_300 + seat * 300) < 400,
+    link: (nowMs) => ({ latencyMs: nowMs >= stallAt && nowMs < flowsAt ? flowsAt - nowMs : 20, jitterMs: 10 }),
+    refuse(nowMs, sender, type) {
+      if (type !== 'net.inputs') return false;
+      const bucket = buckets[sender]!;
+      bucket.tokens = Math.min(perSec, bucket.tokens + ((nowMs - bucket.atMs) / 1_000) * perSec);
+      bucket.atMs = nowMs;
+      if (bucket.tokens >= 1) {
+        bucket.tokens -= 1;
+        return false;
+      }
+      refused += 1;
+      return true;
+    },
+    afterStep(seat, _tick, nowMs) {
+      if (lastStep[seat]! > flowsAt + 150) longestStand = Math.max(longestStand, nowMs - lastStep[seat]!);
+      lastStep[seat] = nowMs;
+    },
+  });
+  room.run(flowsAt + 5_000);
+  const ticks = room.clients.map(({ runtime }) => runtime.clock.tick);
+  room.dispose();
+  // The match starts after one second: 4 s before the stall and nearly 5 s after it, at 60 ticks a second.
+  expect(Math.min(...ticks)).toBeGreaterThan(510);
+  expect(refused).toBe(0);
+  expect(longestStand).toBeLessThan(WAIT_RING_AFTER_MS);
 });

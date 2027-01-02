@@ -28,6 +28,8 @@ export interface RoomOptions {
   press(seat: number, nowMs: number): boolean;
   /** True loses the message, as a room over its rate limit does. */
   lose?(nowMs: number, sender: number, type: string): boolean;
+  /** True refuses a message when it reaches the room, as the room does over its rate limit. */
+  refuse?(nowMs: number, sender: number, type: string): boolean;
   /** After each step a client takes, at the time its browser has reached. */
   afterStep?(seat: number, tick: number, nowMs: number, controller: NetController): void;
 }
@@ -56,7 +58,7 @@ interface Wire {
 /** One ordered socket per pair: jitter delays a message, it never lets a later one overtake it. */
 function createWire(options: RoomOptions, rng: SeededRng, now: () => number): Wire {
   const seats = options.fps.length;
-  let queue: { due: number; to: number; type: string; payload: unknown }[] = [];
+  let queue: { due: number; sender: number; to: number; type: string; payload: unknown }[] = [];
   const lastDue = new Map<string, number>();
 
   function relay(sender: number, to: number, type: string, payload: unknown): void {
@@ -64,7 +66,7 @@ function createWire(options: RoomOptions, rng: SeededRng, now: () => number): Wi
     const link = typeof options.link === 'function' ? options.link(now()) : options.link;
     const due = Math.max(lastDue.get(pair) ?? 0, now() + link.latencyMs + rng.next() * link.jitterMs);
     lastDue.set(pair, due);
-    queue.push({ due, to, type, payload: structuredClone(payload) });
+    queue.push({ due, sender, to, type, payload: structuredClone(payload) });
   }
 
   return {
@@ -79,7 +81,7 @@ function createWire(options: RoomOptions, rng: SeededRng, now: () => number): Wi
       if (!queue.some(({ due }) => due <= now())) return [];
       const arrived = queue.filter(({ due }) => due <= now());
       queue = queue.filter(({ due }) => due > now());
-      return arrived;
+      return arrived.filter(({ sender, type }) => !options.refuse?.(now(), sender, type));
     },
   };
 }
