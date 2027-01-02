@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { createGitHubWorkRunner } from '../../src/work/github-runner.js';
+import { createGitHubWorkRunner, HALF_STOPPED } from '../../src/work/github-runner.js';
 import { fakeGitHub } from './fake-github.js';
 
 // #3682: a stopped request's open PR could still merge and ship.
@@ -58,6 +58,15 @@ it('leaves the ticket open when its PR cannot be closed, so that Stop can be pre
   down = false;
   expect(await runner.cancel(ref, 'Stopped.', 'cancel-1')).toMatchObject({ applied: true });
   expect(github.pulls.get(50)).toMatchObject({ state: 'closed', comments: [expect.any(String)] });
+});
+
+it('says that it closed a PR when the ticket cannot be closed after it', async () => {
+  const github = fakeGitHub();
+  const issues = { ...github.client, setStateLabel: () => Promise.reject(new Error('github down')) };
+  const runner = createGitHubWorkRunner({ issues, request: github.request });
+  const ref = await runner.file({ ...filing, key: 'job-1' });
+  github.openPull(50, `aiur/${ref.issue}`);
+  await expect(runner.cancel(ref, 'Stopped.', 'cancel-1')).rejects.toMatchObject({ name: HALF_STOPPED });
 });
 
 it('has stopped nothing when the PR merged in the same moment', async () => {

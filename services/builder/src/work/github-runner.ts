@@ -119,7 +119,13 @@ async function commentOnce(request: GitHubRequest, ref: WorkRef, body: string, m
  * Closes what the stopped ticket's worker had open, so none of it can merge (#3682). Its branch stays. Says whether one
  * merged in the same moment.
  */
-async function closePulls(request: GitHubRequest, ref: WorkRef, reason: string, marker: string): Promise<boolean> {
+async function closePulls(
+  request: GitHubRequest,
+  ref: WorkRef,
+  reason: string,
+  marker: string,
+  onClosed?: () => void,
+): Promise<boolean> {
   let isMerged = false;
   for (const pull of await workerPulls(request, ref)) {
     const route = 'PATCH /repos/{owner}/{repo}/pulls/{pull_number}';
@@ -128,6 +134,7 @@ async function closePulls(request: GitHubRequest, ref: WorkRef, reason: string, 
       isMerged = true;
       continue;
     }
+    onClosed?.();
     const note = `${reason} This pull request is closed so that it can't merge. Its branch is kept.`;
     await commentOnce(request, { repo: ref.repo, issue: pull }, note, marker);
   }
@@ -149,6 +156,9 @@ function closeLatePulls(...[request, ref, reason, marker]: Parameters<typeof clo
   setTimeout(sweep, WORKER_END_MS).unref();
 }
 
+/** The name of a cancel's error once it has closed a PR: nobody is to repair that one, whether Stop is pressed again or not. */
+export const HALF_STOPPED = 'HalfStopped';
+
 /** Whether the ticket was open and is now cancelled, with what its worker had open. */
 async function cancelTicket(
   deps: GitHubWorkRunnerDeps,
@@ -160,10 +170,16 @@ async function cancelTicket(
   // A closed ticket is never re-closed: a merged one stays delivered, a cancelled one stays as it was.
   if (view.state === 'closed') return false;
   // Before the ticket closes: a cancel that fails here can be asked for again.
-  if (await closePulls(deps.request, ref, reason, marker)) return false;
-  await commentOnce(deps.request, ref, reason, marker);
-  await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
-  await closeAsNotPlanned(deps.request, ref.repo, ref.issue);
+  let hasClosed = false;
+  try {
+    if (await closePulls(deps.request, ref, reason, marker, () => (hasClosed = true))) return false;
+    await commentOnce(deps.request, ref, reason, marker);
+    await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
+    await closeAsNotPlanned(deps.request, ref.repo, ref.issue);
+  } catch (error) {
+    if (!hasClosed) throw error;
+    throw Object.assign(new Error((error as Error).message, { cause: error }), { name: HALF_STOPPED });
+  }
   // After the close, so the launcher cannot start the ticket again.
   await deps.stopWorker?.(ref);
   closeLatePulls(deps.request, ref, reason, marker);

@@ -278,8 +278,12 @@ it('does not guess a picked choice for an ambiguous persisted core review', asyn
   expect(await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' })).toBeVisible();
 });
 
-it('keeps a core decision without media pending without answer controls', async () => {
-  const missing = { ...core, options: core.options.map((option) => ({ ...option, media: undefined })) };
+it.each([
+  ['nothing to show', undefined],
+  ['only slices, which it cannot play', { scenario: 'forest', seconds: 8 }],
+])('keeps a core decision with %s pending without answer controls', async (_what, playable) => {
+  const options = core.options.map((option) => ({ ...option, media: undefined, playable }));
+  const missing = { ...core, options };
   installResponses([], [missing]);
   show();
   expect(await screen.findByText('Asked the agent for media in the next round.')).toBeVisible();
@@ -289,11 +293,13 @@ it('keeps a core decision without media pending without answer controls', async 
 // #5035: one choice that could not be played took the whole card away.
 it('keeps the question, the choices and the answer when a choice cannot be played', async () => {
   const [first, ...others] = core.options;
-  const playable = { ...core, options: [{ ...first!, playable: { scenario: 'forest', seconds: 8 } }, ...others] };
+  const slice = { ...first!, media: undefined, playable: { scenario: 'forest', seconds: 8 } };
+  const playable = { ...core, options: [slice, ...others] };
   installResponses([], [playable]);
   const { container } = show();
   expect(await screen.findByText(core.question)).toBeVisible();
-  for (const { label } of core.options) expect(screen.getByRole('img', { name: label })).toBeVisible();
+  for (const { label } of others) expect(screen.getByRole('img', { name: label })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Open A: First' })).toBeVisible();
   expect(container.querySelector('.review-deck-playable')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
   expect(await screen.findByRole('button', { name: 'Send review' })).toBeEnabled();

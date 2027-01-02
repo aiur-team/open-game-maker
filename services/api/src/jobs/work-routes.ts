@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 
-import { PARENT_TICKET_KEY, ticketHome, withJobDispatchLock } from '@ogm/builder';
+import { HALF_STOPPED, PARENT_TICKET_KEY, ticketHome, withJobDispatchLock } from '@ogm/builder';
 import { JOB_STAGE_WORDS, JobPlan, type Job, type WorkRef, type WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -113,7 +113,7 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
       try {
         ({ applied } = await runner.cancel(ref, CANCEL_REASON, `cancel-${jobId}`));
       } catch (error) {
-        noteAsked(null);
+        if ((error as Error).name !== HALF_STOPPED) noteAsked(null);
         unconfirmed(deps, jobId, error);
       }
       // A ticket that closed on its own (merged, say) keeps its real outcome; the poller records it.

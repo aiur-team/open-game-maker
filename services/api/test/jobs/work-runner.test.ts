@@ -448,13 +448,13 @@ it.each([
 });
 
 // A failed Stop must not count as one later, when its PR closes for another reason (#3682).
-it('forgets a stop that failed', async () => {
+it.each([
+  ['forgets', 'Error', null],
+  ['remembers', 'HalfStopped', expect.any(String)],
+])('%s a stop that failed with %s', async (_what, name, cancelRequestedAt) => {
   const { deps, runner } = setup('running', [142]);
-  runner.cancel.mockRejectedValue(new Error('github down'));
+  runner.cancel.mockRejectedValue(Object.assign(new Error('github down'), { name }));
   deps.registry.workRunner = runner;
   expect((await post(app(deps), 'cancel')).status).toBe(503);
-  expect(deps.db.select().from(schema.jobTickets).get()).toMatchObject({
-    terminalState: null,
-    cancelRequestedAt: null,
-  });
+  expect(deps.db.select().from(schema.jobTickets).get()).toMatchObject({ terminalState: null, cancelRequestedAt });
 });
