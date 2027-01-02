@@ -26,8 +26,9 @@
 }
 
 .on-screen-controls-row > .ogm-glass-segmented.ogm-segment-touch {
-  /* The board's 160 px at 390; a narrower phone takes up to 12 px off before the choices need their own line. */
-  flex: 1 0 148px;
+  /* The board's 160 px at 390; a narrower phone takes up to 12 px off before the choices need their own line. They grow
+     long before the name does: with an equal share, letters a hair wider left them 159 px. */
+  flex: 100 0 148px;
   max-width: 160px;
   padding: 4px;
 }

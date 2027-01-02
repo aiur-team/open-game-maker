@@ -131,11 +131,6 @@ export async function appParity(
             entry.fonts,
           );
           for (const error of actual.errors) errors.add(error);
-          if (screen === 'settings-display' || screen === 'chat-live')
-            for (const [side, picture] of Object.entries({ design: mock.image, app: actual.image }))
-              (picture.toString('base64').match(/.{1,4000}/g) ?? []).forEach((text, at) =>
-                ctx.out(`picture ${screen} ${side} ${at} ${text}`),
-              );
           const sheet = `parity-${screen}-${width}x${height}.png`;
           writeFileSync(join(stage, sheet), await paritySheet(mock.image, actual.image, width, height));
           frames.push({
