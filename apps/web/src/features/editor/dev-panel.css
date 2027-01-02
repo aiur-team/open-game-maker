@@ -72,12 +72,6 @@
     max-height: calc(100% - var(--safe-t) - 84px);
   }
 }
-/* A phone has no room for the pencil's pieces beside them. */
-@media ((max-width: 600px) and (orientation: portrait)) or ((max-height: 540px) and (orientation: landscape)) {
-  body:has(.dev-panel.is-settings) .edit-workspace-editor .editor-chrome {
-    visibility: hidden;
-  }
-}
 /* The open scenes and the map's own buttons stand clear of them. */
 body:has(.dev-panel-nav > .ogm-editor-picks) .scene-strip-layer > .scene-strip {
   --from: calc(max(10px, var(--safe-l)) + 124px);

@@ -560,14 +560,6 @@
   }
 }
 
-/* Editor preview and palette share the screen without a navigation bar. */
-.editor-play-zone {
-  position: fixed;
-  z-index: 49;
-  top: calc(var(--safe-t) + 12px);
-  right: max(76px, calc(var(--safe-r) + 60px));
-}
-
 .game-screen.is-editing,
 .game-screen.is-editing.is-scenery {
   grid-template-columns: 200px minmax(0, 1fr);
