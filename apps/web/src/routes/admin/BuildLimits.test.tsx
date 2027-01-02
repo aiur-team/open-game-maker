@@ -47,7 +47,7 @@ afterEach(() => {
 
 it('changes how many new games are made at once, and nothing else', async () => {
   const sent = open();
-  fireEvent.click(await screen.findByRole('button', { name: 'New games at once 2' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^New games at once ?2$/ }));
   expect(screen.getByText('1 now')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   save();
@@ -57,7 +57,7 @@ it('changes how many new games are made at once, and nothing else', async () => 
 
 it('saves the most for a day, a week and a month, where empty is no limit but the day keeps one', async () => {
   const sent = open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Most in a day $40' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Most in a day ?\$40$/ }));
   write('In a day', '');
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   write('In a day', '$50');
@@ -73,7 +73,7 @@ it('saves the most for a day, a week and a month, where empty is no limit but th
 
 it('shows the lower of two limits an earlier version let a day have, and leaves one', async () => {
   const sent = open(25_000_000);
-  fireEvent.click(await screen.findByRole('button', { name: 'Most in a day $25' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Most in a day ?\$25$/ }));
   save();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(sent).toEqual([
