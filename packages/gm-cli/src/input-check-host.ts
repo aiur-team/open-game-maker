@@ -33,6 +33,8 @@ async function ask<T>({ api, token }: Host, path: string, method = 'GET'): Promi
     redirect: 'error',
     signal: AbortSignal.timeout(20_000),
   });
+  /* An answer nobody reads keeps its connection, and with it the process, open until the signal ends it (#4794). */
+  if (!response.ok) await response.body?.cancel().catch(() => undefined);
   if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
   if (!response.ok) throw new CommandError(`the API answered HTTP ${response.status} for the input check`);
   return (await response.json()) as T;
