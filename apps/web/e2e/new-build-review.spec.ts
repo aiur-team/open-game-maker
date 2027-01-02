@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { openShell } from './support/editor-shell';
 import { buildId } from './support/mock-game-api';
@@ -9,44 +9,69 @@ const key = 'combat.damage@global';
 
 test.use({ serviceWorkers: 'block' });
 
-/* The app asked an address that no server had, so a new build came without a word about the maker's changes (#5277). */
-test('a new build asks its maker about a change that it touches, and opens with the answer', async ({ page }) => {
+async function openWithBuild(page: Page, landed = false) {
   let answered: unknown;
-  let arrived = false;
+  let arrived = landed;
+  const toBuildId = landed ? buildId : nextBuild;
   await openShell(page, 'Goblin Cellar', {
     routes: async () => {
       await page.route(/\/games\/game\/branches\/main\/design(\?|$)/u, async (route) => {
-        if (!arrived) return route.fallback();
+        if (!arrived || (landed && !answered)) return route.fallback();
         const doc = { schemaVersion: 1, globals: { 'combat.damage': answered ? 1.5 : 2 }, entities: {} };
-        return route.fulfill({ json: { rev: 9, buildId: nextBuild, doc, overrides: [] } });
+        return route.fulfill({ json: { rev: answered ? 10 : 9, buildId: toBuildId, doc, overrides: [] } });
       });
       await page.route(/\/api\/v1\/jobs(\?|$)/u, (route) => {
         const done = { id: 'j1', gameId: 'game', branchId: 'main', state: 'done', stage: 'ready' };
-        return route.fulfill({ json: { jobs: arrived ? [{ ...done, updatedAt: '2027-01-02T00:00:00.000Z' }] : [] } });
+        return route.fulfill({
+          json: { jobs: arrived && !landed ? [{ ...done, updatedAt: '2027-01-02T00:00:00.000Z' }] : [] },
+        });
       });
-      await page.route(`**/branches/main/reapply/${nextBuild}`, (route) =>
+      await page.route(`**/branches/main/reapply/${toBuildId}`, (route) =>
         route.fulfill({
           json: {
-            ...{ gameId: 'game', branchId: 'b_main', fromBuildId: buildId, toBuildId: nextBuild },
+            ...{ gameId: 'game', branchId: 'b_main', fromBuildId: buildId, toBuildId },
             ...{ carried: ['boss.shield@global'], renamed: [], needsChoice: [], dropped: [] },
             conflicts: [{ key, mine: 2, builder: 1.5 }],
           },
         }),
       );
-      await page.route(`**/branches/main/reapply/${nextBuild}/answers`, (route) => {
+      await page.route(`**/branches/main/reapply/${toBuildId}/answers`, (route) => {
         answered = route.request().postDataJSON();
         return route.fulfill({ json: { rev: 10 } });
       });
     },
   });
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
-  arrived = true;
+  return { land: () => (arrived = true), answer: () => answered };
+}
+
+type Build = Awaited<ReturnType<typeof openWithBuild>>;
+
+async function takeNew(page: Page, build: Build) {
   const card = page.getByRole('dialog', { name: 'The new version changes things you set' });
   await expect(card).toBeVisible({ timeout: 60_000 });
   const damage = card.getByRole('group', { name: 'Damage' });
   await expect(damage.getByRole('button', { name: 'Yours: 2×' })).toHaveAttribute('aria-pressed', 'true');
   await damage.getByRole('button', { name: 'New: 1.5×' }).click();
+  let leases = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/branches\/main\/lease$/u.test(request.url())) leases += 1;
+  });
   await card.getByRole('button', { name: 'Open the new version' }).click();
   await expect(card).toBeHidden();
-  expect(answered).toMatchObject({ answers: [{ key, choice: 'use_builder' }] });
+  expect(build.answer()).toMatchObject({ answers: [{ key, choice: 'use_builder' }] });
+  /* One lease for the answers, and one for the editor behind the card, which starts again with them. */
+  await expect.poll(() => leases, { timeout: 30_000 }).toBe(2);
+  await expect(page.getByText('Read only', { exact: false })).toHaveCount(0);
+}
+
+/* The app asked an address that no server had, so a new build came without a word about the maker's changes (#5277). */
+test('a new build asks its maker about a change that it touches, and opens with the answer', async ({ page }) => {
+  const build = await openWithBuild(page);
+  build.land();
+  await takeNew(page, build);
+});
+
+test('a maker who was away when the build came is asked when they open the editor', async ({ page }) => {
+  await takeNew(page, await openWithBuild(page, true));
 });
