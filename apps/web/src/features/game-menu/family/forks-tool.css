@@ -437,3 +437,10 @@
 .fork-screen .mf-rows ~ .mf-note {
   margin-top: 10px;
 }
+
+.fork-screen .mf-note ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
