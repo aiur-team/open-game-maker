@@ -23,7 +23,7 @@ it('controls a game-owned context registered after construction', () => {
       state = 'closed';
     }),
   } as unknown as AudioContext;
-  const resume = context.resume;
+  const { resume, suspend } = context;
   const audio = createAudioContextController(window);
   try {
     expect(audio.register(context)).toBe(context);
@@ -38,7 +38,7 @@ it('controls a game-owned context registered after construction', () => {
     expect(resume).toHaveBeenCalledOnce();
     expect(gain.gain.value).toBe(0.4);
     audio.setPaused(true);
-    expect(context.suspend).toHaveBeenCalledOnce();
+    expect(suspend).toHaveBeenCalledOnce();
     expect(gain.gain.value).toBe(0);
   } finally {
     audio.dispose();
@@ -135,6 +135,7 @@ it('suspends again if an earlier resume finishes after the host pauses', async (
       state = 'closed';
     }),
   } as unknown as AudioContext;
+  const { suspend } = context;
   const audio = createAudioContextController(window);
   let requested: Promise<void> | undefined;
   try {
@@ -146,7 +147,7 @@ it('suspends again if an earlier resume finishes after the host pauses', async (
     finishResume();
     await Promise.resolve();
     expect(state).toBe('suspended');
-    expect(context.suspend).toHaveBeenCalledTimes(2);
+    expect(suspend).toHaveBeenCalledTimes(2);
   } finally {
     audio.dispose();
     await requested?.catch(() => undefined);
@@ -392,6 +393,40 @@ it.each(['suspended', 'interrupted'])(
     }
   },
 );
+
+it('leaves sound that the game suspended to the game and to a press in the frame', async () => {
+  const { activation, context, native, audio, end } = heldSound(true);
+  const interrupt = () => {
+    Object.assign(context, { state: 'interrupted' });
+    context.dispatchEvent(new Event('statechange'));
+  };
+  const press = async () => {
+    audio.hostPress();
+    await Promise.resolve();
+    return context.state;
+  };
+  try {
+    audio.register(context as unknown as AudioContext);
+    expect(await press()).toBe('running');
+    await context.suspend();
+    expect(await press()).toBe('suspended');
+    await context.resume();
+    expect(context.state).toBe('running');
+    interrupt();
+    expect(await press()).toBe('running');
+
+    await context.suspend();
+    activation.isActive = true;
+    window.dispatchEvent(new Event('pointerdown'));
+    await Promise.resolve();
+    expect(context.state).toBe('running');
+    interrupt();
+    expect(await press()).toBe('running');
+  } finally {
+    end();
+  }
+  expect(context.suspend).toBe(native.suspend);
+});
 
 it('leaves a muted game silent when a host press starts its sound', async () => {
   const { context, audio, end, volume } = heldSound(true);

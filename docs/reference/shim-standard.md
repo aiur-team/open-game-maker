@@ -39,8 +39,8 @@ controller with the frame. Registered contexts route `resume()` through the cont
 gated by activation or the host's audio mirror and cannot resume the context while the host is paused. Call
 `hostPress()` when the host passes on a press, so that sound also starts for a player who only uses the host's buttons
 or a controller; the browser still decides. It also brings back sound that a call or the system stopped without a pause,
-so a shim need not ask the context itself. Like a press in the frame, it resumes a context that the game suspended on its
-own.
+so a shim need not ask the context itself. Once the sound has started, it leaves a context that the game suspended alone;
+the game or a press in the frame resumes that one.
 
 For glue that calls `new AudioContext()` itself, use `capturePrebuiltAudio(page, hosted?)`. It wraps the page's
 `AudioContext` and `webkitAudioContext` until `dispose()`, so each context the glue makes is registered with a controller
@@ -93,6 +93,8 @@ memfs: { root: '/home/web_user/game', exclude: ['logs', 'cache/shaders'] },
 - The filesystem passed to `attachMemfs` needs `readdir`, as Emscripten's `FS` has.
 - A restore makes the folder match the save: a file the save does not have is deleted. Excluded paths are not touched.
   Empty folders are not saved.
+- Keep files the game ships outside `root` or in `exclude`: a save made before such a file existed removes it.
+- A restore is refused, and changes nothing, when the save has a file where the game now has a folder of that name.
 - A symlink, or a name a save cannot carry (such as `a:b`), stops the capture with the path in the error. Exclude it.
 - The byte and entry limits of the config hold for the whole folder.
 - A save with a file that is excluded now is refused. Raise `saveSchemaVersion` when `exclude` grows over saved files.
@@ -109,15 +111,15 @@ gm-sdk check dist/test --published dist/published
 ```
 
 - The first folder must be a test build, because most checks ask the game questions that a published build refuses.
-- `--published` names the published build of the same game. Without it, C8 stays unchecked. The private import asks for
-  C8, so it needs both.
+- `--published` names the published build of the same game, with the same manifest `id`. Without it, C8 stays
+  unchecked. The private import asks for C8, so it needs both.
 - Files are copied into the report folder and served with the games host's headers. Nothing is built.
 
 An imported game may now declare `saves`, in a Vite build or a finished folder. It saves through `storage` or through its
 own `ExternalSavePort` (`save`), whose `data` is JSON or the bytes of `packImportedSave`. C3 lets the game run, pauses
-it, and starts a fresh frame from the save it wrote; C4 does the same with a previous save. Both prove that the game
-starts from the save, not that it shows the right state. Compare that with `registerShimConformance`. In the report's
-`save.json`, the bytes stand as `{ "$bytes": "<base64>" }`.
+it, and gives the save it wrote to a fresh frame; C4 does the same with a previous save. Both prove that the game
+accepts the save without an error, not that it shows the right state. Compare that with
+`registerShimConformance`. In the report's `save.json`, the bytes stand as `{ "$bytes": "<base64>" }`.
 
 Publishing a finished folder without a Vite build is not part of this.
 
