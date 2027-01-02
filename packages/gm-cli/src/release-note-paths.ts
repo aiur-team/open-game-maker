@@ -114,6 +114,25 @@ export function isGameScopedReleaseLockfile(
   return importers !== undefined && importers.length > 0 && importers.every((key) => gameImporters.has(key));
 }
 
+/**
+ * Whether a change that reaches this game only through shared files is about something else: it edits another game, or it
+ * moves the shared core and so the version every game names. Its title then says nothing to this game's players (#5347).
+ */
+export function isAboutOtherGame(paths: string[], repoPath: string): boolean {
+  const games = repoPath.slice(0, repoPath.lastIndexOf('/') + 1);
+  if (!games) return false;
+  /* Files directly in the folder of games, the version pins, and the internal files of a game say nothing. */
+  const changed = new Set(
+    paths.flatMap((path) => {
+      const [slug, file] = path.startsWith(games) ? path.slice(games.length).split(/\/(.*)/su) : [];
+      return slug && file && file !== 'package.json' && !isInternalReleasePath(path, games + slug)
+        ? [games + slug]
+        : [];
+    }),
+  );
+  return !changed.has(repoPath) && (changed.size > 0 || paths.includes('vendor/core.json'));
+}
+
 /** The executor's generated core-pin roll-forward may update manifests and vendored package pins. */
 export function isCoreBumpRelease(paths: string[]): boolean {
   return (

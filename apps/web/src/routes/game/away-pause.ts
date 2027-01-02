@@ -7,16 +7,15 @@ import { useActiveFrame } from './use-active-frame';
 import { useAwayEvents } from './use-away-events';
 import { useAwayNote } from './use-away-note';
 import { useLeavingSave } from './use-leaving-save';
+import { useReturnMenu } from './use-return-menu';
 export { useEarlyAwayHold } from './early-away-hold';
 export { readAway, type AwayScope, type AwaySnapshot } from './away-storage';
 
 import type { GameFrameController } from '../../features/editor/frame';
 
 type AwayPauseOptions = {
-  /**
-   * The running play frame; undefined while editing or before the game is ready, and for a slice or a snapshot run.
-   * Those two keep no away save: reopening either starts from its link again.
-   */
+  // The running play frame; undefined while editing or before the game is ready, and for a slice or a snapshot run.
+  // Those two keep no away save: reopening either starts from its link again.
   frame: GameFrameController | undefined;
   /** Empty for play sessions that pause without storing an away state. */
   gameId: string;
@@ -59,14 +58,13 @@ export function useAwayPause({
   const note = useAwayNote({ frame, key, buildId, solo, scopeUser, scopeBranch });
   /** The game and build already checked for a snapshot, so a re-render does not restore twice. */
   const restoredFor = useRef<string | undefined>(undefined);
-  /**
-   * The restored save is the game's state until the player resumes: the save the fresh game writes as it pauses
-   * predates the restore, so saves are ignored until then and leaving again keeps the restored one.
-   */
+  // The restored save is the game's state until the player resumes: the save the fresh game writes as it pauses
+  // predates the restore, so saves are ignored until then and leaving again keeps the restored one.
   const restoredSave = useRef<SaveData<unknown> | undefined>(undefined);
   const latestSave = useRef<SaveData<unknown> | undefined>(undefined);
   const awaitingPersistence = useRef(false);
   const wasOpen = useRef(menuOpen);
+  const returnMenu = useReturnMenu({ frame, shown: captureSaves, menuOpen, releaseHold, mayResume });
   const openMenuRef = useRef(openMenu);
   openMenuRef.current = openMenu;
   const requestRoomPauseRef = useRef(requestRoomPause);
@@ -86,20 +84,21 @@ export function useAwayPause({
     if (!snapshot || snapshot.inPlay === false) return;
     away.current = true;
     note.comesBack(snapshot);
+    returnMenu.opened();
     frame.pause();
     openMenuRef.current();
-  }, [buildId, frame, gameId, key, note, playerId, solo, scopeUser, scopeBranch]);
+  }, [buildId, frame, gameId, key, note, playerId, returnMenu, solo, scopeUser, scopeBranch]);
 
   useEffect(() => {
     if (wasOpen.current && !menuOpen) {
       away.current = false;
       note.wentOn();
-      releaseHold?.();
+      returnMenu.closed();
       restoredSave.current = undefined;
       if (frame && !awaitingPersistence.current) clearAway(key); // Without a frame no game has read it yet.
     }
     wasOpen.current = menuOpen;
-  }, [frame, key, menuOpen, note, releaseHold]);
+  }, [frame, key, menuOpen, note, returnMenu]);
 
   useEffect(() => {
     if (!frame || buildId === undefined || !captureSaves) return;
@@ -180,5 +179,5 @@ export function useAwayPause({
     },
     [key, note],
   );
-  return { onSaveSnapshot, onSavePersisted, resetAway };
+  return { onSaveSnapshot, onSavePersisted, resetAway, alreadyReturned: returnMenu.repeats };
 }
