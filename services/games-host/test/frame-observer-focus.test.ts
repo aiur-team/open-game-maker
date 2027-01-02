@@ -14,10 +14,19 @@ let inFront: boolean;
 let touchscreen: boolean;
 let parts: Record<string, Part[]>;
 const postMessage = vi.fn();
+const host = { postMessage };
 
 const dispatch = (type: string, event: object = {}) => {
   const target = { tagName: 'CANVAS' };
-  const sent = { type, defaultPrevented: false, repeat: false, target, stopPropagation: vi.fn(), ...event };
+  const sent = {
+    type,
+    defaultPrevented: false,
+    repeat: false,
+    target,
+    stopPropagation: vi.fn(),
+    stopImmediatePropagation: vi.fn(),
+    ...event,
+  };
   for (const [name, listener] of listeners) if (name === type) listener(sent);
   return sent;
 };
@@ -65,7 +74,15 @@ beforeEach(() => {
     document,
     addEventListener,
     setTimeout: (run: () => void) => timers.push(run),
-    parent: { postMessage },
+    parent: host,
+    KeyboardEvent: class {
+      constructor(
+        readonly type: string,
+        init: object,
+      ) {
+        Object.assign(this, init);
+      }
+    },
   });
   runInContext('globalThis.window = globalThis', context);
   runInContext(FRAME_OBSERVER, context);
@@ -256,6 +273,46 @@ it('moves nothing on a touchscreen, whose keyboard follows the focus', () => {
   button.isConnected = false;
   focus(body);
   expect(canvas.focus).not.toHaveBeenCalled();
+});
+
+it('gives a game on a touchscreen the key that the host sends after the focus, and its release (#5315)', () => {
+  touchscreen = true;
+  const canvas = Object.assign(part('CANVAS'), { dispatchEvent: vi.fn() });
+  // Safari may keep the focus from the canvas: the key goes there by itself.
+  canvas.focus = vi.fn();
+  parts['canvas[tabindex]'] = [canvas];
+  const key = { code: 'KeyA', key: 'a', keyCode: 65 };
+  const send = (down: boolean, source: object = host) =>
+    dispatch('message', { source, data: { type: 'ogm.frame.key.v1', down, key }, stopImmediatePropagation: vi.fn() });
+  send(true, {});
+  expect(canvas.dispatchEvent).not.toHaveBeenCalled();
+  send(true);
+  expect(canvas.focus).toHaveBeenCalledWith(canvasIsAsked);
+  expect(canvas.dispatchEvent.mock.calls).toEqual([[expect.objectContaining({ type: 'keydown', ...key })]]);
+  dispatch('keyup', { ...key, isTrusted: true, target: body });
+  expect(canvas.dispatchEvent.mock.calls.slice(1)).toEqual([[expect.objectContaining({ type: 'keyup', ...key })]]);
+  // The browser keeps the release on the host's page when it is quicker than the focus.
+  send(true);
+  send(false);
+  expect(canvas.dispatchEvent).toHaveBeenCalledTimes(4);
+  // The game was busy, and hears the release before the key: it is not left held.
+  dispatch('keyup', { ...key, isTrusted: true, target: body });
+  send(true);
+  expect(canvas.dispatchEvent.mock.calls.slice(4).map(([{ type }]) => type)).toEqual(['keydown', 'keyup']);
+  // One that the frame had all along says nothing about the next.
+  dispatch('keydown', { ...key, isTrusted: true, target: canvas });
+  dispatch('keyup', { ...key, isTrusted: true, target: canvas });
+  send(true);
+  expect(canvas.dispatchEvent).toHaveBeenCalledTimes(7);
+});
+
+it('keeps the key of the host from a field of the game', () => {
+  const field = Object.assign(part('INPUT'), { dispatchEvent: vi.fn() });
+  parts['canvas[tabindex]'] = [part('CANVAS')];
+  focus(field);
+  const data = { type: 'ogm.frame.key.v1', down: true, key: { code: 'KeyA', key: 'a', keyCode: 65 } };
+  dispatch('message', { source: host, data, stopImmediatePropagation: vi.fn() });
+  expect(field.dispatchEvent).not.toHaveBeenCalled();
 });
 
 it('reports the first frame of a game whose page does not say what has the focus', () => {
