@@ -78,7 +78,7 @@ export async function applyThings(things: ThingsTools, step: OfferedThingStep): 
   if (did === 'copy') {
     // A spot beside a mark that is gone since would be a guess.
     if (step.near && !(step.nearId && things.thing(step.nearId))) return undefined;
-    things.copy(ids, { times: step.copy!.times, near: step.nearId });
+    await things.copy(ids, { times: step.copy!.times, near: step.nearId });
     return { did, ids };
   }
   if (did === 'move') {

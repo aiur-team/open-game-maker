@@ -1,22 +1,42 @@
-import type { ChangeEditor } from '../editor/chat-change/apply';
+import type { ChangeEditor, ChangeHistory } from '../editor/chat-change/apply';
 
 /** Which step of the editor each turn made for placed things: its Undo stays while that step is the last one (#5285). */
 export function thingSteps(open: () => ChangeEditor['history']) {
-  const made = new Map<string, { before: unknown; step?: unknown }>();
+  const made = new Map<string, unknown>();
+  const listeners = new Set<() => void>();
+  const tell = () => listeners.forEach((listener) => listener());
   return {
-    /** Call it before the step; what it answers with, once the step is made. */
-    before(turnId: string) {
-      const before = open()?.steps().at(-1);
-      return () => void made.set(turnId, { before });
-    },
-    undoOf(turnId: string): ChangeEditor['history'] {
-      const mine = made.get(turnId);
+    /** Call it before the change; call what it answers with once the change is made. */
+    watch(turnId: string): () => void {
       const history = open();
-      if (!mine || !history) return undefined;
-      const steps = history.steps();
-      /* The editor takes a step in a moment later. Their number says nothing: it keeps only the last ones. */
-      if (steps.at(-2) === mine.before) mine.step ??= steps.at(-1);
-      return mine.step !== undefined && steps.at(-1) === mine.step ? history : undefined;
+      const before = history?.settled();
+      return () =>
+        void Promise.all([before, history?.settled()]).then(([was, is]) => {
+          /* Nothing where no step came of it, or another one came with it: Undo would take back something else. */
+          if (!was || !is || is.id === was.id || is.line.at(-2) !== was.line.at(-1)) return;
+          made.set(turnId, is.id);
+          tell();
+        });
+    },
+    canUndo: (turnId: string): boolean => made.has(turnId) && open()?.mark().id === made.get(turnId),
+    /** Whether it took the step back. A change that is still being saved comes first, and then it does not. */
+    async undo(turnId: string): Promise<boolean> {
+      const history = open();
+      const mine = made.get(turnId);
+      if (!history || !made.delete(turnId)) return false;
+      tell();
+      const last = await history.settled();
+      if (last?.id !== mine) return false;
+      history.undo();
+      return true;
+    },
+    subscribe(history: ChangeHistory | undefined, listener: () => void): () => void {
+      listeners.add(listener);
+      const stop = history?.subscribe(listener);
+      return () => {
+        listeners.delete(listener);
+        stop?.();
+      };
     },
   };
 }

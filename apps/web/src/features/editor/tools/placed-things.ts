@@ -109,7 +109,7 @@ export type PlacedThings = {
   put(id: string, to: (from: Position) => Position): void;
   set(ids: readonly string[], change: Own): void;
   /** Copies things beside themselves, or beside another, as one step, and selects the copies. */
-  copy(ids: readonly string[], how?: CopyHow): void;
+  copy(ids: readonly string[], how?: CopyHow): void | Promise<void>;
   /** Moves things to the nearest free spots beside another, as one step: all of them or none. Says whether it did. */
   moveBeside(ids: readonly string[], near: string): Promise<boolean>;
   /** Shows a change in the running game before it is saved. */

@@ -15,6 +15,16 @@ import { createIntent, type EditorIntent } from '../transactions';
 import type { ThingsTools } from './apply-things';
 import { askedFor, findSetting, isUnmoved, movedAlong, planChange, valuesNow } from './decide';
 
+/** Where the line of steps stands: its last step, and what it holds of the line, the newest last. */
+export type StepMark = { id: unknown; line: readonly unknown[] };
+export type ChangeHistory = {
+  mark(): StepMark;
+  /** The mark once every step made until now is in the line, and before any made from now on. */
+  settled(): Promise<StepMark | undefined>;
+  undo(): void;
+  subscribe(listener: () => void): () => void;
+};
+
 /** The open editor, as the chat uses it: the person's own session, with their checks, their lease and their Undo. */
 export type ChangeEditor = {
   controls: readonly ControlDecl[];
@@ -23,8 +33,8 @@ export type ChangeEditor = {
   next?: string;
   /** The placed things of the open canvas, as they are now (#4482). */
   things?: () => ThingsTools;
-  /** The latest states or steps of the open canvas, the newest last and each its own object, and the top bar's Undo. */
-  history?: { steps(): readonly unknown[]; undo(): void; subscribe(listener: () => void): () => void };
+  /** The line of steps the top bar's Undo takes back on the open canvas, and that Undo. */
+  history?: ChangeHistory;
 };
 
 const set = ({ control, to }: { control: string; to: unknown }): EditorCommand => ({

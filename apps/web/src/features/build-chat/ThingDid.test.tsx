@@ -32,15 +32,22 @@ afterEach(() => {
 
 /** The chat beside an editor with two imps, whose answer to any message is this step (#4482). */
 async function openChat(step: object, labels = { a: 'Big imp', b: 'Small imp' }, earlier = 0) {
-  /* As the editor, it keeps the last 20. */
-  let steps: object[] = [];
+  /* As the editor: it keeps the last 20 steps, and takes each in once the server has it. */
+  let line: object[] = [];
+  let queue = Promise.resolve();
   const listeners = new Set<() => void>();
   const subscribe = (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener));
+  const mark = () => ({ id: line.at(-1), line });
+  const settled = () => new Promise<ReturnType<typeof mark>>((resolve) => void queue.then(() => resolve(mark())));
   const act = () => {
-    steps = [...steps, {}].slice(-20);
-    for (const listener of listeners) listener();
+    queue = queue.then(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      line = [...line, {}].slice(-20);
+      listeners.forEach((listener) => listener());
+    });
   };
   for (let n = 0; n < earlier; n += 1) act();
+  await queue;
   const undo = vi.fn(act);
   const one = (id: string) => ({ id, label: labels[id as 'a'], kind: 'imp', thing: {}, data: {} }) as PlacedThing;
   const tools: ThingsTools = {
@@ -58,7 +65,7 @@ async function openChat(step: object, labels = { a: 'Big imp', b: 'Small imp' },
     read: () => context,
     editor: {
       ...{ controls: [], sessionStore: designServer(shipped).store },
-      ...{ things: () => tools, history: { steps: () => steps, undo, subscribe } },
+      ...{ things: () => tools, history: { mark, settled, undo, subscribe } },
     },
   });
   const sent: Record<string, unknown>[] = [];
@@ -100,15 +107,35 @@ it('colours only the marked thing at once, says it, and takes it back with the t
   expect(undo).toHaveBeenCalledOnce();
 });
 
+const blue = { who: { marks: [1] }, look: { tint: '#2f6bff' }, label: 'Imp', ids: ['b'] };
 // #5285: with 20 steps kept, one more did not change their number.
 it('offers Undo after many steps, and no longer once something else was changed', async () => {
-  const step = { who: { marks: [1] }, look: { tint: '#2f6bff' }, label: 'Imp', ids: ['b'] };
-  const { act } = await openChat(step, undefined, 20);
-  await waitFor(() => expect(did()).toBe('Imp: Undo'));
-  const button = screen.getByRole('button', { name: 'Undo' });
+  const { act } = await openChat(blue, undefined, 20);
+  const button = await screen.findByRole('button', { name: 'Undo' });
   act();
-  await waitFor(() => expect(did()).toBe('Imp: '));
-  expect(button).not.toBeInTheDocument();
+  await waitFor(() => expect(button).not.toBeInTheDocument());
+  expect(did()).toBe('Imp: ');
+});
+
+it('takes back nothing else while another change is being saved', async () => {
+  const { act, undo } = await openChat(blue);
+  const button = await screen.findByRole('button', { name: 'Undo' });
+  act();
+  fireEvent.click(button);
+  await waitFor(() => expect(button).not.toBeInTheDocument());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(undo).not.toHaveBeenCalled();
+  expect(did()).toBe('Imp: ');
+});
+
+it('offers no Undo for a change that made no step, also not after the next one', async () => {
+  const { act, tools } = await openChat({ who: { marks: [1] }, copy: { times: 1 }, label: 'Imp', ids: ['b'] });
+  await waitFor(() => expect(did()).toBe('Copied Imp'));
+  expect(tools.copy).toHaveBeenCalledOnce();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  act();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(did()).toBe('Copied Imp');
 });
 
 it('says what it moved, with Undo', async () => {

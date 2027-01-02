@@ -6,10 +6,11 @@ import { offerContext, type ContextChip } from '../../build-chat/context-draft';
 import { unitOf, type History } from '../map/edit';
 import { useOpenMap } from '../map/open-map';
 import { useThing } from '../place/attach';
-import { sceneWork, useSceneWork, watchSceneWork } from '../scenes/scene-work';
+import { sceneWork, useSceneWork } from '../scenes/scene-work';
 import { useEditorShell } from '../shell';
 import { clearPointing, heardPointing, takeHeard, usePointing } from '../point/point-store';
 import { usePlacedThings } from '../tools/placed-things';
+import { useStepsScene } from '../tools/scene-steps';
 import type { Heard } from '../point/trail';
 import {
   buildContext,
@@ -20,6 +21,7 @@ import {
   type ContextSource,
   type SceneStep,
 } from './build';
+import { changeHistory } from './change-history';
 import { usePlayRecord } from './use-play-record';
 
 const MAX_STEPS = 20;
@@ -156,21 +158,12 @@ export function ChatContext() {
   const isTrial = session.ephemeral;
   const next = editor.manifest.editor?.next;
   /* The chat reads the things, the steps and Undo as they are when it acts, not as they were at this render. */
-  const live = useRef({ placed, map, undo: editor.onUndo });
-  live.current = { placed, map, undo: editor.onUndo };
+  const acting = { placed, steps: useStepsScene(editor), undo: editor.onUndo };
+  const live = useRef(acting);
+  live.current = acting;
   const settings = useMemo(() => {
     if (isTrial) return undefined;
-    const steps = () => {
-      const open = live.current.map;
-      if (open === undefined) return sessionStore.getState().steps ?? [];
-      const drawn = sceneWork(gameId, open).drawing?.history;
-      return drawn ? [...drawn.past, drawn.present] : [];
-    };
-    const subscribe = (listener: () => void) => {
-      const stops = [sessionStore.subscribe(listener), watchSceneWork(listener)];
-      return () => stops.forEach((stop) => stop());
-    };
-    const history = { steps, subscribe, undo: () => live.current.undo() };
+    const history = changeHistory(sessionStore, gameId, live);
     return { controls, sessionStore, next, things: () => live.current.placed, history };
   }, [isTrial, controls, sessionStore, next, gameId]);
   const point = useMemo(

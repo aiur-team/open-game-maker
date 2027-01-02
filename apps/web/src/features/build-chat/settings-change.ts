@@ -93,11 +93,10 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
       const [first] = turn.change;
       if (first && isThingStep(first)) {
         const { things, history } = editor;
-        const made = steps.before(turn.id);
+        const isMade = steps.watch(turn.id);
         const did = things && history ? await applyThings(things(), first) : undefined;
         if (!did) return;
-        // Where nothing changed, Undo would take back something else.
-        if (did.ids.length) made();
+        isMade();
         accept({ ...turn, changed: [did] });
         return void report({ ...turn, changed: [did] });
       }
@@ -119,16 +118,13 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
     whichOne: (turn: GameConversationTurn) => whichOne(changeEditor(settingsKey), turn),
     choose: (turn: GameConversationTurn, id: string) => make(chosen(turn, id), true),
     /** Whether the top bar's Undo would take back just this turn's step for placed things. */
-    canUndoThings: (turn: GameConversationTurn) => Boolean(steps.undoOf(turn.id)),
+    canUndoThings: (turn: GameConversationTurn) => steps.canUndo(turn.id),
+    watchThings: steps.subscribe,
     /** Only for the answer to a message this page has just sent. */
     makeNow: (turn: GameConversationTurn) => (onlyAsks(turn.message) ? Promise.resolve() : make(turn, false)),
     press: (turn: GameConversationTurn) => make(turn, true),
     /** Takes back this turn's step for placed things, and says whether it still could. */
-    undoThings(turn: GameConversationTurn): boolean {
-      const history = steps.undoOf(turn.id);
-      history?.undo();
-      return history !== undefined;
-    },
+    undoThings: (turn: GameConversationTurn) => steps.undo(turn.id),
     async undo({ changed }: GameConversationTurn) {
       const editor = changeEditor(settingsKey);
       if (editor && changed) await undoChange(editor, changed as ChangedValue[]);

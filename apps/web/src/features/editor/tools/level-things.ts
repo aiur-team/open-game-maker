@@ -327,11 +327,11 @@ function levelChanges(
       return { doc: changed.at(-1)?.doc ?? session.doc, patches: changed.flatMap(({ patches }) => patches) };
     },
     moveBeside: async (ids, near) => ids.every(canHold) && moveThemBeside(shell, ids, near),
-    copy(ids, { times, near } = {}) {
+    async copy(ids, { times, near } = {}) {
       const things = ids.flatMap((id) => designOf(shell).entities[id] ?? []);
       const label = `Copied ${things[0] && labelOf(shell, things[0].prefab)}`;
       const anchor = near === undefined ? undefined : designOf(shell).entities[near];
-      void besideThem(
+      await besideThem(
         shell,
         things,
         (sets) => {

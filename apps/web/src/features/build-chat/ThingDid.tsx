@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { ChangedThings, OfferedThingStep } from '@ogm/contracts/browser';
 
@@ -19,8 +19,6 @@ export function thingLine({ label }: OfferedThingStep, { did, ids, field, to, ke
   if (did === 'look') return { words: `${label}: `, colour: typeof to === 'string' ? to : undefined, stayed };
   return { words: `${label} ${field}${to === undefined ? ' changed' : ` → ${String(to)}`}${stayed}` };
 }
-
-const never = () => () => {};
 
 type DidProps = {
   turn: GameConversationTurn;
@@ -81,7 +79,9 @@ function WhichOne({ turn, changes, editor }: Required<DidProps>) {
 /** What a step for placed things did, with the top bar's Undo while it is the last step (#4482). */
 export function ThingDid({ turn, changes, editor }: DidProps) {
   const [undone, setUndone] = useState(false);
-  const canUndo = useSyncExternalStore(editor?.history?.subscribe ?? never, () => changes.canUndoThings(turn));
+  const history = editor?.history;
+  const watch = useCallback((listener: () => void) => changes.watchThings(history, listener), [changes, history]);
+  const canUndo = useSyncExternalStore(watch, () => changes.canUndoThings(turn));
   const step = turn.change![0] as OfferedThingStep;
   const did = turn.changed?.[0];
   if ((!did || !('did' in did)) && step.who && 'ask' in step.who && editor)
@@ -118,7 +118,7 @@ export function ThingDid({ turn, changes, editor }: DidProps) {
         </span>
       </GlassChatStep>
       {!undone && canUndo && (
-        <GlassButton size="sm" onClick={() => setUndone(changes.undoThings(turn))}>
+        <GlassButton size="sm" onClick={() => void changes.undoThings(turn).then(setUndone)}>
           Undo
         </GlassButton>
       )}

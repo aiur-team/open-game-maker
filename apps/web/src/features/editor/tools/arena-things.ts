@@ -278,7 +278,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
         ...(data && { data: dataAfter(data, entry.data) }),
       })),
     copy: (ids, { times, near } = {}) =>
-      void copyBeside(
+      copyBeside(
         shell,
         ids.flatMap((id) => placed(id) ?? []),
         beside,
