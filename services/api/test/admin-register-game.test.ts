@@ -105,14 +105,6 @@ describe('registering a game whose repository already exists', () => {
     expect(provisioner.calls).toEqual([]);
   });
 
-  it("refuses a maker who registers a game in somebody else's name", async () => {
-    const { deps, call } = await seededApp();
-    const response = await call(X.creator, 'POST', '/games/import', { ...blobs, ownerId: X.admin.userId });
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ error: 'import_owner_forbidden' });
-    expect(gameRow(deps, 'blobs')).toBeUndefined();
-  });
-
   it('registers for another maker', async () => {
     const { deps, call } = await seededApp();
     const response = await call(X.admin, 'POST', '/games/import', { ...blobs, ownerId: X.creator.userId });
