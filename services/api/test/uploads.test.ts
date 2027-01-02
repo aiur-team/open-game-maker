@@ -263,6 +263,22 @@ describe('the check of an upload', () => {
     expect(play).toHaveBeenCalledTimes(1);
   });
 
+  it('that gives way to releases is not refused for it', async () => {
+    const { deps, uploaded, status } = await fixture();
+    const { buildId } = await uploaded();
+    const gave: (boolean | undefined)[] = [];
+    const slow: PlayInputs = async (_deps, _dist, _out, _alone, options) => {
+      gave.push(options!.giveWay?.());
+      return passes().map((one) => (one.id === 'mouse' ? { ...one, verdict: 'inconclusive' } : one));
+    };
+    const start = Date.now();
+    for (let hour = 0; hour < 7; hour += 1) await checkNextUpload(deps, slow, start + hour * 3_600_000, () => true);
+    expect(gave).toEqual([true, undefined, true, undefined, true, undefined, true]);
+    expect((await status(buildId)).state).toBe('checking');
+    await checkNextUpload(deps, slow, start + 7 * 3_600_000, () => true);
+    expect((await status(buildId)).state).toBe('refused');
+  });
+
   it('that fails names it and shows its picture to the editors, and deletes the files', async () => {
     const { deps, uploaded, status, publish, send, headers, other, files } = await fixture();
     const { buildId } = await uploaded();

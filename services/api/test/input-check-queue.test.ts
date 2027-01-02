@@ -168,6 +168,28 @@ it('gives up its place once it can not pass, when a release waits for another bu
   expect(inputCheckStatus(deps, ids.build).results).toHaveLength(3);
 });
 
+it('counts no try when a run gives way, and lets the next run go on to its end', async () => {
+  const { deps, add, publishes, turn } = world();
+  publishes(ids.build, 'pending');
+  const gave: (boolean | undefined)[] = [];
+  const slow: PlayInputs = async (_deps, _dist, _out, _alone, options) => {
+    /* Another release comes in during every run. */
+    const other = `b_new${gave.length}`;
+    add(other);
+    publishes(other, 'pending');
+    gave.push(options!.giveWay?.());
+    return late('mouse');
+  };
+  for (let hour = 1; hour <= 7; hour += 1) {
+    expect(await turn(slow, hour * HOUR)).toBe(ids.build);
+    expect(await turn(async () => passes(), hour * HOUR)).toBe(`b_new${hour - 1}`);
+  }
+  expect(gave).toEqual([true, undefined, true, undefined, true, undefined, true]);
+  expect(inputCheckStatus(deps, ids.build).state).toBe('waiting');
+  await turn(slow, 8 * HOUR);
+  expect(inputCheckStatus(deps, ids.build).state).toBe('not_playable_here');
+});
+
 it('lets a build that gave way rest from the end of its run, not from its start', async () => {
   const { add, publishes, turn } = world();
   add(ids.build2);

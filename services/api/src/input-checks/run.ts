@@ -40,6 +40,18 @@ export const foundSoFar = (results: readonly Found[]): Results =>
     result.verdict === 'fail' && !result.final ? { ...result, verdict: 'inconclusive' as const } : result,
   );
 
+/**
+ * Lets a run give way once between two tries, and remembers that it did. Without that limit two slow builds could stop
+ * each other for good; if it counted as a try, a good build could use them all up without ever being played to its end.
+ */
+export function oneWay(
+  before: boolean | undefined,
+  wanted: (() => boolean) | undefined,
+): { giveWay?: () => boolean; gave: () => boolean } {
+  let gave = false;
+  return { ...(wanted && !before && { giveWay: () => (gave ||= wanted()) }), gave: () => gave };
+}
+
 const LOOK_MS = 5_000;
 /** Calls `stop` once the results in `file` hold a part that did not pass and the place is wanted. */
 export function watchRun(file: string, giveWay: () => boolean, stop: () => void, everyMs = LOOK_MS): () => void {
@@ -290,17 +302,20 @@ async function oneTurn(
   if (first) state.asked.delete(first);
   if (!next) return publishRuns(deps, now) ? undefined : otherwise(wantedBy());
   const { buildId } = next;
+  const way = oneWay(triesOf(deps, buildId, INPUT_CHECK_VERSION)?.gaveWay, wantedBy(buildId));
   state.running = buildId;
   try {
-    const outcome = await runInputCheck(deps, next, play, wantedBy(buildId));
+    const outcome = await runInputCheck(deps, next, play, way.giveWay);
     if (outcome === 'inconclusive') throw new ReleaseError('input_check_inconclusive', 409);
     forgetTries(deps, buildId);
     /* Still "checking" until the release that waited is made, so that whoever asks gets both answers at once. */
     await done(next.gameId, buildId);
   } catch (error) {
     if (stopping.has(deps)) return buildId;
-    const times = countTry(deps, next, INPUT_CHECK_VERSION, clock(), state.open.get(buildId));
-    if (times === TRIES)
+    const gaveWay = way.gave();
+    const found = { at: clock(), results: state.open.get(buildId), gaveWay };
+    const times = countTry(deps, next, INPUT_CHECK_VERSION, found);
+    if (times === TRIES && !gaveWay)
       await noteAttention(
         deps,
         `input check: build ${buildId} of ${next.gameId} could not be played here ${TRIES} times`,

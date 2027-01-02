@@ -7,7 +7,16 @@ import { buildFilesHash, type InputProof } from './record.js';
 
 type Results = NonNullable<InputProof['results']>;
 type Build = { gameId: string; buildId: string };
-type Tries = { gameId: string; times: number; at: number; files: string; version: number; results?: Results };
+type Tries = {
+  gameId: string;
+  times: number;
+  at: number;
+  files: string;
+  version: number;
+  results?: Results;
+  /** The last run stopped for another build's sake. That was no try, and the next run goes on to its end. */
+  gaveWay?: boolean;
+};
 
 const triesKey = (buildId: string) => `input-tries:${buildId}`;
 
@@ -22,11 +31,16 @@ export function triesOf(deps: AppDeps, buildId: string, version?: number): Tries
   return same && tries.files === buildFilesHash(deps, tries.gameId, buildId) ? tries : undefined;
 }
 
-/** Counts one more try without a result and answers how many there are now. */
-export function countTry(deps: AppDeps, build: Build, version: number, at: number, results?: Results): number {
-  const times = (triesOf(deps, build.buildId, version)?.times ?? 0) + 1;
+/** Counts one more try without a result, unless the run gave way, and answers how many there are now. */
+export function countTry(
+  deps: AppDeps,
+  build: Build,
+  version: number,
+  { at, results, gaveWay }: { at: number; results?: Results | undefined; gaveWay: boolean },
+): number {
+  const times = (triesOf(deps, build.buildId, version)?.times ?? 0) + (gaveWay ? 0 : 1);
   const files = buildFilesHash(deps, build.gameId, build.buildId);
-  const value: Tries = { gameId: build.gameId, times, at, files, version, ...(results ? { results } : {}) };
+  const value: Tries = { gameId: build.gameId, times, at, files, version, gaveWay, ...(results && { results }) };
   deps.sqlite
     .prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
     .run(triesKey(build.buildId), JSON.stringify(value));

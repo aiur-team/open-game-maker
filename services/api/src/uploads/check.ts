@@ -1,7 +1,7 @@
 import type { AppDeps } from '../app/types.js';
 import { findGame } from '../games/games.js';
 import { proofOf } from '../input-checks/gate.js';
-import { isStopping, runInputCheck, type PlayInputs } from '../input-checks/run.js';
+import { isStopping, oneWay, runInputCheck, type PlayInputs } from '../input-checks/run.js';
 import { ReleaseError } from '../releases/errors.js';
 import { gateErrors } from '../releases/gate-errors.js';
 import { requireReleasePolicy } from '../releases/release-policy.js';
@@ -29,13 +29,16 @@ export async function checkNextUpload(
   if (!next) return undefined;
   const { gameId, buildId } = next;
   let found: Pick<UploadRecord, 'state' | 'refusal'>;
+  const way = oneWay(next.gaveWay, giveWay);
+  let gaveWay = false;
   try {
-    found = await check(deps, next, play, giveWay);
+    found = await check(deps, next, play, way.giveWay);
   } catch (error) {
     /* The API cut it off itself: no try. */
     if (isStopping(deps)) return buildId;
     deps.log({ event: 'upload_not_checked', gameId, buildId, reason: (error as Error).message.slice(0, 300) });
-    const gaveUp = next.tries + 1 >= TRIES;
+    gaveWay = way.gave();
+    const gaveUp = !gaveWay && next.tries + 1 >= TRIES;
     found = gaveUp
       ? { state: 'refused', refusal: { check: 'input check', detail: NOT_CHECKED } }
       : { state: 'checking' };
@@ -43,7 +46,8 @@ export async function checkNextUpload(
   /* A newer upload may have taken its place while it was played. */
   const record = uploadRecord(deps, buildId);
   if (!record) return buildId;
-  saveUpload(deps, { ...record, ...found, tries: record.tries + 1, triedAt: new Date(now).toISOString() });
+  const tries = record.tries + (gaveWay ? 0 : 1);
+  saveUpload(deps, { ...record, ...found, tries, gaveWay, triedAt: new Date(now).toISOString() });
   deps.log({ event: 'upload_checked', gameId, buildId, state: found.state, check: found.refusal?.check });
   return buildId;
 }
