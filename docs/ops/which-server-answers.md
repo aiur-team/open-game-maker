@@ -127,6 +127,7 @@ Not on the public address, also with the settings on:
 | Publish | the request is passed on, but the page before it (`/releases`, `/publish-preview`, `/publish-checks`) is production's own, which knows only released versions |
 | Admin: mail | the home server's outbox holds sign-in links |
 | Approving an agent | an agent signs in on the home server |
+| [MCP server](../reference/mcp-server.md) | only agents may use it, and they sign in on the home server |
 
 ## How this was checked
 
