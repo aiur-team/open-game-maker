@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import {
   CUSTOM,
   designerFits,
+  hasDrawnControls,
   designFromDrawn,
   designFromHost,
   layoutFromDesign,
@@ -249,4 +250,15 @@ it('starts a design on a sideways screen from the upright set, which the saved l
   const design = designFromHost({ ...inputs, controls }, undefined, wide, true);
   expect(design.controls.map((control) => control.action)).toEqual(['move', 'aim', 'block', 'heal']);
   size.mockRestore();
+});
+
+it('knows whether play shows a stick or a button', () => {
+  const { actions, controls } = inputs;
+  expect(hasDrawnControls(inputs)).toBe(true);
+  expect(hasDrawnControls({ actions: { move: 'stick' } })).toBe(true);
+  expect(hasDrawnControls({ actions: {} })).toBe(false);
+  expect(hasDrawnControls({ actions, controls: { menu: controls!.gameplay! } })).toBe(false);
+  const noButtons = { ...controls!.gameplay!, buttons: [] };
+  expect(hasDrawnControls({ actions, controls: { gameplay: noButtons } })).toBe(true);
+  expect(hasDrawnControls({ actions, controls: { gameplay: { ...noButtons, layout: 'tap' } } })).toBe(false);
 });

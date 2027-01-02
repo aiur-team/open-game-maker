@@ -388,8 +388,8 @@ setTest(values) { cheats.safe = values['test.safe'] === true; cheats.still = val
   `restore`.
 - The one card of a Test button comes with the position `[0, 0, 0]`, which means no place: put it where a fight starts.
 - "Clear all" sends `edit` with an empty layout, or `play` with one while the fight runs.
-- Report how a fight ends with `attemptStart('arena')` and `attemptEnd('arena', 'complete' | 'fail')` of `createAnalytics`, so
-  the chat can tell how often the person lost.
+- `testRun` of `@gm/sdk/core` does the phases and reports each try, so the chat can tell how often the person lost:
+  [example](../../docs/reference/editor-arena.md#one-test-run).
 
 ### Opening saved scenes
 

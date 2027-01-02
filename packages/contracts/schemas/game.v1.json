@@ -259,6 +259,9 @@
                             ],
                             "additionalProperties": {}
                           },
+                          "walk": {
+                            "type": "boolean"
+                          },
                           "data": {
                             "type": "object",
                             "propertyNames": {
@@ -769,6 +772,9 @@
                                     "height"
                                   ],
                                   "additionalProperties": {}
+                                },
+                                "walk": {
+                                  "type": "boolean"
                                 },
                                 "data": {
                                   "type": "object",
@@ -1677,6 +1683,9 @@
                               "height"
                             ],
                             "additionalProperties": {}
+                          },
+                          "walk": {
+                            "type": "boolean"
                           },
                           "data": {
                             "type": "object",

@@ -195,6 +195,7 @@ export function GlassAssetChip({
   review,
   note,
   onRemove,
+  onOpen,
   no,
 }: {
   label: string;
@@ -203,10 +204,21 @@ export function GlassAssetChip({
   image?: string;
   review?: 'want' | 'avoid';
   note?: string;
-  onRemove(): void;
+  onRemove?(): void;
+  /** Opens its review. */
+  onOpen?(chip: HTMLElement): void;
 }) {
   return (
-    <GlassPane className="ogm-glass-asset-chip" data-vote={review}>
+    <GlassPane className="ogm-glass-asset-chip" data-vote={review} data-opens-review={onOpen ? '' : undefined}>
+      {onOpen && (
+        <button
+          type="button"
+          className="ogm-glass-asset-chip-open"
+          aria-label={`Review ${label}`}
+          aria-haspopup="dialog"
+          onClick={(event) => onOpen(event.currentTarget)}
+        />
+      )}
       {no !== undefined && <span className="ogm-glass-asset-chip-no">{no}</span>}
       {image && <img src={image} alt="" width={24} height={24} />}
       {review && (
@@ -220,9 +232,11 @@ export function GlassAssetChip({
       )}
       <span>{label}</span>
       {note && <small className="ogm-glass-asset-chip-note">{note}</small>}
-      <GlassOrb size="sm" aria-label={`Remove ${label}`} onClick={onRemove}>
-        <CatalogueIcon name="close" size={14} />
-      </GlassOrb>
+      {onRemove && (
+        <GlassOrb size="sm" aria-label={`Remove ${label}`} onClick={onRemove}>
+          <CatalogueIcon name="close" size={14} />
+        </GlassOrb>
+      )}
     </GlassPane>
   );
 }
