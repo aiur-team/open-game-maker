@@ -44,7 +44,8 @@ const publishing = (gameId: string, review: string): Check => ({
 
 /**
  * The tools that change something (#4787). Each is one request to a route that agent-table.ts opens to agents, with a
- * body made of the checked arguments alone; answer_review may read the review before it. Nothing here repeats a request, deletes, or decides who has access.
+ * body made of the checked arguments alone; answer_review may read the review before it. Nothing here repeats a
+ * request, deletes, or decides who has access.
  */
 export const changes: Readonly<Record<string, Tool>> = {
   change_game: change(

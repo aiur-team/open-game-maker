@@ -8,7 +8,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { initialReleaseFields } from '../builds/release-notes.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
-import { findGame, findVisibleGame, gameCreatorNames, isOwner, listGames } from '../games/games.js';
+import { findGame, findVisibleGame, gameCreatorNames, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { aliasArtifact, releasedDesign } from './alias-artifact.js';
@@ -143,11 +143,8 @@ export type ForksResult = {
  */
 export function listForks(deps: AppDeps, gameId: string, actor: Actor): ForksResult {
   const game = findForksGame(deps, gameId, actor);
-  const admin = actor.platformRole === 'admin';
   const forks = listGames(deps.db, actor).filter(
-    (row) =>
-      row.forkedFromGameId === game.id &&
-      (row.publishedReleaseId !== null || isOwner(deps.db, row, actor.userId) || admin),
+    (row) => row.forkedFromGameId === game.id && (row.publishedReleaseId !== null || seesFiles(deps.db, row, actor)),
   );
   const names = gameCreatorNames(deps.db, forks);
   let forkedFrom: ForksResult['forkedFrom'] = null;
