@@ -268,7 +268,8 @@
                 "scene",
                 "preset",
                 "fight",
-                "asset"
+                "asset",
+                "code"
               ]
             },
             "id": {
@@ -627,7 +628,8 @@
                       "scene",
                       "preset",
                       "fight",
-                      "asset"
+                      "asset",
+                      "code"
                     ]
                   },
                   "id": {

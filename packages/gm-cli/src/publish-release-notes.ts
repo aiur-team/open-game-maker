@@ -5,9 +5,11 @@ import { firstGameBoundary, releaseBoundary, releasePaths, type ReleaseGit } fro
 import { isTicketNoteName, readReleaseNoteFile } from './release-note-file.js';
 import {
   changedReleaseFiles,
+  isAboutOtherGame,
   isCoreBumpRelease,
   isGameScopedReleaseLockfile,
   isInternalReleasePath,
+  type ReleaseFileChange,
 } from './release-note-paths.js';
 export { resolveReleaseSource } from './publish-history.js';
 
@@ -26,8 +28,14 @@ function changedFiles(git: ReleaseGit, sha: string) {
     .map((path) => ({ status: 'A', path }));
 }
 
-function relevantFiles(git: ReleaseGit, sha: string, subject: string, repoPath: string, paths: string[]) {
-  const files = changedFiles(git, sha);
+function relevantFiles(
+  git: ReleaseGit,
+  sha: string,
+  subject: string,
+  repoPath: string,
+  paths: string[],
+  files: ReleaseFileChange[],
+) {
   if (!repoPath) return files;
   const changedPaths = files.map(({ path }) => path);
   if (/^Merge pull request #\d+ from [^/]+\/executor\/core-bump$/u.test(subject) && isCoreBumpRelease(changedPaths))
@@ -48,6 +56,14 @@ function correctedAtHead(git: ReleaseGit, head: string, file: string): boolean {
   const content = git(['show', `${head}:${file}`]);
   if (!content.ok) return false;
   return 'note' in readReleaseNoteFile(content.out);
+}
+
+/** What a commit is called: a merged PR by its own title, which GitHub puts in the body. */
+function mergedTitle(git: ReleaseGit, sha: string, subject: string): string {
+  const merge = /^Merge pull request #(\d+) /u.exec(subject);
+  if (!merge) return subject;
+  const body = git(['show', '-s', '--format=%b', sha]);
+  return `${body.out.split('\n').find((part) => part.trim()) ?? ''} (#${merge[1]})`;
 }
 
 function fromTitle(title: string, sha: string, slug: string): ChangeNote | undefined {
@@ -114,7 +130,8 @@ export function collectReleaseNotes(input: {
   for (const line of commits.out.split('\n').filter(Boolean)) {
     const [sha, committer = '', subject = ''] = line.split('\t', 3);
     if (!sha || !/^[a-f0-9]{40}$/u.test(sha)) throw new CommandError('Invalid commit in release history.');
-    const files = relevantFiles(git, sha, subject, repoPath, paths);
+    const changes = changedFiles(git, sha);
+    const files = relevantFiles(git, sha, subject, repoPath, paths, changes);
     if (files.every(({ path }) => isInternalReleasePath(path, repoPath) || isInternalReleasePath(path, metadataPath)))
       continue;
     hasUnreleasedWorkerChanges ||= workerCommits.has(sha);
@@ -150,13 +167,11 @@ export function collectReleaseNotes(input: {
     }
     /* GitHub commits a merged PR. What the app commits itself, such as its asset locks, is only bookkeeping. */
     if (!noteFiles.length && !committer.endsWith('[bot]')) {
-      let title = subject;
-      const merge = /^Merge pull request #(\d+) /u.exec(subject);
-      if (merge) {
-        const body = git(['show', '-s', '--format=%b', sha]);
-        title = `${body.out.split('\n').find((part) => part.trim()) ?? ''} (#${merge[1]})`;
-      }
-      const note = fromTitle(title, sha, repoPath.split('/').at(-1)!);
+      const elsewhere = isAboutOtherGame(
+        changes.map(({ path }) => path),
+        repoPath,
+      );
+      const note = elsewhere ? undefined : fromTitle(mergedTitle(git, sha, subject), sha, repoPath.split('/').at(-1)!);
       if (note) {
         if (input.ticket && workerCommits.has(sha)) direct.push(note);
         else if (input.requireClassified) unclassified.push(note);

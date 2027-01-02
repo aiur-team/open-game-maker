@@ -30,6 +30,7 @@ import {
   approvedEdit,
   enqueueApproved,
   isWaiting,
+  liveBuildId,
   openPromotions,
   readPromotion,
   STOPPED,
@@ -81,14 +82,16 @@ function lastJson(stdout: string): Record<string, unknown> | null {
   }
 }
 
+const commitOf = ({ deps }: PromotionContext, buildId: string) =>
+  deps.db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get()?.gitSha;
+
 /** A release already published from the merge commit (og-batch publishes after its merge, or a pass that crashed). */
 function existingRelease(ctx: PromotionContext, game: GameRow, sha: string) {
   return listReleases(ctx.deps, game.id)
     .reverse()
     .find(
       (release) =>
-        ctx.deps.db.select().from(schema.builds).where(eq(schema.builds.id, release.buildId)).get()?.gitSha === sha &&
-        verifiedManifest(ctx.deps.config.gamesRoot, game.id, release.buildId),
+        commitOf(ctx, release.buildId) === sha && verifiedManifest(ctx.deps.config.gamesRoot, game.id, release.buildId),
     );
 }
 
@@ -149,16 +152,22 @@ async function publish(
     return { step: 'promoting', version: done.version };
   }
   const waits = await waitForPlayers(ctx, row, game);
-  if (waits) return waits;
+  // An API that stopped during a publish left what that one was compared with.
+  if (waits) return { ...waits, overBuild: undefined };
   if (row.retryAt && ctx.now() < Date.parse(row.retryAt)) return null;
   // A newer version went out while this edit waited, or before somebody pressed Try again. Publishing it now would take
   // players back behind that one. Read again after the wait: asking who plays takes up to a minute.
-  const newer = await liveWith(ctx, row, gameOf(ctx, row)!, repo);
+  const compared = gameOf(ctx, row)!;
+  const newer = await liveWith(ctx, row, compared, repo);
   if (newer) return { step: 'promoting', version: newer.version };
-  if (row.waitsFor) writePromotion(ctx.deps.db, { ...row, waitsFor: undefined });
+  const overBuild = liveVersion(ctx, compared)?.release.buildId ?? '';
+  writePromotion(ctx.deps.db, { ...row, waitsFor: undefined, retryAt: undefined, overBuild });
   const result = await ctx.gm(['publish', game.slug!, '--sha', row.mergeSha!, '--json'], PUBLISH_TIMEOUT_MS);
   // Another publish of the game ran, or the build waits for its release check, which makes the release by itself.
   if (result.code === LOOK_AGAIN) return { retryAt: new Date(ctx.now() + PUBLISH_AGAIN_MS).toISOString() };
+  // Refused, since another build went live meanwhile: compare with that one.
+  const released = listReleases(ctx.deps, game.id).some(({ buildId }) => commitOf(ctx, buildId) === row.mergeSha);
+  if (!released && liveBuildId(ctx.deps.db, game.id) !== overBuild) return { retryAt: undefined, overBuild: undefined };
   const out = lastJson(result.stdout);
   // A private game's build gets no release: its maker opens it, and nobody else plays it.
   const isPrivate = out?.publishResult === 'skipped' && game.visibility === 'private';

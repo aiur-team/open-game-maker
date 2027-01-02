@@ -10,6 +10,7 @@ import {
   type TeamPolicy,
 } from '@ogm/contracts';
 
+import { rejection } from './room-errors.js';
 import { teamOf } from './seats.js';
 
 export const PinState = schema(
@@ -169,6 +170,13 @@ export function createRoomState(input: RoomStateOptions): GameRoomState {
     state.seats.push(row);
   }
   return state;
+}
+
+/** The lowest free index from 1 on; 0 is the owner's. */
+export function freePlayerIndex(state: GameRoomState): number {
+  const used = new Set([...state.members.values()].map((member) => member.playerIndex));
+  for (let index = 1; index < state.maxPlayers; index += 1) if (!used.has(index)) return index;
+  return rejection({ code: 'ROOM_FULL', max: state.maxPlayers }, 429);
 }
 
 export function setPresence(target: PresenceState, source: Presence): void {

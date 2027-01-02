@@ -1,6 +1,7 @@
 export * from './apply.js';
 export * from './canonical.js';
 export * from './hash.js';
+export * from './last-known.js';
 export * from './merge.js';
 export * from './fold.js';
 export * from './reduce.js';

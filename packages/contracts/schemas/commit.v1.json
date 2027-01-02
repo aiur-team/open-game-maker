@@ -476,6 +476,14 @@
             "minLength": 1
           }
         },
+        "takeovers": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "unreleased": {
           "type": "boolean",
           "const": true
@@ -519,6 +527,14 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "takeovers": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "required": [
@@ -526,6 +542,54 @@
         "gameId",
         "copyId",
         "design"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "take_over"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "originalId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "string",
+          "pattern": "^offer\\/[A-Za-z0-9_-]{1,64}$"
+        },
+        "taken": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "takeovers": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "originalId",
+        "sha"
       ],
       "additionalProperties": false
     },

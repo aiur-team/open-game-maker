@@ -30,32 +30,41 @@ function acquire(signal: AbortSignal): Promise<() => void> {
   });
 }
 
+export const TASK_PICTURE_KEY = 'task-thumbnail';
+
+export const taskImageQuery = (
+  { gameId, ticket }: Ticket,
+  creatorId: string | undefined,
+  sessionId: string | undefined,
+  open: boolean,
+) => ({
+  queryKey: [TASK_PICTURE_KEY, creatorId, sessionId, gameId, ticket],
+  enabled: open && Boolean(creatorId && ticket),
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    const release = await acquire(signal);
+    try {
+      return await api<Detail>(
+        `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}/detail?taskThumbnail=1`,
+        { signal, expectedUserId: creatorId },
+      );
+    } finally {
+      release();
+    }
+  },
+  refetchInterval: (query: { state: { data?: Detail } }) =>
+    query.state.data?.mediaPending
+      ? 5_000
+      : query.state.data?.mediaFailed || query.state.data?.running
+        ? 30_000
+        : false,
+  retry: false,
+});
+
 export function useTaskImages(tickets: readonly Ticket[], creatorId: string | undefined, open: boolean) {
   const { data: session } = useSession();
   const unique = [...new Map(tickets.map((ticket) => [`${ticket.gameId}:${ticket.ticket}`, ticket])).values()];
   const results = useQueries({
-    queries: unique.map(({ gameId, ticket }) => ({
-      queryKey: ['task-thumbnail', creatorId, session?.session?.id, gameId, ticket],
-      enabled: open && Boolean(creatorId),
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const release = await acquire(signal);
-        try {
-          return await api<Detail>(
-            `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}/detail?taskThumbnail=1`,
-            { signal, expectedUserId: creatorId },
-          );
-        } finally {
-          release();
-        }
-      },
-      refetchInterval: (query: { state: { data?: Detail } }) =>
-        query.state.data?.mediaPending
-          ? 5_000
-          : query.state.data?.mediaFailed || query.state.data?.running
-            ? 30_000
-            : false,
-      retry: false,
-    })),
+    queries: unique.map((ticket) => taskImageQuery(ticket, creatorId, session?.session?.id, open)),
   });
   const images = new Map<string, TaskImage>();
   results.forEach((query, index) => {
