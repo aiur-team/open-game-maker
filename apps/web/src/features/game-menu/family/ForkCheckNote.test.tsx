@@ -75,6 +75,16 @@ it('says that it checks, and offers the copy once the check is through', async (
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith(expect.stringMatching(/\/fork$/), expect.anything()));
 });
 
+it('takes over a new answer while the page is open', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  answer = says({ state: 'ready', refusal: null, again: true });
+  open();
+  await waitFor(() => expect(button()).toBeEnabled());
+  answer = says({ state: 'ready', refusal: 'rights' });
+  await vi.advanceTimersByTimeAsync(3_100);
+  await waitFor(() => expect(button()).toBeNull());
+});
+
 it.each([
   [
     'the studio can’t make its repository',

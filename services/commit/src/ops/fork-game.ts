@@ -2,7 +2,7 @@ import { EditorSavePath, type EditorSaveFile } from '@ogm/contracts';
 
 import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
-import { createGameRepository } from './create-game-repository.js';
+import { createGameRepository, mayCreateRepository } from './create-game-repository.js';
 import { createGame } from './create-game.js';
 import { readForkSource, type ForkSource } from './fork-source.js';
 import { readText } from './git-data.js';
@@ -22,6 +22,18 @@ async function editorSaves({ repository, entries }: ForkSource, context: Operati
     saves.push({ path: name, content: await readText(request, repository, sha) });
   }
   return saves;
+}
+
+/** Whether a copy of this release has a place: a folder beside the other games, or a repository the studio may make. */
+export async function hasPlaceForCopy(
+  from: { gameId: string; sha: string },
+  owner: string,
+  context: OperationContext,
+): Promise<boolean> {
+  if (await mayCreateRepository(owner, context)) return true;
+  const source = await readForkSource({ ...from, copyAllowed: true }, context);
+  if ('ok' in source) throw new Error('the release cannot be read');
+  return !source.ownRepository;
 }
 
 /** A fork goes where its original can be built: a folder of the shared repository, or a repository of its own (#4714). */

@@ -1,53 +1,57 @@
 import { expect, it } from 'vitest';
 
 import { installationLookups } from '../src/auth/installation-lookup.js';
+import { GitHubRequestError } from '../src/github-request.js';
 import type { OwnRepositories } from '../src/ops/context.js';
+import { mayCreateRepository } from '../src/ops/create-game-repository.js';
 import { createCommitApp } from '../src/server.js';
 import type { GitHubRequest } from '../src/types.js';
-import { contextWith, fakeRequest } from './helpers.js';
+import { contextWith } from './helpers.js';
 
 const serviceToken = 't'.repeat(32);
 type Account = { type: 'Organization' | 'User'; permissions?: Record<string, string>; asUser?: string; own?: boolean };
 
-async function ask({ type, permissions = {}, asUser, own = true }: Account, token = serviceToken) {
-  const { repos, ...operations } = contextWith(fakeRequest(() => ({})).request);
+function studio({ type, permissions = {}, asUser, own = true }: Account) {
   const installations: GitHubRequest = async <T>() => ({
     data: [{ id: 1, account: { login: 'Studio', type }, permissions }] as T,
   });
-  const request: GitHubRequest = async <T>() => ({ data: { login: asUser } as T });
-  const app = createCommitApp({
-    serviceToken,
-    operations: {
-      ...operations,
-      app: {
-        ...operations.app,
-        forOwner: async () => ({ accountType: type, request }),
-        administers: installationLookups(installations).administers,
-      },
-      ...(own ? { ownRepositories: { ...(asUser ? { asUser: request } : {}) } as OwnRepositories } : {}),
+  const request: GitHubRequest = async <T>() => {
+    if (asUser === 'expired') throw new GitHubRequestError('github request failed', 401);
+    return { data: { login: asUser } as T };
+  };
+  const context = contextWith(request);
+  return {
+    ...context,
+    app: {
+      ...context.app,
+      forOwner: async () => ({ accountType: type, request }),
+      administers: installationLookups(installations).administers,
     },
-    repos,
-    audit: { async append() {} },
-    remoteAddress: () => '127.0.0.1',
-  });
-  const response = await app.request('/internal/repositories/studio/create', {
-    headers: { authorization: `Bearer ${token}` },
-  });
-  return { status: response.status, body: await response.json() };
+    ...(own ? { ownRepositories: { ...(asUser ? { asUser: request } : {}) } as OwnRepositories } : {}),
+  };
 }
+const administers = { type: 'Organization', permissions: { administration: 'write' } } as const;
 
-it('says whether a copy can get a repository of its own (#5161)', async () => {
-  const allowed = { status: 200, body: { allowed: true } };
-  const not = { status: 200, body: { allowed: false } };
-  expect(await ask({ type: 'Organization', permissions: { administration: 'write' } })).toEqual(allowed);
-  expect(await ask({ type: 'Organization', permissions: { administration: 'read' } })).toEqual(not);
-  expect(await ask({ type: 'Organization' })).toEqual(not);
-  expect(await ask({ type: 'User', asUser: 'studio' })).toEqual(allowed);
-  expect(await ask({ type: 'User', asUser: 'somebody-else' })).toEqual(not);
-  expect(await ask({ type: 'User' })).toEqual(not);
-  expect(await ask({ type: 'Organization', permissions: { administration: 'write' }, own: false })).toEqual(not);
+it('knows whether the studio can make a repository on an account (#5161)', async () => {
+  const may = (account: Account) => mayCreateRepository('studio', studio(account));
+  expect(await may(administers)).toBe(true);
+  expect(await may({ type: 'Organization', permissions: { administration: 'read' } })).toBe(false);
+  expect(await may({ type: 'Organization' })).toBe(false);
+  expect(await may({ type: 'User', asUser: 'studio' })).toBe(true);
+  expect(await may({ type: 'User', asUser: 'somebody-else' })).toBe(false);
+  expect(await may({ type: 'User', asUser: 'expired' })).toBe(false);
+  expect(await may({ type: 'User' })).toBe(false);
+  expect(await may({ ...administers, own: false })).toBe(false);
 });
 
 it('tells only the API', async () => {
-  expect(await ask({ type: 'User', asUser: 'studio' }, 'x'.repeat(32))).toMatchObject({ status: 401 });
+  const { repos, ...operations } = studio(administers);
+  const remoteAddress = () => '127.0.0.1';
+  const app = createCommitApp({ serviceToken, operations, repos, audit: { async append() {} }, remoteAddress });
+  const ask = (sha: string, token = serviceToken) =>
+    app.request(`/internal/games/g_original/copies/studio/${sha}`, { headers: { authorization: `Bearer ${token}` } });
+  const answer = await ask('a'.repeat(40));
+  expect([answer.status, await answer.json()]).toEqual([200, { place: true }]);
+  expect((await ask('a'.repeat(40), 'x'.repeat(32))).status).toBe(401);
+  expect((await ask('main')).status).toBe(400);
 });

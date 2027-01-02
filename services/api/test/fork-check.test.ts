@@ -7,7 +7,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { fork, releaseId, world } from './forks-fixtures.js';
+import { foldSha, fork, releaseId, world } from './forks-fixtures.js';
 import { asUser, installUsers, type TestUser } from './helpers.js';
 import { ids, now } from './release-fixtures.js';
 
@@ -51,18 +51,24 @@ it('says before the press that a game uses assets that cannot be copied, and its
   expect(await context.check('u_admin')).toEqual(told);
   expect(checkRights).toHaveBeenCalledTimes(1);
   /* The press is refused by itself, by the same question. */
-  expect((await fork(context.app, { visibility: 'private' }, 'u_maker')).status).toBe(422);
+  const press = async (userId: string) => {
+    const response = await fork(context.app, { visibility: 'private' }, userId);
+    expect(response.status).toBe(422);
+    return response.json();
+  };
+  expect(await press('u_maker')).toEqual({ error: 'rights' });
+  expect(await press(ids.user)).toEqual({ rights: [lantern] });
   expect(checkRights.mock.calls[1]).toEqual(checkRights.mock.calls[0]);
 });
 
 it('never waits for the check, and offers a copy only once it is through', async () => {
   const context = await published();
-  let through = (_reasons: []) => {};
-  const checkRights = vi.fn(() => new Promise<[]>((resolve) => (through = resolve)));
+  let through = () => {};
+  const checkRights = vi.fn(() => new Promise<[]>((resolve) => (through = () => resolve([]))));
   context.runtime.checkRights = checkRights;
   for (let asked = 0; asked < 3; asked += 1) expect(await context.check()).toEqual({ state: 'checking' });
   await vi.waitFor(() => expect(checkRights).toHaveBeenCalledTimes(1));
-  through([]);
+  through();
   expect(await context.answers()).toEqual({ state: 'ready', refusal: null });
   context.runtime.checkRights = async () => [];
   expect((await fork(context.app, { visibility: 'private' }, 'u_maker')).status).toBe(201);
@@ -74,7 +80,7 @@ it('asks again after a new release, changed grants and some time, without a rest
   const grants = join(assetsRoot, 'provenance-grants', 'castle-game.json');
   mkdirSync(join(assetsRoot, 'provenance-grants'));
   writeFileSync(grants, '{}');
-  Object.assign(context.deps.config, { assetsRoot });
+  Object.assign(context.deps.config, { assetsRoot, instanceAudience: 'private' });
   context.runtime.checkRights = async () => [lantern];
   expect(await context.answers()).toMatchObject({ refusal: 'rights' });
 
@@ -90,7 +96,9 @@ it('asks again after a new release, changed grants and some time, without a rest
 
   context.runtime.checkRights = async () => [];
   context.later(11 * 60_000);
-  await vi.waitFor(async () => expect(await context.check()).toMatchObject({ refusal: null }));
+  /* The page goes on asking while an old answer is read anew. */
+  expect(await context.check()).toEqual({ state: 'ready', refusal: 'rights', again: true });
+  await vi.waitFor(async () => expect(await context.check()).toEqual({ state: 'ready', refusal: null }));
 });
 
 it('claims nothing when the check cannot run, and keeps an answer it had', async () => {
@@ -99,6 +107,7 @@ it('claims nothing when the check cannot run, and keeps an answer it had', async
   expect(await context.answers()).toEqual({ state: 'unavailable' });
   context.runtime.checkRights = async () => [lantern];
   context.later(61_000);
+  expect(await context.check()).toEqual({ state: 'checking' });
   await vi.waitFor(async () => expect(await context.check()).toMatchObject({ refusal: 'rights' }));
   const broken = vi.fn(async () => Promise.reject(new Error('no gm here')));
   context.runtime.checkRights = broken;
@@ -112,18 +121,18 @@ it('says when the copy needs a repository that this studio cannot make, until it
   const context = await published({ githubPath: ROOT_GAME_PATH, copyTerms: { copies: 'allowed', reason: 'zlib' } });
   context.runtime.checkRights = async () => [];
   Object.assign(context.deps.config, { commitInternalUrl: 'http://commit.test', commitServiceToken: 't'.repeat(32) });
-  let allowed: boolean | undefined = false;
-  const asked = vi.fn(async (_url: string) =>
-    allowed === undefined ? new Response(null, { status: 503 }) : Response.json({ allowed }),
+  let place: boolean | undefined = false;
+  const asked = vi.fn<typeof fetch>(async () =>
+    place === undefined ? new Response(null, { status: 503 }) : Response.json({ place }),
   );
   vi.stubGlobal('fetch', asked);
   expect(await context.check()).toEqual({ state: 'ready', refusal: 'no_own_repository' });
   const { owner } = context.deps.config.instanceRepo;
-  expect(asked.mock.calls[0]![0]).toBe(`http://commit.test/internal/repositories/${owner}/create`);
-  allowed = undefined;
+  expect(asked.mock.calls[0]![0]).toBe(`http://commit.test/internal/games/${ids.game}/copies/${owner}/${foldSha}`);
+  place = undefined;
   context.later(20_000);
   expect(await context.check()).toEqual({ state: 'unavailable' });
-  allowed = true;
+  place = true;
   expect(await context.answers()).toEqual({ state: 'ready', refusal: null });
 });
 

@@ -254,7 +254,9 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
         {data?.forkRefusal && !selectedFork && offerable.length === 0 ? (
           <p className="mf-note">{forkRefusalText(data.forkRefusal, data.forkTerms)}</p>
         ) : null}
-        {data?.forkReleaseId && !selectedFork && offerable.length === 0 ? <ForkCheckNote answer={copy.answer} /> : null}
+        {data?.forkReleaseId && !selectedFork && (offerable.length === 0 || copy.checking) ? (
+          <ForkCheckNote answer={copy.answer} />
+        ) : null}
         {fork.isError ? <p role="alert">{forkErrorText(fork.error)}</p> : null}
       </div>
       {onFork && !selectedFork && nodes.length > 0 && (

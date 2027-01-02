@@ -22,13 +22,13 @@ export const forkRefusalText = (code: string, terms?: unknown): string =>
 
 /** Whether a copy would go through, from the server's own check of the files. */
 export type ForkCheck =
-  { state: 'checking' | 'unavailable' } | { state: 'ready'; refusal: string | null; files?: string[] };
+  { state: 'checking' | 'unavailable' } | { state: 'ready'; refusal: string | null; files?: string[]; again?: boolean };
 
 /** What the page says of that check; nothing when the copy can be made. */
 export function forkCheckText(check: ForkCheck): string | undefined {
   if (check.state === 'ready') return check.refusal === null ? undefined : forkRefusalText(check.refusal);
   return check.state === 'checking'
-    ? 'Checking whether this game can be forked. For a large game this takes a minute.'
+    ? 'Checking whether this game can be forked. For a large game this can take some minutes.'
     : 'We couldn’t check whether this game can be forked. Try again in a few minutes.';
 }
 

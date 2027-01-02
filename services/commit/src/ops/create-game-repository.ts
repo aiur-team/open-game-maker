@@ -74,7 +74,13 @@ export async function mayCreateRepository(
     if (!app.administers) throw new Error('the permissions of the App are unknown');
     return app.administers(owner);
   }
-  return typeof (await creatorFor(owner, github, ownRepositories)) === 'function';
+  try {
+    return typeof (await creatorFor(owner, github, ownRepositories)) === 'function';
+  } catch (error) {
+    /* The account's credential ran out or was taken back. */
+    if (error instanceof GitHubRequestError && error.status === 401) return false;
+    throw error;
+  }
 }
 
 const nameTaken = (error: unknown) =>

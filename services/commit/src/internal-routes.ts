@@ -5,7 +5,7 @@ import { bodyLimit } from 'hono/body-limit';
 
 import { createExternalUpdateChecker, type ExternalUpdateInput } from './external-game-update.js';
 import type { OperationContext, RepositoryResolver } from './ops/context.js';
-import { mayCreateRepository } from './ops/create-game-repository.js';
+import { hasPlaceForCopy } from './ops/fork-game.js';
 import { registerSourceRoutes } from './source/routes.js';
 
 export type RefuseCaller = (context: Context) => Response | undefined;
@@ -70,23 +70,25 @@ export function registerGameRoutes(
   app: Hono,
   refuseCaller: RefuseCaller,
   dependencies: {
-    operations: Pick<OperationContext, 'app' | 'checkouts' | 'ownRepositories'>;
+    operations: Omit<OperationContext, 'repos'>;
     repos: RepositoryResolver;
     sourceRepos?: RepositoryResolver;
   },
 ): void {
   const { repos, sourceRepos } = dependencies;
   const { app: github, checkouts } = dependencies.operations;
-  // Asked before a copy is offered that needs a repository of its own.
-  app.get('/internal/repositories/:owner/create', async (context) => {
+  // Asked before a copy is offered of a game in a repository of its own.
+  app.get('/internal/games/:gameId/copies/:owner/:sha', async (context) => {
     const refused = refuseCaller(context);
     if (refused !== undefined) return refused;
-    const owner = context.req.param('owner');
-    if (!/^[a-z\d-]{1,39}$/iu.test(owner)) return context.json({ error: 'invalid_owner' }, 400);
+    const { gameId, owner, sha } = context.req.param();
+    if (!/^[a-z\d-]{1,39}$/iu.test(owner) || !/^[a-f\d]{40}$/u.test(sha))
+      return context.json({ error: 'invalid_copy' }, 400);
     try {
-      return context.json({ allowed: await mayCreateRepository(owner, dependencies.operations) });
+      const place = await hasPlaceForCopy({ gameId, sha }, owner, { ...dependencies.operations, repos });
+      return context.json({ place });
     } catch {
-      return context.json({ error: 'repository_rights_unavailable' }, 503);
+      return context.json({ error: 'copy_place_unavailable' }, 503);
     }
   });
   registerExternalUpdateRoute(app, refuseCaller, { app: github, repos: sourceRepos ?? repos });

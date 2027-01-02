@@ -81,13 +81,13 @@ export async function readCommitPlace(
   return place.data;
 }
 
-const AllowedSchema = z.object({ allowed: z.boolean() });
+const PlaceSchema = z.object({ place: z.boolean() });
 
-/** Whether this studio can make a repository on the account, as GitHub has its rights now. */
-export async function mayCreateRepository(deps: AppDeps, owner: string): Promise<boolean> {
-  const path = `/internal/repositories/${encodeURIComponent(owner)}/create`;
-  const response = await read(deps, path, 'repository_rights_unavailable', STATE_MS);
-  const answer = AllowedSchema.safeParse(response.ok ? await response.json().catch(() => null) : null);
-  if (!answer.success) throw new HttpError(503, 'repository_rights_unavailable');
-  return answer.data.allowed;
+/** Whether a copy of this release has a place on the account: beside the other games, or a repository we may make. */
+export async function readCopyPlace(deps: AppDeps, gameId: string, sha: string, owner: string): Promise<boolean> {
+  const path = `/internal/games/${encodeURIComponent(gameId)}/copies/${encodeURIComponent(owner)}/${sha}`;
+  const response = await read(deps, path, 'copy_place_unavailable', STATE_MS);
+  const answer = PlaceSchema.safeParse(response.ok ? await response.json().catch(() => null) : null);
+  if (!answer.success) throw new HttpError(503, 'copy_place_unavailable');
+  return answer.data.place;
 }
