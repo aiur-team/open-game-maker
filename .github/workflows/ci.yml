@@ -411,6 +411,16 @@ jobs:
         env:
           VITEST_MAX_WORKERS: '2'
         run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@gm/sdk' --filter '!@ogm/api' --filter '!@ogm/web' --filter '!@ogm/game-repo-template' --filter '!@ogm/rooms' -r --if-present run test
+      # 20 matches of each kind run above. A change of the module plays the 200 of its goal (#5390).
+      - name: Multiplayer bad-network lab
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          if git diff --quiet "$BASE...HEAD" -- packages/multiplayer .github/workflows/ci.yml; then
+            echo "packages/multiplayer has not changed"
+          else
+            OGM_LAB_MATCHES=200 pnpm --filter @ogm/multiplayer exec vitest run test/soak.test.ts
+          fi
       - name: Test gm-cli
         env:
           VITEST_MAX_WORKERS: '4'

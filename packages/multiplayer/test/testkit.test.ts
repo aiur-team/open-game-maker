@@ -1,5 +1,7 @@
 import { describe, it } from 'vitest';
 
+import type { OneLeadsPlay } from '../src/manifest.js';
+import { withManifest } from '../src/testkit/check.js';
 import {
   lanternPath,
   lanternPathManifest,
@@ -27,4 +29,12 @@ describe('Paper Boats, where one leads', () => {
     facts: ({ pond }: ReturnType<typeof paperBoats>) => JSON.stringify(pond),
   };
   for (const { name, run } of oneLeadsChecks(subject, memoryLab)) it(name, run);
+
+  const ends = withManifest(paperBoatsManifest, {
+    holdSeatSeconds: 3,
+    play: { ...(paperBoatsManifest.play as OneLeadsPlay), whenLeaderLeaves: 'end-match', leaderAwaySeconds: 2 },
+  });
+  describe('when the match ends with its leader and seats are held for a moment only', () => {
+    for (const { name, run } of oneLeadsChecks({ ...subject, manifest: ends }, memoryLab)) it(name, run);
+  });
 });

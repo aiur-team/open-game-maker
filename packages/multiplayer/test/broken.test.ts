@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { OneLeadsGame, Session, SharedStepsGame } from '../src/index.js';
+import type { Lab, LabPlayer } from '../src/testkit/lab.js';
 import {
   lanternPath,
   lanternPathManifest,
@@ -30,7 +31,8 @@ const withSession =
     const lab = memoryLab(manifest, options);
     return {
       run: (ms) => lab.run(ms),
-      onFrame: (frame) => lab.onFrame(frame),
+      onFrame: (frame, player) => lab.onFrame(frame, player),
+      restart: () => lab.restart(),
       async join(name, joinOptions) {
         const answer = await lab.join(name, joinOptions);
         if (!answer.ok) return answer;
@@ -125,6 +127,70 @@ describe('the checks notice', () => {
     const early = withSession((session) => session.on('start', () => session.gameOpened()));
     expect(await failures(sessionChecks(early))).toEqual([
       'says whose game takes messages: not before it has loaded, and not after a break until it has again',
+    ]);
+  });
+});
+
+describe('the checks of a bad network notice', () => {
+  it('a phone that never wakes, a connection that never comes back, and a server that says nothing after a restart', async () => {
+    const withFault =
+      (change: (players: readonly LabPlayer[]) => Partial<LabPlayer & Pick<Lab, 'restart'>>): MakeLab =>
+      (manifest, options) => {
+        const lab = memoryLab(manifest, options);
+        const players: LabPlayer[] = [];
+        return {
+          run: (ms) => lab.run(ms),
+          onFrame: (frame, player) => lab.onFrame(frame, player),
+          restart: async () => (change(players).restart ?? (() => lab.restart()))(),
+          async join(name, joinOptions) {
+            const answer = await lab.join(name, joinOptions);
+            if (answer.ok) players.push(Object.assign(answer.player, { ...answer.player, ...change(players) }));
+            return answer;
+          },
+        };
+      };
+    const subject = { manifest: lanternPathManifest, game: lanternPath };
+    const failed = async (change: Parameters<typeof withFault>[0]) =>
+      (await failures(sharedStepsChecks(subject, withFault(change)))).join();
+    expect(await failed(() => ({ wake: () => undefined }))).toMatch(/slept back into its seat.*slept for a moment/);
+    expect(await failed(() => ({ restore: () => undefined }))).toContain('changes from wifi to mobile data');
+    const silent = (players: readonly LabPlayer[]) => ({
+      restart: async () => players.forEach((player) => player.cut()),
+    });
+    expect(await failed(silent)).toBe(
+      'plays on or says that the match is over within 10 seconds when the server restarts',
+    );
+  });
+
+  it('a server that puts another match in place of the old one and tells nobody', async () => {
+    const replaced: MakeLab = (manifest, options) => {
+      const lab = memoryLab(manifest, options);
+      const players: LabPlayer[] = [];
+      let silent = false;
+      return {
+        run: (ms) => lab.run(ms),
+        onFrame: (frame, player) => lab.onFrame(frame, player),
+        async restart() {
+          silent = true;
+          players[0]!.session.requestEnd();
+          await lab.run(500);
+          await startMatch(lab, players);
+        },
+        async join(name, joinOptions) {
+          const answer = await lab.join(name, joinOptions);
+          if (!answer.ok) return answer;
+          const { session } = answer.player;
+          const on = session.on.bind(session);
+          session.on = (event, listener) =>
+            on(event, (...heard) => (event === 'end' && silent ? undefined : listener(...heard)));
+          players.push(answer.player);
+          return answer;
+        },
+      };
+    };
+    const subject = { manifest: lanternPathManifest, game: lanternPath };
+    expect(await failures(sharedStepsChecks(subject, replaced))).toEqual([
+      'plays on or says that the match is over within 10 seconds when the server restarts',
     ]);
   });
 });
