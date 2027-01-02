@@ -97,6 +97,16 @@ it('checks a published catalogue once for every viewer, and again only when the 
   expect(await list()).toEqual(['["visual"]']);
   expect(checks).toHaveBeenCalledTimes(2);
 
+  // A build that stops after the new card index, before its catalogue, leaves the last complete set and its covers.
+  const catalogFile = join(root, 'catalog.json');
+  const packs = readFileSync(catalogFile, 'utf8');
+  await cards.publishIndexSet(root, await cards.buildIndex(root), Date.now());
+  source = cards.openPublishedCatalog(root)!;
+  expect(await list()).toEqual(['["visual"]']);
+  writeFileSync(catalogFile, '{"packs":');
+  await expect(cards.publishIndexSet(root, await cards.buildIndex(root), Date.now())).rejects.toThrow('JSON');
+  expect(await list()).toEqual(['["visual"]']);
+  writeFileSync(catalogFile, packs);
   // A rewritten card index makes the old publication answer nothing, and the new one is checked afresh.
   const card = join(root, 'packs/kenney-mini-dungeon/cards/character-orc.card.json');
   const orc = JSON.parse(readFileSync(card, 'utf8')) as { title: string };
@@ -106,5 +116,5 @@ it('checks a published catalogue once for every viewer, and again only when the 
   expect(await list()).toEqual([]);
   source = await publish();
   expect(await list()).toEqual(['["visual"]']);
-  expect(checks).toHaveBeenCalledTimes(3);
+  expect(checks).toHaveBeenCalledTimes(4);
 });
