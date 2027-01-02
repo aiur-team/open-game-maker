@@ -10,7 +10,12 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { withHostControls, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
+import {
+  CONTROLLER_CONTROL,
+  withHostControls,
+  type EditorCategory,
+  type EditorSubcategory,
+} from '@ogm/contracts/browser';
 
 // First: the styles of the editor's own parts, which come with the imports below, go on top of the board's.
 import '../../../components/glass/glass-editor-board.css';
@@ -65,7 +70,8 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
 const canSetControls = ({ manifest, session }: GameEditorProps) =>
   manifest.inputs !== undefined &&
   designerFits(manifest.inputs) &&
-  hasDrawnControls(manifest.inputs) &&
+  /* What was saved stays within reach, even if the game no longer shows controls of its own. */
+  (hasDrawnControls(manifest.inputs) || session.doc.globals[CONTROLLER_CONTROL.id] != null) &&
   !session.readOnly &&
   !session.ephemeral &&
   session.buildId !== NO_BUILD_ID;

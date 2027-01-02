@@ -219,7 +219,8 @@ export function designerFits(inputs: Inputs): boolean {
 /** Whether play puts a stick or a button of the game on the screen, as the host picks them. */
 export function hasDrawnControls({ actions, controls }: Inputs): boolean {
   const set = controls?.gameplay;
-  if (controls) return Boolean(set && (set.stick || set.buttons.length));
+  const sticks = set?.layout !== 'tap' && (set?.stick || (set?.layout === 'two-stick' && set.secondStick));
+  if (controls) return Boolean(sticks || set?.buttons.length);
   return Object.values(actions).some((kind) => kind === 'stick' || kind === 'button');
 }
 

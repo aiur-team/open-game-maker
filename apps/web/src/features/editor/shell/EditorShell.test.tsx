@@ -256,10 +256,12 @@ describe('snap and grid', () => {
     ['gives its first category a gear for the default controls', { jump: 'button' }, 'Arena', 1],
     ['keeps the other categories without one', { jump: 'button' }, 'Sound', 0],
     ['has no gear without on-screen buttons', {}, 'Arena', 0],
-  ])('a game that has none %s (#3402)', (_, actions, category, gears) => {
+    ['keeps what its maker saved within reach', {}, 'Arena', 1, { 'host.controller': {} }],
+  ])('a game that has none %s (#3402)', (_, actions, category, gears, globals: Record<string, unknown> = {}) => {
     renderEditor({
       categories: testCategories.map((of) => ({ ...of, settings: undefined, canvas: undefined })),
       manifest: { inputs: { actions } as unknown as GameManifest['inputs'] } as GameManifest,
+      session: { doc: { schemaVersion: 1, globals, entities: {} } },
     });
     fireEvent.click(tiles().getByRole('button', { name: category }));
     expect(chips().queryAllByRole('button', { name: 'Settings' })).toHaveLength(gears);

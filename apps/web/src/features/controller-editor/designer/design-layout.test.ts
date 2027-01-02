@@ -248,4 +248,7 @@ it('knows whether play shows a stick or a button', () => {
   expect(hasDrawnControls({ actions: { move: 'stick' } })).toBe(true);
   expect(hasDrawnControls({ actions: {} })).toBe(false);
   expect(hasDrawnControls({ actions, controls: { menu: controls!.gameplay! } })).toBe(false);
+  const noButtons = { ...controls!.gameplay!, buttons: [] };
+  expect(hasDrawnControls({ actions, controls: { gameplay: noButtons } })).toBe(true);
+  expect(hasDrawnControls({ actions, controls: { gameplay: { ...noButtons, layout: 'tap' } } })).toBe(false);
 });
