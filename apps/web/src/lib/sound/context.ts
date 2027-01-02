@@ -1,7 +1,7 @@
 // One Web Audio context for the whole app (a port of prototypes/studio-v0/sound.js). Browsers only start audio after a
 // tap or key press; iOS only on touchend/pointerup, not pointerdown, and only keeps playing on the silent ringer with
 // navigator.audioSession.type = 'playback'.
-import { loadSettings } from '../../features/editor/hud/settings';
+import { loadSettings, saveSettings } from '../../features/editor/hud/settings';
 import { isStudioMuted, setStudioMuted } from './mute-state';
 
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
@@ -35,19 +35,20 @@ const mix = readMix();
 export const musicBus = node(master, 0.5 * mix.music);
 export const sfxBus = node(master, 0.6 * mix.effects);
 
-function readMix(): { music: number; effects: number } {
+function readMix(): { music: number; effects: number; mute?: boolean } {
   try {
     const value = loadSettings();
-    return { music: value.musicVolume ?? value.volume, effects: value.volume };
+    return { music: value.musicVolume ?? value.volume, effects: value.volume, mute: value.mute };
   } catch {
     return { music: 1, effects: 1 };
   }
 }
 
 window.addEventListener('ogm:player-settings', (event) => {
-  const value = (event as CustomEvent<{ musicVolume?: number; volume: number }>).detail;
+  const value = (event as CustomEvent<{ mute?: boolean; musicVolume?: number; volume: number }>).detail;
   ramp(musicBus, 0.5 * (value.musicVolume ?? value.volume), 0.05);
   ramp(sfxBus, 0.6 * value.volume, 0.05);
+  if (value.mute !== undefined && value.mute !== muted) setMuted(value.mute);
 });
 
 export type SoundStatus = 'off' | 'on' | 'tap';
@@ -125,11 +126,18 @@ export function resumeFromGame(layer: HTMLElement): void {
   }, 300);
 }
 
+/** One Mute for the app, the songs in the editor and the games: these two follow the player's settings (#4428). */
 export function setMuted(m: boolean): void {
   setStudioMuted(m);
   writeStored(MUTE_KEY, m ? 'off' : 'on');
+  const settings = loadSettings();
+  if (settings.mute !== m) saveSettings({ ...settings, mute: m });
   if (!m) unlock();
 }
+
+// A Mute the Play menu saved while there were two. One of the app's alone stays so until the next press: games it never
+// silenced must not fall silent by themselves.
+if (mix.mute && !muted) setMuted(true);
 
 export const getVolume = () => volume;
 export function setVolume(v: number): void {

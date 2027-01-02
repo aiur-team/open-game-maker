@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactElement,
 } from 'react';
@@ -46,7 +47,7 @@ import {
 } from '../features/executor-thread/thread';
 import { readUpdates } from '../lib/notify/slice';
 import { useSession } from '../lib/api/session';
-import { setMuted } from '../lib/sound';
+import { getVolume, onChange, setMuted, setVolume, status } from '../lib/sound';
 import { useAdminMe } from '../routes/admin/api';
 import { hasOwnerRights, requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
@@ -56,7 +57,6 @@ import { LibraryMenu, type LibraryMenuRows } from './LibraryMenu';
 import { MenuAction } from './MenuAction';
 import { hidesChatBar } from './screen';
 import { useSignOut } from './useSignOut';
-import { useMenuSound } from './use-menu-sound';
 import { VolumeCircle } from './VolumeCircle';
 import { WindowMenu } from './WindowMenu';
 import { useWorkers } from '../features/worker-builds/useWorkers';
@@ -142,7 +142,8 @@ export function StudioMenu() {
   const visibleJobs = useMemo(() => (actionPrincipal ? builds.jobs : []), [actionPrincipal, builds.jobs]);
   const commandPrincipal = admin.data && admin.data.commandOwner !== false ? actionPrincipal : undefined;
   const decisions = useCreatorCommands(commandPrincipal, session?.session?.id);
-  const { sound, volume, changeVolume, editorSound } = useMenuSound();
+  const sound = useSyncExternalStore(onChange, status);
+  const [volume, setLocalVolume] = useState(getVolume);
   const [announcement, setAnnouncement] = useState('');
   const [buildClock, setBuildClock] = useState(0);
   const { signingOut, handleSignOut } = useSignOut(() => setAnnouncement('Sign out failed. Try again.'));
@@ -370,6 +371,10 @@ export function StudioMenu() {
     return () => window.clearTimeout(timer);
   }, [buildClock, visibleJobs]);
 
+  const changeVolume = (next: number) => {
+    setLocalVolume(next);
+    setVolume(next);
+  };
   const close = () => {
     leaveWindow();
     setOpen(false);
@@ -828,7 +833,7 @@ export function StudioMenu() {
             )
           }
           game={listedGame(gamesForCovers.data, gameId)}
-          sound={editorSound}
+          sound={{ volume, muted: sound === 'off', onVolume: changeVolume, onMute: setMuted }}
           utility={<div ref={traySlot} style={{ display: 'contents' }} />}
           canCreate={
             canCreate && (!gameId || controls?.editorGameId === gameId || ownedGames.some((item) => item.id === gameId))

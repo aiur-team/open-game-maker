@@ -163,7 +163,7 @@ it.each([
   expect([...document.querySelectorAll('.mf-tile')].map((tile) => tile.textContent)).toEqual(tiles);
 });
 
-it('mutes the game and its songs with the app, and shows a Mute that was set in the Play menu', () => {
+it('has one Mute with the Play menu, for the app, the game and its songs', () => {
   openEditor(editor);
   press('Menu');
   fireEvent.click(grid().getByRole('button', { name: 'Sound' }));
@@ -174,7 +174,11 @@ it('mutes the game and its songs with the app, and shows a Mute that was set in 
   fireEvent.click(grid().getByRole('button', { name: 'Mute' }));
   expect(both()).toEqual([false, false]);
   act(() => void saveSettings({ ...loadSettings(), mute: true }));
+  expect(both()).toEqual([true, true]);
   expect(grid().getByRole('button', { name: 'Mute' })).toHaveAttribute('aria-pressed', 'true');
+  /* Another setting changes nothing about it. */
+  act(() => void saveSettings({ ...loadSettings(), textScale: 1.5 }));
+  expect(both()).toEqual([true, true]);
   fireEvent.click(grid().getByRole('button', { name: 'Mute' }));
   expect(both()).toEqual([false, false]);
 });
