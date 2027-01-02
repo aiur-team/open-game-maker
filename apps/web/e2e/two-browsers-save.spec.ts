@@ -238,3 +238,58 @@ for (const keep of ['this device', 'the cloud'] as const) {
     }
   });
 }
+
+test('a reload in play goes on from where the player was, and its saves still reach the cloud (#5231)', async ({
+  page,
+  system,
+}) => {
+  test.setTimeout(300_000);
+  await signIn(page, system);
+  system.seedChat();
+  /* This game never says that the player is in play, as games should (#4945), so the test says it in its place. */
+  await page.addInitScript(() => {
+    if (window === window.top) return;
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...rest: []) {
+      post.call(this, message, ...rest);
+      if (typeof message !== 'string') return;
+      if (message.includes('"t":"save.captured"')) console.info('the game gave its save');
+      if (!message.includes('"t":"ready"')) return;
+      const inPlay = { v: 1, id: 'in-play', t: 'host.inPlay', payload: { inPlay: true } };
+      Object.assign(window, { sayInPlay: () => post.call(this, JSON.stringify(inPlay)) });
+    } as typeof post;
+  });
+  const a = await player(page, await system.seedEditor(), system);
+  await a.open();
+  await gameFrame(page)!.evaluate(() => (window as Window & { sayInPlay?: () => void }).sayInPlay!());
+  await a.walk(1);
+  await a.pause();
+  const saved = await a.onScreen();
+  await expect.poll(a.cloud, { timeout: 30_000 }).toBeCloseTo(saved, 1);
+  await a.walk(1);
+  const left = await a.onScreen();
+  expect(left).toBeGreaterThan(saved + 0.3);
+
+  /*
+   * The game has until the next page arrives to give its save. Here that page comes within 4 ms and a picture can take a
+   * second, the other way round than for a player, so the page waits for the game.
+   */
+  await page.route(
+    (url) => url.pathname.startsWith('/g/') && url.origin === new URL(page.url()).origin,
+    async (route) => {
+      await gaveSave;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await route.continue();
+    },
+  );
+  const gaveSave = page.waitForEvent('console', { predicate: (said) => said.text() === 'the game gave its save' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
+  await expect.poll(a.onScreen, { timeout: 60_000 }).toBeCloseTo(left, 1);
+  await a.walk(1);
+  await a.pause();
+  const next = await a.onScreen();
+  await expect.poll(a.cloud, { timeout: 60_000 }).toBeCloseTo(next, 1);
+  await expect(a.notice).toHaveCount(0);
+  expect(a.saidFailed()).toEqual([]);
+});

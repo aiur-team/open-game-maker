@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { FocusZone, writes } from '../../lib/input';
 import { ArenaCloseRetry } from '../../features/editor/ArenaCloseRetry';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
@@ -154,7 +155,8 @@ export function EditWorkspace({
   const minimiseOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    setOpen(false);
+    /* Drawn at once: the message bar is hidden while the chat shows its tasks, and takes no focus then. */
+    flushSync(() => setOpen(false));
     /* The Minimise orb and the messages go; the message bar stays. */
     const bar = event.currentTarget.querySelector('aiur-composer');
     if (bar instanceof HTMLElement && !bar.contains(event.target as Node)) bar.focus({ preventScroll: true });

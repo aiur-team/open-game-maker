@@ -295,6 +295,15 @@
   min-height: 0;
   padding: 0 14px 24px;
 }
+/* Two sections under each other, as far apart as in the menu's task list. */
+.chat-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.chat-task-list > * {
+  flex: none;
+}
 .task-details .ticket-request-list {
   display: flex;
   flex-direction: column;
