@@ -2,17 +2,16 @@
 const FROZEN_MS = 250;
 
 /**
- * A timeout that does not count time the page was frozen. Fired late, it waits that long again, so an answer that
- * arrived during the freeze and queued behind the timer is read first (issue 5230). Returns a stop function.
+ * A timeout that does not count time the page was frozen. Fired late, it waits that long once more, so an answer that
+ * arrived during the freeze and queued behind the timer is read first (issue 5230). Only once: a throttled background
+ * tab is always late and would otherwise never time out. Returns a stop function.
  */
 export function patientTimeout(onTimeout: () => void, ms: number): () => void {
-  let due = performance.now() + ms;
-  const check = () => {
+  const due = performance.now() + ms;
+  let timer = setTimeout(() => {
     const late = performance.now() - due;
     if (late <= FROZEN_MS) return onTimeout();
-    due = performance.now() + late;
-    timer = setTimeout(check, late);
-  };
-  let timer = setTimeout(check, ms);
+    timer = setTimeout(onTimeout, late);
+  }, ms);
   return () => clearTimeout(timer);
 }
