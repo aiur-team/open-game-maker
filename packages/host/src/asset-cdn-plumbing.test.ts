@@ -79,7 +79,10 @@ it('gives both frame paths of a published build the games Worker as their only s
       {},
       'game',
       'build',
-      { files: expect.any(Function), frameBinding: true, onProgress: expect.any(Function) },
+      {
+        ...{ files: expect.any(Function), playToken: expect.any(Function) },
+        ...{ frameBinding: true, onProgress: expect.any(Function) },
+      },
     ]);
   }
   vi.unstubAllGlobals();

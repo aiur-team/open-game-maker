@@ -217,6 +217,8 @@ async function startGamesWorker(
 }
 
 type System = Awaited<ReturnType<typeof startBrowserSystem>>;
+/** `replace` puts a newer version out. */
+type PublishedGame = Awaited<ReturnType<System['seedEditor']>> & { replace: ReturnType<System['publishListed']> };
 
 /**
  * Put the API's production role behind the app, as a switch to Railway would: this checkout's code, or with `images` the
@@ -257,7 +259,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
   let edge: Server | undefined;
   let staticApp: Awaited<ReturnType<typeof startApp>> | undefined;
   let gamesWorker: Awaited<ReturnType<typeof startLocalGamesWorker>> | undefined;
-  let game: Awaited<ReturnType<NonNullable<typeof system>['seedEditor']>> | undefined;
+  let game: PublishedGame | undefined;
   let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
   let restoreFetch: (() => void) | undefined;
   const upstreams = new Map<string, string>();
@@ -331,8 +333,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       async publishGame() {
         if (game) return game;
         system!.seedChat();
-        game = await system!.seedEditor();
-        system!.publishListed();
+        game = { ...(await system!.seedEditor()), replace: system!.publishListed() };
         upstreams.set(gamesHost, game.origin);
         return game;
       },

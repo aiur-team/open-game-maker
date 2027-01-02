@@ -399,6 +399,14 @@ test('a published game comes from the games Worker alone, and a second visit dow
         expect(await read()).toBe(200);
       }
       stack.setGamesWorker(true);
+      // A newer version comes out, then the Worker fails: a running game still gets a file it has not loaded yet (#3830).
+      await page.evaluate(() => caches.delete('ogm-cas-v1'));
+      await open();
+      const bringBack = game.replace();
+      stack.setGamesWorker(false);
+      expect(await read()).toBe(200);
+      bringBack();
+      stack.setGamesWorker(true);
     } finally {
       await context.close();
     }

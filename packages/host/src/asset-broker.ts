@@ -1,6 +1,7 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
 import { artifactBytePath } from './asset-endpoint.js';
 import { frameHashStore, PLAN_PATH, type FetchFile, type FrameStore, type StoreClaim } from './asset-cas.js';
+import { readBinding, type FrameBinding } from './asset-binding.js';
 import { createOpening, type ReportBytes } from './asset-opening.js';
 
 const MAX_ACTIVE = 4;
@@ -106,6 +107,8 @@ export function serveAssetPort(
     snapshotId?: string;
     frameBinding?: boolean;
     assetApiUrl?: (path: string) => string;
+    /** The play token of a frame that started on the CDN: the API lets its build go on after a newer release (#3830). */
+    playToken?: () => Promise<string | undefined>;
   } & { cdnRoot?: string; files?: FrameStore } = {},
 ): () => void {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
@@ -147,20 +150,9 @@ export function serveAssetPort(
   const frameId = limits.frameBinding
     ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
     : undefined;
-  type FrameBinding = { token: string; refreshAt: number };
-  const readBinding = async (response: Response): Promise<FrameBinding | null> => {
-    if (response.status !== 200) return null;
-    const body = (await response.json()) as { binding?: unknown; renewInMs?: unknown };
-    return typeof body.binding === 'string' &&
-      /^[A-Za-z0-9_-]{1,3072}\.[A-Za-z0-9_-]{43}$/u.test(body.binding) &&
-      typeof body.renewInMs === 'number' &&
-      Number.isSafeInteger(body.renewInMs) &&
-      body.renewInMs >= 0 &&
-      body.renewInMs <= 12 * 60 * 60 * 1000
-      ? { token: body.binding, refreshAt: performance.now() + body.renewInMs }
-      : null;
-  };
-  const registerBinding = async (): Promise<FrameBinding | null> => {
+  let refused = false;
+  const registerBinding = async (held?: string): Promise<FrameBinding | null> => {
+    refused = false;
     const body = JSON.stringify({
       id: frameId,
       kind: limits.liveTicket ? 'live' : limits.previewTicket ? 'preview' : 'build',
@@ -168,6 +160,7 @@ export function serveAssetPort(
       build: buildId,
       ...(limits.liveTicket || limits.previewTicket ? { ticket: limits.liveTicket ?? limits.previewTicket } : {}),
       ...(limits.snapshotId !== undefined ? { snapshotId: limits.snapshotId } : {}),
+      ...(held !== undefined ? { held } : {}),
     });
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (controller.signal.aborted) return null;
@@ -190,6 +183,7 @@ export function serveAssetPort(
           }),
           stopped,
         ]);
+        refused = response.status === 404;
         if (response.status >= 500 && attempt === 0) {
           void response.body?.cancel().catch(() => undefined);
           continue;
@@ -204,10 +198,15 @@ export function serveAssetPort(
     }
     return null;
   };
-  let binding = frameId && !limits.files ? Promise.resolve().then(registerBinding) : undefined;
+  const register = async (): Promise<FrameBinding | null> => {
+    const first = await registerBinding();
+    const held = first || !refused ? undefined : await limits.playToken?.();
+    return held === undefined ? first : registerBinding(held);
+  };
+  let binding = frameId && !limits.files ? Promise.resolve().then(register) : undefined;
   let renewal: Promise<FrameBinding | null> | undefined;
   const activeBinding = async (force = false): Promise<FrameBinding | null> => {
-    const current = await (binding ??= registerBinding());
+    const current = await (binding ??= register());
     // One that failed, for example without a connection, must not stand for the rest of the game.
     if (!current) binding = undefined;
     if (!current || controller.signal.aborted) return null;

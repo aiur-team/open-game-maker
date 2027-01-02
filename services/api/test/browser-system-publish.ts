@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { FsCdnTarget } from '@ogm/asset-cdn';
 import { schema } from '@ogm/db';
 import { sha256Canonical } from '@ogm/design-log';
+import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../src/app/types.js';
 import { uploadBuildObjects } from '../src/builds/publish-failure.js';
@@ -22,7 +23,8 @@ export async function uploadBrowserSystemBuild(deps: AppDeps, store: string, pla
   await uploadBuildObjects(upload, join(deps.config.gamesRoot, gameId, buildId), gameId, buildId);
 }
 
-export function publishBrowserSystemBuild(deps: AppDeps, owner: string): void {
+/** Gives back what puts a newer version out. */
+export function publishBrowserSystemBuild(deps: AppDeps, owner: string) {
   const branch = ensureMainBranch(deps.sqlite, gameId);
   const publishedAt = new Date().toISOString();
   deps.db
@@ -58,4 +60,31 @@ export function publishBrowserSystemBuild(deps: AppDeps, owner: string): void {
   deps.sqlite
     .prepare('UPDATE games SET published_release_id = ? WHERE id = ?')
     .run('release_01BX5ZZKBKACTAV9WEVGEMMVS0', gameId);
+  return () => replaceBrowserSystemBuild(deps);
+}
+
+/** A newer version comes out and replaces the published one. Gives back a way to undo that. */
+function replaceBrowserSystemBuild(deps: AppDeps): () => void {
+  const { db } = deps;
+  const live = (id: string) => void db.update(schema.games).set({ publishedReleaseId: id }).run();
+  const release = db.select().from(schema.releases).where(eq(schema.releases.buildId, buildId)).get()!;
+  const build = db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get()!;
+  const snapshot = db.select().from(schema.overrideSnapshots).all()[0]!;
+  const next = { build: 'build_01BX5ZZKBKACTAV9WEVGEMMVS1', release: 'release_01BX5ZZKBKACTAV9WEVGEMMVS2' };
+  const newer = { buildId: next.build, snapshotId: 'snapshot-newer', predecessorReleaseId: release.id };
+  const at = new Date().toISOString();
+  db.insert(schema.builds)
+    .values({ ...build, id: next.build, createdAt: at })
+    .onConflictDoNothing()
+    .run();
+  db.insert(schema.overrideSnapshots)
+    .values({ ...snapshot, id: newer.snapshotId, buildId: next.build })
+    .onConflictDoNothing()
+    .run();
+  db.insert(schema.releases)
+    .values({ ...release, ...newer, id: next.release, seq: 2, version: '1.0.1', gitTag: 'newer', publishedAt: at })
+    .onConflictDoNothing()
+    .run();
+  live(next.release);
+  return () => live(release.id);
 }
