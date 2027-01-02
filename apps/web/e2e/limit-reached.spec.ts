@@ -45,7 +45,6 @@ test('an edit-chat request refused at zero Minerals shows the Limit reached shee
     ),
   );
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Chat' }).click();
   await expect(page.locator('.edit-workspace-chat aiur-composer textarea')).toHaveValue('Make the torches warmer');
   await expect(page.getByRole('dialog', { name: 'Out of Minerals' })).toHaveCount(0);
 });
@@ -94,7 +93,6 @@ async function openEditChat(page: Page, reminders: unknown[]): Promise<void> {
   );
   await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.edit-workspace')).toBeVisible();
-  await page.getByRole('button', { name: 'Chat' }).click();
   await expect(page.locator('.edit-workspace-chat aiur-composer')).toBeVisible();
 }
 

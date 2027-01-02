@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { openConversation } from './support/editor-shell';
 import { installGameApi } from './support/mock-game-api';
 import { bridgeState } from './support/visibility';
 import { installComposerVoiceErrorFixtures } from './support/voice-error-fixtures';
@@ -132,9 +133,7 @@ test('the editor conversation keeps its draft and shows no model settings orb', 
   await page.route('**/api/v1/jobs?gameId=game', (route) => json(route, { jobs: [{ ...job, gameId: 'game' }] }));
   await page.goto('/g/game?mode=edit&test');
 
-  const chatToggle = page.getByRole('button', { name: 'Chat', exact: true });
-  await expect(chatToggle).toHaveAttribute('aria-controls', 'edit-chat');
-  await chatToggle.click();
+  await openConversation(page);
   const chat = page.locator('#edit-chat');
   const draft = chat.locator('aiur-composer textarea');
   await draft.fill('Keep this editor draft.');

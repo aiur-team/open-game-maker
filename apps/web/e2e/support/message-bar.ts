@@ -109,9 +109,7 @@ export function messageBarTests(): void {
 /** Opens a real build in the editor's Play on a phone of this size, and leaves a picture. */
 async function checkBuild(page: Page, dist: string, size: typeof UPRIGHT, picture: string) {
   const read = (file: string) => JSON.parse(readFileSync(join(dist, file), 'utf8')) as unknown;
-  const { capabilities, editorCategories } = read('manifest.json') as Record<string, unknown[] | undefined>;
-  test.skip(!editorCategories, 'this build has the older editor, whose message bar is beside the game');
-  await page.addInitScript(() => localStorage.setItem('ogm.editor.shell', 'preview'));
+  const { capabilities } = read('manifest.json') as Record<string, unknown[] | undefined>;
   await installBuiltGame(page, dist, read('design/design.json') as DesignDoc);
   await page.goto('/g/game?mode=edit&test');
   await expect.poll(() => bridgeState(page), { timeout: 120_000 }).toBe('ready');

@@ -42,8 +42,6 @@ export async function openShell(
     routes?: (page: Page) => Promise<void>;
   } = {},
 ) {
-  /* Players get the shell once every place it uses has its module; a spec for one of them opens it before that. */
-  await page.addInitScript(() => localStorage.setItem('ogm.editor.shell', 'preview'));
   await installAuthRoutes(page, { signedIn: true });
   const api = await installGameApi(page, undefined, game);
   await page.route('**/api/v1/energy', (route) => route.fulfill({ json: energy }));
@@ -86,7 +84,8 @@ export async function openShell(
   /* The editor's own Mode, with Play in it: a game may have a setting of that name, which is there a moment later. */
   const play = page.getByRole('button', { name: 'Play', exact: true });
   await expect(page.getByRole('group', { name: 'Mode' }).filter({ has: play })).toBeVisible();
-  await expect(page.locator('.ogm-board.ev')).toBeVisible();
+  /* The bar is there while the game loads. Its categories come with it. */
+  await expect(page.locator('.ev [data-editor-nav]').first()).toBeVisible();
   return api;
 }
 

@@ -71,7 +71,6 @@ export async function installEditVoiceFixture(page: Page, beforeNavigate?: (page
   });
   await beforeNavigate?.(page);
   await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
-  await page.locator('.edit-workspace').getByRole('button', { name: 'Chat', exact: true }).click();
   const composer = page.locator('.edit-workspace-chat aiur-composer');
   const voice = page.getByRole('dialog', { name: 'Live voice' });
   return {

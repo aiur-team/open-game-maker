@@ -81,7 +81,6 @@ async function openEditChat(page: Page): Promise<unknown[]> {
   });
   await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.edit-workspace')).toBeVisible();
-  await page.getByRole('button', { name: 'Chat' }).click();
   await expect(page.locator('.edit-workspace-chat aiur-composer')).toBeVisible();
   return reports;
 }

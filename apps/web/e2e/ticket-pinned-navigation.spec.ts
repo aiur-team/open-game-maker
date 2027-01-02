@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
+import { openConversation } from './support/editor-shell';
 import { installGameApi } from './support/mock-game-api';
 import { expectSameInEveryTheme } from './support/themes';
 import { bridgeState } from './support/visibility';
@@ -90,7 +91,7 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
     });
   }
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
-  await page.getByRole('button', { name: 'Chat', exact: true }).last().click();
+  await openConversation(page);
   const chat = page.locator('.edit-workspace-chat');
   await expect(chat.getByText('Editor message 17')).toBeVisible();
   const header = chat.locator('.ticket-chat-header');
@@ -109,9 +110,7 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
     main: Number(getComputedStyle(document.querySelector('.app-chrome main')!).zIndex),
   }));
   expect(toastLayer.toast).toBeGreaterThan(toastLayer.main);
-  const covered = page.locator('.editor-play-zone, .replay-viewer-toggle');
-  await expect(covered).toHaveCount(2);
-  await expect(covered.filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator('.replay-viewer-toggle')).toBeHidden();
   const log = chat.getByRole('log');
   await log.evaluate((el) => (el.scrollTop = 100));
   expect(await log.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
@@ -121,14 +120,12 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
     await header.getByRole('heading', { name: 'Forest path' }).evaluate((el) => {
       const rect = el.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      return !hit?.closest('.editor-play-zone, .studio-menu-control');
+      return !hit?.closest('.ev .ctop, .studio-menu-control');
     }),
   ).toBe(true);
   // Kevin 2026-12-22: "replace message button with menu top right". The pane covers the page's own menu.
   await expectMenuOverChat(page, chat);
   await expectSameInEveryTheme(page, chat);
-  // The board's Back closes the pane; no chat bubble or X floats over the open ticket chat.
-  await expect(page.locator('.edit-workspace-chat-bubble')).toHaveCount(0);
   const bounds = await chat.evaluate((el) => {
     const nav = el.querySelector('.ticket-chat-tabs')!.getBoundingClientRect();
     const rows = [...el.querySelectorAll('.build-chat-row')].map((row) => row.getBoundingClientRect());
@@ -154,8 +151,7 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
     expect(landscape.x + landscape.width).toBeLessThanOrEqual(844 - 44);
   }
   await header.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(chat).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Chat', exact: true }).last()).toBeVisible();
+  await expect(chat).toHaveClass(/library-composer/);
 });
 
 for (const state of [
@@ -176,7 +172,7 @@ for (const state of [
     await installEditorChat(page, state.title, state.statuses);
     await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
-    await page.getByRole('button', { name: 'Chat', exact: true }).last().click();
+    await openConversation(page);
     const chat = page.locator('.edit-workspace-chat');
     const header = chat.locator('.ticket-chat-header');
     const title = header.getByRole('heading', { name: state.title });

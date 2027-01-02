@@ -212,7 +212,6 @@ test('a missing agent proof keeps the private chat draft in place and sends it a
   await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   const thread = page.locator('#edit-chat');
-  if (!(await thread.isVisible())) await page.getByRole('button', { name: 'Chat', exact: true }).tap();
   // The input stays mounted but is inert while confirmation owns the focus.
   const typed = thread.locator('aiur-composer textarea');
   const url = page.url();

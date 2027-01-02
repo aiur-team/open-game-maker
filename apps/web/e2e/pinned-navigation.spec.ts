@@ -349,7 +349,6 @@ test('the editor preview reaches behind its controls without blurring them', asy
   await expect(stage).toBeVisible();
   await expect(mode).toBeVisible();
   expect((await stage.boundingBox())!.y).toBeLessThanOrEqual(1);
-  await expectClearNav(page.locator('.editor-scroll-edge'));
   for (const name of ['Play', 'Edit']) {
     expect(
       await mode.getByRole('button', { name, exact: true }).evaluate((el) => {

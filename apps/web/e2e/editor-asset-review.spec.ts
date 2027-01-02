@@ -93,7 +93,6 @@ test('reviews one asset with its picture and a selection in one window from the 
     });
   await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.edit-workspace')).toBeVisible();
-  await page.getByRole('button', { name: 'Chat' }).click();
   const composer = page.locator('.edit-workspace-chat aiur-composer');
   await composer.getByRole('button', { name: 'Add assets' }).click();
   const drawer = page.getByRole('dialog', { name: 'Add assets' });

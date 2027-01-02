@@ -375,9 +375,8 @@ async function prepareEditor(app: Page, reference: Page): Promise<Masks> {
   }
   await expect(app.locator('.edit-workspace')).toBeVisible();
   await expect(reference.locator('#editor')).toBeVisible();
-  /* The chat waits behind its bubble (#1295), so the preview fills the page. */
-  await expect(app.locator('.edit-workspace-chat')).toBeHidden();
-  await expect(app.getByRole('button', { name: 'Chat' })).toBeVisible();
+  /* The message bar lies over the preview, which fills the page. */
+  await expect(app.locator('.edit-workspace-chat.library-composer')).toBeVisible();
   const frame = await app.locator('.game-stage').boundingBox();
   const viewport = app.viewportSize()!;
   expect(frame!.width).toBeGreaterThanOrEqual(viewport.width - 1);

@@ -52,8 +52,6 @@ async function openTemplate(page: Page, name: string) {
   for (const { path, bytes } of frameFiles('game', buildId, texts)) files.set(path, bytes);
   return openShell(page, 'Goblin Cellar', {
     async routes(opened) {
-      /* As a player meets it: no early look at places in progress. The game's own frame has no storage. */
-      await opened.addInitScript(() => void (window === top && localStorage.removeItem('ogm.editor.shell')));
       await opened.route(`**/api/v1/games/game/builds/${buildId}/design`, (route) =>
         route.fulfill({ json: { rev: 4, buildId, doc } }),
       );

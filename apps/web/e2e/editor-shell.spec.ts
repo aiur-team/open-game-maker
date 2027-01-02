@@ -63,7 +63,6 @@ for (const size of [portrait, landscape, desktop]) {
       await expectClear(page, size);
       await page.getByRole('button', { name: 'Scenes', exact: true }).click();
       await expect(crypt).toBeVisible();
-      await expect(page.locator('.scene-strip')).toHaveCount(0);
       await expectClear(page, size);
       await crypt.click();
       await expect(page).toHaveURL(/\/g\/game\?mode=edit.*scene=crypt/);
@@ -381,16 +380,6 @@ test('a controller’s shoulder buttons step through the navs', async ({ page })
   expect([...seen]).toEqual(expect.arrayContaining(['editor-bar', 'editor-rail', 'editor-palette']));
 });
 
-test('a game whose places are all filled has this editor without the preview switch', async ({ page }) => {
-  await page.setViewportSize(portrait);
-  await openShell(page, 'Goblin Cellar');
-  /* A player's browser has no preview switch. */
-  await page.addInitScript(() => localStorage.removeItem('ogm.editor.shell'));
-  await page.reload();
-  await expect(page.locator('.ogm-board.ev')).toBeVisible();
-  await expect(page.locator('summary[aria-label="Game editor"]')).toHaveCount(0);
-});
-
 const folds = ['Collapse the categories', 'Collapse the tools', 'Collapse the panel'];
 
 async function fold(page: Page) {
@@ -461,11 +450,7 @@ async function expectClear(page: Page, size: { width: number; height: number }) 
   expect(await navs(page).count()).toBeLessThanOrEqual(3);
   const faults = () =>
     page.evaluate(({ width, height }) => {
-      const parts = [
-        ...document.querySelectorAll(
-          '[data-editor-nav], #edit-chat, .scene-strip, .ctop .mode, button, a[href], input',
-        ),
-      ]
+      const parts = [...document.querySelectorAll('[data-editor-nav], #edit-chat, .ctop .mode, button, a[href], input')]
         .filter((node) => !node.closest('[inert]'))
         .filter((node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
         .map((node) => {
