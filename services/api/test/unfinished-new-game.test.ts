@@ -53,6 +53,7 @@ it('gives a maker their one unfinished game on any device, and another maker not
 it('refuses a device that did not see the latest copy, and never brings an ended game back', async () => {
   const ask = await makers();
   await ask('kim', 'PUT', { version: 'a', picks });
+  expect((await ask('kim', 'PUT', { version: 'a', picks })).status).toBe(204);
   await ask('kim', 'PUT', { base: 'a', version: 'b', picks });
   // Sent twice, because the first answer was lost.
   expect((await ask('kim', 'PUT', { base: 'a', version: 'b', picks })).status).toBe(204);

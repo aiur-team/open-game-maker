@@ -62,12 +62,16 @@ export default new Hono<ApiBindings>()
     const { changes } = c.get('deps').db.transaction(
       (tx) => {
         tx.delete(unfinishedNewGames).where(lte(unfinishedNewGames.savedAt, keptSince())).run();
-        // Without a base only a maker with none saves one. With one, a game ended or moved on elsewhere stays as it is.
+        // Without a base only a maker with none saves one, or the device whose first answer was lost. With one, a game ended or moved on elsewhere stays as it is.
         return base === undefined
           ? tx
               .insert(unfinishedNewGames)
               .values({ userId, ...saved })
-              .onConflictDoNothing()
+              .onConflictDoUpdate({
+                target: unfinishedNewGames.userId,
+                set: saved,
+                setWhere: eq(unfinishedNewGames.version, version),
+              })
               .run()
           : tx
               .update(unfinishedNewGames)

@@ -36,6 +36,7 @@ it('uses the configured API origin for API calls, streams, sign-out and blobs', 
   expect(requests).toEqual([
     ['https://api.example.test/api/v1/games', 'include'],
     ['https://api.example.test/auth/providers', 'include'],
+    ['https://api.example.test/auth/list-sessions', 'include'],
     ['https://api.example.test/auth/sign-out', 'include'],
   ]);
   expect(eventSource).toHaveBeenCalledWith('https://api.example.test/api/v1/jobs/123/chat', { withCredentials: true });

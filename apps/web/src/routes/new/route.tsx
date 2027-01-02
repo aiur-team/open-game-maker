@@ -1,9 +1,10 @@
 import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 import { scopeTransport } from '../../features/scope-chat/transport';
-import { keptStep, wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
+import { readUnfinished } from '../../features/scope-chat/unfinished-copy';
+import { keptStep, takeUnfinished, wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
 import { GlassButton, GlassDialog } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../admin/api';
@@ -30,16 +31,40 @@ function ContinueSheet({ onContinue, onStartOver }: { onContinue: () => void; on
   );
 }
 
+/** Opens the wizard once this device knows how far the maker's other devices got with the game (#5135). */
+function UpToDate({ userId, children }: { userId: string; children: ReactNode }) {
+  const [search, setSearch] = useSearchParams();
+  const [state, setState] = useState<'asking' | 'moved' | 'ready'>('asking');
+  useEffect(() => {
+    if (state !== 'asking') return;
+    let here = true;
+    void readUnfinished(userId).then((copy) => {
+      if (here) setState(copy !== undefined && takeUnfinished(userId, copy) ? 'moved' : 'ready');
+    });
+    return () => {
+      here = false;
+    };
+  }, [userId, state]);
+  // The step in this page's link is where this device was, so the wizard opens without it and takes the copy's.
+  const oldStep = state === 'moved' && search.has('step');
+  useEffect(() => {
+    if (oldStep)
+      setSearch((link) => new URLSearchParams([...link].filter(([name]) => name !== 'step')), { replace: true });
+  }, [oldStep, setSearch]);
+  if (state === 'moved' && !oldStep) setState('ready');
+  return state === 'ready' ? children : null;
+}
+
 function MakerWizard({
   userId,
   waiting,
   canAnswerCommands,
-  onStartOver,
+  onReopen,
 }: {
   userId: string;
   waiting: boolean;
   canAnswerCommands: boolean;
-  onStartOver: () => void;
+  onReopen: () => void;
 }) {
   const [search, setSearch] = useSearchParams();
   // New Game links carry no step, so only a wizard that was under way picks up where it was: one named in the link
@@ -48,12 +73,22 @@ function MakerWizard({
   const underWay = search.has('step') || closed !== undefined;
   const [fresh] = useState(!underWay);
   const [asking, setAsking] = useState(closed !== undefined);
-  const [memory] = useState(() => wizardMemory(userId, underWay));
+  const [memory] = useState(() => wizardMemory(userId, underWay, onReopen));
   const step = search.get('step');
   useEffect(() => {
     if (!step) setSearch((link) => new URLSearchParams([...link, ['step', closed ?? 'genre']]), { replace: true });
     else memory.write('step', step);
   }, [step, closed, memory, setSearch]);
+  useEffect(() => {
+    const leaving = () => {
+      if (document.visibilityState === 'hidden') memory.send();
+    };
+    document.addEventListener('visibilitychange', leaving);
+    return () => {
+      document.removeEventListener('visibilitychange', leaving);
+      memory.send();
+    };
+  }, [memory]);
   const [opened, setOpened] = useState(!waiting);
   if (!waiting && !opened) setOpened(true);
   if (!opened) return null;
@@ -71,7 +106,7 @@ function MakerWizard({
               if (draft) void scopeTransport.abandonSession('new-draft', draft.id).catch(() => undefined);
               memory.forget();
               setSearch(new URLSearchParams([['step', 'genre']]), { replace: true });
-              onStartOver();
+              onReopen();
             }}
           />
         )}
@@ -91,13 +126,14 @@ function MakerScreen() {
   if (!waiting && (me.data?.user?.id !== userId || me.data?.capability !== 'creator'))
     return <Navigate to="/all" replace />;
   return (
-    <MakerWizard
-      key={`${userId}:${round}`}
-      userId={userId}
-      waiting={waiting}
-      canAnswerCommands={me.data?.commandOwner === true}
-      onStartOver={() => setRound((count) => count + 1)}
-    />
+    <UpToDate key={`${userId}:${round}`} userId={userId}>
+      <MakerWizard
+        userId={userId}
+        waiting={waiting}
+        canAnswerCommands={me.data?.commandOwner === true}
+        onReopen={() => setRound((count) => count + 1)}
+      />
+    </UpToDate>
   );
 }
 

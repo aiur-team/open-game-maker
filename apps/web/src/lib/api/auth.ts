@@ -4,8 +4,10 @@ import { emailOTPClient, magicLinkClient } from 'better-auth/client/plugins';
 
 import { resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { forgetUnsavedEdits } from '../unsaved-edits';
+import { endUnfinished } from '../../features/scope-chat/unfinished-copy';
 import { forgetNewGame } from '../../features/scope-chat/wizard-memory';
 import { api, ApiError } from './client';
+import { withDeadline } from './deadline';
 import { endHeadStart, headStart } from './head-start';
 import { apiOrigin, apiUrl } from './origin';
 import { clearViewAs } from './view-as';
@@ -88,7 +90,19 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
   }
 }
 
+/**
+ * A New Game begun here goes on on the maker's other devices, until the last of them signs out (#5135). Only the host of
+ * the sign-ins can tell which is the last, and another one keeps the game. Signing out never waits long for it.
+ */
+async function endNewGameWithLastSignIn(expectedSessionId?: string): Promise<void> {
+  const { data } = await authClient.listSessions();
+  const [only, another] = data ?? [];
+  if (!only || another || (expectedSessionId && only.id !== expectedSessionId)) return;
+  await endUnfinished(only.userId);
+}
+
 export async function signOut(expectedSessionId?: string): Promise<void> {
+  await withDeadline(undefined, () => endNewGameWithLastSignIn(expectedSessionId), 3_000).catch(() => undefined);
   const result = await authClient.signOut(
     expectedSessionId ? { fetchOptions: { headers: { 'x-ogm-expected-session-id': expectedSessionId } } } : undefined,
   );
