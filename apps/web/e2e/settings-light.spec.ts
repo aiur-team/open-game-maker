@@ -28,6 +28,18 @@ const answers: Record<string, unknown> = {
   energy: energyView,
   'energy/admin': energy,
   'energy/resources/admin': { players: [], assets: [] },
+  'admin/mail': {
+    mail: [
+      {
+        id: 'm1',
+        subject: 'Your sign-in link',
+        to: 'player@example.com',
+        createdAt: '2026-12-31T09:00:00.000Z',
+        openedAt: null,
+        text: 'Open the link.',
+      },
+    ],
+  },
   'admin/costs': { ...costs, providers: [voice] },
 };
 
@@ -73,7 +85,7 @@ async function contrast(text: Locator) {
 
 // #5225: the theme's red and blue were too pale on the light cards and sheets.
 for (const theme of ['light', 'prism'])
-  test(`red words and links in Settings can be read in ${theme}`, async ({ page }) => {
+  test(`red words, links and unopened mail in Settings can be read in ${theme}`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem('ogm.theme', value), theme);
     await installAuthRoutes(page, { signedIn: true });
     await page.route('**/api/v1/**', (route) => {
@@ -90,4 +102,7 @@ for (const theme of ['light', 'prism'])
     expect(await contrast(page.getByRole('link', { name: 'Open the bill' }))).toBeGreaterThan(4.5);
     await page.keyboard.press('Escape');
     expect(await contrast(page.getByText('Stop all', { exact: true }))).toBeGreaterThan(4.3);
+
+    await page.goto('/settings/tools/mail');
+    expect(await contrast(page.getByText('Your sign-in link', { exact: true }))).toBeGreaterThan(4.5);
   });

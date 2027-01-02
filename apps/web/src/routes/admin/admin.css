@@ -235,6 +235,11 @@ form.admin-card > .ogm-glass-button {
   font-weight: 800;
 }
 
+/* On the coloured phases. */
+.admin-timeline .phase + text {
+  fill: var(--ogm-ink-dark);
+}
+
 .admin-timeline .phase-0 {
   fill: var(--purple-b);
 }
