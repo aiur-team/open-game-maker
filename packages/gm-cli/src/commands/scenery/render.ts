@@ -22,8 +22,7 @@ export const command: GmCommand = {
   async run(ctx, args, flags) {
     if (args.length) throw new UsageError('unexpected argument', 'gm scenery render --out scenery.png');
     const { metadata: game, files } = assetFolders(ctx.cwd);
-    const { scene } = await readScene(game);
-    const lock = await readLock(game);
+    const [{ scene }, lock] = [await readScene(game), await readLock(game)];
     if (!lock) throw new CommandError('assets.lock.json is required to render scenery');
     const temp = await mkdtemp(ctx.config.verifyQueue ? join(game, '.gm-scenery-') : join(tmpdir(), 'gm-scenery-'));
     let retain = false;
@@ -55,10 +54,8 @@ export const command: GmCommand = {
       }
       const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
       const compiled = join(packageRoot, 'dist/scenery/browser.js');
-      const entry =
-        import.meta.url.endsWith('.ts') || !existsSync(compiled)
-          ? join(packageRoot, 'src/scenery/browser.ts')
-          : compiled;
+      const fromSource = import.meta.url.endsWith('.ts') || !existsSync(compiled);
+      const entry = fromSource ? join(packageRoot, 'src/scenery/browser.ts') : compiled;
       await build({
         entryPoints: [entry],
         bundle: true,

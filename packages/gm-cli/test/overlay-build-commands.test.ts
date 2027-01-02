@@ -65,20 +65,22 @@ beforeEach(() => {
 
 const QUEUE = { GM_VERIFY_QUEUE: '1' };
 
-describe.each(['.', 'ogm', 'game'])('on an overlay fork, from %s', { timeout: 60_000 }, (place) => {
-  const start = async () => {
-    const game = await fork();
-    const cwd = join(game.root, place);
-    const put = (path: string, content: object | string) => {
-      mkdirSync(dirname(join(game.root, path)), { recursive: true });
-      writeFileSync(join(game.root, path), typeof content === 'string' ? content : JSON.stringify(content));
-      return relative(cwd, join(game.root, path));
-    };
-    return { ...game, cwd, put };
+const start = async (place: string) => {
+  const game = await fork();
+  const cwd = join(game.root, place);
+  const put = (path: string, content: object | string) => {
+    mkdirSync(dirname(join(game.root, path)), { recursive: true });
+    writeFileSync(join(game.root, path), typeof content === 'string' ? content : JSON.stringify(content));
+    return relative(cwd, join(game.root, path));
   };
+  return { ...game, cwd, put };
+};
 
+const PLACES = ['.', 'ogm', 'game'];
+
+describe.each(PLACES)('on an overlay fork, from %s', { timeout: 60_000 }, (place) => {
   it('gm check boot, test, perf and sim use the overlay build and keep their output in the overlay', async () => {
-    const { ogm, cwd } = await start();
+    const { ogm, cwd } = await start(place);
     expect((await gm(['check', 'boot'], { cwd })).code).toBe(0);
     expect((await gm(['test'], { cwd })).code).toBe(0);
     await gm(['perf'], { cwd });
@@ -95,7 +97,7 @@ describe.each(['.', 'ogm', 'game'])('on an overlay fork, from %s', { timeout: 60
   });
 
   it('gm check boot queues at the fork root and keeps a typed folder relative to the caller', async () => {
-    const { root, cwd } = await start();
+    const { root, cwd } = await start(place);
     await gm(['check', 'boot'], { cwd, env: QUEUE });
     await gm(['check', 'boot', '--dist', 'mine'], { cwd });
     expect(seen.queued).toEqual([{ root, serveDir: 'ogm/dist' }]);
@@ -103,7 +105,7 @@ describe.each(['.', 'ogm', 'game'])('on an overlay fork, from %s', { timeout: 60
   });
 
   it('gm replay and gm export html read the overlay build', async () => {
-    const { ogm, cwd, put } = await start();
+    const { ogm, cwd, put } = await start(place);
     const session = {
       version: 1,
       meta: {
@@ -122,7 +124,7 @@ describe.each(['.', 'ogm', 'game'])('on an overlay fork, from %s', { timeout: 60
   });
 
   it('gm export, sprite from-model, check audio and trailer read the overlay game', async () => {
-    const { cwd, put } = await start();
+    const { cwd, put } = await start(place);
     const portable = await gm(['export', '--profile', 'mini'], { cwd });
     expect(portable.err.join('\n')).toContain('gm.manifest.json: mini does not provide required capability');
     put('ogm/gm.lock.json', { pov: 'top-down' });
@@ -135,15 +137,17 @@ describe.each(['.', 'ogm', 'game'])('on an overlay fork, from %s', { timeout: 60
     const trailer = await gm(['trailer', 'lantern', '--check', '--song', 'none.wav'], { cwd });
     expect(trailer.err.join('\n')).toContain('none.wav was not found');
   });
+});
 
+describe.each(PLACES)('in the scenes and tickets of an overlay fork, from %s', { timeout: 60_000 }, (place) => {
   it('gm scene pull finds the scenes of the overlay game', async () => {
-    const { cwd } = await start();
+    const { cwd } = await start(place);
     const result = await gm(['scene', 'pull', 'lantern', 'cave'], { cwd });
     expect(result.err.join('\n')).not.toContain('no game lantern');
   });
 
   it('gm scenery edits and renders the overlay scene', async () => {
-    const { root, ogm, cwd } = await start();
+    const { root, ogm, cwd } = await start(place);
     const env = { OGM_ASSETS_ROOT: preparedLibrary() };
     await gm(['assets', 'use', WALL, '--family', 'chunky-low-poly', '--pov', 'iso'], { cwd, env });
     expect((await gm(['scenery', 'add', 'north', WALL, '--position', '0,0,0'], { cwd, env })).err).toEqual([]);
@@ -157,7 +161,7 @@ describe.each(['.', 'ogm', 'game'])('on an overlay fork, from %s', { timeout: 60
   });
 
   it('gm check --body finds a changed source and reads a recipe in the overlay', async () => {
-    const { root, cwd, put } = await start();
+    const { root, cwd, put } = await start(place);
     const git = (...args: string[]) =>
       execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args]);
     git('branch', 'base');

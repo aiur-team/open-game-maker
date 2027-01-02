@@ -8,7 +8,7 @@ import { command as assetsCommand } from './assets.js';
 import { checkGameLocation, pinnedGameLocation } from '../../check-game-location.js';
 export { checkGameLocation } from '../../check-game-location.js';
 import { command as lookCommand } from '../look/check.js';
-import { gameDir, gameMetadataDir, overlayFolder, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
+import { gameDir, gameMetadataDir, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
 import { checkLoading } from '../../loading-check.js';
 import { checkDescription } from '../../description-check.js';
 import { reportControls } from '../../controls-layouts.js';
@@ -28,6 +28,7 @@ import {
   readInventory,
   withSharedEntries,
 } from '../../decision-inventory.js';
+import { changedGameSource, repositoryFolder, ticketLabels } from '../../ticket-source.js';
 import { reviewScreens } from '../../look/screens.js';
 import { recipeSchema } from '../../sprite-forge.js';
 import {
@@ -47,18 +48,7 @@ import {
   preferencesDirectory,
 } from '../prefs/list.js';
 
-function ticketLabels(body: string): Set<string> {
-  return new Set(
-    [...body.matchAll(/(?:^|\s)(lane:[a-z-]+|phase:[a-z-]+|design:[a-z0-9-]+)(?=\s|$)/gim)].map((match) =>
-      match[1]!.toLowerCase(),
-    ),
-  );
-}
-
 type MockRecord = { kind?: unknown; refs?: unknown; out?: unknown; file?: unknown; prompt?: unknown };
-
-/** A game's own source, in a games repository, a one-game repository or an overlay fork. */
-const GAME_SOURCE = /^(?:(?:games\/[^/]+|ogm)\/)?src\//u;
 
 function mockRecord(path: string, cwd: string): MockRecord | null {
   if (!path.endsWith('.json')) return null;
@@ -116,10 +106,7 @@ function mockReferenceProblems(changed: string[], cwd: string, designs: string[]
   return problems;
 }
 
-function ticketGate(folder: string, body: string, base: string, lane?: string, phase?: string): string[] {
-  /* Git names changes from the fork root, and an overlay's checks start in `ogm/` (#3676). */
-  const overlay = overlayFolder(folder);
-  const cwd = overlay ? dirname(overlay) : folder;
+function ticketGate(cwd: string, body: string, base: string, lane?: string, phase?: string): string[] {
   const labels = ticketLabels(body);
   if (lane) labels.add(`lane:${lane}`);
   if (phase) labels.add(`phase:${phase}`);
@@ -135,13 +122,13 @@ function ticketGate(folder: string, body: string, base: string, lane?: string, p
   }
   const effectiveLabels = new Set(labels);
   if (effectiveLabels.has('lane:creative') && effectiveLabels.has('phase:mock')) {
-    const source = changed.filter((path) => GAME_SOURCE.test(path));
+    const source = changedGameSource(changed);
     if (source.length) problems.push(`phase:mock may not change game source: ${source.join(', ')}`);
     const designs = [...effectiveLabels].filter((label) => label.startsWith('design:')).map((label) => label.slice(7));
     problems.push(...mockReferenceProblems(changed, cwd, designs));
   }
   if (effectiveLabels.has('lane:creative') && effectiveLabels.has('phase:prototype')) {
-    const source = changed.filter((path) => GAME_SOURCE.test(path));
+    const source = changedGameSource(changed);
     if (source.length) problems.push(`phase:prototype may not change game source: ${source.join(', ')}`);
   }
   if (
@@ -331,7 +318,7 @@ export const command: GmCommand = {
               typeof flags.pr === 'number' ? flags.pr : undefined,
             ),
             ...ticketGate(
-              checkDir,
+              repositoryFolder(checkDir),
               (() => {
                 try {
                   return readFileSync(resolve(ctx.cwd, flags.body as string), 'utf8');

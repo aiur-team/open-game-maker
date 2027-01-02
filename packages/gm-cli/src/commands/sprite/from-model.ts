@@ -83,8 +83,7 @@ export const command: GmCommand = {
   },
   async run(ctx, args, flags) {
     if (args.length !== 1) throw new UsageError('provide one model asset card id', help);
-    const dirs = flags.dirs as number;
-    const frames = flags.frames as number;
+    const { dirs, frames } = flags as { dirs: number; frames: number };
     const badPx = (value: unknown): boolean =>
       typeof value !== 'number' || !Number.isFinite(value) || value < 1 || value > 512;
     let heightPx = flags['height-px'] as number | undefined;
