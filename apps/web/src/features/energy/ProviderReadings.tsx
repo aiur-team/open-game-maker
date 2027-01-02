@@ -20,7 +20,10 @@ const MONTH_MS = 30 * 86_400_000;
 export function ProviderReadings({ id }: { id: ProviderId }) {
   const about = OF[id];
   const energy = useEnergyAdmin(about !== undefined);
-  const made = useResourceAdminContexts(about?.makes).data?.assets ?? [];
+  const makes = about?.makes === true;
+  const assets = useResourceAdminContexts(makes).data?.assets;
+  // Another sheet may have loaded them already.
+  const made = (makes && assets) || [];
   const sources = energy.data?.resources.filter(({ provider }) => about?.from.includes(provider)) ?? [];
   const now = Date.now();
   return (
