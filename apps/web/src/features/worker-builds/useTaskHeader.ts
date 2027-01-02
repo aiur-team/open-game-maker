@@ -68,9 +68,12 @@ export function useTaskPicture(
     taskImageQuery(task ?? { gameId: '', ticket: '' }, creatorId, session?.session?.id, isAsked),
   );
   const first = canRead && !decided.isError ? latestTaskImage(decided.data?.media ?? []) : undefined;
-  const feed = useTasks(session?.user?.id === creatorId ? creatorId : undefined, session?.session?.id);
+  const feed = useTasks(
+    task && canRead && session?.user?.id === creatorId ? creatorId : undefined,
+    session?.session?.id,
+  );
   /* Questions that wait: the server's answer knows the rounds only. */
-  const questions = taskFeedRows(task && canRead ? feed.tasks : [], [])
+  const questions = taskFeedRows(feed.tasks)
     .commands.filter((command) => commandSource(command) === task?.gameId && command.ticket === task?.ticket)
     .map((command) => ({ key: command.decision_id, title: '', sub: '', command, ...commandImage(command) }));
   const shown = taskStill(first?.from ? first : undefined, questions);
