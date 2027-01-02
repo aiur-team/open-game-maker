@@ -656,10 +656,11 @@ else changes — the game appears in the games picker and opens from its play li
 
 The API compares each imported game with its original once a day
 ([Source and updates](../reference/external-game-import.md#source-and-updates-in-games)). For a private original, install the
-GitHub App on the account that owns it and select that repository. Nothing else is needed, and no token is stored. The API
+GitHub App on the account that owns it and select that repository. The game's owner must be the instance's owner, or must
+have connected that GitHub account; otherwise the original stays unread. No token is stored. The API
 log has `external_update_check_failed` when a check got no answer (it is repeated after two hours),
 `external_update_record_unreadable` for a damaged import record, and `external_update_check_behind` when there are more than
-72 imported games, which is more than one day holds.
+68 imported games, which is more than one day holds.
 
 ## Register an existing game as an operator
 

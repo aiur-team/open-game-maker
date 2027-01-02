@@ -261,15 +261,17 @@ main branch and checks both repository IDs against the import receipt before com
 history. It does not verify that the vendored files match that pin.
 
 A private original is read as the GitHub App, if the App is installed on the account that owns it and may read that
-repository. An account that another maker connected for their own games is not used. Without access the page says that
-the original can't be read and what to do. The original's name is shown to the game's owner and the instance's owner;
-other editors see it only when the check finds the original public.
+repository. It is read only for a game whose owner is the instance's owner or has connected that GitHub account; access
+that someone else gave the App does not count. Without access the page says that the original can't be read and what to do.
+The original's name is shown to the instance's owner and to a game's owner who passes this rule; everyone else who may open
+the page sees it only when the check finds the original public. When the original's history was rewritten and no longer
+holds the pinned revision, the update is unknown and earlier notices end.
 
 A missing receipt or recipe, an identity mismatch, an unreachable upstream, or divergent history leaves the update
 unknown or shows a check failure. Older local import records identify their source as unverified. Successful checks are cached for 15 minutes, with repository identity, the game's main
 revision and the original's visibility rechecked before a cached result is shown. Update checks are rate limited.
 
-The daily check needs no agent and no model. It takes one game every 20 minutes, so up to 72 games a day, and compares only
+The daily check needs no agent and no model. It takes one game every 21 minutes, so up to 68 games a day, and compares only
 games with an import receipt. The game's owner gets one notice for each new revision, with the number of new commits and the
 latest commit's first line. The notice offers the same two choices as the page. An unclear answer is never an update.
 
