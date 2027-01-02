@@ -16,7 +16,14 @@ type Issue = {
   closer?: Record<string, unknown>;
 };
 
-type Store = { issues: Map<number, Issue>; clock: number; loseCreateAcks: number; failCreates: number[] };
+type Pull = { number: number; head: { ref: string; repo: { full_name: string } }; state: string; comments: string[] };
+type Store = {
+  issues: Map<number, Issue>;
+  pulls: Map<number, Pull>;
+  clock: number;
+  loseCreateAcks: number;
+  failCreates: number[];
+};
 type Params = Record<string, unknown>;
 
 function touch(store: Store, issue: Issue) {
@@ -42,6 +49,10 @@ function get(store: Store, parameters: Params) {
   if (!issue) throw Object.assign(new Error('Not Found'), { status: 404 });
   return issue;
 }
+
+/** An issue or a PR: GitHub keeps both their comments under the issue routes. */
+const commented = (store: Store, parameters: Params) =>
+  store.pulls.get(Number(parameters.issue_number)) ?? get(store, parameters);
 
 function issueRoutes(store: Store, route: string, parameters: Params) {
   const page = Number(parameters.page ?? 1);
@@ -94,6 +105,13 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
       touch(store, issue);
       return ok(view(issue));
     }
+    case 'GET /repos/{owner}/{repo}/pulls':
+      return ok(page === 1 ? [...store.pulls.values()].filter(({ state }) => state === parameters.state) : []);
+    case 'PATCH /repos/{owner}/{repo}/pulls/{pull_number}': {
+      const pull = store.pulls.get(Number(parameters.pull_number))!;
+      pull.state = String(parameters.state);
+      return ok(pull);
+    }
     default:
       return undefined;
   }
@@ -123,11 +141,11 @@ function sideRoutes(store: Store, route: string, parameters: Params) {
       return ok([]);
     }
     case 'GET /repos/{owner}/{repo}/issues/{issue_number}/comments':
-      return ok(page === 1 ? get(store, parameters).comments.map((body) => ({ body })) : []);
+      return ok(page === 1 ? commented(store, parameters).comments.map((body) => ({ body })) : []);
     case 'POST /repos/{owner}/{repo}/issues/{issue_number}/comments': {
-      const issue = get(store, parameters);
-      issue.comments.push(String(parameters.body));
-      touch(store, issue);
+      const target = commented(store, parameters);
+      target.comments.push(String(parameters.body));
+      if ('labels' in target) touch(store, target);
       return ok({});
     }
     case 'GET /repos/{owner}/{repo}/issues/{issue_number}/timeline':
@@ -139,8 +157,8 @@ function sideRoutes(store: Store, route: string, parameters: Params) {
 
 /** One repository's issues held in memory behind the REST routes the issues client and work runner call. */
 export function fakeGitHub() {
-  const store: Store = { issues: new Map(), clock: 0, loseCreateAcks: 0, failCreates: [] };
-  const { issues } = store;
+  const store: Store = { issues: new Map(), pulls: new Map(), clock: 0, loseCreateAcks: 0, failCreates: [] };
+  const { issues, pulls } = store;
   const calls: string[] = [];
   const request: GitHubRequest = async (route, parameters) => {
     calls.push(route);
@@ -149,6 +167,7 @@ export function fakeGitHub() {
 
   return {
     issues,
+    pulls,
     calls,
     request,
     client: createIssuesClient({ token: 'fixture', request, sleep: async () => undefined }),
@@ -174,6 +193,9 @@ export function fakeGitHub() {
       issue.state_reason = 'reopened';
       issue.timeline.push({ event: 'reopened' });
       touch(store, issue);
+    },
+    openPull(number: number, ref: string, repo = 'owner/game') {
+      pulls.set(number, { number, head: { ref, repo: { full_name: repo } }, state: 'open', comments: [] });
     },
     linkPr(number: number, pr: number, merged: boolean, repo = 'owner/game') {
       issues.get(number)!.timeline.push({

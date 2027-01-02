@@ -3,6 +3,7 @@ import type {
   ChangedValue,
   ChatAttachment,
   JobPlan,
+  OfferedShow,
   OfferedStep,
   OfferedThingStep,
 } from '@ogm/contracts';
@@ -22,6 +23,8 @@ export type GameConversationTurn = {
   jobId: string | null;
   ticket?: { state: string; number: number | null; url: string | null } | null;
   admissionError: string | null;
+  /** When a request refused for minerals can start. An older server leaves it out. */
+  admissionResetsAt?: string | null;
   /** The chat-started job this message asked to stop. */
   stopJobId: string | null;
   attachments: ShownAttachment[];
@@ -29,6 +32,8 @@ export type GameConversationTurn = {
   change?: (OfferedStep | OfferedThingStep)[] | null;
   /** What became of them, once a page has made the change. */
   changed?: (ChangedValue | ChangedThings)[] | null;
+  /** What the answer points at in the editor, as buttons under it (#4461). */
+  show?: OfferedShow[] | null;
   /** This page is making the change now. */
   changing?: boolean;
   delivery?: 'sending' | 'failed';

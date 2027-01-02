@@ -1,0 +1,28 @@
+/* What a button of the chat opened: a pulse, and with less motion a still outline. Copied from
+   prototypes/ui/editor-chat-shows/prototype.html, `.hail`. */
+.ev .set .host[data-hailed] > .ogm-dev-control {
+  position: relative;
+  z-index: 1;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 2px var(--acc),
+    0 0 0 7px color-mix(in srgb, var(--acc) 28%, transparent);
+}
+.ev-canvas .ent .selring[data-hailed] {
+  box-shadow:
+    0 0 0 7px color-mix(in srgb, var(--acc) 30%, transparent),
+    0 0 26px var(--acc);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ev .set .host[data-hailed] > .ogm-dev-control,
+  .ev-canvas .ent .selring[data-hailed] {
+    animation: ogm-hailed 1s ease-in-out 3;
+  }
+}
+@keyframes ogm-hailed {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--acc),
+      0 0 0 2px transparent;
+  }
+}

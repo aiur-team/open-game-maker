@@ -10,13 +10,13 @@ import { standIns } from './stand-ins';
 
 /** What the open chip shows, or the gear: the open scene's settings, else the category's. */
 export function PanelContent({ slots, category }: { slots: Partial<EditorSlots>; category: EditorCategory }) {
-  const { subcategory, settings, scene, controls, snap, setSnap, editor } = useEditorShell();
+  const { subcategory, settings, scene, controls, snap, setSnap, editor, hasDefaultControls } = useEditorShell();
   if (settings === 'scene' && scene && slots.sceneSettings)
     return <slots.sceneSettings category={category} scene={scene} />;
   if (settings) {
     const Settings = slots.settings ?? standIns.settings;
     const grid = category.canvas ? <GridSettings snap={snap} setSnap={setSnap} /> : null;
-    const hasSettings = category.settings || showsTests(category, editor.arena?.tests);
+    const hasSettings = category.settings || hasDefaultControls || showsTests(category, editor.arena?.tests);
     return hasSettings ? <Settings category={category} grid={grid} /> : grid;
   }
   if (!subcategory) return null;

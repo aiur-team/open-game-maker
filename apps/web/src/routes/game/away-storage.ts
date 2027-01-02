@@ -1,5 +1,10 @@
 import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
+/** By away key: the stored save the running game goes on from. */
+const stored = new Map<string, string>();
+/** The stored save that one save object goes on from. Only a save taken on leaving has one, never an autosave. */
+const origins = new WeakMap<SaveData<unknown>, string>();
+
 export type AwayScope = { userId: string; branch: string };
 /** `at`: when the player left (ms); a coming-back rule judges the save's age by it (core 3985). */
 export type AwaySnapshot = {
@@ -13,6 +18,8 @@ export type AwaySnapshot = {
    * without the pause menu. A game that never says counts as in menus (#4945).
    */
   inPlay?: boolean;
+  /** The stored save (its fingerprint) that `save` goes on from. Without it the origin of `save` is unknown. */
+  after?: string;
 };
 
 export function scopedAway(
@@ -26,6 +33,7 @@ export function scopedAway(
     buildId,
     ...(userId === undefined || branch === undefined ? {} : { userId, branch }),
     ...(save ? { save } : {}),
+    ...(save && origins.has(save) ? { after: origins.get(save) } : {}),
     ...(inPlay === true ? {} : { inPlay: false }),
   };
 }
@@ -53,7 +61,10 @@ export function readAway(
     if (snapshot.buildId !== buildId) return { buildId, ...left };
     if (scope && (!scope.userId || snapshot.userId !== scope.userId || snapshot.branch !== scope.branch))
       return { buildId, ...left };
-    return { buildId, ...(snapshot.save ? { save: snapshot.save } : {}), ...left };
+    if (!snapshot.save) return { buildId, ...left };
+    const after = typeof snapshot.after === 'string' ? { after: snapshot.after } : {};
+    if (after.after !== undefined) origins.set(snapshot.save, after.after);
+    return { buildId, save: snapshot.save, ...after, ...left };
   } catch {
     return undefined;
   }
@@ -61,7 +72,7 @@ export function readAway(
 
 export function writeAway(key: string, snapshot: AwaySnapshot): void {
   try {
-    const { save, ...marker } = { ...snapshot, at: Date.now() };
+    const { save, ...marker } = { ...snapshot, at: snapshot.at ?? Date.now() };
     const safe = save && isSaveBytes(save.data) ? marker : { ...marker, ...(save ? { save } : {}) };
     sessionStorage.setItem(key, JSON.stringify(safe));
   } catch {
@@ -76,3 +87,39 @@ export function clearAway(key: string): void {
     // Nothing was stored.
   }
 }
+
+/** Tells one save from another without keeping it a second time: its length and two 32-bit sums of its text. */
+function fingerprint({ saveSchemaVersion, data }: SaveData<unknown>): string | undefined {
+  if (isSaveBytes(data)) return undefined;
+  const text = JSON.stringify([saveSchemaVersion, data]);
+  let a = 0x811c9dc5;
+  let b = 5381;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    a = Math.imul(a ^ code, 0x01000193);
+    b = Math.imul(b, 33) ^ code;
+  }
+  return `${text.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+
+/** Remembers the save on this device that the running game goes on from; undefined when that is unknown. */
+export function rememberStored(key: string, save: SaveData<unknown> | undefined): void {
+  const print = save && fingerprint(save);
+  if (print === undefined) stored.delete(key);
+  else stored.set(key, print);
+}
+
+/** Marks a save just taken from the running game as the successor of the stored one. */
+export function markSuccessor(key: string, save: SaveData<unknown>): void {
+  const print = stored.get(key);
+  if (print !== undefined) origins.set(save, print);
+}
+
+export const sameSave = (one: SaveData<unknown>, other: SaveData<unknown>): boolean => {
+  const print = fingerprint(one);
+  return print !== undefined && print === fingerprint(other);
+};
+
+/** Whether the away save went on from exactly this stored save, so it may follow it. */
+export const wentOnFrom = (away: AwaySnapshot, save: SaveData<unknown>): boolean =>
+  away.after !== undefined && away.after === fingerprint(save);

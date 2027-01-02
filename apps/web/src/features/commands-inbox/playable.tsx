@@ -21,7 +21,17 @@ type Option = GameCommand['options'][number];
 // that plays every option in turn.
 const FIRST_FRAME_MS = 1500;
 
-export function PlayableCard({ gameId, card, options }: { gameId: string; card: Option; options: Option[] }) {
+export function PlayableCard({
+  gameOf,
+  card,
+  options,
+}: {
+  /** The game that a choice plays. */
+  gameOf(option: Option): string;
+  card: Option;
+  /** The choices that can be played here. */
+  options: Option[];
+}) {
   // The option on screen: the card's own, or the one a compare run is playing.
   const [comparing, setComparing] = useState<number | null>(null);
   const [run, setRun] = useState(0);
@@ -48,7 +58,7 @@ export function PlayableCard({ gameId, card, options }: { gameId: string; card: 
 
   return (
     <div className="review-deck-playable">
-      <PlayableSlice key={`${shown.id}:${run}`} gameId={gameId} option={shown} onEnded={finish} />
+      <PlayableSlice key={`${shown.id}:${run}`} gameId={gameOf(shown)} option={shown} onEnded={finish} />
       {comparing === null ? null : <p className="review-deck-playable-tag">{withoutLinks(shown.label)}</p>}
       {ended ? (
         <div className="review-deck-playable-ended">

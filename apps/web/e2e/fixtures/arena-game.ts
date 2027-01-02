@@ -212,8 +212,8 @@ runtime.onFrame(() => {
     );
     context.stroke();
   }
-  context.fillStyle = 'seagreen';
-  for (const { position } of arena) {
+  for (const { position, thing } of arena) {
+    context.fillStyle = thing?.tint ?? 'seagreen';
     context.beginPath();
     context.arc((position[0] + 0.5) * w, (position[2] + 0.5) * h, w / 3, 0, 2 * Math.PI);
     context.fill();

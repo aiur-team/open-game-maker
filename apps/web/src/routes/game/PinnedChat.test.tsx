@@ -6,6 +6,7 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
 import { composerControls, enterComposerText } from '../../features/build-chat/composer.testing';
 import { setEditorSize } from '../../features/editor/shell/shell.testing';
+import { usePanelNavigation } from '../../features/editor/panel-navigation';
 import { EditWorkspace, GameEditWorkspace } from './EditWorkspace';
 
 /* What the workspace asks the conversation to call its message field. */
@@ -94,6 +95,37 @@ it('opens on a computer only once a message is sent, slides to the right, and it
   /* Another message opens it again. */
   rerender(workspace(2));
   expect(sheet()).not.toHaveClass('library-composer');
+});
+
+/* A reply's button that opens a setting (#4461). */
+it('on a computer stays beside what it points at, or makes way until a click on the message', () => {
+  const Show = () => {
+    const { makeWay } = usePanelNavigation();
+    return <button onClick={makeWay}>Shield window</button>;
+  };
+  const at = (width: number) =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: width >= Number(/min-width: (\d+)px/u.exec(query)?.[1] ?? Infinity),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  at(1440);
+  const { container } = render(
+    <EditWorkspace shell panelChat game={<div />} editor={<Show />} chat={chat()} lastSent={1} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Shield window' }));
+  expect(sheet()).not.toHaveClass('library-composer');
+
+  at(1100);
+  fireEvent.click(screen.getByRole('button', { name: 'Shield window' }));
+  expect(sheet()).toHaveClass('library-composer');
+  fireEvent.click(composerControls(container).input);
+  expect(sheet()).not.toHaveClass('library-composer');
+
+  /* Closed with its X it stays closed. */
+  fireEvent.click(screen.getByRole('button', { name: 'Close the chat' }));
+  fireEvent.click(composerControls(container).input);
+  expect(sheet()).toHaveClass('library-composer');
 });
 
 it('leaves the conversation folded for a dialog over the page that hangs in the bar', () => {

@@ -4,6 +4,7 @@ import type { PagePoint } from '../canvas-view';
 import {
   duplicate,
   erase,
+  move,
   moveAll,
   parseCell,
   pieceOf,
@@ -101,7 +102,7 @@ export function moveOnMap(open: OpenScene, view: MapOnPage['view'], units: reado
 /** What the tools and the properties do to the pieces of a scene, wherever it is shown. */
 export function sceneChanges(
   open: OpenScene,
-): Pick<PlacedThings, 'remove' | 'shift' | 'turn' | 'put' | 'set' | 'copy'> {
+): Pick<PlacedThings, 'remove' | 'shift' | 'turn' | 'put' | 'set' | 'copy' | 'moveBeside'> {
   const { doc, pack, selection } = open;
   const { adapter } = pack;
   const { change, hold } = stepsOf(open);
@@ -167,6 +168,26 @@ export function sceneChanges(
         return { doc: next, refs };
       }, 'drop');
       if (refs.length < units.length * times) sayNoRoom();
+    },
+    async moveBeside(units, near) {
+      const [beside] = refsOf([near]);
+      const isMoved =
+        beside !== undefined &&
+        change((now) => {
+          const refs: TileRef[] = [];
+          let next = now;
+          for (const ref of refsOf(units)) {
+            /* The cell a copy would get is the nearest free one. */
+            const cell = duplicate(next, adapter, ref, beside).ref?.cell;
+            const moved = cell === undefined ? next : move(next, adapter, ref, parseCell(cell));
+            if (moved === next) return undefined;
+            next = moved;
+            refs.push({ ...ref, cell: cell! });
+          }
+          return { doc: next, refs };
+        }, 'drop');
+      if (!isMoved) sayNoRoom('it');
+      return isMoved;
     },
   };
 }

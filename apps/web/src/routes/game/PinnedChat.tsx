@@ -38,6 +38,9 @@ export function usePinnedChat(pinned: boolean, openChat?: () => void) {
   };
 }
 
+/** From here on the panel stands beside the open chat (glass-editor-beside.css). */
+export const panelFitsBeside = () => window.matchMedia?.('(min-width: 1200px)').matches ?? false;
+
 /** Each message opens the chat once: closed again, it stays closed over Play and back. */
 export function useOpenOnSend(lastSent: number, ready: boolean, open: () => void) {
   const openedFor = useRef(0);

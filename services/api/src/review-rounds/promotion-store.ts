@@ -100,6 +100,9 @@ export function writePromotion(db: Db, promotion: Promotion): void {
     .run();
 }
 
+/** The `error` of a promotion whose request the creator stopped: there is nothing to repair. */
+export const STOPPED = 'stopped';
+
 /** Promotions still moving, and failed ones whose repair ticket is not filed yet. */
 export function openPromotions(db: Db): Promotion[] {
   return db
@@ -108,7 +111,12 @@ export function openPromotions(db: Db): Promotion[] {
     .where(like(schema.appMeta.key, `${PREFIX}%`))
     .all()
     .map((row) => JSON.parse(row.value) as Promotion)
-    .filter((row) => row.step !== 'live' && row.step !== 'drafted' && !(row.step === 'failed' && row.repairTicket));
+    .filter(
+      (row) =>
+        row.step !== 'live' &&
+        row.step !== 'drafted' &&
+        !(row.step === 'failed' && (row.repairTicket || row.error === STOPPED)),
+    );
 }
 
 /** What the review card shows. A first build goes to no player, so its card says nothing about going live. */

@@ -9,7 +9,8 @@ type Options = {
   room: { current: string | undefined };
   canRestart: boolean;
   onRestart(): void;
-  onRestored?(): void;
+  /** The chosen save is the stored one now, and the game runs from it. */
+  onRestored?(save: SaveData<unknown>): void;
 };
 
 type PendingRestart = {
@@ -107,7 +108,7 @@ export function useImportedSaveRestart(options: Options) {
           requireCurrent();
           await request.confirm();
           requireCurrent();
-          latest.current.onRestored?.();
+          latest.current.onRestored?.(request.save);
           clearTimeout(request.timer);
           pending.current = undefined;
           request.resolve();

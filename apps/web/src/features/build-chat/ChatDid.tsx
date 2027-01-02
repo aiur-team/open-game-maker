@@ -18,8 +18,8 @@ type Changes = ReturnType<typeof settingsChanges>;
 type DidProps = {
   turn: GameConversationTurn;
   changes: Changes;
-  /** Runs a send, with the sign-in it may need first. */
-  start(work: () => Promise<void>): Promise<void>;
+  /** Runs a send, with the sign-in it may need first. Without it nothing here becomes a task. */
+  start?(work: () => Promise<void>): Promise<void>;
 };
 
 /** The settings a reply changed, or would change with a press. */
@@ -32,7 +32,7 @@ export function ChatDid({ settingsKey, ...props }: DidProps & { settingsKey: str
   return editor ? <LiveDid {...props} editor={editor} /> : <Did {...props} />;
 }
 
-function LiveDid({ editor, ...props }: DidProps & { editor: ChangeEditor }) {
+export function LiveDid({ editor, ...props }: DidProps & { editor: ChangeEditor }) {
   const doc = useStore(editor.sessionStore, (state) => state.doc);
   const readOnly = useStore(editor.sessionStore, (state) => state.readOnly);
   const hasUndo = canUndo(editor, (props.turn.changed ?? []) as ChangedValue[]);
@@ -76,11 +76,12 @@ function Did({
       {failure}
     </GlassChatMessage>
   );
-  const task = turn.proposal ? null : (
-    <GlassButton size="sm" disabled={busy} onClick={run(() => start(() => changes.makeTask(turn)))}>
-      Make it a task
-    </GlassButton>
-  );
+  const task =
+    turn.proposal || !start ? null : (
+      <GlassButton size="sm" disabled={busy} onClick={run(() => start(() => changes.makeTask(turn)))}>
+        Make it a task
+      </GlassButton>
+    );
   if (line.is === 'waiting' || line.is === 'unfit')
     return (
       <>

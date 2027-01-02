@@ -5,6 +5,7 @@ import { alreadyAsked, appendDecision, DECISIONS_FILE, readDecisions } from '../
 import { answeredError } from '../../decision-inventory.js';
 import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { settledAnswers } from '../../settled-answers.js';
+import { GAME_FLAG } from '../../command-playables.js';
 import { decisionKeyFlag, KEY_FLAG, PHASE_FLAG, requestCommand, printEmitEvent } from '../command/request.js';
 
 function text(flags: Record<string, unknown>, name: string): string {
@@ -58,6 +59,7 @@ export const command: GmCommand = {
     seconds: { type: 'string', multiple: true, help: 'option id and how long its slice plays (2-30, default 8)' },
     'lead-in': { type: 'string', multiple: true, help: 'option id and the scripted move its slice plays first' },
     branch: { type: 'string', help: 'game branch whose build the playable slices run (defaults to main)' },
+    ...GAME_FLAG,
     recommend: { type: 'string', help: 'option id you recommend' },
     reason: { type: 'string', help: 'one line: why the recommended option' },
     decision: { type: 'string', help: "the game's decision inventory id this Command asks" },

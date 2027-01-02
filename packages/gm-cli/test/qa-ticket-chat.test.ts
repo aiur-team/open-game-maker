@@ -49,16 +49,18 @@ function fakeApi({ tamper = false, mute = false, nonOwner = false } = {}) {
         messages: sent ? [{ text: sent.text, images: [{ url: 'https://app.test/api/v1/blobs/sha256/ab?sig=1' }] }] : [],
       });
     if (path === '/api/v1/blobs/sha256/ab') return new Response(image, { headers: { 'content-type': 'image/webp' } });
-    if (path === '/api/v1/blobs/sha256/cd') return new Response('png', { headers: { 'content-type': 'image/png' } });
+    if (path === '/blobs/sha256/cd') return new Response('png', { headers: { 'content-type': 'image/png' } });
     if (path === '/api/v1/me/commands' && nonOwner) return json({ error: 'forbidden' }, 403);
-    if (path === '/api/v1/me/commands')
+    // The QA game is a test game: the owner's own list leaves it out, and its Commands are read by game id (#3005).
+    if (path === '/api/v1/me/commands') return json({ commands: [] });
+    if (path === '/api/v1/games/g_qa/commands')
       return json({
         commands: [
           {
             decision_id: 'qa_r_chat',
             version: 1,
             ticket: 'r-chat',
-            options: [{ media: [{ url: '/api/v1/blobs/sha256/cd?s=1' }] }],
+            options: [{ media: { url: 'https://app.test/blobs/sha256/cd' } }],
           },
         ],
       });

@@ -132,7 +132,7 @@ export const openArena = (
 ) =>
   openShell(page, 'Goblin Cellar', {
     manifest: { capabilities: ['live-edit'], ...manifest },
-    routes: async (opened) => {
+    async routes(opened) {
       await routes(opened, build);
       await more?.(opened);
     },

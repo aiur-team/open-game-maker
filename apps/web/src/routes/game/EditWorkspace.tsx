@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { FocusZone, writes } from '../../lib/input';
 import { ArenaCloseRetry } from '../../features/editor/ArenaCloseRetry';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
@@ -24,7 +25,7 @@ import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditChange } from './EditChange';
 import { EditConversation } from './EditConversation';
 import { useEditorSize } from '../../features/editor/shell/size';
-import { ChatHead, ChatUnavailable, useChatSlide, useOpenOnSend, usePinnedChat } from './PinnedChat';
+import { ChatHead, ChatUnavailable, panelFitsBeside, useChatSlide, useOpenOnSend, usePinnedChat } from './PinnedChat';
 import './edit-workspace.css';
 
 type EditWorkspaceProps = {
@@ -133,6 +134,8 @@ export function EditWorkspace({
   const [open, setOpened] = useState(false);
   /* There only a sent message opens the chat, on the right, where it stays until its X (#5150). */
   const beside = useEditorSize() === 'desktop' && shell;
+  /* It made way for what it points at. Nobody closed it, so a click on the message brings it back. */
+  const [isAside, setAside] = useState(false);
   const chatOpen = open && !chatDisabledReason;
   const [seen, setSeen] = useState(lastReply);
   const { gameRef, bubbleRef, rise } = useTouchControlsRise(editing);
@@ -144,18 +147,13 @@ export function EditWorkspace({
   /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
   const composerOnly =
     editing && (panelChat || firstMessageBar) && !chatOpen && (shell || firstMessageBar || !chatDisabledReason);
-  const pinnedChat = usePinnedChat(
-    shell && composerOnly,
-    beside
-      ? undefined
-      : () => {
-          if (!chatDisabledReason) setOpen(true);
-        },
-  );
+  const openChat = () => void (chatDisabledReason || setOpen(true));
+  const pinnedChat = usePinnedChat(shell && composerOnly, beside && !isAside ? undefined : openChat);
   const beforeMove = useChatSlide(pinnedChat.chat, chatOpen, beside);
-  const setOpen = (next: boolean) => {
+  const setOpen = (next: boolean, aside = false) => {
     beforeMove();
     setOpened(next);
+    setAside(aside);
   };
   const toggleChat = () => {
     if (!chatDisabledReason) setOpen(!open);
@@ -165,7 +163,8 @@ export function EditWorkspace({
   const minimiseOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    setOpen(false);
+    /* Drawn at once: the message bar is hidden while the chat shows its tasks, and takes no focus then. */
+    flushSync(() => setOpen(false));
     /* The Minimise orb and the messages go; the message bar stays. */
     const bar = event.currentTarget.querySelector('aiur-composer');
     if (bar instanceof HTMLElement && !bar.contains(event.target as Node)) bar.focus({ preventScroll: true });
@@ -176,6 +175,7 @@ export function EditWorkspace({
         chat: toggleChat,
         chatDisabledReason,
         closeChat: () => setOpen(false),
+        makeWay: () => void ((beside && panelFitsBeside()) || setOpen(false, chatOpen)),
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
         chatOpen: open && editing,
