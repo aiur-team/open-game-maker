@@ -72,6 +72,8 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'job-commands': studio,
   jobs: studio,
   'link-preview': both,
+  // Studio only: an agent signs in there.
+  mcp: studio,
   narration: studio,
   'new-game': studio,
   'new-game-logos': studio,
@@ -173,6 +175,7 @@ export const neverPassedOn: readonly string[] = [
   // An agent signs in on the studio and gets a session there (#4691).
   '/api/v1/agents/',
   '/api/v1/me/agents',
+  '/api/v1/mcp',
   // Bytes, and passes to them that hold a session of the studio.
   '/api/v1/artifacts/',
   '/api/v1/blobs/',
