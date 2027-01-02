@@ -46,9 +46,14 @@
   content: '';
 }
 
-/* Lying on its side, a phone has a button of the game 12px below Menu. Each takes its half of the gap: the nearer wins. */
-@media (max-height: 500px) {
-  .app-chrome:has([data-ogm-mid='right']) .studio-menu-control[data-play-view] > .studio-menu-button::before {
+/*
+ * On a low screen the host sets a game's upper button (`MID_TOP_CLEARANCE`) 12px below Menu. Each takes its half of the
+ * gap, so the nearer wins.
+ */
+@media (max-height: 430px) {
+  .app-chrome:has(:not([hidden]) > [data-ogm-mid='right'])
+    .studio-menu-control[data-play-view]
+    > .studio-menu-button::before {
     bottom: -7px;
   }
 }
