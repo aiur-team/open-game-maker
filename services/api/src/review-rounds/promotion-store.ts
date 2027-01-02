@@ -106,6 +106,8 @@ export function writePromotion(db: Db, promotion: Promotion): void {
 
 /** The `error` of a promotion whose request the creator stopped: there is nothing to repair. */
 export const STOPPED = 'stopped';
+/** The `error` of an edit that was released, and then the game went back to a version without it. */
+export const TAKEN_BACK = 'taken_back';
 
 const allPromotions = (db: Db): Promotion[] =>
   db
@@ -121,7 +123,7 @@ export function openPromotions(db: Db): Promotion[] {
     (row) =>
       row.step !== 'live' &&
       row.step !== 'drafted' &&
-      !(row.step === 'failed' && (row.repairTicket || row.error === STOPPED)),
+      !(row.step === 'failed' && (row.repairTicket || [STOPPED, TAKEN_BACK].includes(row.error ?? ''))),
   );
 }
 
