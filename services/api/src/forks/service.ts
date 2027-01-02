@@ -1,4 +1,4 @@
-import { gameFolder, type Build } from '@ogm/contracts';
+import { gameFolder } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import type { Actor } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
@@ -15,25 +15,15 @@ import { aliasArtifact } from './alias-artifact.js';
 import { buildResponse } from './build-response.js';
 import { checkCopyRights, seesFiles } from './copy-check.js';
 import { copySource } from './copy-source.js';
-import { ForkError, requireRelease } from './fork-source.js';
+import { ForkError, requireRelease, type ForkResult } from './fork-source.js';
 import { findForksGame, forkRefusal, requireForkSource } from './forkable.js';
 import { readInheritedSaves, storeInheritedSaves } from './inherited-saves.js';
 import { mayOfferChange } from './permissions.js';
+import { readReleasedValues, storeReleasedValues } from './released-values.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
 
-export { ForkError };
-export type ForkResult = {
-  game: {
-    id: string;
-    name: string;
-    ownerId: string;
-    visibility: 'public' | 'private';
-    forkedFrom: { gameId: string; releaseId: string };
-  };
-  build: Build;
-  release: null;
-};
+export { ForkError, type ForkResult };
 
 export async function forkGame(
   deps: AppDeps,
@@ -50,6 +40,7 @@ export async function forkGame(
   const source = requireRelease(deps, sourceGame.id, input.releaseId);
   const rights = await checkCopyRights(deps, runtime, sourceGame, source, input.visibility);
   if (rights.length) throw new ForkError('rights', 422, seesFiles(sourceGame, input.actor) ? { rights } : undefined);
+  const released = await readReleasedValues(deps, source.snapshot);
   const createdAt = runtime.now().toISOString();
   const gameId = stableId('g', runtime.now());
   const branchId = stableId('b', runtime.now());
@@ -112,6 +103,7 @@ export async function forkGame(
       tx.update(schema.branches).set({ latestBuildId: buildId }).where(eq(schema.branches.id, branch.id)).run();
       copyCatalog(deps.db, sourceGame.id, gameId, source.release.id, createdAt, source.release.id);
       storeInheritedSaves(deps, copy, inherited);
+      storeReleasedValues(deps, released, { gameId, branchId, buildId, createdAt });
     });
   } catch (error) {
     await cleanupArtifact();

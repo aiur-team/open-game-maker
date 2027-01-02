@@ -1,4 +1,4 @@
-import type { BoundaryVerdict } from '@ogm/contracts';
+import type { BoundaryVerdict, Build } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 
@@ -22,6 +22,18 @@ export class ForkError extends Error {
     this.name = 'ForkError';
   }
 }
+
+export type ForkResult = {
+  game: {
+    id: string;
+    name: string;
+    ownerId: string;
+    visibility: 'public' | 'private';
+    forkedFrom: { gameId: string; releaseId: string };
+  };
+  build: Build;
+  release: null;
+};
 
 /**
  * A game made by someone else is copied only under recorded terms that allow it (#4714). The commit service also looks
@@ -52,10 +64,10 @@ export function requireRelease(deps: AppDeps, sourceGameId: string, releaseId: s
     .where(and(eq(schema.overrideSnapshots.id, release.snapshotId), eq(schema.overrideSnapshots.gameId, sourceGameId)))
     .get();
   const foldSha = snapshot?.foldSha;
-  if (!build || build.artifact !== 'present' || !foldSha) {
+  if (!build || build.artifact !== 'present' || !snapshot || !foldSha) {
     throw new ForkError('release_incomplete', 409);
   }
   // The commit service writes the copy into the shared repository before it checks it (#3732).
   if (mayHoldGrantedFiles(deps.db, sourceGameId, build.releaseNotesJson)) throw new ForkError('host_file_grants', 422);
-  return { release, build, foldSha };
+  return { release, build, snapshot, foldSha };
 }
