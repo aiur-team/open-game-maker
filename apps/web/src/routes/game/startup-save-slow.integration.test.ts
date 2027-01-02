@@ -7,6 +7,7 @@ import type { GameManifest, SaveData } from '@ogm/contracts/browser';
 import type { GameFrameController } from '../../features/editor/frame';
 import { dismissToast, notifyState } from '../../lib/notify/slice';
 import { PlayerSaves, SAVE_CONFLICT } from './player-saves';
+import { readAway, type AwaySnapshot } from './away-storage';
 import { lendRemount, saveOptions, UNFETCHED_SAVE } from './startup-save';
 
 /*
@@ -92,8 +93,8 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
-const open = (room: { current: string | undefined } = { current: undefined }) =>
-  saveOptions('game_one', room, { current: false }, undefined, undefined, undefined, saves, 'user_one');
+const open = (room: { current: string | undefined } = { current: undefined }, away?: AwaySnapshot) =>
+  saveOptions('game_one', room, { current: false }, away, undefined, undefined, saves, 'user_one');
 /** What the frame does with a start: the save, or the error handed to the player. */
 async function start(options = open()) {
   try {
@@ -180,6 +181,20 @@ it('opens the stored save on Try again', async () => {
   choose('Try again');
   expect(remount).toHaveBeenCalledOnce();
   await expect(start()).resolves.toMatchObject({ data: { level: 8 } });
+});
+
+it.each([
+  ['a player who was in play under the pause menu', undefined, { buildId: 'build_one', at: 1 }],
+  ['a player who was in the menus as usual', false as const, undefined],
+])('brings %s back on Try again (#5337)', async (_name, inPlay, note) => {
+  sessionStorage.clear();
+  waits.list = [Infinity, Infinity];
+  const started = start(open(undefined, { buildId: 'build_one', at: 1, ...(inPlay === false ? { inPlay } : {}) }));
+  await pass(41_000);
+  await started;
+  choose('Try again');
+  expect(remount).toHaveBeenCalledOnce();
+  expect(readAway('game_one', 'build_one', 'user_one')).toEqual(note);
 });
 
 // With the list here and only the save missing, the app knows the stored version: it must not name it.

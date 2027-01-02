@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { SaveData } from '@ogm/contracts/browser';
 import type { GameFrameController } from '../../features/editor/frame';
-import { scopedAway, writeAway } from './away-storage';
+import { scopedAway, writeAway, type AwaySnapshot } from './away-storage';
 
 type Source = {
   frame: GameFrameController | undefined;
@@ -17,16 +17,33 @@ export type AwayNote = {
   inPlay(): boolean | undefined;
   /** Notes that the player left a solo game, with the save and what the game says. */
   keep(save?: SaveData<unknown>): void;
+  /**
+   * This start brought back a player who had left in play. Until they go on, the game just loaded knows nothing of
+   * that, so what the note says stays, also when the browser closes the tab once more (#5337).
+   */
+  comesBack(left: AwaySnapshot): void;
+  /** Whether such a player has not gone on yet. */
+  waiting(): boolean;
+  /** The player sees the page again: leaving from here counts anew. */
+  seen(): void;
+  wentOn(): void;
 };
 
 export function useAwayNote({ frame, key, buildId, solo, scopeUser, scopeBranch }: Source): AwayNote {
   return useMemo(() => {
+    let back: { at?: number } | undefined;
     const inPlay = () => (solo ? frame?.state().inPlay : undefined);
     return {
       inPlay,
       keep: (save) => {
-        if (solo && buildId !== undefined) writeAway(key, scopedAway(buildId, save, scopeUser, scopeBranch, inPlay()));
+        if (!solo || buildId === undefined) return;
+        const note = scopedAway(buildId, save, scopeUser, scopeBranch, back ? true : inPlay());
+        writeAway(key, { ...note, at: back?.at });
       },
+      comesBack: ({ at }) => void (back = document.visibilityState === 'hidden' ? { at } : {}),
+      waiting: () => back !== undefined,
+      seen: () => void (back &&= {}),
+      wentOn: () => void (back = undefined),
     };
   }, [frame, key, buildId, solo, scopeUser, scopeBranch]);
 }

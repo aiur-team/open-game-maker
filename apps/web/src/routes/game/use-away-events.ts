@@ -49,13 +49,15 @@ export function useAwayEvents({
       frame.pause();
       // On the game's own title and menus nothing goes on that needs our pause menu (core 3985). A solo game is there
       // unless it says the player is in play (#4945); a room keeps its own rules.
-      leftMenus = solo && note.inPlay() !== true;
+      leftMenus = solo && !note.waiting() && note.inPlay() !== true;
       if (leftMenus) return;
       if (!solo) requestRoomPauseRef.current?.();
       openMenuRef.current();
     };
     const comeBack = () => {
-      if (!leftMenus || document.visibilityState === 'hidden') return;
+      if (document.visibilityState === 'hidden') return;
+      note.seen();
+      if (!leftMenus) return;
       leftMenus = away.current = false;
       if (!awaitingPersistence.current) clearAway(key);
       if (mayResumeRef.current?.() !== false) frame.resume();
@@ -77,6 +79,7 @@ export function useAwayEvents({
       // Play ended inside the app (edit mode, another screen): a later visit starts fresh. A reload never gets here.
       if (away.current) {
         away.current = false;
+        note.wentOn();
         releaseHold?.();
         if (!awaitingPersistence.current) clearAway(key);
       }

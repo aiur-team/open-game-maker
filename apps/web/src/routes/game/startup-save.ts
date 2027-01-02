@@ -153,8 +153,11 @@ export function saveOptions(
   /** The stored save this start goes on from, known once the game took it. */
   let goesOnFrom: SaveData<unknown> | undefined;
   let follows = false;
+  /** A game that names its run pauses by itself; any other needs the note again when its run comes late (#5337). */
+  let leftInPlay = false;
   return {
     startupRestore: async (manifest: GameManifest) => {
+      leftInPlay = away !== undefined && away.inPlay !== false && !comeBackOf(manifest);
       // OGM's coming-back rule (core 3985): a game that names its run never opens paused from the host's away note;
       // it gets its run only while that is recent, and pauses itself when the run it restores is still going.
       if (away && comeBackOf(manifest) && document.visibilityState !== 'hidden') {
@@ -208,7 +211,7 @@ export function saveOptions(
       // A network fault is not an unreadable save: the save may be fine, so it is another question.
       if (unreadable && playerSaves && remountGame) askAboutUnreadable(playerSaves, remountGame, unreadable.revision);
       else if (error instanceof SaveNotFetched && playerSaves && remountGame)
-        askAboutUnfetched(playerSaves, remountGame, room);
+        askAboutUnfetched(playerSaves, remountGame, room, leftInPlay ? () => writeAway(key, away!) : undefined);
       else pushToast('Could not restore save; saving is off');
       // The game's own words may quote the save: report only why.
       onRestoreError?.(unreadable ?? (error instanceof SaveNotFetched ? error.cause : error));
@@ -257,16 +260,25 @@ function askAboutUnreadable(saves: PlayerSaves, remount: () => void, revision?: 
 }
 
 /** Saving stays off until the player picks: fetch the save again, or play on without it. */
-function askAboutUnfetched(saves: PlayerSaves, remount: () => void, room: { current: string | undefined }): void {
+function askAboutUnfetched(
+  saves: PlayerSaves,
+  remount: () => void,
+  room: { current: string | undefined },
+  rememberLeft?: () => void,
+): void {
   closeNotice?.();
+  const tryAgain = () => {
+    rememberLeft?.();
+    remount();
+  };
   closeNotice = askToast(UNFETCHED_SAVE, [
-    { label: 'Try again', choose: remount },
+    { label: 'Try again', choose: tryAgain },
     {
       label: 'Play without it',
       choose: () =>
         void saves.protectUnversioned('auto').then(
           () => saveFromHere(saves, room),
-          () => askAboutUnfetched(saves, remount, room),
+          () => askAboutUnfetched(saves, remount, room, rememberLeft),
         ),
     },
   ]);
