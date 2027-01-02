@@ -18,6 +18,32 @@ it('applies player music and effects settings to the app buses', async () => {
   expect(effects).toHaveBeenCalledWith(0.15, expect.any(Number), expect.any(Number));
 });
 
+it('keeps a Mute of the app alone through another setting, and then has one Mute (#4428)', async () => {
+  vi.resetModules();
+  localStorage.setItem('ogm.sound', 'off');
+  localStorage.removeItem('ogm.settings');
+  const { loadSettings, saveSettings } = await import('../../features/editor/hud/settings');
+  const context = await import('./context');
+  saveSettings({ ...loadSettings(), textScale: 1.5 });
+  expect(context.isMuted()).toBe(true);
+  context.setMuted(false);
+  expect([context.isMuted(), loadSettings().mute]).toEqual([false, false]);
+  saveSettings({ ...loadSettings(), mute: true });
+  expect([context.isMuted(), localStorage.getItem('ogm.sound')]).toEqual([true, 'off']);
+  saveSettings({ ...loadSettings(), mute: false });
+  expect(context.isMuted()).toBe(false);
+});
+
+it('starts muted when only the Play menu was muted before there was one Mute (#4428)', async () => {
+  vi.resetModules();
+  localStorage.setItem('ogm.sound', 'on');
+  localStorage.setItem('ogm.settings', JSON.stringify({ volume: 1, mute: true }));
+  const context = await import('./context');
+  expect([context.isMuted(), localStorage.getItem('ogm.sound')]).toEqual([true, 'off']);
+  context.setMuted(false);
+  localStorage.removeItem('ogm.settings');
+});
+
 it('announces studio mute changes to speech playback', async () => {
   const context = await import('./context');
   const changed = vi.fn();

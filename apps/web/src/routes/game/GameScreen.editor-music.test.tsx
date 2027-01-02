@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
 import { useCarriedMusic } from '../../features/editor/carried-music';
+import { loadSettings, saveSettings } from '../../features/editor/hud/settings';
 import { host, music, readyPlayFrame, renderGame } from './GameScreen.test.fixture';
 
 const appMusic = () => music.set.mock.calls.at(-1)?.[0] as string | undefined;
@@ -31,6 +32,12 @@ it('gives the music to the game while it plays in the editor, and takes it back 
   expect(gameMusicOff()).toBe(true);
   act(() => useCarriedMusic.setState(false, true));
   expect(gameMusicOff()).toBe(false);
+
+  /* Mute in the editor's menu reaches the game that plays there. */
+  act(() => void saveSettings({ ...loadSettings(), mute: true }));
+  expect(host.controller.setEditorMusicMuted.mock.calls.at(-1)).toMatchObject([false, { mute: true }]);
+  act(() => void saveSettings({ ...loadSettings(), mute: false }));
+  expect(host.controller.setEditorMusicMuted.mock.calls.at(-1)).toMatchObject([false, { mute: false }]);
 
   await press('Edit');
   await waitFor(() => expect(appMusic()).toBe('editor'));
