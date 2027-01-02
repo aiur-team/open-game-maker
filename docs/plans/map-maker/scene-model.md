@@ -114,6 +114,11 @@ In a repository that everyone can read, a save goes in only once a build made af
 before a creator puts it in the pool. Until then it stays in the studio. The game's owner can let everything go in at
 once (`unreleasedInGit` on `PATCH /games/:id`), also when the game builds from these files.
 
+A repository can also be made public on GitHub itself (#4963). Before it commits unreleased work the commit service asks
+GitHub, and no clear answer counts as public. Every five minutes the studio asks about each repository it knows as
+private. On a clear "public" its record follows and each game's owner is told once, with the versions everyone can read.
+An agent's push is refused when the repository was private as its workspace began and GitHub does not say so any more.
+
 A game may build from these files, so what an agent pushes reaches `main` only with its pull request, or once a creator
 saves the scene again on top of it. If the pull request conflicts in one of these files, take the version on `main`. A
 scene that an agent starts is out of the pool until a creator puts it there.
