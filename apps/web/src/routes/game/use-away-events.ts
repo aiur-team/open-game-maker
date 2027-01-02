@@ -47,8 +47,9 @@ export function useAwayEvents({
       // React may not commit the menu while Safari is suspending the page.
       // Stop the frame synchronously, before asking React to show the menu.
       frame.pause();
-      // On the game's own title and menus nothing goes on that needs our pause menu (core 3985).
-      leftMenus = note.inPlay() === false;
+      // On the game's own title and menus nothing goes on that needs our pause menu (core 3985). A solo game is there
+      // unless it says the player is in play (#4945); a room keeps its own rules.
+      leftMenus = solo && note.inPlay() !== true;
       if (leftMenus) return;
       if (!solo) requestRoomPauseRef.current?.();
       openMenuRef.current();

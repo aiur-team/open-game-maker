@@ -53,7 +53,7 @@ Often with: `role:controls`, `role:3d`, `role:assets`, `role:audio`
 
 | Label | Work | Mandatory skills |
 |---|---|---|
-| `role:ui` | HUD, menus, prompts, on-screen controls and readable text; a screen built from an approved design, matched part for part | gm-core, gm-design-loop, gm-design-implement, gm-ui-hud, gm-input, gm-verify |
+| `role:ui` | HUD, menus, prompts, on-screen controls and readable text; a screen built from an approved design, matched part for part | gm-core, gm-design-loop, gm-design-implement, gm-ui-hud, gm-glass, impeccable, gm-input, gm-verify |
 | `role:concept` | image mocks, art direction and concept rounds | gm-core, gm-design-mock, gm-image-mock, gm-assets, gm-verify |
 | `role:sprite` | 2D sprites, sheets, frame timing and pixel finish | gm-core, gm-sprite, gm-pixel-art, gm-asset-variants, gm-verify |
 | `role:vfx` | effects, shaders, post-processing, frame rate and quality tiers | gm-core, gm-vfx, gm-performance, gm-verify |
