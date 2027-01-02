@@ -9,9 +9,6 @@ export function hasReviewMedia(command: Pick<GameCommand, 'text_only' | 'options
     command.options.every(({ media, audio, audioClips, playable }) => media || audio || audioClips?.length || playable),
   );
 }
-export function hasUnsupportedCorePlayable(command: ReviewCommand): boolean {
-  return 'source' in command && command.options.some((option) => option.playable);
-}
 /** These options are the transport verdicts for the linked round, not its candidate media. */
 export function isRoundVerdictCommand(command: Pick<GameCommand, 'options' | 'review_round_id'>): boolean {
   const ids = command.options.map(({ id }) => id);
