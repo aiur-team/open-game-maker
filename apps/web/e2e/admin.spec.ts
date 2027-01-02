@@ -381,20 +381,7 @@ async function installAdminRoutes(
     }
     if (path === '/api/v1/energy/admin')
       return json(route, { limits: { day: null, week: null, month: null }, caps: [], resources: [], history: [] });
-    if (path === '/api/v1/admin/costs')
-      return json(route, {
-        total: {
-          spentUsd: 12,
-          forecastUsd: 20,
-          limitUsd: 700,
-          estimatedUsd: 0,
-          resetsAt: '2026-12-01T00:00:00.000Z',
-          autoStop: false,
-          stopped: null,
-          history: [],
-        },
-        providers: [],
-      });
+    if (path === '/api/v1/admin/costs') return json(route, costs);
     if (path === '/api/v1/admin/settings' && request.method() === 'GET') {
       return json(route, currentSettings);
     }
@@ -444,6 +431,20 @@ async function installAdminRoutes(
   });
   return requests;
 }
+
+const costs = {
+  total: {
+    spentUsd: 12,
+    forecastUsd: 20,
+    limitUsd: 700,
+    estimatedUsd: 0,
+    resetsAt: '2026-12-01T00:00:00.000Z',
+    autoStop: false,
+    stopped: null,
+    history: [],
+  },
+  providers: [],
+};
 
 const settings = {
   resetZone: 'UTC',
