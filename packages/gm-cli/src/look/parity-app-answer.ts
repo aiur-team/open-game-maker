@@ -24,7 +24,15 @@ export async function answerFixture(
     return true;
   }
   if (frame && (pathname.startsWith('/frame-bootstrap/') || pathname === '/town/index.html')) {
-    await route.fulfill({ status: 200, contentType: 'text/html', body: frame });
+    /* A sample game picks and places its pictures by the screen's size. Its frame is a process of its own, which can start before
+       the browser has given it the emulated screen, and then finds no picture (#5358). */
+    const { width, height } = request.frame().page().viewportSize()!;
+    const size = `{ width: { value: ${width} }, height: { value: ${height} } }`;
+    const body = frame.replace(
+      /^<!doctype html>/iu,
+      (doctype) => `${doctype}<script>Object.defineProperties(screen, ${size})</script>`,
+    );
+    await route.fulfill({ status: 200, contentType: 'text/html', body });
     return true;
   }
   /* A fixture names a board's picture by its own 32 characters twice, as the app takes no shorter name. */
