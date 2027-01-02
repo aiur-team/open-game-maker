@@ -1791,23 +1791,17 @@ export function GameScreen({
         : [],
     [askChange.ask, askChange.disabled, askChange.reason, canCreate],
   );
+  const playDisabled = room.snapshot?.role === 'peer' || openingScene || arena.pending > 0 || arena.recoveryRequired;
+  const playAction = useMemo(
+    () => ({ id: 'play', label: 'Play', icon: 'play', disabled: playDisabled, onSelect: playFromMenu }),
+    [playDisabled, playFromMenu],
+  );
   const playMenuControls = useMemo(
     () =>
       mode === 'play' || frameState.manifest?.capabilities.includes('scenery')
         ? {
             actions: [
-              ...(mode === 'edit'
-                ? [
-                    {
-                      id: 'play',
-                      label: 'Play',
-                      icon: 'play',
-                      disabled:
-                        room.snapshot?.role === 'peer' || openingScene || arena.pending > 0 || arena.recoveryRequired,
-                      onSelect: playFromMenu,
-                    },
-                  ]
-                : []),
+              ...(mode === 'edit' ? [playAction] : []),
               {
                 id: 'games',
                 label: mode === 'play' ? 'Leave game' : 'Games',
@@ -1838,13 +1832,7 @@ export function GameScreen({
           }
         : {
             actions: [
-              {
-                id: 'play',
-                label: 'Play',
-                icon: 'play',
-                disabled: room.snapshot?.role === 'peer' || openingScene || arena.pending > 0 || arena.recoveryRequired,
-                onSelect: playFromMenu,
-              },
+              playAction,
               { id: 'games', label: 'Games', icon: 'games', onSelect: (): void => void leaveRoom() },
               ...preferenceAction,
               ...snapshotAction,
@@ -1857,8 +1845,6 @@ export function GameScreen({
     [
       askChangeActions,
       askChange.ask,
-      arena.pending,
-      arena.recoveryRequired,
       canCreate,
       canEdit,
       bugControls,
@@ -1870,8 +1856,7 @@ export function GameScreen({
       inMatch,
       leaveRoom,
       mode,
-      openingScene,
-      playFromMenu,
+      playAction,
       requestMode,
       room.snapshot?.role,
       preferenceAction,

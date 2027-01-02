@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { pushToast } from '../../lib/notify/slice';
 
@@ -17,6 +17,12 @@ const waiting = new Set<string>();
 /** Play waits for the place to be saved, so the game loads every piece (issue 5230). A failed save says "Not saved". */
 export function usePlayAfterSave(gameId: string, play: () => void): () => void {
   const client = useQueryClient();
+  /* What Play does by the time the save is there: nothing once the game was left. */
+  const now = useRef<{ gameId: string; play: () => void }>(undefined);
+  useEffect(() => {
+    now.current = { gameId, play };
+    return () => void (now.current = undefined);
+  }, [gameId, play]);
   return useCallback(() => {
     if (waiting.has(gameId)) return;
     const saving = save?.(gameId, client);
@@ -32,6 +38,6 @@ export function usePlayAfterSave(gameId: string, play: () => void): () => void {
         clearTimeout(timer);
         waiting.delete(gameId);
       })
-      .then(play);
+      .then(() => now.current?.gameId === gameId && now.current.play());
   }, [client, gameId, play]);
 }

@@ -1,9 +1,11 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
 
 // Before anything that reads the editor's API, which the fixture replaces.
 import { editorApi, host, mapEditor, renderGame } from './GameScreen.test.fixture';
-import { setSaveBeforePlay } from '../../features/editor/play-after-save';
+import { setSaveBeforePlay, usePlayAfterSave } from '../../features/editor/play-after-save';
 import { useEditorShell } from '../../features/editor/shell/context';
 import { testCategories, testControls } from '../../features/editor/shell/shell.testing';
 import { editorSlots } from '../../features/editor/shell/slots';
@@ -18,7 +20,10 @@ function fill(slots: Partial<typeof editorSlots>) {
   for (const slot of Object.keys(editorSlots)) delete editorSlots[slot as keyof typeof editorSlots];
   Object.assign(editorSlots, slots);
 }
-afterEach(() => fill(today));
+afterEach(() => {
+  fill(today);
+  setSaveBeforePlay(() => undefined);
+});
 
 /** A game that still declares its v1 panels, as each one does until it has moved. */
 async function openEditor(editorCategories: unknown, capabilities: string[] = [], scene?: string) {
@@ -156,9 +161,10 @@ it('starts the game menu’s Play after the room is saved, once, so the game has
   fill({ ...every, properties: Module, settings: Module });
   let saved!: () => void;
   const saving = new Promise<void>((resolve) => (saved = resolve));
-  setSaveBeforePlay(() => saving);
+  const save = vi.fn(() => saving);
   const container = await openEditor(testCategories);
   await waitFor(() => expect(container.querySelector('.ev')).toBeVisible());
+  setSaveBeforePlay(save);
   const playing = () => container.querySelector('.ev')!.hasAttribute('data-playing');
 
   const bar = screen.getByRole('button', { name: /^Play$/ });
@@ -167,10 +173,23 @@ it('starts the game menu’s Play after the room is saved, once, so the game has
   fireEvent.click(bar);
   await act(async () => {});
   expect(playing()).toBe(false);
+  expect(save).toHaveBeenCalledOnce();
 
   await act(async () => saved());
   await waitFor(() => expect(playing()).toBe(true));
-  /* A second start would leave the editor for the game's own page. */
-  expect(screen.getByTestId('location-search')).toHaveTextContent('mode=edit');
-  setSaveBeforePlay(() => undefined);
+});
+
+it('does not start a game that was left while Play waited for its save (#5299)', async () => {
+  let saved!: () => void;
+  const saving = new Promise<void>((resolve) => (saved = resolve));
+  setSaveBeforePlay(() => saving);
+  const play = vi.fn();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => usePlayAfterSave('left', play), { wrapper });
+  result.current();
+  unmount();
+  await act(async () => saved());
+  expect(play).not.toHaveBeenCalled();
 });
