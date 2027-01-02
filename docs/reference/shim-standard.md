@@ -45,6 +45,24 @@ and plays through its master gain. Call it before the glue runs. It returns `hos
 `setVolume(settings)` and `dispose()`. Synthetic key, touch and mouse events on the `hosted` targets count as host
 presses.
 
+## Save files in MEMFS
+
+`ExternalStorageConfig.memfs` takes `{ root, files }` with a fixed list, or `{ root, exclude }` for an engine that names
+its own files. `exclude` is required there and may be empty. It holds paths relative to `root`; a folder leaves out
+everything in it. Every other file below `root` is saved.
+
+```ts
+memfs: { root: '/home/web_user/game', exclude: ['logs', 'cache/shaders'] },
+```
+
+- The filesystem passed to `attachMemfs` needs `readdir`, as Emscripten's `FS` has.
+- A restore makes the folder match the save: a file the save does not have is deleted. Excluded paths are not touched.
+  Empty folders are not saved.
+- A symlink, or a name a save cannot carry (such as `a:b`), stops the capture with the path in the error. Exclude it.
+- The byte and entry limits of the config hold for the whole folder.
+- A save with a file that is excluded now is refused. Raise `saveSchemaVersion` when `exclude` grows over saved files.
+- The Emscripten family's own config still takes `files` only.
+
 ## Node staging
 
 Import `ShimStageV1<Config>` from `@gm/sdk/shim-core/stage` in staging code. Its `stage(config, pins)` receives the expected upstream version and root-relative paths with SHA-256 hashes. Its result records the upstream version and output paths and hashes. The family stage implementation verifies containment, exact versions and hashes, and any required native patch anchors before exposing build output. Browser shims import their runtime contract from `@gm/sdk/shim-core`. [mGBA staging example](shim-mgba.md#what-a-game-supplies)
