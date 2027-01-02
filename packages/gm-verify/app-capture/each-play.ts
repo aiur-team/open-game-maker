@@ -14,6 +14,8 @@ const WAITS: readonly undefined[] = [undefined, undefined, undefined];
 /** How long the picture has to stay changed after a press. */
 const STAYS_MS = 500;
 const AFTER_MS = 300;
+/** A short jump is over by then, so the state is asked this soon after the release too. Not sooner: a game may note that a button is down. */
+const SOON_MS = 100;
 /** So many times in vain on a control that could never be pressed, and it counts as one that play does not offer. */
 const AWAY = 5;
 /** One that could be pressed before, as a button that cools down, gets more of them. */
@@ -117,12 +119,14 @@ class EachPlay {
     if (!inPlay) return undefined;
     if (control) this.#heldMs = Date.now() - pressed;
     else await page.waitForTimeout(this.#heldMs);
-    await page.waitForTimeout(AFTER_MS);
+    await page.waitForTimeout(SOON_MS);
+    const soon = idle.length ? await state.ask() : undefined;
+    await page.waitForTimeout(Math.max(0, AFTER_MS - SOON_MS - (soon ? state.lag : 0)));
     const after = idle.length ? await state.ask() : undefined;
     const pictured = await player.watch(STAYS_MS);
     const left = !(await player.inPlay());
-    const answer = after && state.onlyPlaced(control, pressAnswer(idle, after));
-    if (answer?.quiet.length) this.#lives = true;
+    const answers = [soon, after].flatMap((one) => (one ? [state.onlyPlaced(control, pressAnswer(idle, one))] : []));
+    if (answers.some(({ quiet }) => quiet.length)) this.#lives = true;
     /* What changes as play ends belongs to its end. */
     const sides = after && !left && Object.keys(player.plan.changes).length ? stateLook(idle, after) : undefined;
     if (sides) this.effects.add(control?.name, sides);
@@ -133,7 +137,7 @@ class EachPlay {
     if (control && left) await this.#comeBack(control);
     else if (control && !MOVES.test(control.name) && cells >= SCREEN_SHARE * pictures[0]!.length)
       if ((await this.game.opened(control, pictures, pictured)) || this.game.brief()) this.#screens.add(control.name);
-    return { fields: answer?.answered ?? [], cells, left };
+    return { fields: [...new Set(answers.flatMap(({ answered }) => answered))], cells, left };
   }
 
   readonly effects = new SideEffects();

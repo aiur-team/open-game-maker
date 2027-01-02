@@ -30,8 +30,10 @@ import {
   readGamePackage,
 } from '../../fork-build.js';
 import { previewGame, previewWorkspaceRoot } from '../../preview-game.js';
+import { publishBuildArgs } from '../../publish-build-args.js';
 import { sandboxPath, trustedExecutable } from '../../publish-sandbox.js';
 import { stageGameManifest } from '../../stage-game-manifest.js';
+import { tellUndeclaredPlay } from '../../undeclared-play.js';
 
 export const command: GmCommand = {
   name: 'preview',
@@ -115,10 +117,6 @@ export const command: GmCommand = {
       const pkg = readGamePackage(game, game === root);
       const script = pkg.scripts?.build ?? '';
       if (!script) throw new CommandError('the game has no build script');
-      const extra = [
-        ...(script.includes('--base') ? [] : ['--base=./']),
-        ...(script.includes('--mode') ? [] : ['--mode=published']),
-      ];
       const dist = game === root ? join(scratch, 'dist') : join(game, 'dist');
       const childEnv: NodeJS.ProcessEnv = { ...ctx.env, NODE_ENV: 'production', OGM_AGENT_TOKEN: undefined };
       if (game === root) {
@@ -131,7 +129,7 @@ export const command: GmCommand = {
         const history = await buildForkSnapshot(game, childEnv, dist, undefined, recipe?.packageManager ?? 'pnpm');
         if (history) ctx.err(`previous generated assets kept at ${history}`);
       } else {
-        const build = spawnSync('pnpm', ['run', 'build', ...(extra.length ? ['--', ...extra] : [])], {
+        const build = spawnSync('pnpm', publishBuildArgs(script), {
           cwd: game,
           env: childEnv,
           encoding: 'utf8',
@@ -159,6 +157,7 @@ export const command: GmCommand = {
         if (file === 'manifest.json') stageGameManifest(join(game, file), join(stage, file));
         else cpSync(join(game, file), join(stage, file));
       }
+      await tellUndeclaredPlay(join(stage, 'manifest.json'), ctx.err);
       const assetLock = join(game, 'assets.lock.json');
       if (existsSync(join(stage, UI_LIBRARY_LOCK_FILE))) {
         const manifest = JSON.parse(readFileSync(join(stage, 'manifest.json'), 'utf8')) as {

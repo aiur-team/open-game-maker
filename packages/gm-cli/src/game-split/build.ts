@@ -63,9 +63,9 @@ export async function pinCore(options: {
 const pnpm = (args: string[], cwd: string, env: NodeJS.ProcessEnv) =>
   run('pnpm', args, cwd, publishSandboxEnv(env, join(cwd, 'node_modules')));
 
-function build(folder: string, standalone: boolean, env: NodeJS.ProcessEnv): string {
+function build(folder: string, env: NodeJS.ProcessEnv): string {
   const { scripts } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as Manifest;
-  pnpm(publishBuildArgs(scripts?.build ?? '', standalone, false), folder, env);
+  pnpm(publishBuildArgs(scripts?.build ?? ''), folder, env);
   return join(folder, 'dist');
 }
 
@@ -83,7 +83,7 @@ export function buildOldLayout(source: SplitSource, slug: string, directory: str
   worktree.bytes(['sparse-checkout', 'set', '--cone', '--', ...sparse]);
   worktree.bytes(['reset', '--quiet', '--hard', main]);
   pnpm(INSTALL, directory, env);
-  return build(join(directory, 'games', slug), false, env);
+  return build(join(directory, 'games', slug), env);
 }
 
 /**
@@ -92,7 +92,7 @@ export function buildOldLayout(source: SplitSource, slug: string, directory: str
  */
 export function buildNewLayout(git: SplitGit, directory: string, env: NodeJS.ProcessEnv) {
   pnpm(INSTALL, directory, env);
-  const dist = build(directory, true, env);
+  const dist = build(directory, env);
   const allowed = ['node_modules', 'dist', 'generated', 'public/a', 'public/assets'];
   const paths = ['--', '.', ...allowed.map((path) => `:(exclude)${path}/**`)];
   const left = [

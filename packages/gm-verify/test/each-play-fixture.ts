@@ -4,9 +4,9 @@ import { clock, fakePlayer, startClock, type Game } from './input-play-fixture.j
 
 /**
  * What a control does: nothing, something at each press, only after `opens` was pressed in this round, or it leaves play.
- * `cools` answers, and takes no press in a third of the time. `covered` is drawn and takes no press; `absent` is drawn on another screen.
+ * `hops` is over 0.2 s after the release, as a short jump is. `cools` answers, and takes no press in a third of the time. `covered` is drawn and takes no press; `absent` is drawn on another screen.
  */
-export type Does = 'nothing' | 'answers' | 'after' | 'leaves' | 'covered' | 'absent' | 'cools' | Moves;
+export type Does = 'nothing' | 'answers' | 'after' | 'leaves' | 'covered' | 'absent' | 'cools' | 'hops' | Moves;
 /** What a control does to the piece that falls, in a game of `pieces`. */
 export type Moves = (piece: Piece) => void;
 export type Piece = ReturnType<typeof fakePlayer>['world']['piece'];
@@ -43,6 +43,10 @@ export function padPlayer(
     if (name === 'opens') openIn = w.rounds;
     const does = pad[name]!;
     if (does === 'leaves') w.roundEnd = clock;
+    if (does === 'hops') {
+      const lands = clock + 200;
+      Object.defineProperty(state, name, { get: () => clock < lands, enumerable: true, configurable: true });
+    }
     if (typeof does === 'function') {
       if (piece.row >= w.lands) return true;
       does(piece);

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { APP_ABILITIES, gameAppAbilitiesSchema, type AppAbility } from '@ogm/contracts';
 
 import { CommandError } from './command.js';
+import { tellUndeclaredPlay } from './undeclared-play.js';
 
 const KNOWN_ABILITIES: ReadonlySet<string> = new Set(APP_ABILITIES);
 
@@ -130,12 +131,15 @@ export async function assertPublishAppAbilities(
     fallbackOrigin: string | undefined;
     checks: { name: string; result: 'passed' | 'failed' }[];
     failCheck: (name: string) => Promise<void>;
+    /** Hears what the manifest leaves out of how the game is started and played. */
+    tell?: (line: string) => void;
     fetchImpl?: typeof fetch;
   },
 ): Promise<void> {
   let checked = false;
   try {
     const needed = readManifestAppAbilities(manifestPath);
+    if (options.tell) await tellUndeclaredPlay(manifestPath, options.tell);
     if (needed.length === 0) return;
     checked = true;
     const origin = liveAppOrigin(options.env, options.home, options.fallbackOrigin);
