@@ -13,7 +13,7 @@ import { activeJobsForSlug } from '../jobs/repo.js';
 import { createDraftScopeAssistant } from '../new-game/draft-assistant.js';
 import { plannerBaseVerifier } from '../previews/planner-base.js';
 import { createQaAiurClient, withQaAiur } from '../qa/aiur.js';
-import { createReviewRepoReader, createWriteAccessReader } from '../review-rounds/github.js';
+import { createInvitationAccepter, createReviewRepoReader, createWriteAccessReader } from '../review-rounds/github.js';
 import { registerReviewIssues } from '../review-rounds/issues.js';
 import { createTicketConversationReader } from '../worker-progress/conversation.js';
 import { createReviewEpisodeReader } from '../worker-progress/review-episode.js';
@@ -103,6 +103,7 @@ export function connectStudio(deps: AppDeps, env: StudioEnv) {
   const reviewIssues = registerReviewIssues(deps.registry, env.OGM_INTAKE_GITHUB_TOKEN);
   deps.registry.reviewRepoReadable = createReviewRepoReader(env.OGM_INTAKE_GITHUB_TOKEN);
   deps.registry.botCanWrite = createWriteAccessReader(env.OGM_BUILDER_BOT_TOKEN);
+  deps.registry.acceptBotInvitation = createInvitationAccepter(env.OGM_BUILDER_BOT_TOKEN);
   deps.registry.plannerBaseVerifier = plannerBaseVerifier(env.OGM_INTAKE_GITHUB_TOKEN);
   deps.registry.ticketJobResolver = ticketJobResolver(db);
   return { fleet, daemonDirectory, qaAiur, issues, reviewIssues };

@@ -41,6 +41,8 @@ export class ProvisioningRefusedError extends Error {
   constructor(
     readonly status: number,
     readonly code: string | undefined,
+    /** Why an import was refused, in words for the person who asked. */
+    readonly reason?: string,
   ) {
     super(`commit service refused create_game (${status}${code ? ` ${code}` : ''})`);
   }
@@ -80,6 +82,7 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
           visibility: game.visibility,
           templateRef: this.#templateRef,
           ...(game.ownRepository ? { ownRepository: true } : {}),
+          ...(game.importFrom ? { importFrom: game.importFrom } : {}),
         }),
         // A new vendored core set can require downloading its archives and resolving the lockfile before merge.
         signal: AbortSignal.timeout(180_000),
@@ -101,7 +104,11 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
       throw new ProvisioningOutcomeUnknownError('commit service outcome is unknown');
     }
     if (!response.ok || result?.ok !== true)
-      throw new ProvisioningRefusedError(response.status, typeof result?.error === 'string' ? result.error : undefined);
+      throw new ProvisioningRefusedError(
+        response.status,
+        typeof result?.error === 'string' ? result.error : undefined,
+        game.importFrom ? result?.verdict?.reasons?.[0]?.detail : undefined,
+      );
     if (typeof result.sha !== 'string' || !/^[0-9a-f]{40}$/.test(result.sha)) {
       throw new ProvisioningOutcomeUnknownError('commit service returned an invalid create commit');
     }

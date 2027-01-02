@@ -4,6 +4,21 @@ An operator can plan an external game from a GitHub source URL and apply the rev
 Each imported game gets a dedicated private repository and a private root registration. The recipe-based fork workflow
 is also available below.
 
+## Import by name
+
+`GET /api/v1/admin/games/import/search?q=<words, owner/name or GitHub link>` finds public repositories on GitHub, and
+`POST /api/v1/admin/games/import/repository` with `{"repository":"<owner>/<name>"}` imports one. `title` and `ownerId` are
+optional. Whoever may register a game's repository may use both.
+
+The commit service copies the default branch with its history into a new private repository in the instance's account,
+with GitHub Actions turned off, and invites the agent account (`OGM_BUILDER_BOT_LOGIN`) with write access. The API then
+accepts the invitation as that account. It is a copy and no GitHub fork: the App can only fork from accounts it is
+installed on, and a fork of a public repository is public. Files in Git LFS and submodules are not copied. The game has
+no build until an agent has adapted it. Repeating the request finishes or returns the same game.
+
+An organization's App needs **Administration**, **Contents** and **Workflows**, each read and write. A personal account
+needs `OGM_REPOSITORY_CREATE_TOKEN`. In the answer, `agentAccess` says `ok`, `missing` or `unknown`.
+
 ## Plan a private import
 
 ```sh

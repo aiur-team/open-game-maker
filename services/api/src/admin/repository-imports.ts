@@ -1,0 +1,69 @@
+import { ImportRepositoryRequest } from '@ogm/contracts';
+import { schema, type Db } from '@ogm/db';
+import { eq, sql } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { z } from 'zod';
+
+import { HttpError } from '../app/errors.js';
+import type { ApiBindings, AppDeps } from '../app/types.js';
+import { parseBody, parseQuery } from '../app/validate.js';
+import { createRateLimiter } from '../auth/rate-limit.js';
+import { findRepositories, searchBusy } from '../game-imports/github.js';
+import { importRepository } from '../game-imports/repository.js';
+import { gameResponse } from '../games/games.js';
+import { admin } from './authorization.js';
+
+const SEARCHES_A_MINUTE = 20;
+const IMPORTS_AN_HOUR = 10;
+const newLimits = () => ({
+  search: createRateLimiter(SEARCHES_A_MINUTE, 60_000),
+  import: createRateLimiter(IMPORTS_AN_HOUR),
+});
+const limits = new WeakMap<AppDeps, ReturnType<typeof newLimits>>();
+function limitsOf(deps: AppDeps) {
+  const known = limits.get(deps) ?? newLimits();
+  limits.set(deps, known);
+  return known;
+}
+
+const secondsUntil = (time = 0) => Math.max(1, Math.ceil((time - Date.now()) / 1_000));
+const privateResponse = { 'Cache-Control': 'no-store' };
+
+/** The owner must be able to edit the game: an allow-list maker or admin who has signed up. */
+export function requireImportOwner(db: Db, ownerId: string): void {
+  const owner = db
+    .select({ role: schema.allowedUsers.role })
+    .from(schema.user)
+    .innerJoin(schema.allowedUsers, sql`lower(${schema.user.email}) = ${schema.allowedUsers.email}`)
+    .where(eq(schema.user.id, ownerId))
+    .get();
+  if (!owner || owner.role === 'player') throw new HttpError(404, 'account_not_found');
+}
+
+/** Importing a game by its GitHub name alone (#4030); whoever may register a game's repository may use it. */
+export const repositoryImportRoutes = new Hono<ApiBindings>()
+  .get('/search', async (c) => {
+    const { userId } = admin(c, 'game.create');
+    const deps = c.get('deps');
+    const { q } = parseQuery(c, z.object({ q: z.string().max(200) }));
+    const { search } = limitsOf(deps);
+    if (!search(userId)) throw searchBusy(secondsUntil(search.resetAt(userId)));
+    return c.json({ repositories: await findRepositories(deps, q) }, 200, privateResponse);
+  })
+  .post('/repository', async (c) => {
+    const actor = admin(c, 'game.create');
+    const deps = c.get('deps');
+    const { repository, title, ownerId = actor.userId } = await parseBody(c, ImportRepositoryRequest);
+    requireImportOwner(deps.db, ownerId);
+    const limit = limitsOf(deps).import;
+    if (!limit(actor.userId))
+      throw new HttpError(429, 'import_limit_reached', 'That is enough imports for now. Try again in an hour.', {
+        retryAfterSec: secondsUntil(limit.resetAt(actor.userId)),
+      });
+    const { game, created, agentAccess } = await importRepository(deps, { ownerId, repository, title });
+    return c.json(
+      { ...gameResponse(game, deps.db), importedFrom: repository, agentAccess },
+      created ? 201 : 200,
+      privateResponse,
+    );
+  });

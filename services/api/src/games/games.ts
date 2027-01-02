@@ -11,6 +11,8 @@ import { HttpError } from '../app/errors.js';
 import { gameFolder } from '@ogm/contracts';
 import { assignSlug } from './slug.js';
 import { GameProvisioningOutcomeUnknown, provisioningFailure } from './provision-failure.js';
+import { giveAgentAccess } from '../game-imports/agent-access.js';
+import { importedFrom } from '../game-imports/origin.js';
 import { installStarterBuild } from './starter-build.js';
 import { isMarkedCreating, pendingCreationStep, wizardStillFinishing } from '../game-creation/steps.js';
 import type { Actor } from '@ogm/policy';
@@ -292,7 +294,8 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
   if (slug === null) throw new HttpError(409, 'game_slug_missing');
 
   // QA cleans up test games by their folder, and no repository can be deleted, so those stay in the shared one.
-  const ownRepository = deps.config.newGameOwnRepository === true && !game.test;
+  const importFrom = importedFrom(deps.db, game.id);
+  const ownRepository = importFrom !== undefined || (deps.config.newGameOwnRepository === true && !game.test);
   provisioningGames.set(game.id, (provisioningGames.get(game.id) ?? 0) + 1);
   try {
     const repo = await provisioner.provision({
@@ -301,6 +304,7 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
       slug,
       visibility: game.repoVisibility,
       ...(ownRepository ? { ownRepository } : {}),
+      ...(importFrom ? { importFrom } : {}),
     });
     try {
       deps.db
@@ -317,6 +321,11 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
     } catch (error) {
       deps.log({ event: 'repo-provision-record-failed', gameId: game.id, error: (error as Error).name });
       throw new GameProvisioningOutcomeUnknown(game.id);
+    }
+    // An imported game is no template game: nobody can play it before its first build.
+    if (importFrom) {
+      await giveAgentAccess(deps, repo);
+      return findGame(deps.db, game.id);
     }
     // The starter only makes the game playable sooner; the first agent build replaces it, so a failure never fails create.
     try {

@@ -26,6 +26,7 @@ import { budgetAccount, budgetAccounts, budgetDefaults, budgetOverview } from '.
 import { mailRecipients } from './emails.js';
 import { admin } from './authorization.js';
 import { gameImportRoutes } from './game-imports.js';
+import { repositoryImportRoutes, requireImportOwner } from './repository-imports.js';
 import { instanceBuilds } from './builds.js';
 import { readIntake } from './intake-status.js';
 import {
@@ -245,19 +246,13 @@ const routes = new Hono<ApiBindings>()
   // that repository takes this path instead of a hand-edited row. The row names the repository and the game's
   // `games/<slug>` folder in it; no provisioner runs and no repository or folder is created. The daemon block links
   // the game to the aiur instance already building that repository.
+  .route('/games/import', repositoryImportRoutes)
   .post('/games/import', async (c) => {
     const actor = admin(c, 'game.create');
     const deps = c.get('deps');
     const body = await parseBody(c, RegisterGameBody);
     const ownerId = body.ownerId ?? actor.userId;
-    // The owner must be able to edit the game: an allow-list maker or admin who has signed up.
-    const owner = deps.db
-      .select({ role: schema.allowedUsers.role })
-      .from(schema.user)
-      .innerJoin(schema.allowedUsers, sql`lower(${schema.user.email}) = ${schema.allowedUsers.email}`)
-      .where(eq(schema.user.id, ownerId))
-      .get();
-    if (!owner || owner.role === 'player') throw new HttpError(404, 'account_not_found');
+    requireImportOwner(deps.db, ownerId);
     // The instance's unit and env file follow the builder's `ogm-aiur@<repository>` convention, so a registration that
     // only names the port and checkout still lands on the daemon row the fleet and the Commands poller read.
     const instance = body.repo.name.toLowerCase();

@@ -40,7 +40,7 @@ export function provisioningFailure(deps: AppDeps, gameId: string, error: unknow
   deps.log({ event: 'repo-provision-failed', gameId, error: (error as Error).message });
   if (error instanceof ProvisioningRefusedError) {
     const reason = refusedReason(error);
-    return reason === null ? failed(gameId, true) : failed(gameId, false, reason);
+    return reason === null ? failed(gameId, true) : failed(gameId, false, reason, error.reason);
   }
   return failed(gameId, true);
 }

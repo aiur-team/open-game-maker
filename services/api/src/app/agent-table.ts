@@ -61,6 +61,8 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/admin/games/:id/flag-abuse': 'POST',
   '/api/v1/admin/games/:id/relist': 'POST',
   '/api/v1/admin/games/import': 'POST',
+  '/api/v1/admin/games/import/repository': 'POST',
+  '/api/v1/admin/games/import/search': 'GET',
   '/api/v1/admin/intake': 'GET',
   '/api/v1/admin/invites': 'GET',
   '/api/v1/admin/invites/:id': 'DELETE',
