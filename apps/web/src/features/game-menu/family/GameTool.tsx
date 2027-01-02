@@ -127,6 +127,18 @@ function AccessTool({ gameId, ownerId, page = false }: { gameId: string; ownerId
   /* Their email waits unopened: nobody has an account or access to change yet (#3967). */
   const unopened = users.data?.invited ?? [];
 
+  const cancelInvitation = (email: string, name: string) => (
+    <GlassButton
+      size="sm"
+      tone="ghost"
+      aria-label={`Cancel the invitation of ${name}`}
+      disabled={withdraw.isPending}
+      onClick={() => withdraw.mutate(email)}
+    >
+      Cancel
+    </GlassButton>
+  );
+
   function accessRow(user: User) {
     const name = user.name || user.email;
     return (
@@ -134,10 +146,12 @@ function AccessTool({ gameId, ownerId, page = false }: { gameId: string; ownerId
         key={user.email}
         name={name}
         role={user.userId === null ? 'invited' : user.role}
-        detail={ROLE_LABELS[user.role]}
+        detail={user.invited ? `Invited · ${ROLE_LABELS[user.role]}` : ROLE_LABELS[user.role]}
         action={
           /* An administrator has every right on every game: there is nothing to set. */
-          user.role === 'admin' ? undefined : (
+          user.role === 'admin' ? undefined : user.invited ? (
+            cancelInvitation(user.email, name)
+          ) : (
             <div className="mf-seg">
               <GlassSegmented
                 label={`${name} access`}
@@ -190,17 +204,7 @@ function AccessTool({ gameId, ownerId, page = false }: { gameId: string; ownerId
                 name={email}
                 role="invited"
                 detail="Invited · Player"
-                action={
-                  <GlassButton
-                    size="sm"
-                    tone="ghost"
-                    aria-label={`Cancel the invitation of ${email}`}
-                    disabled={withdraw.isPending}
-                    onClick={() => withdraw.mutate(email)}
-                  >
-                    Cancel
-                  </GlassButton>
-                }
+                action={cancelInvitation(email, email)}
               />
             ))}
           </GlassUserList>

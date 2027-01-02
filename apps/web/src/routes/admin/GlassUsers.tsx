@@ -27,6 +27,7 @@ export function GlassUsers({
   resendErrorEmail,
   resentEmails = [],
   budget,
+  budgetFailed = false,
   onInvite,
   onSave,
   onRemove,
@@ -41,6 +42,7 @@ export function GlassUsers({
   /** Users whose invite was sent again on this visit; the server keeps no date for that. */
   resentEmails?: readonly string[];
   budget?: AdminBudget;
+  budgetFailed?: boolean;
 } & Actions) {
   const [inviting, setInviting] = useState(false);
   // The address alone: the person is read from the list, which has what was saved since.
@@ -119,6 +121,7 @@ export function GlassUsers({
           key={selected.email}
           person={selected}
           account={budget?.accounts.find(({ email }) => email.toLowerCase() === selected.email.toLowerCase())}
+          accountFailed={budgetFailed}
           own={selected.email === currentEmail}
           busy={busy}
           failed={selected.email === saveErrorEmail}
@@ -156,6 +159,7 @@ function InviteDialog({
   return (
     <SettingsSheet
       title="Invite someone"
+      saving={sent && busy}
       onClose={onClose}
       actions={
         <GlassButton tone="go" labelStyle="display" type="submit" form={formId} block disabled={busy}>

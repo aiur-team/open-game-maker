@@ -26,7 +26,7 @@ const accounts = (): Account[] => [
   { userId: 'u2', email: 'Casey@example.test', dailyMicroUsd: 10_000_000, remainingMicroUsd: 3_500_000 },
 ];
 /** What the server has saved. `accounts` is missing until it has loaded. */
-const saved = vi.hoisted(() => ({}) as { users: unknown[]; accounts?: unknown[] });
+const saved = vi.hoisted(() => ({}) as { users: unknown[]; accounts?: unknown[]; failed?: boolean });
 
 vi.mock('./api', () => ({
   adminKeys: { users: () => ['users'], settings: () => ['settings'], budget: () => ['budget'] },
@@ -35,13 +35,14 @@ vi.mock('./api', () => ({
   useAdminMe: () => ({
     data: { platformRole: 'admin', capability: 'creator', user: { email: 'admin@example.test' } },
   }),
-  useAllowedUsers: () => ({ data: { users: saved.users } }),
-  useAdminBudget: () => ({ data: saved.accounts && { accounts: saved.accounts } }),
+  useAllowedUsers: () => ({ data: { users: saved.users }, isError: saved.failed }),
+  useAdminBudget: () => ({ data: saved.accounts && { accounts: saved.accounts }, isError: saved.failed }),
 }));
 
 beforeEach(() => {
   saved.users = people();
   saved.accounts = accounts();
+  saved.failed = false;
 });
 
 afterEach(() => {
@@ -158,6 +159,68 @@ it('leaves a most in a day that another admin changed meanwhile', async () => {
   expect(vi.mocked(adminRequest).mock.calls).toEqual([
     ['/admin/users/casey%40example.test', { method: 'PATCH', json: { role: 'admin' } }],
   ]);
+});
+
+it('saves the games a week that a new role is shown with', async () => {
+  vi.mocked(adminRequest).mockResolvedValue({});
+  saved.users = people().map((each) => (each.name === 'Casey' ? { ...each, weeklyBudget: { newGames: 2 } } : each));
+  saved.users.push({ ...people()[0], email: 'ari@example.test', name: 'Ari', weeklyBudget: { newGames: null } });
+  renderPeople();
+  for (const [name, role, shown] of [
+    ['Casey', 'Admin', 'No limit'],
+    ['Ari', 'Maker', '2'],
+  ] as const) {
+    const sheet = openPerson(name);
+    fireEvent.click(sheet.getByRole('button', { name: role }));
+    expect(sheet.getByText(shown)).toBeVisible();
+    fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+  expect(vi.mocked(adminRequest).mock.calls.map(([path, init]) => [path, init?.json])).toEqual([
+    ['/admin/users/casey%40example.test', { role: 'admin' }],
+    ['/admin/users/casey%40example.test/weekly-budget', { newGames: null }],
+    ['/admin/users/ari%40example.test', { role: 'maker' }],
+    ['/admin/users/ari%40example.test/weekly-budget', { newGames: 2 }],
+  ]);
+});
+
+it('keeps the sheet and what was changed in it when reading the list again fails', () => {
+  const { refresh } = renderPeople();
+  const sheet = openPerson('Casey');
+  fireEvent.click(sheet.getByRole('button', { name: 'More' }));
+  saved.failed = true;
+  refresh();
+  expect(sheet.getByText('20')).toBeVisible();
+});
+
+it('says so when the most in a day could not be loaded', () => {
+  delete saved.accounts;
+  saved.failed = true;
+  renderPeople();
+  expect(openPerson('Casey').getByRole('alert')).toHaveTextContent('Couldn’t load the most in a day.');
+});
+
+it('stays open until the save is through, so a failure is seen', async () => {
+  let fail!: (error: Error) => void;
+  vi.mocked(adminRequest).mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+  renderPeople();
+  const sheet = openPerson('Casey');
+  fireEvent.click(sheet.getByRole('button', { name: 'Player' }));
+  fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(sheet.getByRole('button', { name: 'Close' })).toBeDisabled());
+  fireEvent.keyDown(screen.getByRole('dialog', { name: 'Casey' }), { key: 'Escape' });
+  await act(async () => fail(new Error('offline')));
+  expect(await sheet.findByRole('alert')).toBeVisible();
+  fireEvent.click(sheet.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('keeps a saved limit above twenty and counts on from it', () => {
+  saved.users = people().map((each) => (each.name === 'Casey' ? { ...each, weeklyBudget: { newGames: 50 } } : each));
+  renderPeople();
+  const sheet = openPerson('Casey');
+  fireEvent.click(sheet.getByRole('button', { name: 'More' }));
+  expect(sheet.getByText('51')).toBeVisible();
 });
 
 it('goes past the most games a week to no limit, and back', () => {
