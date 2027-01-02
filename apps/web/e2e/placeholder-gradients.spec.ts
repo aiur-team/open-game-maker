@@ -160,6 +160,7 @@ for (const theme of ['dark', 'light', 'prism']) {
 
     await page.goto('/settings/budget?for=me');
     await expect(page.getByText('Blobs VS Blocks').first()).toBeVisible();
+    await expect(page.locator('.used-picture > .wk-img')).not.toHaveCSS('background-image', 'none');
     await expectApart(
       [
         {

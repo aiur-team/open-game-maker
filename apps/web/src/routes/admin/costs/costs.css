@@ -51,6 +51,8 @@
   white-space: nowrap;
 }
 .costs-stop.ogm-glass-button {
+  padding-inline: 12px;
+  white-space: nowrap;
   border-color: color-mix(in srgb, var(--ogm-role-danger) 55%, transparent);
 }
 .costs-actions {

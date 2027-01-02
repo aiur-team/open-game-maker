@@ -43,7 +43,7 @@
   --ph-fade: var(--ogm-work-card-fade);
 }
 
-:is(.ogm-work-card .ogm-work-card-media, .ogm-board .wk > .wk-img)[data-fallback] {
+:is(.ogm-work-card .ogm-work-card-media, .ogm-board .wk > .wk-img, .settings-row .wk-img)[data-fallback] {
   width: var(--ph-width);
   background: var(--ph-pool), var(--ph-paint);
   -webkit-mask-image: var(--ph-fade);
