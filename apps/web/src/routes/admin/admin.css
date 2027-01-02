@@ -182,10 +182,6 @@ form.admin-card > .ogm-glass-button {
   padding: 0 12px;
   white-space: nowrap;
 }
-.ogm-glass-sheet.admin-dialog.admin-sheet {
-  inset: auto 10px max(10px, var(--safe-b), var(--admin-dialog-bar));
-  translate: none;
-}
 /* Sideways its content scrolls, and the rim would scroll with it. */
 @media (height <= 500px) {
   .ogm-glass-sheet.admin-dialog {
@@ -196,7 +192,7 @@ form.admin-card > .ogm-glass-button {
   }
 }
 @media (width >= 1280px) and (height > 600px) {
-  .ogm-glass-sheet.admin-dialog:is(*, .admin-sheet) {
+  .ogm-glass-sheet.admin-dialog {
     inset: calc(50% - var(--admin-dialog-bar) / 2) auto auto 50%;
     width: 500px;
     padding: 26px;

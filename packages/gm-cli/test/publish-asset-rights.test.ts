@@ -1,9 +1,16 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { createLibraryInventory, provenanceRecordDigest } from '@ogm/asset-cards';
+import {
+  buildIndex,
+  createLibraryInventory,
+  isStale,
+  loadIndex,
+  provenanceRecordDigest,
+  publishIndexSet,
+} from '@ogm/asset-cards';
 import { BoundaryVerdict } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
@@ -11,7 +18,7 @@ import { KIT_ASSET, addKitPack } from '../../../scripts/test/kit-pack.js';
 import { RealBoundaryGate } from '../../../services/commit/src/publish-gate/gate.js';
 import { contextWith } from '../../../services/commit/test/helpers.js';
 import { committedGitTree } from '../../../services/commit/test/publish-gate/git-tree-fixture.js';
-import { gm, tempDir } from './helpers.js';
+import { gm, library as cardLibrary, tempDir } from './helpers.js';
 import { git } from './publish-game-fixture.js';
 import { compatibilityBlocked, hostIndependent } from './publish-open-games-fixture.js';
 
@@ -113,6 +120,32 @@ it.each(['blobs', 'restorebound'])(
     );
   },
 );
+
+it.each(['the whole set', 'the card index alone'])('leaves every index file as it was: %s', async (saved) => {
+  const subject = fixture('blobs');
+  const library = cardLibrary();
+  addKitPack(library);
+  if (saved === 'the whole set') await publishIndexSet(library, await buildIndex(library), Date.now());
+  else await loadIndex(library);
+  const card = join(library, 'packs/kenney-mini-dungeon/cards/character-orc.card.json');
+  writeFileSync(card, JSON.stringify({ ...JSON.parse(readFileSync(card, 'utf8')), title: 'Another orc' }));
+  expect(await isStale(library)).toBe(true);
+  writeFileSync(join(subject.game, 'assets.inventory.json'), await createLibraryInventory(library, []));
+  writeFileSync(join(subject.envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${subject.data}\nOGM_ASSETS_ROOT=${library}\n`);
+  subject.commit();
+  const index = join(library, 'index');
+  const files = () =>
+    (readdirSync(index, { recursive: true }) as string[]).sort().map((name) => {
+      const { ino, size, mtimeMs, ctimeMs } = statSync(join(index, name));
+      return { name, ino, size, mtimeMs, ctimeMs };
+    });
+  const before = files();
+
+  const result = await subject.check(['--json'], { OGM_ASSETS_ROOT: library });
+  // This refusal comes after the lookup of the lock's cards, so the check did read the stale library.
+  expect(result.out.join('\n')).toContain('missing-license-metadata');
+  expect(files()).toEqual(before);
+});
 
 it.each(['blobs', 'restorebound'])('still refuses hosted publication of %s on an inventory mismatch', async (slug) => {
   const subject = fixture(slug);

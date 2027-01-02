@@ -1,18 +1,26 @@
 import { useState, type ReactNode } from 'react';
 
-import {
-  GlassButton,
-  GlassDialog,
-  GlassField,
-  GlassInput,
-  GlassOrb,
-  GlassSegmented,
-  GlassSwitch,
-} from '../../../components/glass';
+import { GlassButton, GlassCostBar, GlassRow, GlassSegmented, GlassSwitch } from '../../../components/glass';
+import { useEnergyAdmin, useSaveEnergy } from '../../../features/energy/api';
+import { ProviderReadings } from '../../../features/energy/ProviderReadings';
+import { SettingsSheet } from '../../settings/SettingsSheet';
+import { adminKeys, invalidateAdmin } from '../api';
+import { Amount } from '../BuildLimits';
 import { ConfirmDialog } from '../ConfirmDialog';
-import { dayMonth, historyText, money, PROVIDERS, readingText, stoppedText, totalNote, whole } from './costs';
-import type { AdminCosts, Cost } from './costs';
-import { CostIcon, PATHS } from './icons';
+import {
+  barLabel,
+  dayMonth,
+  historyText,
+  limitBar,
+  money,
+  PROVIDERS,
+  readingText,
+  stoppedText,
+  whole,
+  type AdminCosts,
+  type Cost,
+} from './costs';
+import { CostIcon, PATHS, StopIcon } from './icons';
 import type { CostTarget, useCostChanges } from './useCosts';
 
 export type CostDialog = { kind: 'edit' | 'stop' | 'resume'; id: CostTarget };
@@ -30,7 +38,7 @@ const ALL = {
 /** What a dialog says about its provider, or about all of them. */
 function subject(costs: AdminCosts, id: CostTarget) {
   if (id === 'total')
-    return { ...ALL, cost: costs.total as Cost, reading: totalNote(costs), hosting: undefined, billUrl: null };
+    return { ...ALL, cost: costs.total as Cost, reading: undefined, hosting: undefined, billUrl: null };
   const cost = costs.providers.find((provider) => provider.id === id);
   if (!cost) return null;
   const words = PROVIDERS[id];
@@ -52,6 +60,7 @@ function subject(costs: AdminCosts, id: CostTarget) {
 type Subject = NonNullable<ReturnType<typeof subject>>;
 type Changes = ReturnType<typeof useCostChanges>;
 
+/** "$80" or "80.50"; null when it is no amount, or none at all. */
 const parseUsd = (text: string) => {
   const match = /^\s*\$?\s*(\d{1,7}(?:\.\d{1,2})?)\s*$/.exec(text);
   return match && Number(match[1]) > 0 ? Number(match[1]) : null;
@@ -85,37 +94,31 @@ function Failed({ changes }: { changes: Changes }) {
 }
 
 function LimitLink({ about }: { about: Subject }) {
-  if (!about.hosting || !about.billUrl) return null;
+  if (!about.billUrl) return null;
   return (
     <a className="costs-link" href={about.billUrl} target="_blank" rel="noreferrer">
-      Set a limit at {about.hosting}
+      {about.hosting ? `Set a limit at ${about.hosting}` : 'Open the bill'}
       <CostIcon d={PATHS.outside} size={16} />
     </a>
   );
 }
 
-function Effects({ title, items, icon }: { title: string; items: string[]; icon: 'close' | 'check' }) {
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="costs-group">
-      <h3>{title}</h3>
-      <ul className="costs-effects">
-        {items.map((item) => (
-          <li key={item}>
-            <CostIcon
-              d={PATHS[icon]}
-              size={20}
-              stroke={2.6}
-              className={icon === 'close' ? 'costs-bad' : 'costs-good'}
-            />
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <section className="settings-section" aria-label={title}>
+      <h3 className="settings-cap">{title}</h3>
+      <div className="settings-group">{children}</div>
+    </section>
   );
 }
 
 function StopDialog({ id, about, changes, onClose }: DialogProps) {
+  const rows = (items: string[]) =>
+    items.map((item) => (
+      <GlassRow key={item} className="settings-row">
+        <span className="settings-grow">{item}</span>
+      </GlassRow>
+    ));
   return (
     <ConfirmDialog
       title={about.title}
@@ -126,117 +129,174 @@ function StopDialog({ id, about, changes, onClose }: DialogProps) {
       onCancel={onClose}
       onConfirm={() => changes.stop(id, onClose)}
     >
-      <Effects title="Stops now" items={about.stops} icon="close" />
-      <Effects title="Keeps working" items={about.keeps} icon="check" />
-      {about.still && (
-        <div className="costs-ok costs-still">
-          <span>{about.still}</span>
-          <LimitLink about={about} />
-        </div>
-      )}
+      <div className="costs-sheet">
+        <Group title="Stops now">{rows(about.stops)}</Group>
+        <Group title="Keeps working">{rows(about.keeps)}</Group>
+        {about.still && <p className="costs-note">{about.still}</p>}
+        {about.hosting && <LimitLink about={about} />}
+      </div>
     </ConfirmDialog>
   );
 }
 
-function Sheet({
-  title,
-  part,
-  onClose,
-  children,
-}: {
-  title: string;
-  part: string;
-  onClose(): void;
-  children: ReactNode;
-}) {
+/** What was spent, of what, until when, with its bar: the top of every sheet here. */
+function Spent({ cost, until }: { cost: Cost; until: string }) {
+  const { spentUsd: spent, limitUsd: limit } = cost;
   return (
-    <GlassDialog
-      title={title}
-      className="admin-dialog admin-sheet"
-      backdropClassName="admin-dialog-scrim"
-      closeOnBackdrop
-      part={part}
-      onClose={onClose}
-      heading={(titleId) => (
-        <div className="costs-title">
-          <h2 id={titleId}>{title}</h2>
-          <GlassOrb aria-label="Close" onClick={onClose}>
-            <CostIcon d={PATHS.close} size={20} stroke={2.4} />
-          </GlassOrb>
-        </div>
+    <>
+      <div className="costs-amount">
+        <b>{spent === null ? 'No reading' : money(spent)}</b>
+        <span className="costs-meta">
+          {[limit !== null && `of ${whole(limit)}`, until].filter(Boolean).join(' · ')}
+        </span>
+      </div>
+      {limit !== null && (
+        <GlassCostBar
+          spent={spent}
+          forecast={cost.forecastUsd ?? 0}
+          limit={limit}
+          tone={limitBar(cost)}
+          label={barLabel(cost)}
+        />
       )}
-    >
-      {children}
-    </GlassDialog>
+    </>
+  );
+}
+
+/** What is left at a provider, what it made, its history and its bill, whether it is stopped or not. */
+function About({ id, about }: Pick<DialogProps, 'id' | 'about'>) {
+  const { history } = about.cost;
+  return (
+    <>
+      {id !== 'total' && <ProviderReadings id={id} />}
+      {history.length > 0 && (
+        <Group title="History">
+          {history.map((event) => {
+            const { what, who } = historyText(event);
+            return (
+              <GlassRow key={`${event.at} ${event.kind}`} className="settings-row">
+                <span className="settings-grow">
+                  {what}
+                  <small>{who}</small>
+                </span>
+              </GlassRow>
+            );
+          })}
+        </Group>
+      )}
+      <LimitLink about={about} />
+    </>
   );
 }
 
 function EditDialog({ id, about, changes, onClose, onStop }: DialogProps & { onStop(): void }) {
   const { cost } = about;
-  const [limit, setLimit] = useState(cost.limitUsd === null ? '' : `$${cost.limitUsd}`);
-  const [autoStop, setAutoStop] = useState(cost.autoStop);
+  // Only a change made here is kept; until then it is what is saved now.
+  const [limit = cost.limitUsd === null ? '' : `$${cost.limitUsd}`, setLimit] = useState<string>();
+  const [autoStop = cost.autoStop, setAutoStop] = useState<boolean>();
+  const plans = usePlans(id === 'agents');
   const usd = parseUsd(limit);
   const fixed = cost.limitUsd === null;
   const changed = !fixed && (usd !== cost.limitUsd || autoStop !== cost.autoStop);
   const save = () => {
-    if (!changed) onClose();
+    if (fixed) plans.save(onClose);
+    else if (!changed) onClose();
     else if (usd !== null) changes.setLimit(id, usd, autoStop, onClose);
   };
-  const spent =
-    cost.spentUsd === null
-      ? 'No reading'
-      : `${money(cost.spentUsd)}${cost.limitUsd === null ? '' : ` of ${whole(cost.limitUsd)}`}`;
   return (
-    <Sheet title={about.name} part="provider" onClose={onClose}>
-      <div className="costs-meta">
-        <strong>{spent}</strong> · {about.reading}
-      </div>
-      {!fixed && (
-        <>
-          <GlassField id="cost-limit" label="Limit">
-            <GlassInput
-              id="cost-limit"
-              inputMode="decimal"
-              value={limit}
-              aria-invalid={usd === null}
-              onChange={(event) => setLimit(event.target.value)}
-            />
-          </GlassField>
-          <div className="costs-meta">Admins get an alert at {whole((usd ?? cost.limitUsd ?? 0) * 0.8)} (80%)</div>
-          <div className="costs-switch">
-            <span id="cost-auto-stop">Stop by itself at the limit</span>
-            <GlassSwitch aria-labelledby="cost-auto-stop" checked={autoStop} onCheckedChange={setAutoStop} />
-          </div>
-        </>
-      )}
-      {cost.history.length > 0 && (
-        <div className="costs-group">
-          <h3>History</h3>
-          <ul className="costs-history">
-            {cost.history.map((event) => {
-              const { what, who } = historyText(event);
-              return (
-                <li key={`${event.at} ${event.kind}`}>
-                  <span>{what}</span>
-                  <span>{who}</span>
-                </li>
-              );
-            })}
-          </ul>
+    <SettingsSheet
+      title={about.name}
+      detail={about.reading}
+      saving={changes.isPending || plans.busy}
+      onClose={onClose}
+      actions={
+        <div className="settings-sheet-two">
+          <GlassButton tone="ghost" accent="danger" labelStyle="display" className="costs-stop" onClick={onStop}>
+            <StopIcon />
+            {about.stop}
+          </GlassButton>
+          <GlassButton
+            tone="go"
+            labelStyle="display"
+            disabled={changes.isPending || plans.busy || (fixed ? plans.wrong : usd === null)}
+            onClick={save}
+          >
+            Save
+          </GlassButton>
         </div>
-      )}
-      <LimitLink about={about} />
-      <Failed changes={changes} />
-      <div className="costs-buttons">
-        <GlassButton tone="ghost" accent="danger" className="costs-stop" onClick={onStop}>
-          {about.stop}
-        </GlassButton>
-        <GlassButton tone="go" disabled={changes.isPending || (!fixed && usd === null)} onClick={save}>
-          Save
-        </GlassButton>
+      }
+    >
+      <div className="costs-sheet" data-part="provider">
+        <Spent cost={cost} until={`${fixed ? 'until' : 'resets'} ${dayMonth(cost.resetsAt)}`} />
+        {fixed ? (
+          plans.rows
+        ) : (
+          <div className="settings-group">
+            <Amount name="Limit" value={limit} wrong={usd === null} onChange={setLimit} />
+            <GlassRow className="settings-row">
+              <span className="settings-grow" id="cost-auto-stop">
+                Stop by itself at the limit
+              </span>
+              <GlassSwitch aria-labelledby="cost-auto-stop" checked={autoStop} onCheckedChange={setAutoStop} />
+            </GlassRow>
+          </div>
+        )}
+        <About id={id} about={about} />
+        <Failed changes={changes} />
+        {plans.failed && <p role="alert">Change could not be saved. Try again.</p>}
       </div>
-    </Sheet>
+    </SettingsSheet>
   );
+}
+
+const PLANS = [
+  { id: 'claude/plan', name: 'Claude a month' },
+  { id: 'codex/plan', name: 'Codex a month' },
+] as const;
+
+/** What the two agent plans cost a month: the fixed part of the month's total. */
+function usePlans(shown: boolean) {
+  const caps = useEnergyAdmin(shown).data?.caps;
+  const save = useSaveEnergy();
+  const [typed, setTyped] = useState<Partial<Record<(typeof PLANS)[number]['id'], string>>>({});
+  const plans = PLANS.map(({ id, name }) => {
+    const saved = caps?.find((cap) => cap.id === id)?.limit ?? null;
+    const text = typed[id] ?? (saved === null ? '' : `$${saved}`);
+    const usd = text.trim() === '' ? null : (parseUsd(text) ?? undefined);
+    return { id, name, saved, text, usd };
+  });
+  // Only what changed, so nobody else's newer price is written over.
+  const changed = plans.filter(({ usd, saved }) => usd !== saved);
+  return {
+    busy: save.isPending,
+    failed: save.isError,
+    wrong: caps === undefined || plans.some(({ usd }) => usd === undefined),
+    save(done: () => void) {
+      if (!changed.length) return done();
+      save.mutate(
+        { caps: Object.fromEntries(changed.map(({ id, usd }) => [id, usd])) },
+        {
+          onSuccess: () => {
+            void invalidateAdmin(adminKeys.costs());
+            done();
+          },
+        },
+      );
+    },
+    rows: caps && (
+      <div className="settings-group">
+        {plans.map(({ id, name, text, usd }) => (
+          <Amount
+            key={id}
+            name={name}
+            value={text}
+            wrong={usd === undefined}
+            onChange={(value) => setTyped((now) => ({ ...now, [id]: value }))}
+          />
+        ))}
+      </div>
+    ),
+  };
 }
 
 function ResumeDialog({ id, about, changes, onClose }: DialogProps) {
@@ -244,47 +304,47 @@ function ResumeDialog({ id, about, changes, onClose }: DialogProps) {
   const [free, setFree] = useState(cost.limitUsd === null);
   const [limit, setLimit] = useState(`$${Math.ceil((cost.forecastUsd || cost.limitUsd || 10) / 10) * 10}`);
   const usd = parseUsd(limit);
-  const spent = money(cost.spentUsd ?? 0) + (cost.limitUsd === null ? '' : ` of ${whole(cost.limitUsd)}`);
   return (
-    <Sheet title={`Turn ${about.name} back on`} part="resume" onClose={onClose}>
-      <div className="costs-meta">
-        <strong>{cost.spentUsd === null ? 'No reading' : spent}</strong>
-        {cost.stopped && <> · {stoppedText(cost.stopped)}</>}
-      </div>
-      {cost.limitUsd !== null && (
-        <GlassSegmented
-          block
-          label="Limit"
-          className="costs-choice"
-          value={free ? 'free' : 'limit'}
-          options={[
-            { value: 'limit', label: 'New limit' },
-            { value: 'free', label: `No limit until ${dayMonth(cost.resetsAt)}` },
-          ]}
-          onValueChange={(value) => setFree(value === 'free')}
-        />
-      )}
-      {!free && (
-        <GlassField id="cost-new-limit" label="New limit">
-          <GlassInput
-            id="cost-new-limit"
-            inputMode="decimal"
-            value={limit}
-            aria-invalid={usd === null}
-            onChange={(event) => setLimit(event.target.value)}
-          />
-        </GlassField>
-      )}
-      <Failed changes={changes} />
-      <div className="costs-buttons">
+    <SettingsSheet
+      title={`Turn ${about.name} back on`}
+      detail={cost.stopped ? stoppedText(cost.stopped) : undefined}
+      saving={changes.isPending}
+      onClose={onClose}
+      actions={
         <GlassButton
           tone="go"
+          labelStyle="display"
+          block
           disabled={changes.isPending || (!free && usd === null)}
           onClick={() => changes.resume(id, free ? undefined : (usd ?? undefined), onClose)}
         >
           Turn back on
         </GlassButton>
+      }
+    >
+      <div className="costs-sheet" data-part="resume">
+        <Spent cost={cost} until={`resets ${dayMonth(cost.resetsAt)}`} />
+        {cost.limitUsd !== null && (
+          <GlassSegmented
+            block
+            label="Limit"
+            className="costs-choice"
+            value={free ? 'free' : 'limit'}
+            options={[
+              { value: 'limit', label: 'New limit' },
+              { value: 'free', label: `No limit until ${dayMonth(cost.resetsAt)}` },
+            ]}
+            onValueChange={(value) => setFree(value === 'free')}
+          />
+        )}
+        {!free && (
+          <div className="settings-group">
+            <Amount name="New limit" value={limit} wrong={usd === null} onChange={setLimit} />
+          </div>
+        )}
+        <About id={id} about={about} />
+        <Failed changes={changes} />
       </div>
-    </Sheet>
+    </SettingsSheet>
   );
 }

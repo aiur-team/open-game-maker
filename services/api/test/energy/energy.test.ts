@@ -15,7 +15,7 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
 afterEach(() => vi.useRealTimers());
 
 const QUEUED = 'j_18000000-0000-4000-8000-000000000002';
-const NONE: EnergyLimits = { day: null, week: null, month: null, voice: null, images: null };
+const NONE: EnergyLimits = { day: null, week: null, month: null };
 const json = (as: string, body: unknown) => ({
   headers: { ...asUser(as), 'content-type': 'application/json' },
   body: JSON.stringify(body),
@@ -173,7 +173,7 @@ describe('energy routes', () => {
     const { app } = await makeApp(worked());
     // A game owner is not an instance admin: the pool is shared by every account.
     expect((await app.request('/api/v1/energy/admin', { headers: asUser(ids.creator) })).status).toBe(403);
-    const limits = { ...NONE, week: 6_000_000, images: 2_000_000 };
+    const limits = { ...NONE, week: 6_000_000 };
     const denied = await app.request('/api/v1/energy/admin/limits', { method: 'PUT', ...json(ids.creator, limits) });
     expect(denied.status).toBe(403);
 

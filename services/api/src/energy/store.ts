@@ -12,8 +12,6 @@ export function readLimits(db: Db): EnergyLimits {
     day: row?.dayMicroUsd ?? null,
     week: row?.weekMicroUsd ?? null,
     month: row?.monthMicroUsd ?? null,
-    voice: row?.voiceMicroUsd ?? null,
-    images: row?.imagesMicroUsd ?? null,
   };
 }
 
@@ -22,8 +20,6 @@ export function writeLimits(db: Db, limits: EnergyLimits, now: Date): void {
     dayMicroUsd: limits.day,
     weekMicroUsd: limits.week,
     monthMicroUsd: limits.month,
-    voiceMicroUsd: limits.voice,
-    imagesMicroUsd: limits.images,
     updatedAt: now.toISOString(),
   };
   db.insert(schema.energyLimits)

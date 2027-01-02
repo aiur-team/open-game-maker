@@ -226,6 +226,24 @@ if [ -f "$queue" ]; then
 fi
 ```
 
+### A first build lands by itself
+
+When the worker of a new game's first playable has ended and its pull request is ready, the studio API merges it and
+publishes it to the game's own draft (#5211). It looks once a minute and merges only the exact head it checked: `required`
+and, in a shared repository, `ogm/boundary` passed, every changed file is the game's own, no other check is red or
+running, no conflict, no run of its worker going on, and no `hold*` label on the pull request or its ticket. The maker then opens the built game and gets "Your game is playable". Nothing goes to
+players, and a game that is already listed is left alone. An approved edit is merged by the same rule.
+
+- It is off until `OGM_LAND_FIRST_BUILDS=true` stands in `api.env` and the API has restarted. Off, nothing of a first build
+  is merged or published, also one that had begun. Approved edits don't read it.
+- To stop one: put a `hold` label on the pull request. Taking it off lets the merge go on.
+- A merge GitHub refuses for an hour, or a publish that fails twice 20 minutes apart, files one repair ticket and the task
+  says Stopped (`agent:error`). After a failed merge a new push with `agent:ci-wait` is tried again; after a failed
+  publish, a build somebody publishes with the merge in it counts.
+- `OGM_PUBLISH_COMMAND` in `api.env` names a host program that runs `gm` for these publishes, so the build doesn't run in
+  the API's own slice. It is called with gm's path and arguments and keeps stdout for gm. Exit 75 says that another publish
+  of the game ran while it waited: the API looks again. Empty: the API runs `gm` itself.
+
 ## Status
 
 ```
@@ -1146,7 +1164,7 @@ to read its recipient, sent and opened times, and body. **Mark opened** updates 
 
 ## Check the weekly new-game limit on prod
 
-Admin > Users sets each account’s weekly new-game limit; a blank limit is unlimited. The default is two new games per
+Settings > People sets each account’s weekly new-game limit; a blank limit is unlimited. The default is two new games per
 week, with admins unlimited unless explicitly configured. Edits have no weekly limit: only Minerals and Gas limit them.
 The reset is Monday in the configured reset zone. Explicit daily and overall build-budget caps still apply; scope starts
 are limited separately to ten per hour. Settings shows Minerals (reported coding-provider windows) and Gas (paid-API
@@ -1162,7 +1180,7 @@ if a limit check fails. The command restores the prior QA budget. If the command
 
 ## Costs per provider
 
-Admin → Resources shows what each provider costs this billing period (#3721). The studio API reads each provider at most
+Settings → Budget shows what each provider costs this billing period (#3721). The studio API reads each provider at most
 once an hour and keeps the figure in `cost_readings`; opening the page reads only the database. After a failed read the
 last figure stays with its age, and the next tries wait 1, 2, 4 … hours, a day at most; the API logs `cost_read_failed`
 with the provider and the HTTP status. A provider with no key or no readable bill shows "No reading", never $0.
@@ -1172,7 +1190,7 @@ the table names; a restart of the API picks them up.
 
 | Line | Read from | Setting and smallest permission |
 | --- | --- | --- |
-| Agent plans | the monthly plan prices entered in Resources | none |
+| Agent plans | the monthly plan prices entered there | none |
 | OpenRouter | the key's spend this UTC month | `OPENROUTER_API_KEY` in `OGM_OPENROUTER_ENV_FILE` (the key Energy reads) |
 | ElevenLabs voice | the next invoice, an estimate; only for a monthly plan in dollars | `ELEVENLABS_API_KEY` in `OGM_VOICE_ENV_FILE`, with User read |
 | Netlify | nothing: Netlify's public API answers no credits, invoices or spend | none |
@@ -2015,7 +2033,7 @@ markers are absent, then dry-run and apply the observer patch with
 `mv "$E/web-patch-staging/auto-update.sh" "$E/auto-update.sh"` only after every step succeeds. Retain the backup until
 a normal update completes.
 
-After a web or API deployment, an operator with a signed-in admin account opens `/admin/users` and confirms the user list loads.
+After a web or API deployment, an operator with a signed-in admin account opens `/settings/people` and confirms the user list loads.
 If the session predates agent proof, sign in again and confirm the browser returns to Users. Do not invite users or
 change roles during the check.
 

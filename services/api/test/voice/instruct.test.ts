@@ -320,7 +320,7 @@ describe('POST /internal/voice/instruct', () => {
   it('says which Energy window a refused draft does not fit and offers only what admission offered', async () => {
     const { deps, request } = await setup();
     deps.db.insert(schema.allowances).values({ userId: ids.creator, dailyMicroUsd: 1e9 }).run();
-    writeLimits(deps.db, { day: null, week: 3_000_000, month: null, voice: null, images: null }, NOW);
+    writeLimits(deps.db, { day: null, week: 3_000_000, month: null }, NOW);
 
     const response = await request(scope, 'Add lanterns', 'voice-over-energy');
 
