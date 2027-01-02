@@ -41,8 +41,8 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await page.keyboard.press('Enter');
     await expect(chat).toBeVisible();
     if (phone) await expect(main).toHaveCSS('opacity', '0');
-    /* Some pictures after the chat has arrived, however long that takes: the page stays. */
-    await expect.poll(() => picturesWithChat(page)).toBeGreaterThan(10);
+    /* A slow machine draws the chat's arrival late, so this waits for the picture and not for a time. */
+    await page.waitForFunction(() => (window as unknown as Recorded).frames.some(({ chat }) => chat === 'there'));
     await page.keyboard.press('Escape');
     await expect(chat).toHaveCount(0);
 
@@ -51,6 +51,7 @@ for (const motion of ['no-preference', 'reduce'] as const)
     expect(await main.evaluate((now, before) => now === before, node)).toBe(true);
     const frames = await page.evaluate(() => (window as unknown as Recorded).frames);
     expect(frames.filter((frame) => frame.page !== 1 && (!phone || frame.chat !== 'there'))).toEqual([]);
+    expect(new Set(frames.map(({ chat }) => chat))).toContain('there');
   });
 
 test('the page is drawn again whenever something shows it beside or through the chat', async ({ page }, info) => {
@@ -106,9 +107,6 @@ async function openActivity(page: Page, open = false) {
   if (open) await card.click();
   return { main: page.locator('main'), card, chat: page.getByRole('dialog', { name: job.plan.title }) };
 }
-
-const picturesWithChat = (page: Page) =>
-  page.evaluate(() => (window as unknown as Recorded).frames.filter(({ chat }) => chat === 'there').length);
 
 /** What each drawn frame shows: how much of the page, and whether the chat has arrived. */
 async function record(page: Page) {

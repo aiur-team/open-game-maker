@@ -147,12 +147,12 @@ async function start() {
     await scenery.update(controller.design());
     cameraRigs = new RigSet(
       () =>
-        createRig(controller.module.manifest.view, '3d', {
-          three: {
-            scene: sceneHandle!.scene,
-            viewport: () => ({ width: canvas.width, height: canvas.height }),
-          },
-        }),
+        createRig(
+          controller.module.manifest.view,
+          '3d',
+          { three: { scene: sceneHandle!.scene, viewport: () => ({ width: canvas.width, height: canvas.height }) } },
+          { manifestInputs: { keyboard: controller.module.manifest.controlBindings } },
+        ),
       undefined,
       runtime.localPlayerIndex,
     );

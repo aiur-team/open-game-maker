@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { job as fixture } from './support/build-chat-fixtures';
-import { openShell } from './support/editor-shell';
+import { closesChat, openConversation, openShell } from './support/editor-shell';
 
 // #3895: what happened to the creator's tasks must show in the editor's chat.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -50,7 +50,7 @@ for (const size of sizes) {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openChat(page, size, []);
     const chat = page.locator('#edit-chat');
-    await chat.getByRole('button', { name: 'Minimise' }).click();
+    await chat.getByRole('button', { name: closesChat }).click();
     const box = page.locator('aiur-composer textarea').filter({ visible: true });
     /* Into the folded bar without a click, which would open the chat first. */
     await box.focus();
@@ -61,8 +61,8 @@ for (const size of sizes) {
     await expect.poll(hidden).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath('pasted-bar.png') });
     /* The chat opens (narrower on a desktop), then the window narrows as a turned phone does. */
-    await box.click();
-    await expect(chat.getByRole('button', { name: 'Minimise' })).toBeVisible();
+    await openConversation(page);
+    await expect(chat.getByRole('button', { name: closesChat })).toBeVisible();
     await expect.poll(hidden).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath('pasted-open.png') });
     await page.setViewportSize({ width: 360, height: 800 });
@@ -83,7 +83,7 @@ for (const size of sizes) {
     await expect(box).toHaveValue('Make it darker');
 
     await page.reload();
-    await page.locator('aiur-composer textarea').filter({ visible: true }).click();
+    await openConversation(page);
     await chat.getByRole('button', { name: /Building/ }).click();
     await expect(box).toHaveValue('Make it darker');
     await page.screenshot({ path: info.outputPath('task-box-after-reload.png') });
@@ -104,7 +104,7 @@ for (const size of sizes) {
     await expect(chat.getByRole('button', { name: 'Retry message' })).toBeVisible();
 
     await page.reload();
-    await page.locator('aiur-composer textarea').filter({ visible: true }).click();
+    await openConversation(page);
     await expect(chat.getByText('Paint the door red')).toBeVisible();
     await page.screenshot({ path: info.outputPath('failed-after-reload.png') });
     online = true;
@@ -113,7 +113,7 @@ for (const size of sizes) {
     await expect(chat.getByRole('button', { name: 'Retry message' })).toHaveCount(0);
     expect(sent).toHaveLength(1);
     await page.reload();
-    await page.locator('aiur-composer textarea').filter({ visible: true }).click();
+    await openConversation(page);
     await expect(chat.getByText('Paint the door red')).toHaveCount(0);
   });
 }
@@ -163,6 +163,6 @@ async function openChat(
       }
     },
   });
-  await page.locator('aiur-composer textarea').filter({ visible: true }).click();
+  await openConversation(page);
   return page.locator('#edit-chat');
 }

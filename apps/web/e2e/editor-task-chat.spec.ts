@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { imageId, job as fixture, messages as fixtures } from './support/build-chat-fixtures';
-import { openShell } from './support/editor-shell';
+import { closesChat, openConversation, openShell } from './support/editor-shell';
 import { gameFrame } from './support/visibility';
 
 // #3733: a running task opened from the editor's chat came up in a window of its own over that chat, so two message
@@ -89,7 +89,7 @@ test('a task that finishes while its chat is open stays there, and so does what 
   await expect(box).toHaveAttribute('placeholder', 'Ask for a change');
   await expect(line).toHaveCount(0);
   /* The line that opened the task is gone, so the chat's first control has the focus. */
-  await expect(chat.getByRole('button', { name: 'Minimise' })).toBeFocused();
+  await expect(chat.getByRole('button', { name: closesChat })).toBeFocused();
 });
 
 const job = { ...fixture, id: 'j_1', gameId: 'game', plan: { ...fixture.plan, title: 'Add a red door' } };
@@ -100,7 +100,7 @@ async function openChat(page: Page) {
   await openShell(page, 'Goblin Cellar', { routes: (page) => converse(page, () => ({ ...job, state })) });
   const chat = page.locator('#edit-chat');
   const box = page.locator('aiur-composer textarea').filter({ visible: true });
-  await box.click();
+  await openConversation(page);
   return {
     ...{ chat, box, finish: () => (state = 'done') },
     title: chat.getByRole('heading', { name: job.plan.title }),

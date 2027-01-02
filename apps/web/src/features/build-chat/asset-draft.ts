@@ -145,3 +145,57 @@ export function withChatAssetIds(
     .join('\n');
   return (instructionFirst ? [text.trim(), context] : [context, text.trim()]).filter(Boolean).join('\n\n');
 }
+
+export type SentAsset = { id?: string; name?: string; note?: string; review?: 'want' | 'avoid' };
+
+/** A list with something in it. The creator can type anything, so nothing about it is sure. */
+function listOf(json: string): unknown[] | undefined {
+  try {
+    const list: unknown = JSON.parse(json);
+    return Array.isArray(list) && list.length ? list : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const isSentAsset = (value: unknown): value is SentAsset & { ids?: string[] } => {
+  if (!value || typeof value !== 'object') return false;
+  const { id, ids, name, note, review } = value as Record<string, unknown>;
+  const words = [id, name, note].every((word) => word === undefined || typeof word === 'string');
+  const many = ids === undefined || (Array.isArray(ids) && ids.every((one) => typeof one === 'string'));
+  return words && many && [undefined, 'want', 'avoid'].includes(review as string) && Boolean(id ?? ids ?? name);
+};
+
+/** What a paragraph of `withChatAssetIds` names, or nothing when it is the creator's own words. */
+function namedAssets(paragraph: string): SentAsset[] | undefined {
+  const assets = new Map<string, SentAsset>();
+  const categories: SentAsset[] = [];
+  const add = (id: string, more: SentAsset) => assets.set(id, { ...assets.get(id), ...more, id });
+  for (const line of paragraph.split('\n')) {
+    const [, kind, json] = /^Asset (IDs|notes|reviews|categories): (\[.*\])$/u.exec(line) ?? [];
+    if (!json) return undefined;
+    const list = listOf(json);
+    if (!list) return undefined;
+    if (kind === 'IDs') {
+      if (!list.every((id) => typeof id === 'string')) return undefined;
+      list.forEach((id) => add(id, {}));
+    } else {
+      if (!list.every(isSentAsset)) return undefined;
+      if (kind === 'categories') categories.push(...list);
+      else
+        for (const { ids, id, note, review } of list)
+          (ids ?? [id!]).forEach((one) => add(one, { ...(note && { note }), ...(review && { review }) }));
+    }
+  }
+  if (categories.some(({ name }) => !name)) return undefined;
+  return [...assets.values(), ...categories.map(({ name, note, review }) => ({ name, note, review }))];
+}
+
+/** A sent message's own words, and the assets that `withChatAssetIds` put before or after them. */
+export function sentAssets(text: string): { words: string; assets: readonly SentAsset[] } {
+  const paragraphs = text.split('\n\n');
+  for (const at of [0, paragraphs.length - 1]) {
+    const assets = namedAssets(paragraphs[at]!);
+    if (assets) return { words: paragraphs.filter((_, index) => index !== at).join('\n\n'), assets };
+  }
+  return { words: text, assets: [] };
+}
