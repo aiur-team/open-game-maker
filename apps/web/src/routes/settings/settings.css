@@ -282,7 +282,8 @@
 /* A sheet longer than the screen scrolls under its last buttons, which keep to its foot. In one that fits nothing moves:
    the margins take back what the padding adds. */
 .settings-sheet > .settings-device-actions:last-child,
-.settings-sheet > form:last-child > .settings-device-actions:last-child {
+.settings-sheet > form:last-child > .settings-device-actions:last-child,
+.settings-sheet > :last-child > .settings-sheet-two:last-child {
   position: sticky;
   z-index: 1;
   bottom: -20px;
