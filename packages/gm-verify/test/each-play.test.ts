@@ -97,18 +97,28 @@ describe('each control in rounds of 4 to 5 s (#4813)', () => {
   });
 
   it('proves a button that leads out of play there', async () => {
+    const results: string[] = [];
     for (const roundMs of [5_000, 10_000, 14_000])
-      for (let seed = 1; seed <= 5; seed += 1)
-        expect(await padRepeated(seed, { ...brief, roundMs, state: true }, { ...alive, pause: 'leaves' })).toBe(
-          proves('move.left, move.right, a, b, pause'),
-        );
+      for (let seed = 1; seed <= 10; seed += 1)
+        results.push(await padRepeated(seed, { ...brief, roundMs, state: true }, { ...alive, pause: 'leaves' }));
+    const passes = results.filter((result) => result === proves('move.left, move.right, a, b, pause'));
+    expect(results.filter((result) => result.startsWith('fail'))).toEqual([]);
+    /* Rounds of 5 s end during half of the waits too: one in twenty of those needs another run. */
+    expect(passes.length).toBeGreaterThanOrEqual(28);
   });
+
+  /* It takes long to find the button, and the round ends meanwhile. */
+  const slowHands = [
+    { ...brief, roundMs: 4_000, findMs: 1_500 },
+    { ...brief, findMs: 3_000 },
+    { ...brief, roundMs: 8_000, findMs: 4_000 },
+  ];
 
   it('never passes a dead control there, whatever the game does by itself', async () => {
     const passes: string[] = [];
     for (let seed = 1; seed <= 60; seed += 1)
       for (const shift of [0, 1])
-        for (const game of [brief, { ...brief, burst: 250 }, { ...brief, state: true }]) {
+        for (const game of [brief, { ...brief, burst: 250 }, { ...brief, state: true }, ...slowHands]) {
           const result = await padVerdict(seed, { ...game, shift }, { ...alive, b: 'nothing' });
           if (result.startsWith('pass')) passes.push(`seed ${seed}, shift ${shift}: ${result}`);
         }
@@ -141,6 +151,24 @@ describe('a control that is declared to do nothing at a moment', () => {
   it('fails where the way to the other moment needs a control that is not there', async () => {
     expect(await padVerdict(1, lives, door, shut('host:use'))).toBe(
       'fail: "b" does nothing when the door is shut, and host:use cannot be gone here: nothing presses "use"',
+    );
+  });
+
+  it('proves an action where each set has it: on a controller, each may have another place', async () => {
+    const two: Pad = { ...alive, 'use (west)': 'answers', 'use (south)': 'after', opens: 'answers' };
+    const sets = { 'use (west)': { sets: ['gameplay'] }, 'use (south)': { sets: ['boat'] } };
+    const aboard = { use: { when: 'on land, for the oar', then: 'host:opens' } };
+    expect(await padVerdict(1, lives, two, aboard, 2, sets)).toMatch(
+      /^pass.*"use \(south\)" does nothing when .*, and works after host:opens$/u,
+    );
+    expect(await padVerdict(1, lives, { ...two, 'use (west)': 'nothing' }, aboard, 2, sets)).not.toMatch(/^pass/u);
+    expect(await padVerdict(1, lives, { ...two, 'use (south)': 'nothing' }, aboard, 2, sets)).toMatch(/^fail/u);
+  });
+
+  it('only names a control whose moment this way of playing cannot get to', async () => {
+    const extra = { opens: { untried: 'dragged from a button' } };
+    expect(await padVerdict(1, lives, door, shut('host:opens'), 1, extra)).toBe(
+      `${proves('move.left, move.right, a')}; not tried: b (host:opens cannot be gone here); not tried: opens (dragged from a button)`,
     );
   });
 

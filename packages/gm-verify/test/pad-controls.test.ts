@@ -52,6 +52,9 @@ describe('the controls of a game on a controller', () => {
     expect(names(pad(actions, two, {}, { pad: { hit: 'r1' } }))).toEqual(['hit (r1)', 'bag (south)']);
     const maps = { externalGamepadMappings: { gameplay: { hit: 'y' } }, externalPauseAction: 'bag' };
     expect(names(pad(actions, two, maps))).toEqual(['hit (north)', 'bag (start)']);
+    /* The host leaves Start to the declared pause alone. */
+    const both = { ...maps, externalGamepadMappings: { gameplay: { hit: 'start' } } };
+    expect(names(pad(actions, two, both))).toEqual(['bag (start)', 'hit']);
   });
 
   it('names a button that has no place there', () => {

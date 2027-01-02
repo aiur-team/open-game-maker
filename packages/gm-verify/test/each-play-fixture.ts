@@ -9,11 +9,14 @@ import { clock, fakePlayer, startClock, type Game } from './input-play-fixture.j
 export type Does = 'nothing' | 'answers' | 'after' | 'leaves' | 'covered' | 'absent' | 'cools';
 export type Pad = Record<string, Does>;
 
+/** What else the hand offers: the sets that have a control, and why one cannot be tried. "opens" brings up `boat`. */
+export type Extra = Record<string, { sets?: string[]; untried?: string }>;
+
 /** Cells each answer changes: another part of the picture for each control. */
 const ANSWER = 60;
 
 /** The game of `input-play-fixture`, with controls that each do something else. "opens" makes the `after` ones answer. */
-export function padPlayer(seed: number, game: Game, pad: Pad, doesNothing: object = {}) {
+export function padPlayer(seed: number, game: Game, pad: Pad, doesNothing: object = {}, extra: Extra = {}) {
   const player = fakePlayer(seed, game);
   const { grid, state, w } = player.world;
   let openIn = -1;
@@ -32,9 +35,13 @@ export function padPlayer(seed: number, game: Game, pad: Pad, doesNothing: objec
     Object.assign(state, { [name]: (((state as Record<string, unknown>)[name] as number | undefined) ?? 0) + 1 });
     return true;
   };
-  const tries = () => names.map((name) => ({ name, press: press(name) }));
+  const tries = () => names.map((name) => ({ name, press: press(name), ...extra[name] }));
+  const evaluate = async (...[run]: Parameters<typeof player.page.evaluate>) =>
+    String(run).includes('__qaControlSets')
+      ? [openIn === w.rounds ? 'boat' : 'gameplay']
+      : (player.page.evaluate as (run: unknown) => unknown)(run);
   const shown = names.filter((name) => pad[name] !== 'absent').map((name) => name.split('.')[0]!);
-  const page = { ...player.page, locator: () => ({ evaluateAll: async () => shown }) };
+  const page = { ...player.page, evaluate, locator: () => ({ evaluateAll: async () => shown }) };
   const hand = { ...player.hand, tries, controls: async () => tries() };
   return {
     ...player,
@@ -50,10 +57,17 @@ export function padPlayer(seed: number, game: Game, pad: Pad, doesNothing: objec
 }
 
 /** What a whole case says: play first, then each control by itself. */
-export async function padVerdict(seed: number, game: Game, pad: Pad, doesNothing = {}, longer = 1): Promise<string> {
+export async function padVerdict(
+  seed: number,
+  game: Game,
+  pad: Pad,
+  doesNothing = {},
+  longer = 1,
+  extra: Extra = {},
+): Promise<string> {
   startClock();
   const play = new InputPlay(
-    padPlayer(seed, game, pad, doesNothing) as unknown as ConstructorParameters<typeof InputPlay>[0],
+    padPlayer(seed, game, pad, doesNothing, extra) as unknown as ConstructorParameters<typeof InputPlay>[0],
     longer * LONGEST_PLAY_MS,
   );
   return play.each().then(

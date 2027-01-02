@@ -42,8 +42,8 @@ build, and the reason names it: `"b" did nothing`.
 - **A control of another set**, such as the oar of a `boat` set, is not there when play begins. It fails the build until a
   declaration says how to get to it (below). Sets of menus, titles and results are no play, and their controls are not
   tried. A button that takes no press while it cools down is tried again later.
-- **Not tried, and named in the reason:** a stick that only a drag from a button steers (`dragStick`), and a button that
-  finds no place on a controller.
+- **Not tried, and named in the reason:** a stick that only a drag from a button steers (`dragStick`), a button that finds
+  no place on a controller, and a control whose other moment only such a one leads to.
 - **One proven control is enough** for a way of playing without a declared control, such as the mouse in a game that takes
   it, and for WebKit, where one picture takes seconds: Chromium proves the same controls at the same sizes.
 

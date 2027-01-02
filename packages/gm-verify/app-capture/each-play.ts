@@ -72,6 +72,8 @@ export function shuffled<Item>(items: readonly Item[]): Item[] {
 
 class EachPlay {
   #heldMs = 700;
+  /** How long the last control took to be found: a wait takes as long, or short rounds would end in presses more often. */
+  #findMs = 0;
   /** Whether fields of the state change by themselves: then the state shows what happens in play. */
   #lives = false;
   #slow = 0;
@@ -88,18 +90,27 @@ class EachPlay {
     /* A key or a button of the controller can be pressed anywhere. The app offers it only where its set is up. */
     if (control?.sets && !control.sets.includes(await controlSet(page))) return undefined;
     player.doing(control ? `proving "${control.name}"` : 'watching play without a press');
-    await control?.ready?.();
+    const from = Date.now();
     const pictures: Grid[] = [];
     const idle: StateSample[] = [];
-    let pressed = 0;
+    let [pressed, inPlay] = [0, true];
     const watchFirst = async () => {
+      if (control) this.#findMs = Date.now() - from;
       const see = async (ms: number) => void pictures.push(...(await player.watch(ms)));
       idle.push(...(await state.look(BRIEF.samples, BRIEF.sampleMs, see)));
       if (!pictures.length) await see(2 * BRIEF.sampleMs);
+      inPlay = await player.inPlay();
       pressed = Date.now();
     };
-    if (!control) await watchFirst();
-    else if (!(await control.press(0, watchFirst))) return undefined;
+    if (control) {
+      await control.ready?.();
+      if (!(await control.press(0, watchFirst))) return undefined;
+    } else {
+      await page.waitForTimeout(this.#findMs);
+      await watchFirst();
+    }
+    /* The round was over before the press, which so says nothing. */
+    if (!inPlay) return undefined;
     if (control) this.#heldMs = Date.now() - pressed;
     else await page.waitForTimeout(this.#heldMs);
     await page.waitForTimeout(AFTER_MS);
@@ -205,7 +216,7 @@ class EachPlay {
   /** Proves a control at the moment its declaration leads to, each time in a fresh round. */
   async atMoment(
     control: Offered,
-    way: readonly Offered[],
+    way: readonly (readonly Offered[])[],
   ): Promise<'proven' | 'nothing' | 'unclear' | 'open' | 'away'> {
     let lost = 0;
     let pair: (Offered | undefined)[] = [];
@@ -213,9 +224,12 @@ class EachPlay {
       if (lost >= MOMENT_TRIES) return 'away';
       await this.game.again();
       let there = true;
-      for (const step of way) {
-        await step.ready?.();
-        there &&= await step.press();
+      for (const places of way) {
+        /* On a controller, an action may have another place in each set. */
+        const up = await controlSet(this.game.player.page);
+        const step = places.find(({ sets }) => !sets || sets.includes(up));
+        await step?.ready?.();
+        there &&= !!step && (await step.press());
       }
       /* A brief round has time for one look: of two rounds, one has the press and one a wait. */
       if (!pair.length) pair = shuffled([control, undefined]);
@@ -225,12 +239,12 @@ class EachPlay {
         const look = there ? await this.#look(one) : undefined;
         if (look) this.proof.add(one?.name, look);
         else there = false;
+        if (look && one) lost = 0;
       }
       if (!there) {
         lost += 1;
         continue;
       }
-      lost = 0;
       const verdict = this.proof.verdict(control.name, this.game.brief());
       if (verdict) return verdict;
     }
@@ -249,8 +263,9 @@ function starts({ plan, item }: Started, name: string): boolean {
 }
 
 /** What the declarations of `inputs.doesNothing` come to: each control has to work at another moment. */
-async function atOtherMoments(game: EachGame, controls: readonly Offered[]) {
+async function atOtherMoments(game: EachGame, offered: readonly Offered[]) {
   const { player } = game;
+  const controls = offered.filter(({ untried }) => !untried);
   const came = {
     said: [] as string[],
     faults: [] as string[],
@@ -270,8 +285,17 @@ async function atOtherMoments(game: EachGame, controls: readonly Offered[]) {
       continue;
     }
     const steps = then.split('>').map((step) => step.trim().slice('host:'.length));
-    const way = steps.map((step) => controls.find(({ name }) => actionOf(name) === step));
-    const missing = steps.filter((_, index) => !way[index]);
+    const places = (step: string, among: readonly Offered[] = controls) =>
+      among.filter(({ name }) => actionOf(name) === step);
+    const missing = steps.filter((step) => !places(step).length);
+    /* The way itself cannot be gone by this way of playing, which the reason says of the control on it too. */
+    if (
+      missing.length &&
+      missing.every((step) => places(step.split('.')[0]!, offered).length || places(step, offered).length)
+    ) {
+      came.said.push(`not tried: ${control.name} (${then} cannot be gone here)`);
+      continue;
+    }
     if (missing.length) {
       came.faults.push(`${says}, and ${then} cannot be gone here: nothing presses ${quoted(missing)}`);
       continue;
@@ -279,8 +303,17 @@ async function atOtherMoments(game: EachGame, controls: readonly Offered[]) {
     const moment = new EachPlay(game);
     const verdict = await moment.atMoment(
       control,
-      way.flatMap((step) => step ?? []),
+      steps.map((step) => places(step)),
     );
+    /* Another set has it at another place: the one that is up from the start is proven as any control is. */
+    if (verdict === 'away' && places(actionOf(control.name)).length > 1) {
+      await game.again();
+      const { proven } = await moment.inTurn([control]);
+      if (proven.length) {
+        came.said.push(`${control.name} changed the game`);
+        continue;
+      }
+    }
     if (verdict === 'proven') came.said.push(`${says}, and works after ${then}`);
     else if (verdict === 'nothing' && !moment.doubt) came.faults.push(`${says}, and nothing after ${then} either`);
     else {
@@ -305,7 +338,7 @@ export async function provesEach(game: EachGame): Promise<string> {
   const play = new EachPlay(game);
   const found = await play.inTurn(controls.filter(({ name }) => !player.plan.doesNothing[actionOf(name)]));
   const dead = play.doubt ? [] : found.nothing;
-  const other = await atOtherMoments(game, controls);
+  const other = await atOtherMoments(game, offered);
   const faults = [
     ...(dead.length ? [`${quoted(dead)} did nothing: make it work, or say when in inputs.doesNothing`] : []),
     ...(found.off.length ? [`${quoted(found.off)} cannot be pressed in play: off, or something lies over it`] : []),

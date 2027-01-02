@@ -19,16 +19,18 @@ export type PadControl = { name: string; buttons: HostButton[]; axes: number[] }
 function bindings(layout: string, { sets, actions, padMaps }: PadPlan): Record<string, string> {
   const { external, pause, portable } = padMaps;
   const own: Record<string, string> = {};
+  const start = pause && actions[pause] === 'button' ? pause : undefined;
   if (external)
     for (const [action, alias] of Object.entries(external[layout] ?? {})) {
       const kind = actions[action];
       const binding = kind && externalPadBinding(kind, alias);
-      if (binding) own[action] = binding;
+      /* The host keeps Start for the declared pause alone. */
+      if (binding && !(start && action !== start && binding === 'start')) own[action] = binding;
     }
   const mapping = external
     ? own
     : bindControlSet({ set: sets[layout], actions, portablePad: portable as PortablePad }).mapping;
-  return { ...mapping, ...(pause && actions[pause] === 'button' ? { [pause]: 'start' } : {}) };
+  return { ...mapping, ...(start ? { [start]: 'start' } : {}) };
 }
 
 /**
@@ -38,7 +40,13 @@ function bindings(layout: string, { sets, actions, padMaps }: PadPlan): Record<s
 export function padControls(layout: string, set: InputPlan['sets'][string], plan: PadPlan): PadControl[] {
   if (set.pointer) return [];
   const mapping = bindings(layout, plan);
-  const drawn = [set.stick, set.secondStick, ...set.buttons.map(({ action }) => action), ...(set.padButtons ?? [])];
+  const drawn = [
+    set.stick,
+    set.secondStick,
+    set.secondStickTap,
+    ...set.buttons.map(({ action }) => action),
+    ...(set.padButtons ?? []),
+  ];
   return [...new Set([...Object.keys(mapping), ...drawn.filter((action) => !!action)])].flatMap(
     (action): PadControl[] => {
       const binding = mapping[action!];
