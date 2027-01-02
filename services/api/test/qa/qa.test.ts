@@ -70,6 +70,20 @@ describe('QA creator account (#859)', () => {
     expect(daemon).not.toHaveBeenCalled();
   });
 
+  it('signs in a second maker, with no game, beside the first (#5222)', async () => {
+    const { app, deps, internal } = await qaApp();
+    const first = await session(internal);
+    const second = await session(internal, 'qa-health-maker-2@app.example.test');
+    expect(second.response.status).toBe(200);
+    expect(second.body.gameId).toBeUndefined();
+    expect(readQaState(deps.db)?.userId).toBe(first.body.userId);
+    for (const { body } of [first, second]) {
+      const headers = { cookie: `${body.cookie.name}=${body.cookie.value}` };
+      const me = await app.request('/api/v1/me', { headers });
+      expect(await me.json()).toMatchObject({ user: { id: body.userId }, platformRole: 'none', capability: 'creator' });
+    }
+  });
+
   it('is reachable only with the internal token', async () => {
     const { app } = await qaApp();
     const response = await app.request('/internal/qa/session', {

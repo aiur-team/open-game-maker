@@ -12,7 +12,7 @@ const { aiurPhaseEvents, games, jobProjections, jobs } = schema;
 // Builds newest first, private and delisted games included, other accounts' test games left out. Columns are listed
 // one by one so the plan (the creator's prompt) and anything added to `jobs` later stay out.
 export async function instanceBuilds(deps: AppDeps, actor: Actor): Promise<AdminBuild[]> {
-  const listed = listsGame(actor);
+  const listed = listsGame(deps.db, actor);
   const rows = deps.db
     .select({
       job: {

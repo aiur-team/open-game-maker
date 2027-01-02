@@ -27,7 +27,8 @@ export function isCurrentGameEditor(
   principal: Extract<Principal, { kind: 'user' }>,
   access?: ReturnType<typeof gameAccesses>,
 ): boolean {
-  if (principal.capability !== 'creator' || !mayReachTestGame(game, actorFromPrincipal(principal))) return false;
+  if (principal.capability !== 'creator' || !mayReachTestGame(deps.db, game, actorFromPrincipal(principal)))
+    return false;
   if (principal.userId === game.ownerId || principal.platformRole === 'admin') return true;
   return (access ? access.get(game.id) : getGameAccess(deps.db, game.id, principal.userId)) === 'edit';
 }

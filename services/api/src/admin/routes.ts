@@ -153,7 +153,7 @@ const routes = new Hono<ApiBindings>()
     return c.json(budgetOverview(c.get('deps'), new Date()));
   })
   .get('/games', (c) => {
-    const listed = listsGame(admin(c, 'game.delist'));
+    const listed = listsGame(c.get('deps').db, admin(c, 'game.delist'));
     const query = parseQuery(c, z.object({ includeDelisted: flag }));
     const games = c
       .get('deps')

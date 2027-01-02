@@ -74,7 +74,7 @@ function inventory(db: DatabaseSync, releaseGate: boolean, sweep: boolean): Heal
     const available = columns(db, table);
     return names.every((name) => available.has(name));
   });
-  // No player can see a game marked `test` (services/api/src/games/games.ts), whatever its name, so a sweep skips it.
+  // Only test accounts can see a game marked `test` (services/api/src/games/games.ts), whatever its name, so a sweep skips it.
   const hasTest = columns(db, 'games').has('test');
   const tests = sweep && hasTest ? ' and not g.test' : '';
   const filter = `g.delisted_at is null and g.release_state = 'released' and (g.slug is null or g.slug not like 'qa-%')${tests}`;

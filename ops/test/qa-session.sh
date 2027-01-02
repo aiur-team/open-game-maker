@@ -46,7 +46,7 @@ const server = createServer((req, res) => {
       JSON.stringify({
         userId: 'u_qa',
         email: JSON.parse(body).email,
-        gameId: 'g_qa',
+        ...(body.includes('maker-2') ? {} : { gameId: 'g_qa' }),
         cookie: { name: '__Secure-better-auth.session_token', value: process.env.OGM_TEST_COOKIE ?? 'FRESH-COOKIE' },
         expiresAt: '2033-05-18T03:33:20.000Z',
       }),
@@ -176,5 +176,19 @@ assert_grep 'ALTERNATE-COOKIE' "$storage"
 # A custom session file must not replace the shared capture account.
 cp "$storage" "$scratch/shared-storage"
 "$session" --out "$scratch/custom-qa.env" > /dev/null
+cmp "$scratch/shared-storage" "$storage"
+# The second maker has files of its own and never replaces the first one's.
+cp "$OGM_ENV_DIR/qa.env" "$scratch/first-qa.env"
+restart SECOND-COOKIE
+"$session" --second > "$scratch/out"
+assert_grep 'internal-secret {"email":"qa-health-maker-2@app.example.test"}' "$scratch/requests"
+assert_grep 'OGM_QA_SESSION_COOKIE=SECOND-COOKIE' "$OGM_ENV_DIR/qa-maker-2.env"
+assert_not_grep 'OGM_QA_GAME_ID' "$OGM_ENV_DIR/qa-maker-2.env"
+assert_eq 600 "$(stat -c %a "$OGM_ENV_DIR/qa-maker-2.env")" 'the second session is 600'
+assert_grep 'SECOND-COOKIE' "$HOME/.config/ogm/qa/storage-maker-2.json"
+assert_not_grep 'SECOND-COOKIE' "$scratch/out"
+if "$session" --email qa-health-maker-2@app.example.test 2> "$scratch/err"; then fail 'the second maker signed in under the first one'; fi
+assert_grep 'signs in with --second' "$scratch/err"
+cmp "$scratch/first-qa.env" "$OGM_ENV_DIR/qa.env"
 cmp "$scratch/shared-storage" "$storage"
 echo 'qa-session: ok'

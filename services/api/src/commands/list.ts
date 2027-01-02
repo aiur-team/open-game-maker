@@ -287,7 +287,12 @@ export async function listCreatorCommands(
   const actor = actorFromPrincipal(principal);
   const games =
     includeQuestions && !ownOnly && isReviewAdmin(deps, principal)
-      ? deps.db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all().filter(listsGame(actor))
+      ? deps.db
+          .select()
+          .from(schema.games)
+          .where(isNull(schema.games.delistedAt))
+          .all()
+          .filter(listsGame(deps.db, actor))
       : listGames(deps.db, actor).filter(
           (game) =>
             (!ownOnly ||
