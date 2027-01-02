@@ -77,7 +77,9 @@ just bring it back. A button named for help never counts that way, however many 
 In rounds of a few seconds the last proof has to come from a round in which nothing else was pressed. A menu smaller than
 3% of the picture is not told from play: name another control set for it.
 
-A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing. Time
+A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing:
+how many pictures a second the page drew, when the game last gave its state, the last control and how often it was
+tried, how many rounds began and the load. `<case>-late.json` and `<case>-late.png` beside the result keep the same. Time
 in which nothing can be pressed, while a round ends and the next one starts, comes on top, up to five minutes more. When
 all cases are done, one without a result is played once more by itself, with twice the time. "No press changed the game"
 fails a build only when the same case, played again, says so too; when it does not, the case is inconclusive. The same

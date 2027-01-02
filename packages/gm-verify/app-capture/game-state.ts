@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import type { PressAnswer, StateSample } from '../src/qa/play-state';
 import { heroPlace, numbersIn } from '../src/qa/stick-follow';
+import { noteAnswer } from './case-facts';
 import { heardCount, MOVES, type Try } from './input-hands';
 
 /** An empty answer that took this long was a timeout, not a game that has no state yet. */
@@ -47,7 +48,10 @@ export class GameState {
       console.error(`${this.id}: the game gave no state twice in ${Math.round(took / 1000)} s; ${next}`);
     }
     this.lag = took;
-    if (now) [this.answered, this.#silences] = [true, 0];
+    if (now) {
+      [this.answered, this.#silences] = [true, 0];
+      noteAnswer(this.page, now);
+    }
     if (now && !this.#placed) this.#placed = [...numbersIn(now.state).keys()].some(heroPlace);
     return now;
   }
