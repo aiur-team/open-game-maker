@@ -106,6 +106,49 @@ it('omits automated core bumps with the generated file set and still classifies 
   expect(collect({ requireClassified: true })).toMatchObject([{ source: 'pr:1919' }]);
 });
 
+/* #5347: players of Blobs read the titles of changes to another game, which had moved the shared core for every game. */
+it('never tells of another game by the title of a shared change, but by a note of its own', () => {
+  const put = (path: string, content: string) => {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), content);
+  };
+  const moveCore = (version: string) => {
+    put('vendor/core.json', version);
+    put(`vendor/core/${version}/package.json`, '{}');
+    put(`${repoPath}/package.json`, version);
+  };
+  moveCore('one');
+  put('games/house-of-loki/src/main.ts', 'louder');
+  commit('Merge pull request #51 from example/loki', 'House of Loki: louder thunder');
+  moveCore('two');
+  commit('The starter lights its torches (#52)');
+  put('packages/engine.ts', 'weather');
+  put('games/house-of-loki/src/main.ts', 'rain');
+  commit('House of Loki: it rains (#53)');
+  expect(collect({ requireClassified: true })).toEqual([]);
+  expect(collect()).toEqual([]);
+
+  moveCore('three');
+  put('games/house-of-loki/src/main.ts', 'snow');
+  put(`${repoPath}/release-notes/54.json`, '{"impact":"patch","text":"Smoother on phones"}');
+  commit('House of Loki: it snows (#54)');
+  moveCore('four');
+  put(`${repoPath}/game.txt`, 'bigger blobs');
+  commit('Bigger blobs (#55)');
+  put('packages/engine.ts', 'faster');
+  commit('Games load faster (#56)');
+  put('packages/engine.ts', 'steadier');
+  put('games/README.md', 'how rooms work');
+  put('games/house-of-loki/tests/rooms.ts', 'a check');
+  commit('Rooms drop nobody (#57)');
+  expect(collect({ requireClassified: true }).map(({ text }) => text)).toEqual([
+    'Smoother on phones',
+    'Bigger blobs',
+    'Games load faster',
+    'Rooms drop nobody',
+  ]);
+});
+
 it('leaves out what the app commits to main for itself, but not the PRs it merges', () => {
   /** A direct commit has the app as its committer; GitHub commits a merged PR, also one the app wrote. */
   const byApp = (file: string, title: string, committer = 'ogm-app[bot]') => {

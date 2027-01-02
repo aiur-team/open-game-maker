@@ -18,6 +18,8 @@ export type Preload = {
   areas: Area[];
   /** Where a skill's SKILL.md is, and how to name that file to the reader. */
   find(skill: string): { file: string; shown: string } | undefined;
+  /** Lines that name the tools for this ticket. */
+  tools?: string[];
   maxBytes?: number;
 };
 
@@ -80,6 +82,7 @@ export function preloadText(preload: Preload): string {
       ...skills
         .filter(({ name }) => whole.has(name))
         .flatMap((skill) => [`<skill name="${skill.name}" file="${skill.shown}">`, skill.text, '</skill>', '']),
+      ...(preload.tools ?? []),
       ...others,
       ...FIND_MORE,
     ].join('\n');

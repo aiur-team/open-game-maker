@@ -32,8 +32,8 @@ Follow `gm-design-loop` for every turn; this skill adds only what the implement 
   (`../gm-new-game/references/prototype-ladder.md`): the in-engine diorama from the kit (`references/scene-clone.md`), then
   rendered clips of its moments, then the playable slice behind a scenario, then `phase:polish` variants.
 - **Playable rounds:** run `gm live-build` after each change, run the `gm-playtest` pass (every mode with
-  `gm qa playtest <game> --all-modes`, the feel and frame checks, plus `gm verify scene` for scenes) and post the
-  round with its playtest notes (`gm-design-review`).
+  `gm qa playtest <game> --all-modes`, the feel and frame checks, plus `gm verify scene` for scenes), commit,
+  run `gm preview` on that commit, and post the round with its playtest notes (`gm-design-review`).
 - **Never:** redesigning, dropping an approval note, re-asking for a build the creator already judged, or swapping a
   liked sprite or asset the creator did not ask to change (Kevin, 2026-12-05).
 - **Polish (`phase:polish`):** rounds on the live build until the creator approves the last step; feel values are

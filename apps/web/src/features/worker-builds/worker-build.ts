@@ -11,6 +11,8 @@ export type WorkerBuild = {
   elapsedSeconds?: number;
   state?: string;
   running?: boolean;
+  /** When the worker last did something; set while it works and nobody has said lately at which step (#5195). */
+  activeAt?: string;
   phase?: string;
   /** One plain line on where the ticket stands (aiur's live activity or summary). */
   last?: string;

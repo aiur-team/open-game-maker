@@ -68,7 +68,7 @@ function matchesRoundCommand(review: WorkerReview, command: ReviewCommand): bool
   );
 }
 
-function commandImage(command: ReviewCommand): ReviewCardImage {
+export function commandImage(command: ReviewCommand): ReviewCardImage {
   const options = command.options.filter((option) => option.media && option.media.kind !== 'audio');
   const dated = options.filter((option) => option.meta?.created_at);
   const option = dated.length

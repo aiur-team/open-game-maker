@@ -3,7 +3,7 @@ import { Notification as NotificationSchema, type Notification } from '@ogm/cont
 import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
-import { insertNotification } from '../notify/store.js';
+import { insertNotification, toldNow } from '../notify/store.js';
 import { lateBuildPrefix } from './newer-build.js';
 
 // Scan completed planner children, rather than the planner or the starter build: only a tested, landed build counts.
@@ -92,7 +92,7 @@ export function createFirstPlayableNotifier(deps: AppDeps, deliver: (notificatio
           await deliver(notification);
           deps.db
             .update(schema.notifications)
-            .set({ dataJson: JSON.stringify({ ...data, deliveryPending: 0 }) })
+            .set({ dataJson: JSON.stringify({ ...data, ...toldNow() }) })
             .where(eq(schema.notifications.id, row.id))
             .run();
         } catch (error) {
