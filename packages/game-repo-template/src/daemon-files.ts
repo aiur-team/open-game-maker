@@ -19,11 +19,9 @@ const CLONE = '%%CLONE%%';
 const GAME_SCOPE = '%%GAME_SCOPE%%';
 const PUBLISH_HOST = '%%PUBLISH_HOST%%';
 const BUILD_INTEGRITY = '%%BUILD_INTEGRITY%%';
-const PUSH_GUARD = '%%PUSH_GUARD%%';
 
 function hookTemplate(): string {
-  const hooks = replaceLine(readTemplate('hooks.sh'), BUILD_INTEGRITY, readTemplate('build-integrity.sh').trimEnd());
-  return replaceLine(hooks, PUSH_GUARD, readTemplate('push-guard.sh').trimEnd());
+  return replaceLine(readTemplate('hooks.sh'), BUILD_INTEGRITY, readTemplate('build-integrity.sh').trimEnd());
 }
 
 /**

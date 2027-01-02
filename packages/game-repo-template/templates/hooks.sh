@@ -88,7 +88,6 @@ after_create: |
     echo "design snapshot unavailable" > .gm/context/design.missing
   fi
 before_run: |
-  %%PUSH_GUARD%%
   ticket="${AIUR_HOOK_TICKET_IDENTIFIER:-}"
   recovered_bundle=no
   secret="$(cat "${OGM_HOOK_SECRET_FILE:-/nonexistent}" 2>/dev/null || true)"
