@@ -327,7 +327,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
                   ['Your fork', info.fork],
                   ['Upstream', upstream, info.verified ? undefined : `${upstream} · Unverified source record`],
                   ['Browser build', 'Not checked'],
-                  ['Update monitoring', info.verified ? 'Once a day' : 'Unverified'],
+                  ['Update monitoring', 'Unverified'],
                 ]}
                 title="Source"
               />
