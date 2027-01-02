@@ -5653,8 +5653,8 @@
           "live": ".editor-change .rl-steps"
         },
         "done": {
-          "design": ".rl-steps .done .rl-dot",
-          "live": ".editor-change .rl-steps .done .rl-dot"
+          "design": ".rl-steps li:first-child .rl-dot",
+          "live": ".editor-change .rl-steps li:first-child .rl-dot"
         },
         "now": {
           "design": ".rl-steps .now",
@@ -5743,7 +5743,7 @@
           "design": ".rl-row .sub",
           "live": ".editor-change .rl-row .sub"
         },
-        "play": {
+        "play-live": {
           "design": ".rl-row .orb",
           "live": ".editor-change .rl-row .orb"
         }
@@ -5906,8 +5906,8 @@
           "live": ".editor-change .rl-steps"
         },
         "done": {
-          "design": ".rl-steps .done .rl-dot",
-          "live": ".editor-change .rl-steps .done .rl-dot"
+          "design": ".rl-steps li:first-child .rl-dot",
+          "live": ".editor-change .rl-steps li:first-child .rl-dot"
         },
         "now": {
           "design": ".rl-steps .now",
@@ -5996,7 +5996,7 @@
           "design": ".rl-row .sub",
           "live": ".editor-change .rl-row .sub"
         },
-        "play": {
+        "play-live": {
           "design": ".rl-row .orb",
           "live": ".editor-change .rl-row .orb"
         }
@@ -6159,8 +6159,8 @@
           "live": ".editor-change .rl-steps"
         },
         "done": {
-          "design": ".rl-steps .done .rl-dot",
-          "live": ".editor-change .rl-steps .done .rl-dot"
+          "design": ".rl-steps li:first-child .rl-dot",
+          "live": ".editor-change .rl-steps li:first-child .rl-dot"
         },
         "now": {
           "design": ".rl-steps .now",
@@ -6249,7 +6249,7 @@
           "design": ".rl-row .sub",
           "live": ".editor-change .rl-row .sub"
         },
-        "play": {
+        "play-live": {
           "design": ".rl-row .orb",
           "live": ".editor-change .rl-row .orb"
         }

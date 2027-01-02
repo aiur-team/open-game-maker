@@ -31,7 +31,14 @@ beforeEach(() => {
     }
     if (path.endsWith('/change-release')) return answer({ change });
     if (path.includes('historyTicket')) return answer({ rounds: past });
-    return answer({ commands: [], previews: [], reviews: [], rounds: [], timeline: [], workflow: null });
+    return answer({
+      commands: [],
+      previews: [],
+      reviews: [],
+      rounds: [],
+      timeline: [],
+      workflow: { title: '', stages: [] },
+    });
   });
 });
 const sent = { roundId: 'r2', jobId: 'job', title: 'Wider bend near the camp', step: 'merging' } as const;
@@ -98,8 +105,8 @@ it('keeps the card of a change whose worker still ends, and gives the place to o
   expect(await screen.findByRole('progressbar', { name: 'Going live' })).toBeVisible();
   view.unmount();
   past = [
-    { id: 'r2', postedAt: '2026-12-01T10:00:00Z', verdict: 'approved' },
-    { id: 'r3', postedAt: '2026-12-01T11:00:00Z', verdict: 'needs_work' },
+    { id: 'r2', postedAt: '2026-12-01T10:00:00Z', verdict: 'approved', media: [] },
+    { id: 'r3', postedAt: '2026-12-01T11:00:00Z', verdict: 'needs_work', media: [] },
   ];
   const second = show({ stage: 'building', aiurIssueNumber: 57 });
   expect(await screen.findByText('Reworking the preview')).toBeVisible();

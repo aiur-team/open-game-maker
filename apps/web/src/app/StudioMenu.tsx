@@ -331,10 +331,9 @@ export function StudioMenu() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const card = params.get('review');
     if (isEdit && params.get('menu') === 'bug') setSheet('bug');
     else if (!libraryMenu || params.get('menu') !== 'reviews' || !canCreate || !creatorId) return;
-    else setTasksLink({ creatorId, ...(card ? { card } : {}) });
+    else setTasksLink({ creatorId, card: params.get('review') ?? undefined });
     setOpen(true);
     params.delete('menu');
     params.delete('review');
