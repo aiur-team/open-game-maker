@@ -32,6 +32,7 @@ const studioLoops = [
   'api/builds/app-check-queue',
   'api/builds/publish', // build sweep
   'api/editor-commits/worker',
+  'api/games/repository-watch',
   'api/review-rounds/task-retirement',
   'api/input-checks/start',
   'api/published-design/store',

@@ -1,9 +1,18 @@
 import { schema, type Db } from '@ogm/db';
-import { and, eq, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, ne, notExists, or, sql, type SQL } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 
 const { branches, forkOffers, games, mergePlans, sceneSettings } = schema;
+
+/** The versions of the games in `scope` that have a git branch. */
+export const versionsInGit = (db: Pick<Db, 'select'>, scope: SQL) =>
+  db
+    .select({ game: games.title, ownerId: games.ownerId, version: branches.name, branch: branches.gitRef })
+    .from(branches)
+    .innerJoin(games, eq(games.id, branches.gameId))
+    .where(and(scope, isNotNull(branches.gitSha), ne(branches.name, 'main')))
+    .all();
 
 /**
  * Refuses to take a repository for public before its games' owners know what everyone could read then (#4912): the
@@ -11,12 +20,7 @@ const { branches, forkOffers, games, mergePlans, sceneSettings } = schema;
  */
 export function requireUnreleasedNamed(db: Pick<Db, 'select'>, repo: { owner: string; name: string }): void {
   const inRepository = sql`lower(${games.githubOwner} || '/' || ${games.githubRepo}) = ${`${repo.owner}/${repo.name}`.toLowerCase()}`;
-  const versions = db
-    .select({ game: games.title, ownerId: games.ownerId, version: branches.name, branch: branches.gitRef })
-    .from(branches)
-    .innerJoin(games, eq(games.id, branches.gameId))
-    .where(and(inRepository, isNotNull(branches.gitSha), ne(branches.name, 'main')))
-    .all();
+  const versions = versionsInGit(db, inRepository);
   const draftScenes = db
     .select({ game: games.title, ownerId: games.ownerId, scene: sceneSettings.scene, name: sceneSettings.name })
     .from(sceneSettings)

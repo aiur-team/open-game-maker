@@ -1,0 +1,115 @@
+import { schema } from '@ogm/db';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { artifactEpoch } from '../src/artifacts/session-grants.js';
+import { ensureMainBranch } from '../src/design/store.js';
+import { repositoryWatcher } from '../src/games/repository-watch.js';
+import { setup as setUpNotices } from '../src/notify/routes.js';
+import { listNotifications } from '../src/notify/store.js';
+import { ids, now, setup } from './release-fixtures.js';
+
+const { branches, games } = schema;
+const second = { game: 'g_00000000-0000-4000-8000-000000000009', owner: 'u_00000000-0000-4000-8000-000000000012' };
+const OWNER = 'u_00000000-0000-4000-8000-000000000011';
+afterEach(() => void vi.unstubAllGlobals());
+
+/** Two games in one repository, and one in another that stays private. */
+function studio() {
+  const { deps } = setup();
+  setUpNotices(deps);
+  const first = deps.db.select().from(games).get()!;
+  const place = { githubOwner: 'Example', githubRepo: 'Shared' };
+  deps.db
+    .update(games)
+    .set({ title: 'Lantern', ownerId: OWNER, ...place })
+    .run();
+  const more = { ...first, createdAt: now, ownerId: second.owner };
+  deps.db
+    .insert(games)
+    .values([
+      { ...more, id: second.game, slug: 'harbour', title: 'Harbour', githubOwner: 'example', githubRepo: 'shared' },
+      { ...more, id: 'g_other', slug: 'other', title: 'Other', githubOwner: 'example', githubRepo: 'other' },
+    ])
+    .run();
+  ensureMainBranch(deps.sqlite, second.game);
+  let count = 0;
+  const version = (name: string, gitSha: string | null) => {
+    const id = `b_${(count += 1)}`;
+    const made = { status: 'active' as const, createdBy: OWNER, createdAt: now, forkParentBranchId: ids.main };
+    deps.db
+      .insert(branches)
+      .values({ ...made, id, gameId: ids.game, name, gitRef: `branch/${id}`, gitSha })
+      .run();
+  };
+  let answer = (): Response => Response.json({ visibility: 'private' });
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(new URL(url).pathname);
+    return url.endsWith('/shared/visibility') || url.endsWith('/Shared/visibility')
+      ? answer()
+      : Response.json({ visibility: 'private' });
+  });
+  return {
+    ...{ deps, asked, version },
+    says: (next: () => Response) => (answer = next),
+    look: () => repositoryWatcher(deps)(),
+    recorded: () =>
+      deps.db
+        .select({ is: games.repoVisibility })
+        .from(games)
+        .orderBy(games.slug)
+        .all()
+        .map(({ is }) => is),
+    told: (user: string) => listNotifications(deps.sqlite, user, {}).map(({ title, body }) => [title, body]),
+  };
+}
+
+it('follows a repository that was made public on GitHub, and tells each owner once', async () => {
+  const { deps, asked, version, says, look, recorded, told } = studio();
+  version('Night mode', 'b'.repeat(40));
+  version('Boss rush', 'c'.repeat(40));
+  version('Only in the studio', null);
+  await look();
+  expect(asked).toHaveLength(2);
+  expect(recorded()).toEqual(['private', 'private', 'private']);
+
+  says(() => Response.json({ visibility: 'public' }));
+  await look();
+  /* By slug: castle-game and harbour share the repository. */
+  expect(recorded()).toEqual(['public', 'public', 'private']);
+  const lantern = [
+    'Lantern is public on GitHub now',
+    'Everyone can read its unreleased versions: Night mode, Boss rush.',
+  ];
+  expect(told(OWNER)).toEqual([lantern]);
+  expect(told(second.owner)).toEqual([['Harbour is public on GitHub now', '']]);
+  expect(artifactEpoch(deps.db, 'game', ids.game)).not.toBe('');
+
+  await look();
+  expect([told(OWNER), told(second.owner).length]).toEqual([[lantern], 1]);
+});
+
+it.each([
+  ['an unknown visibility', () => Response.json({ visibility: 'unknown' })],
+  ['a refusal', () => Response.json({ error: 'unauthorized' }, { status: 401 })],
+  [
+    'no answer',
+    () => {
+      throw new TypeError('fetch failed');
+    },
+  ],
+])('leaves the record alone on %s', async (_label, answer) => {
+  const { says, look, recorded, told } = studio();
+  says(answer);
+  await look();
+  expect(recorded()).toEqual(['private', 'private', 'private']);
+  expect(told(OWNER)).toEqual([]);
+});
+
+it('names as many versions as a notice holds', async () => {
+  const { version, says, look, told } = studio();
+  for (let index = 0; index < 30; index += 1) version(`${index} ${'long '.repeat(10)}`, 'b'.repeat(40));
+  says(() => Response.json({ visibility: 'public' }));
+  await look();
+  expect(told(OWNER)[0]![1]).toMatch(/^Everyone can read its unreleased versions: 0 long .* and \d+ more\.$/u);
+});
