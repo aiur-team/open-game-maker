@@ -39,6 +39,15 @@ describe('C16 editor-support', () => {
     expect(await check({ rewindKeepsScore: true, lacks: ['mark'] })).toMatchObject({ status: 'pass' });
   });
 
+  it('tries other moments when the game refuses one, and says when it refused all', async () => {
+    expect(await check({ refusesMarks: 3, rewindKeepsScore: true })).toMatchObject({ status: 'fail' });
+    expect(await check({ refusesMarks: 9 })).toMatchObject({
+      status: 'pass',
+      detail:
+        'level, arena, scene, test values: all there; not checked: rewinds, as the game let none of 5 moments be marked',
+    });
+  });
+
   it('checks nothing where nothing is declared', async () => {
     expect(await check({ lacks: ['mark'] }, {})).toMatchObject({ status: 'unchecked' });
   });

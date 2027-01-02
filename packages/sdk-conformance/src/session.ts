@@ -29,7 +29,7 @@ export class BrowserSession implements Session {
     private readonly pageErrors: string[],
     private readonly consoleTail: string[],
     readonly manifest: GameManifest,
-    readonly support: readonly string[],
+    readonly support?: readonly string[],
   ) {}
 
   static async open(browser: Browser, origins: Origins, options: OpenOptions): Promise<BrowserSession> {
@@ -175,6 +175,11 @@ export class BrowserSession implements Session {
   async setMode(mode: 'play' | 'edit'): Promise<void> {
     const errors = await this.sendAndSettle('mode.set', { mode });
     if ((await this.text()).mode !== mode) throw new Error(errors.join('; ') || `no ${mode} mode`);
+    if (!this.manifest.capabilities.includes('live-edit')) return;
+    /* The app also asks these, and holds their clock. */
+    type Changed = { ok: boolean; error?: string };
+    const { ok, error } = await this.ask<Changed>(`mode:${mode}`, {}, 'mode.changed');
+    if (!ok) throw new Error(error ?? `no live ${mode} mode`);
   }
 
   async project(at: FramePoint, prefab: string): Promise<[number, number, number] | null> {
@@ -182,10 +187,14 @@ export class BrowserSession implements Session {
     return (await this.ask<Projected>('editor.project', { ...at, prefab }, 'editor.projected')).position;
   }
 
-  async places(ids: readonly string[]): Promise<Record<string, FramePoint | null>> {
+  async draw(): Promise<void> {
     /* A test build draws only with its clock, which stands still while it is edited. This draws by itself. */
     await this.game.evaluate(() => (window as { __gm?: { renderTrailer?(): void } }).__gm?.renderTrailer?.());
     await this.idle(50);
+  }
+
+  async places(ids: readonly string[]): Promise<Record<string, FramePoint | null>> {
+    await this.draw();
     type Report = { things: ({ id: string } & Partial<FramePoint>)[] };
     const { things } = await this.ask<Report>('editor.track', { ids }, 'editor.screen');
     await this.sendAndSettle('editor.track', { ids: [] });

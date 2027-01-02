@@ -66,14 +66,24 @@ export type FakeScript = {
   placementUnsupported?: boolean;
   /** C11: a placed entity survives the revert. */
   placementSticks?: boolean;
-  /** C15: a moved thing stays where it was first. */
-  stuckThing?: boolean;
+  /** C15: a moved thing, or only this one, stays where it was first. */
+  stuckThing?: true | string;
   /** C15: closing the arena does not give the player's run back. */
   arenaKeepsScore?: boolean;
   /** The score the game starts with. */
   bootScore?: number;
   /** C16: hooks the game lacks, by their name in `ready.editor`. */
   lacks?: string[];
+  /** C15: the arena counts what it sets up, until it closes. */
+  arenaCounts?: boolean;
+  /** C15: placement hooks that know only the pieces of the level. */
+  knowsOnly?: string;
+  /** C15: another view once the game is edited and drawn: a point is this many times further out. */
+  editZoom?: number;
+  /** C16: how many moments are refused before one can be marked. */
+  refusesMarks?: number;
+  /** C15, C16: an SDK from before `ready.editor`. */
+  olderSdk?: boolean;
   /** C16: going back to a moment leaves the score. */
   rewindKeepsScore?: boolean;
   /** C12: the tap step after which the game asks for no Back. */
@@ -153,7 +163,7 @@ let sessionsCreated = 0;
 export class FakeSession implements Session {
   readonly manifest: GameManifest;
   closed = false;
-  readonly support: readonly string[];
+  readonly support?: readonly string[];
   private readonly at = new Map<string, Position>();
   private marked?: { state: State; tick: number };
   private arenaScore?: number;
@@ -170,7 +180,7 @@ export class FakeSession implements Session {
     readonly options: OpenOptions,
   ) {
     this.manifest = { ...MANIFEST, ...script.manifest };
-    this.support = SUPPORT.filter((name) => !script.lacks?.includes(name));
+    if (!script.olderSdk) this.support = SUPPORT.filter((name) => !script.lacks?.includes(name));
     this.design = fakeDesign(script);
     this.state.score = script.bootScore ?? 0;
     this.showRules();
@@ -288,7 +298,9 @@ export class FakeSession implements Session {
     if (this.script.ignoresPause) await this.advanceTime(50);
   }
 
-  async validatePlacement(): Promise<{ ok: boolean; reason?: string }> {
+  async validatePlacement(prefab: string): Promise<{ ok: boolean; reason?: string }> {
+    const { knowsOnly = prefab } = this.script;
+    if (prefab !== knowsOnly) return { ok: false, reason: 'unknown prefab' };
     return this.script.placementUnsupported ? { ok: false, reason: 'placement is not supported' } : { ok: true };
   }
 
@@ -297,19 +309,29 @@ export class FakeSession implements Session {
     for (const id of this.at.keys())
       if (!this.script.placementSticks && !things.some((thing) => thing.id === id)) this.at.delete(id);
     for (const { id, position } of things)
-      if (position && !(this.script.stuckThing && this.at.has(id))) this.at.set(id, position);
+      if (position && !(this.at.has(id) && [true, id].includes(this.script.stuckThing ?? '')))
+        this.at.set(id, position);
   }
 
-  async setMode(): Promise<void> {}
+  private editing = false;
+  private zoom = 1;
+  async setMode(): Promise<void> {
+    this.editing = true;
+  }
+
+  async draw(): Promise<void> {
+    if (this.editing) this.zoom = this.script.editZoom ?? 1;
+  }
 
   async project({ x, y }: FramePoint): Promise<Position> {
-    return [x * 100, y * 100, 0];
+    return [x * 100 * this.zoom, y * 100 * this.zoom, 0];
   }
 
   async places(ids: readonly string[]): Promise<Record<string, FramePoint | null>> {
+    await this.draw();
     const placeOf = (id: string) => {
       const at = this.at.get(id);
-      return at ? { x: at[0] / 100, y: at[1] / 100 } : null;
+      return at ? { x: at[0] / 100 / this.zoom, y: at[1] / 100 / this.zoom } : null;
     };
     return Object.fromEntries(ids.map((id) => [id, placeOf(id)]));
   }
@@ -317,10 +339,18 @@ export class FakeSession implements Session {
   async arena({ phase, layout }: ArenaUpdate): Promise<void> {
     this.arenaScore ??= this.state.score;
     this.stand(layout);
-    this.state.score = this.script.arenaKeepsScore || phase !== 'close' ? 0 : this.arenaScore;
+    const isOpen = phase !== 'close';
+    if (isOpen && this.script.arenaCounts) this.state.x += 1;
+    else if (this.script.arenaCounts) this.state.x = 0;
+    this.state.score = this.script.arenaKeepsScore || isOpen ? 0 : this.arenaScore;
   }
 
+  private refused = 0;
   async mark(): Promise<PlacementResult> {
+    if (this.refused < (this.script.refusesMarks ?? 0)) {
+      this.refused += 1;
+      return { ok: false, reason: 'not safe to save' };
+    }
     this.marked = structuredClone({ state: this.state, tick: this.tick });
     return { ok: true };
   }

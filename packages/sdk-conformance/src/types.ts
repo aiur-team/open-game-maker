@@ -76,12 +76,14 @@ export interface Session {
     prefab: string,
     position: [number, number, number],
   ): Promise<{ ok: boolean; reason?: string } | null>;
-  /** What the build says the editor can do with it (`ready.editor`). */
-  readonly support: readonly string[];
+  /** What the build says the editor can do with it (`ready.editor`). An older SDK says nothing. */
+  readonly support?: readonly string[];
   /** Rejects when the game refuses the mode. */
   setMode(mode: 'play' | 'edit'): Promise<void>;
   /** The spot in the game under a point of the frame, null where there is none. */
   project(at: FramePoint, prefab: string): Promise<[number, number, number] | null>;
+  /** Draws the game as it is now, without a step of its clock. */
+  draw(): Promise<void>;
   /** Where things are in the frame, null for one that is not in it. */
   places(ids: readonly string[]): Promise<Record<string, FramePoint | null>>;
   /** Rejects with the game's `error` message when the arena refuses. */

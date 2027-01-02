@@ -47,6 +47,8 @@ frame.on('design.applied', ({ rev, result }) => applied.push({ rev, result }));
 frame.on('editor.picked', ({ targets }) => picked.push(targets));
 frame.on('editor.placement', (placement) => placements.push(placement));
 
+const ANSWER_MS = 10_000;
+
 /** How far one colour channel must move; less is how a renderer rounds. */
 const CLEAR_CHANGE = 12;
 
@@ -62,9 +64,9 @@ async function barrier(): Promise<void> {
   await frame.request('test.seed', {}).catch(() => undefined);
 }
 
-let support: string[] = [];
+let support: string[] | undefined;
 frame.on('ready', ({ editor }) => {
-  support = editor ?? [];
+  support = editor;
 });
 
 const api: ConfApi = {
@@ -91,6 +93,10 @@ const api: ConfApi = {
     try {
       frame.send(type as 'lifecycle.pause', payload as never);
       await barrier();
+      /* A hook may take its time, such as one that gets the game ready to be edited. */
+      const until = performance.now() + ANSWER_MS;
+      while (!answers.length && errors.length === before && performance.now() < until)
+        await new Promise((resolve) => setTimeout(resolve, 50));
     } finally {
       stop();
     }
