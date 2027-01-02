@@ -86,6 +86,7 @@ describe('API roles', () => {
       'play-tokens',
       'promotions',
       'published-design',
+      'published-forks',
       'published-moments',
       'published-scenes',
       'releases',
@@ -97,7 +98,12 @@ describe('API roles', () => {
       'users',
     ]);
     const prodOnly = Object.entries(contextRoles).filter(([, roles]) => !roles.includes('studio'));
-    expect(prodOnly.map(([context]) => context)).toEqual(['published-design', 'published-moments', 'published-scenes']);
+    expect(prodOnly.map(([context]) => context)).toEqual([
+      'published-design',
+      'published-forks',
+      'published-moments',
+      'published-scenes',
+    ]);
   });
 
   it('never mounts a context with no role (a stale dist directory) and logs it', async () => {

@@ -32,9 +32,8 @@ export const makersAreas: Readonly<Record<string, string>> = {
 export const homeOnly: Readonly<Record<string, { why: string; asks: readonly string[] }>> = {
   'features/game-menu/family/ForkDetails.tsx': { why: 'forks', asks: ['POST /api/v1/budget/estimate'] },
   'features/game-menu/family/ForksTool.tsx': {
-    why: 'forks; a fault for players, who read "Forks unavailable" on production (#5279)',
+    why: 'copying a game and offering changes back',
     asks: [
-      'GET /api/v1/games/*/forks',
       'GET /api/v1/games/*/offerable',
       'POST /api/v1/games/*/fork',
       'POST /api/v1/games/*/offers/*/decline',
