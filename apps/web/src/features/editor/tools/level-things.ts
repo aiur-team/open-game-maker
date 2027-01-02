@@ -20,6 +20,7 @@ import {
   dataAfter,
   isRecord,
   isTaken,
+  isWhereItWas,
   movedBy,
   sayNoRoom,
   shifted,
@@ -277,7 +278,8 @@ async function moveThemBeside(shell: EditorShell, ids: readonly string[], near: 
     sayNoRoom('it');
     return false;
   }
-  if (sessionStore.getState().readOnly) return false;
+  const from = ids.map((id) => ({ id, position: spotOf(doc.entities[id]!) }));
+  if (sessionStore.getState().readOnly || isWhereItWas(from, to)) return false;
   const label = `Moved ${labelOf(shell, doc.entities[ids[0]!]!.prefab)}`;
   /* Only the place: a turn made in the meantime stays. */
   const moved = chain(doc, ids, (now, id) =>

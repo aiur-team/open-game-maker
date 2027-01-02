@@ -267,3 +267,9 @@ export const movedBy = (position: Position, from: Position, to: Position) =>
 /** Whether one of these spots is one of those. */
 export const isTaken = (spots: readonly Position[], by: readonly Position[]) =>
   spots.some((spot) => by.some((other) => spot.every((value, axis) => Math.abs(value - other[axis]!) < 0.001)));
+
+/** Every thing would stand where it stands now. */
+export const isWhereItWas = (
+  things: readonly { id: string; position: Position }[],
+  to: ReadonlyMap<string, Position>,
+) => to.size === things.length && things.every(({ id, position }) => isTaken([position], [to.get(id)!]));

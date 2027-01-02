@@ -13,6 +13,7 @@ import {
   dataAfter,
   isRecord,
   isTaken,
+  isWhereItWas,
   movedBy,
   sayNoRoom,
   shifted,
@@ -104,6 +105,7 @@ async function moveThemBeside(
       ways = ways.filter((way) => way !== by);
       break;
     }
+  if (isWhereItWas(things, to)) return false;
   let isFree = false;
   const isSent = arena?.edit((now) => {
     /* What was placed or removed in the meantime counts too. */

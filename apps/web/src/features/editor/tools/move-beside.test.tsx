@@ -54,6 +54,16 @@ it.each(['arena', 'stage'] as const)('moves two things beside a third in the %s,
   await waitFor(() => expect(where(editor, at)).toEqual(before));
 });
 
+it.each(['arena', 'stage'] as const)('says nothing moved when it stands there already, in the %s', async (at) => {
+  const editor = await open(at);
+  await act(async () => expect(await things.moveBeside(['one'], 'door')).toBe(true));
+  await settle();
+  const beside = where(editor, at);
+  await act(async () => expect(await things.moveBeside(['one'], 'door')).toBe(false));
+  expect(where(editor, at)).toEqual(beside);
+  expect(toast).not.toHaveBeenCalled();
+});
+
 it('leaves a thing where it is when the game takes it nowhere, and says so', async () => {
   const editor = await open('stage');
   const before = where(editor, 'stage');
