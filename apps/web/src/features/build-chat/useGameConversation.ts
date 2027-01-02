@@ -1,3 +1,4 @@
+import { MAX_CHAT_ATTACHMENTS } from '@ogm/contracts/browser';
 import type { ChatAttachment, EditorContext, MemberJob } from '@ogm/contracts';
 import { useEffect, useMemo } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
@@ -132,8 +133,17 @@ async function stopIfRunning(jobId: string, viewerId: string) {
 
 type DraftImage = { file: File; preview: ShownAttachment; uploaded?: ChatAttachment };
 
-function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: string) => Promise<ChatAttachment>) {
+/** The app's own picture of the game with a message (#4444). The message goes without it where it fails. */
+type GameView = { taken: Promise<File | undefined>; id?: Promise<string | undefined> };
+/** It must not keep a message waiting on a slow line. */
+const VIEW_UPLOAD_MS = 10_000;
+
+function draftImages(
+  store: StoreApi<ThreadState>,
+  upload: (file: File, type: string, timeoutMs?: number) => Promise<ChatAttachment>,
+) {
   const drafts = new Map<string, DraftImage[]>();
+  const views = new Map<string, GameView>();
   const restoredUploads = new WeakMap<File, ChatAttachment>();
 
   function prepare(requestId: string, files: readonly File[]) {
@@ -175,7 +185,15 @@ function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: st
     });
   }
 
+  const uploadView = async (view: GameView | undefined) =>
+    view &&
+    (view.id ??= view.taken
+      .then((file) => file && upload(file, file.type, VIEW_UPLOAD_MS))
+      .then((uploaded) => uploaded?.id)
+      .catch(() => undefined));
+
   function release(requestId: string, restore = false) {
+    views.delete(requestId);
     for (const { file, preview, uploaded } of drafts.get(requestId) ?? []) {
       if (restore && uploaded) restoredUploads.set(file, uploaded);
       URL.revokeObjectURL?.(preview.url);
@@ -185,7 +203,7 @@ function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: st
 
   store.subscribe(({ turns }) => {
     // A stored turn contains its own permanent image URLs. It also owns the IDs used for a later retry.
-    for (const requestId of drafts.keys()) {
+    for (const requestId of new Set([...drafts.keys(), ...views.keys()])) {
       if (!turns.some((turn) => turn.requestId === requestId && turn.seq === OPTIMISTIC_SEQ)) release(requestId);
     }
   });
@@ -193,7 +211,7 @@ function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: st
   const dispose = () => {
     for (const requestId of drafts.keys()) release(requestId);
   };
-  return { prepare, drafts, uploadAll, release, dispose };
+  return { prepare, drafts, views, uploadAll, uploadView, release, dispose };
 }
 
 /** How a new message came in. A Retry has its row already. */
@@ -231,8 +249,10 @@ async function deliverTurn(
     if (contexts.has(requestId) && takesContext === undefined)
       throw new ApiError(503, { error: 'history_unavailable' });
     const context = takesContext ? contexts.get(requestId) : undefined;
-    const uploaded = draft ? await images.uploadAll(draft) : turn.attachments.map(({ id }) => id);
+    const own = draft ? await images.uploadAll(draft) : turn.attachments.map(({ id }) => id);
     uploading = false;
+    const view = await images.uploadView(images.views.get(requestId));
+    const uploaded = view ? [...own, view] : own;
     const { accessDenied, turns } = store.getState();
     const current = turns.find((row) => row.requestId === requestId);
     if (accessDenied || !current) throw new ApiError(403, { error: 'forbidden' });
@@ -260,8 +280,10 @@ async function deliverTurn(
     if (!current.reply) await changes.makeNow(answered);
   } catch (error) {
     // A 422 rolls back the server's turn; retry the files with fresh upload IDs.
-    if (!uploading && refusedWith(error, 'attachment_not_found'))
+    if (!uploading && refusedWith(error, 'attachment_not_found')) {
+      images.views.delete(requestId);
       for (const image of draft ?? []) image.uploaded = undefined;
+    }
     // At a limit, typed words go back into the box. Spoken ones have only their row.
     const limit = chatLimitLine(error);
     const refused =
@@ -296,13 +318,13 @@ async function deliverTurn(
 
 function conversationDelivery(delivery: DeliveryContext) {
   const { store, pending, paths, viewerId, contexts } = delivery;
-  const upload = (file: File, type: string): Promise<ChatAttachment> =>
+  const upload = (file: File, type: string, timeoutMs = 90_000): Promise<ChatAttachment> =>
     api<ChatAttachment>(paths.upload, {
       method: 'POST',
       expectedUserId: viewerId,
       headers: { 'content-type': type, 'x-file-name': encodeURIComponent(file.name) },
       body: file,
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   const images = draftImages(store, upload);
 
@@ -312,7 +334,11 @@ function conversationDelivery(delivery: DeliveryContext) {
     // Publish the local row before starting any network work, including the uploads.
     const promise = Promise.resolve().then(() => deliverTurn(delivery, images, turn, draft, firstSend));
     pending.set(requestId, { message, promise });
-    acceptTurn(delivery, { ...turn, limit: undefined, uploading: draft?.length ? true : undefined });
+    acceptTurn(delivery, {
+      ...turn,
+      limit: undefined,
+      uploading: draft?.length || images.views.has(requestId) ? true : undefined,
+    });
     return promise;
   }
 
@@ -329,11 +355,19 @@ function conversationDelivery(delivery: DeliveryContext) {
     return startDelivery(current ?? optimisticTurn(requestId, message, []), current ? undefined : 'spoken');
   }
 
-  async function sendDraft(message: string, requestId: string, files: readonly File[], context?: EditorContext) {
+  /** `view` is the app's own picture of the game. It is no part of the draft: the message does not depend on it. */
+  async function sendDraft(
+    message: string,
+    requestId: string,
+    files: readonly File[],
+    context?: EditorContext,
+    view?: Promise<File | undefined>,
+  ) {
     if (store.getState().accessDenied) throw new ApiError(403, { error: 'forbidden' });
     if (store.getState().turns.some((turn) => turn.requestId === requestId))
       throw new ApiError(409, { error: 'conversation_request_conflict' });
     const attachments = files.length ? images.prepare(requestId, files) : [];
+    if (view && files.length < MAX_CHAT_ATTACHMENTS) images.views.set(requestId, { taken: view });
     if (context) contexts.set(requestId, context);
     try {
       await startDelivery(optimisticTurn(requestId, message, attachments), 'typed');

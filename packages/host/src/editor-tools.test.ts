@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 
 import type { ReadyPayload, Role } from './bridge.js';
 import { harness, ready } from './bridge.fixture.js';
-import { parseInbound } from './bridge-inbound.js';
+import { blocksPrivateGameMessage, blocksPrivateHostMessage, parseInbound } from './bridge-inbound.js';
 import { editorTools, supportsOf } from './editor-tools.js';
 
 const build = (payload: Partial<ReadyPayload>, manifest: Record<string, unknown> = {}) => {
@@ -132,4 +132,28 @@ it('takes a way through a scene of at most 2,000 points', () => {
     }).success;
   expect(takes(2_000)).toBe(true);
   expect(takes(2_001)).toBe(false);
+});
+
+/* #4444: a message waits for it, so a game that does not answer costs 0.7 s and no more. */
+it('asks a build that names it for a picture, for 700 ms, and only for somebody who can edit', async () => {
+  const older = await open({ editor: ['lines'] });
+  expect(older.tools.picture()).toBeUndefined();
+
+  const { tools, bridge, sent } = await open({ editor: ['picture'] });
+  const ask = vi.spyOn(bridge, 'ask');
+  ask.mockResolvedValueOnce({ image: 'data:image/webp;base64,UklGRg==' } as never);
+  await expect(tools.picture()).resolves.toBe('data:image/webp;base64,UklGRg==');
+  expect(ask).toHaveBeenCalledWith('editor.picture', {}, 'editor.pictured', 700);
+  ask.mockResolvedValueOnce({} as never);
+  await expect(tools.picture()).resolves.toBeUndefined();
+  expect(sent).toEqual([]);
+
+  const player = await open({ editor: ['picture'] }, 'player');
+  await expect(player.tools.picture()).rejects.toThrow('forbidden');
+  expect(player.sent).toEqual([]);
+});
+
+it("lets no picture of a player's own game files through", () => {
+  expect(blocksPrivateHostMessage('editor.picture', { v: 1, id: 'h-1', t: 'editor.picture', payload: {} })).toBe(true);
+  expect(blocksPrivateGameMessage('editor.pictured')).toBe(true);
 });

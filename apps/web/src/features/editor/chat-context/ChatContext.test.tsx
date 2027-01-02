@@ -30,7 +30,9 @@ vi.mock('../../../lib/api/session', () => ({
 
 const chatKey = 'chat';
 function Chips() {
-  return <output>{JSON.stringify(useContextChips(chatKey).map(({ label }) => label))}</output>;
+  /* The picture that goes along has tests of its own (picture.test.tsx). */
+  const chips = useContextChips(chatKey).filter(({ part }) => part !== 'picture');
+  return <output>{JSON.stringify(chips.map(({ label }) => label))}</output>;
 }
 const slots = { assets: AssetCards, layers: [PlaceLayer, ChatContext, Chips] };
 const chips = () => JSON.parse(document.querySelector('output')!.textContent!) as string[];

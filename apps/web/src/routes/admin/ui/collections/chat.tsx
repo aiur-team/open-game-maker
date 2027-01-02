@@ -105,6 +105,7 @@ export const CHAT_COLLECTION: Collection = {
           <GlassAssetChip label="Pine tree" onRemove={() => undefined} />
           <GlassAssetChip label="Oak" review="want" onRemove={() => undefined} />
           <GlassAssetChip label="Birch" review="avoid" note="Too pale" onRemove={() => undefined} />
+          <GlassAssetChip label="Picture" image="/proto/art/goblin-play.webp" view onRemove={() => undefined} />
         </>
       ),
     },

@@ -19,6 +19,7 @@ export function blocksPrivateHostMessage(type: HostToGame['t'], message: HostToG
     type.startsWith('test.') ||
     type === 'report.capture' ||
     type === 'capture.still' ||
+    type === 'editor.picture' ||
     type.startsWith('mode:') ||
     type === 'scene.apply' ||
     (message.t === 'mode.set' && message.payload.mode === 'edit')
@@ -32,6 +33,7 @@ export function blocksPrivateGameMessage(type: GameToHost['t']): boolean {
     type === 'audio.relay' ||
     type === 'report.captured' ||
     type === 'capture.frame' ||
+    type === 'editor.pictured' ||
     type === 'test.result' ||
     /^(?:net\.|host\.external\.)/u.test(type)
   );
@@ -89,6 +91,7 @@ export const editorMessages = new Set<HostToGame['t']>([
   'editor.start',
   'editor.lines',
   'editor.line.show',
+  'editor.picture',
   'mode:edit',
   'mode:play',
   'scene.apply',

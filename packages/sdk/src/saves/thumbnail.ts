@@ -315,7 +315,7 @@ function encodeThumbnail(canvas: HTMLCanvasElement): string | undefined {
   }
 }
 
-function collectCanvasPlan() {
+function collectCanvasPlan(whole: boolean) {
   if (typeof document === 'undefined' || !document.body || !document.documentElement) return undefined;
   // Top-layer backdrops paint outside their owning element and cannot be bounded
   // from its rectangle. Decline even closed popovers on browsers without a
@@ -369,24 +369,24 @@ function collectCanvasPlan() {
       .map((style) => style.display),
   );
   if (normalDisplays.size > 1) return undefined;
-  const left = Math.min(...layers.map(({ bounds }) => bounds.left));
-  const top = Math.min(...layers.map(({ bounds }) => bounds.top));
-  const width = Math.max(...layers.map(({ bounds }) => bounds.right)) - left;
-  const height = Math.max(...layers.map(({ bounds }) => bounds.bottom)) - top;
+  const left = whole ? 0 : Math.min(...layers.map(({ bounds }) => bounds.left));
+  const top = whole ? 0 : Math.min(...layers.map(({ bounds }) => bounds.top));
+  const width = whole ? innerWidth : Math.max(...layers.map(({ bounds }) => bounds.right)) - left;
+  const height = whole ? innerHeight : Math.max(...layers.map(({ bounds }) => bounds.bottom)) - top;
   const domMasks = domCovers(layers.map(({ canvas }) => canvas));
   if (!domMasks) return undefined;
   return { layers, left, top, width, height, covers: [...pseudoMasks, ...movedMasks, ...domMasks] };
 }
 
-/** Snapshot the game before compositing clears non-preserved WebGL buffers. */
-export async function snapshotReportFrame(): Promise<ImageBitmap | undefined> {
+/** Snapshot the game before compositing clears WebGL buffers. A `whole` one is all of the frame, not only its canvases. */
+export async function snapshotReportFrame(whole = false): Promise<ImageBitmap | undefined> {
   if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') return undefined;
   if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') {
     // Keep masked thumbnail-sized history on browsers without a worker compositor.
-    const canvas = renderCanvasFrame();
+    const canvas = renderCanvasFrame(whole);
     return canvas ? createImageBitmap(canvas).catch(() => undefined) : undefined;
   }
-  const plan = collectCanvasPlan();
+  const plan = collectCanvasPlan(whole);
   if (!plan) return undefined;
   const { layers, left, top, width, height, covers } = plan;
   // Bound native-size allocations before requesting any bitmaps.
@@ -431,8 +431,8 @@ export async function snapshotReportFrame(): Promise<ImageBitmap | undefined> {
   }
 }
 
-function renderCanvasFrame(): HTMLCanvasElement | undefined {
-  const plan = collectCanvasPlan();
+function renderCanvasFrame(whole = false): HTMLCanvasElement | undefined {
+  const plan = collectCanvasPlan(whole);
   if (!plan) return undefined;
   const { layers, left, top, width, height, covers } = plan;
   const scale = Math.min(160 / width, 90 / height, 1);

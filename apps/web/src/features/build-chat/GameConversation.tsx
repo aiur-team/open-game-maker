@@ -171,14 +171,16 @@ export function GameConversation({
     const element = draftRef.current;
     if (!element || (!text.trim() && !files.length)) return;
     const requestId = crypto.randomUUID();
-    const { context, goes, putBack } = takeDraft(assetDraftKey, contextKey);
+    const { context, picture, goes, putBack } = takeDraft(assetDraftKey, contextKey);
+    /* As the game is at the press. The words do not wait for it in the box. */
+    const view = picture?.();
     onSent?.();
     try {
       await withConfirmation(
         () => {
           element.clear();
           goes();
-          return sendDraft(text, requestId, files, context);
+          return sendDraft(text, requestId, files, context, view);
         },
         () => {
           // The refused optimistic echo has gone away. Show the original draft while this send waits for confirmation.
