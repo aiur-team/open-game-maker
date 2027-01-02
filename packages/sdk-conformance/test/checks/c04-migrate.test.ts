@@ -26,6 +26,16 @@ describe('C4 previous-save-migrates', () => {
     expect(result).toMatchObject({ status: 'fail', detail: expect.stringContaining('previous save v0 restored with') });
   });
 
+  it('starts an imported game from the previous save', async () => {
+    const saveFixture = { saveSchemaVersion: 1, data: { x: 1, score: 2, entities: [] } };
+    const manifest = { capabilities: ['external-game'] };
+    expect((await c04Migrate.run(fakeContext({ manifest }, { saveFixture }))).status).toBe('pass');
+    expect(await c04Migrate.run(fakeContext({ manifest, refusesStartSave: true }, { saveFixture }))).toMatchObject({
+      status: 'fail',
+      detail: expect.stringContaining('did not accept the previous save v1'),
+    });
+  });
+
   it('is unchecked without a previous save', async () => {
     expect((await c04Migrate.run(fakeContext())).status).toBe('unchecked');
   });

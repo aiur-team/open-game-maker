@@ -37,6 +37,8 @@ export type FakeScript = {
   refusesEmptySlot?: boolean;
   /** C3: restore drops `score`. */
   restoreDropsScore?: boolean;
+  /** C3, C4: an imported game does not start from a save. */
+  refusesStartSave?: boolean;
   /** C4: an older save fails to migrate. */
   migrateThrows?: boolean;
   /** C4: the migrated save the game writes disagrees with the state it restored. */
@@ -186,6 +188,10 @@ export class FakeSession implements Session {
     this.showRules();
     if (script.requires && !options.capabilities.includes(script.requires)) {
       throw new Error(`boot failed: ${script.requires} is missing`);
+    }
+    if (options.save) {
+      if (script.refusesStartSave) throw new Error('boot failed: save_restore_failed');
+      this.state = structuredClone(options.save.data) as State;
     }
     if (script.bootSave) this.written.push({ saveSchemaVersion: 1, data: structuredClone(this.state) });
   }

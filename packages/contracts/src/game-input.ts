@@ -46,6 +46,12 @@ export const gameInputSchema = z
         }),
       )
       .optional(),
+    /**
+     * What a control may change, named like those of `doesNothing`: fields of the state that the game reports
+     * (`piece.row`), each with all below it, without the numbers of lists (`board` for `board.3.7`). `gm qa inputs`
+     * fails a control whose presses change another field too.
+     */
+    changes: z.record(z.string().min(1).max(40), z.array(z.string().min(1).max(120)).min(1).max(32)).optional(),
     /** The game plays with the mouse itself: a mouse press never shows the host's on-screen controls. Touch is unchanged. */
     mouse: z.literal('game').optional(),
   })
