@@ -307,6 +307,18 @@ export function createWorkerBusy(dir: string, now = Date.now): (ref: WorkRef) =>
   };
 }
 
+/** When the ticket's worker last wrote to one of its run logs (#5195): the time of its last sign of life. */
+export function createWorkerActiveAt(dir: string): (ref: WorkRef) => Promise<string | undefined> {
+  return async (ref) => {
+    const times: number[] = [];
+    for (const { folder } of await ticketFolders(dir, ref))
+      for (const name of (await readdir(folder).catch(() => [] as string[])).filter((file) => RUN_FILE.test(file)))
+        times.push((await lstat(join(folder, name)).catch(() => undefined))?.mtimeMs ?? 0);
+    const last = Math.max(0, ...times);
+    return last > 0 ? new Date(last).toISOString() : undefined;
+  };
+}
+
 /**
  * Reads a ticket's run history from `dir` (the launcher's state folder): every run of every folder whose workspace is
  * this ticket, oldest first, in plain words. A missing or unreadable folder reads as no history.
