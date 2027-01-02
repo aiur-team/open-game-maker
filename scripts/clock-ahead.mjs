@@ -35,10 +35,25 @@ export function failedTests(output) {
   return [...found.values()];
 }
 
+/**
+ * Files whose tests see two clocks here, so they are red ahead without a date in them. Each was looked at once (#5055).
+ * A date inside one of these goes unseen.
+ */
+export const TWO_CLOCKS = {
+  'packages/asset-cards/test/index-refresh.test.ts': 'compares the real times of files with the clock',
+  'services/api/test/game-conversation-claude-copy.test.ts': 'compares the real times of files with the clock',
+  'services/api/test/builds/hook.test.ts': 'starts a program that has the real clock',
+  'services/api/test/previews/previews.test.ts': 'starts a program that has the real clock',
+  'services/api/test/qa/qa-purge-play-stats.test.ts': 'starts a program that has the real clock',
+  'services/api/test/review-rounds/relay.test.ts': 'starts a program that has the real clock',
+  'packages/gm-cli/test/instance-init.test.ts': 'downloads packages, and the certificates have run out by then',
+  'packages/gm-cli/test/rendered-standalone.test.ts': 'downloads packages, and the certificates have run out by then',
+};
+
 /** The tests red ahead and not one hour ahead: only the date turns them. */
 export function dateOnly(ahead, control) {
   const red = new Set(control.map((test) => JSON.stringify(test)));
-  return ahead.filter((test) => !red.has(JSON.stringify(test)));
+  return ahead.filter((test) => !red.has(JSON.stringify(test)) && !(`${test.folder}/${test.file}` in TWO_CLOCKS));
 }
 
 const testLine = ({ folder, file, name }) =>
@@ -104,6 +119,9 @@ async function main([days, ...rest]) {
   const lines = found.length
     ? [`With the clock ${days} days ahead these tests fail, and one hour ahead they pass:`, '', ...found.map((test) => `- \`${testLine(test)}\``)]
     : [`With the clock ${days} days ahead no test fails because of the date.`];
+  const skipped = [...new Set(red.map((test) => `${test.folder}/${test.file}`))].filter((file) => file in TWO_CLOCKS);
+  if (skipped.length) lines.push('', 'Red for another reason, so not counted:', '');
+  lines.push(...skipped.map((file) => `- \`${file}\`: ${TWO_CLOCKS[file]}`));
   const report = `${lines.join('\n')}\n`;
   console.log(report);
   for (const file of values('--report')) writeFileSync(file, report);

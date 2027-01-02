@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { dateOnly, failedTests } from '../../../scripts/clock-ahead.mjs';
+import { dateOnly, failedTests, TWO_CLOCKS } from '../../../scripts/clock-ahead.mjs';
 
 // Lines as `pnpm -r --aggregate-output run test` prints them; vitest repeats a failure in its summary.
 const OUTPUT = [
@@ -26,6 +26,14 @@ it('names each red test once, also a file that did not load and a package that o
 
 it('blames the date only for a test that is green one hour ahead', () => {
   expect(dateOnly(failedTests(OUTPUT), [{ ...unloaded }, { ...crashed }])).toEqual([late, card]);
+});
+
+it('leaves out only files that exist and see two clocks', () => {
+  const [file] = Object.keys(TWO_CLOCKS) as [string];
+  const [, folder, test] = /^(\w+\/[\w-]+)\/(.+)$/u.exec(file)!;
+  expect(dateOnly([{ folder: folder!, file: test!, name: 'x' }, late], [])).toEqual([late]);
+  for (const path of Object.keys(TWO_CLOCKS))
+    expect(existsSync(new URL(`../../../${path}`, import.meta.url)), path).toBe(true);
 });
 
 it('runs by itself every week and never for a pull request or the merge queue', () => {
