@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 
 import { loadEnv } from '@ogm/config';
@@ -30,12 +30,22 @@ export const playCheck =
   (game) =>
     new Promise((resolve) => {
       if (!command) return resolve('unknown');
-      execFile(
-        command,
-        [game.id, game.slug ?? ''],
-        { cwd: homedir(), timeout: answerMs, killSignal: 'SIGKILL' },
-        (error) => resolve(!error ? 'nobody' : error.code === LOOK_AGAIN ? 'somebody' : 'unknown'),
-      );
+      // A group of its own, so a script that hangs in another program ends together with it. What it prints is not read.
+      const child = spawn(command, [game.id, game.slug ?? ''], { cwd: homedir(), detached: true, stdio: 'ignore' });
+      const timer = setTimeout(() => {
+        resolve('unknown');
+        try {
+          process.kill(-child.pid!, 'SIGKILL');
+        } catch {
+          /* It ended by itself. */
+        }
+      }, answerMs);
+      const answer = (code: number | null) => {
+        clearTimeout(timer);
+        resolve(code === 0 ? 'nobody' : code === LOOK_AGAIN ? 'somebody' : 'unknown');
+      };
+      child.once('error', () => answer(null));
+      child.once('exit', answer);
     });
 
 /**

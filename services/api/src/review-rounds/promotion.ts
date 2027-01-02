@@ -297,7 +297,14 @@ export function createPromotions(
         if (!row) continue;
         // One edit of a game at a time, in the order they were merged, or an older version would replace a newer one.
         const isNext = (other: Promotion) => other.gameId === row.gameId && other.step === 'publishing' && !other.kind;
-        if (isNext(row) && rows.find(isNext) !== listed) continue;
+        const first = isNext(row) ? rows.find(isNext)! : listed;
+        if (first !== listed) {
+          // It waits for what the first one waits for, and time behind it is not time it was stuck.
+          const { waitsFor, waitsSince } = readPromotion(deps.db, first.gameId, first.ticket) ?? first;
+          const stepAt = new Date(ctx.now()).toISOString();
+          writePromotion(deps.db, { ...row, ...NOT_WAITING, ...(waitsFor && { waitsFor, waitsSince }), stepAt });
+          continue;
+        }
         if (row.kind && !io.firstBuilds) {
           // Time spent switched off is not time it was stuck.
           writePromotion(deps.db, { ...row, stepAt: new Date(ctx.now()).toISOString() });
