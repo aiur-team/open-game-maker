@@ -148,7 +148,8 @@ export async function takeOver(
   if (open) return { plan: open };
   requireNoneWaits(deps, copy.id);
   const rights = await checkCopyRights(deps, runtime, original, source, copy.repoVisibility);
-  if (rights.length) throw new ForkError('rights', 422, seesFiles(original, asked.actor) ? { rights } : undefined);
+  if (rights.length)
+    throw new ForkError('rights', 422, seesFiles(deps.db, original, asked.actor) ? { rights } : undefined);
   const main = getBranch(deps.sqlite, copy.id, 'main');
   const forkGitSha = await forkGitShaFor(deps, copy, main);
   const offerId = stableId('offer', runtime.now());
