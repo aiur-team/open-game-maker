@@ -205,7 +205,7 @@ export const command: GmCommand = {
         await requireCatalogueDeployment(origin, sha, request);
         // Other QA checks add and remove tasks, so the newest one is settled only while they are locked out.
         const target = await availableTarget(selected, origin, ownerId, qa, request);
-        if (target.surface === 'new-game') await endQaUnfinishedGame(origin, qa, request);
+        if (target.surface === 'new-game') await endQaUnfinishedGame(origin, ownerId, qa, request);
         return withWebkit(ctx, (browser) =>
           chatE2e(browser, {
             origin,

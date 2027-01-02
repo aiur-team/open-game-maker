@@ -133,10 +133,14 @@ describe('unfinished task', () => {
 
 it('ends the New Game an earlier check left, and reports when it could not', async () => {
   const request = response({ error: 'forbidden' }, 403);
-  await expect(endQaUnfinishedGame(origin, qa, request)).rejects.toThrow('returned HTTP 403');
+  await expect(endQaUnfinishedGame(origin, 'u_qa', qa, request)).rejects.toThrow('returned HTTP 403');
   expect(request).toHaveBeenCalledWith(
     `${origin}/api/v1/new-game/unfinished`,
-    expect.objectContaining({ method: 'DELETE', headers: { cookie: 'session=test-cookie' }, redirect: 'error' }),
+    expect.objectContaining({
+      method: 'DELETE',
+      headers: { cookie: 'session=test-cookie', 'x-ogm-expected-user-id': 'u_qa' },
+      redirect: 'error',
+    }),
   );
 });
 

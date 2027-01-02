@@ -124,10 +124,19 @@ export async function resolveOpenTask(
 export const UNFINISHED_GAME = '/api/v1/new-game/unfinished';
 
 /** End the New Game an earlier check left unfinished, or this one meets the offer to continue it. */
-export async function endQaUnfinishedGame(origin: string, qa: QaSession, request: typeof fetch = fetch): Promise<void> {
+export async function endQaUnfinishedGame(
+  origin: string,
+  makerId: string,
+  qa: QaSession,
+  request: typeof fetch = fetch,
+): Promise<void> {
   const response = await request(`${origin}${UNFINISHED_GAME}`, {
     method: 'DELETE',
-    headers: { cookie: `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}` },
+    headers: {
+      cookie: `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}`,
+      // The API refuses it when the session is another account's.
+      'x-ogm-expected-user-id': makerId,
+    },
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),
   });
