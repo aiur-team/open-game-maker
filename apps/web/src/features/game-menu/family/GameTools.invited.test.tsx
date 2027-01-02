@@ -60,6 +60,25 @@ it('takes an open invitation back', async () => {
   expect(screen.getByText('kim@example.test')).toBeVisible();
 });
 
+/* #5123: the invitation still lets a person with an account in, so it can be taken back here too. */
+it('offers to take back the invitation of someone who has an account', async () => {
+  openAccess([], {
+    email: 'kit@example.test',
+    name: 'Kit',
+    userId: 'kit',
+    role: 'player',
+    access: 'hide',
+    invited: true,
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel the invitation of Kit' }));
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/v1/games/g1/invited/kit%40example.test',
+      expect.objectContaining({ method: 'DELETE' }),
+    ),
+  );
+});
+
 it('works with a server that names no invitations yet', async () => {
   openAccess(undefined);
   await waitFor(() => expect(screen.getByRole('list', { name: 'Invited' })).toBeVisible());

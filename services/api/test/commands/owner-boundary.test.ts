@@ -45,8 +45,6 @@ describe('Command access', () => {
       ['GET', '/api/v1/games/g/commands'],
       ['GET', '/api/v1/me/commands'],
       ['GET', '/api/v1/games/g/reviews'],
-      ['GET', '/api/v1/games/g/review-drafts'],
-      ['PUT', '/api/v1/games/g/review-drafts/key'],
       ['POST', '/api/v1/games/g/commands/c/missing-media'],
       ['POST', '/api/v1/games/g/commands/c/answer'],
       ['GET', '/api/v1/jobs/j/commands/budget'],

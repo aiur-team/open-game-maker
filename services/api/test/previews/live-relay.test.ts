@@ -10,7 +10,6 @@ import { expect, it, vi } from 'vitest';
 
 import { mintPreviewToken } from '../../src/builds/preview-token.js';
 import { scanPreviewRelay } from '../../src/previews/relay.js';
-import { liveWorkspaceReady } from '../../src/previews/live-workspace.js';
 import * as liveWorkspace from '../../src/previews/live-workspace.js';
 import { readLiveTrack, readTrack } from '../../src/review-rounds/tracks.js';
 import { answerRound, consumeRound } from '../../src/review-rounds/store.js';
@@ -18,6 +17,7 @@ import { captureRoundTrack } from '../../src/review-rounds/capture-track.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
 import { submitRelayedReview } from '../../src/review-rounds/relay.js';
 import { ids, world } from '../builds/fixtures.js';
+import { keepPreview } from './keep-preview.fixture.js';
 
 it('posts a live gameplay round from a granted workspace without an uploaded build or daemon', async () => {
   const home = mkdtempSync(join(tmpdir(), 'live-relay-'));
@@ -66,8 +66,8 @@ it('posts a live gameplay round from a granted workspace without an uploaded bui
     );
     const requestDir = join(workspace, '.gm/preview');
     mkdirSync(requestDir, { recursive: true });
-    const id = randomUUID();
-    const request = randomUUID();
+    const [id, request] = [randomUUID(), randomUUID()];
+    keepPreview(deps, ids.game, '12', sha);
     const submission = {
       id,
       ticket: '12',
@@ -78,7 +78,7 @@ it('posts a live gameplay round from a granted workspace without an uploaded bui
       question: 'Does it feel right?',
       media: [{ kind: 'build', ref: `live-${id}`, scenario: 'yard' }],
     };
-    expect(await liveWorkspaceReady(workspace, 'games/demo')).toBe(true);
+    expect(await liveWorkspace.liveWorkspaceReady(workspace, 'games/demo')).toBe(true);
     const track = await readTrack(workspace, 'games/demo', sha, 'game');
     expect(track.id).toBe('game');
     let checks = 0;

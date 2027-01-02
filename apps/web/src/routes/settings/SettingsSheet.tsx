@@ -12,6 +12,7 @@ export function SettingsSheet({
   lead,
   detail,
   closeOnBackdrop = true,
+  saving = false,
   onClose,
   actions,
   children,
@@ -22,18 +23,23 @@ export function SettingsSheet({
   /** The line under the title. */
   detail?: string;
   closeOnBackdrop?: boolean;
+  /** It stays open until the save is through, so a failure is always seen. */
+  saving?: boolean;
   onClose(): void;
   /** The buttons at the foot. One that sends a form of `children` names it with `form`. */
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  const close = () => {
+    if (!saving) onClose();
+  };
   return (
     <GlassDialog
       className="settings-device-confirm settings-sheet"
       backdropClassName="settings-device-scrim"
       title={title}
       closeOnBackdrop={closeOnBackdrop}
-      onClose={onClose}
+      onClose={close}
       renderHeading={(heading, id) => (
         <header>
           {lead}
@@ -41,7 +47,7 @@ export function SettingsSheet({
             <h2 id={id}>{heading}</h2>
             {detail && <p>{detail}</p>}
           </div>
-          <GlassOrb size="sm" aria-label="Close" onClick={onClose}>
+          <GlassOrb size="sm" aria-label="Close" disabled={saving} onClick={close}>
             <Icon name="close" />
           </GlassOrb>
         </header>

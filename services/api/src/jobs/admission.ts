@@ -103,7 +103,7 @@ function refusal(
 
 export function requireJobAdmissionGame(db: Db, request: Pick<CreateJobRequest, 'gameId' | 'kind'>, actor: Actor) {
   const game = findGame(db, request.gameId);
-  requireGameVisibility(game, actor);
+  requireGameVisibility(db, game, actor);
   const ownJob = authorize(actor, 'job.create', { gameId: game.id, ownerId: game.ownerId });
   if (!ownJob.ok) {
     if (request.kind !== 'feature' && request.kind !== 'repair') requireAuthorization(ownJob);

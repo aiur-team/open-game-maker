@@ -21,7 +21,9 @@ const makers: TestUser[] = ['a', 'b'].map((key) => ({
 }));
 export const [forker, viewer] = makers as [TestUser, TestUser];
 
-async function forkedWorld() {
+type World = Awaited<ReturnType<typeof world>>;
+
+async function forkedWorld(prepare?: (context: World) => Promise<void>) {
   const context = await world();
   installUsers(context.deps, makers);
   context.deps.db
@@ -29,6 +31,7 @@ async function forkedWorld() {
     .set({ publishedReleaseId: releaseId })
     .where(eq(schema.games.id, ids.game))
     .run();
+  await prepare?.(context);
   const response = await fork(context.app, { visibility: 'private', name: 'Spooky night' }, forker.userId);
   expect(response.status).toBe(201);
   const forkId = ((await response.json()) as { game: { id: string } }).game.id;
@@ -38,8 +41,9 @@ async function forkedWorld() {
 const owner = asUser(ids.user);
 const json = { 'content-type': 'application/json' };
 
-export async function offeredWorld() {
-  const context = await forkedWorld();
+/** `prepare` runs when the original is released and before the copy is made. */
+export async function offeredWorld(prepare?: (context: World) => Promise<void>) {
+  const context = await forkedWorld(prepare);
   const { deps } = context;
   // The original has no checkout here, so a new version needs no git fork point.
   deps.db.update(schema.games).set({ githubPath: null }).where(eq(schema.games.id, ids.game)).run();

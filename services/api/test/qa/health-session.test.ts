@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { schema } from '@ogm/db';
 import { authContextFor } from '../../src/auth/routes.js';
+import { readQaState } from '../../src/qa/state.js';
 import { INTERNAL_TOKEN, makeApp, makeDeps } from '../helpers.js';
 
 // The fixed accounts live on the app's own host (the test config's `appOrigin`).
@@ -9,12 +10,18 @@ const fixed = (role: string) => `qa-health-${role}@app.example.test`;
 async function healthApp() {
   const deps = makeDeps();
   const { app } = await makeApp(deps);
-  const request = (body: unknown, headers: Record<string, string> = { 'x-ogm-internal': INTERNAL_TOKEN }) =>
-    app.request('/internal/qa/health-session', {
+  const internal = (
+    path: string,
+    body: unknown,
+    headers: Record<string, string> = { 'x-ogm-internal': INTERNAL_TOKEN },
+  ) =>
+    app.request(path, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
     });
+  const request = (body: unknown, headers?: Record<string, string>) =>
+    internal('/internal/qa/health-session', body, headers);
   const emails = () =>
     deps.db
       .select()
@@ -22,7 +29,7 @@ async function healthApp() {
       .all()
       .map((user) => user.email)
       .sort();
-  return { app, deps, request, emails };
+  return { app, deps, internal, request, emails };
 }
 
 describe('health sessions', () => {
@@ -43,6 +50,23 @@ describe('health sessions', () => {
     }
     expect(emails()).toEqual([fixed('admin'), fixed('maker'), fixed('player')]);
   }, 60_000);
+
+  it('gives a second maker, with no game, a QA session beside the first (#5222)', async () => {
+    const { app, deps, internal } = await healthApp();
+    const signedIn = async (role: string) => {
+      const response = await internal('/internal/qa/session', { email: fixed(role) });
+      expect(response.status).toBe(200);
+      return (await response.json()) as { userId: string; gameId?: string; cookie: { name: string; value: string } };
+    };
+    const first = await signedIn('maker');
+    const second = await signedIn('maker-2');
+    expect(second.gameId).toBeUndefined();
+    expect(readQaState(deps.db)?.userId).toBe(first.userId);
+    for (const { userId, cookie } of [first, second]) {
+      const me = await app.request('/api/v1/me', { headers: { cookie: `${cookie.name}=${cookie.value}` } });
+      expect(await me.json()).toMatchObject({ user: { id: userId }, platformRole: 'none', capability: 'creator' });
+    }
+  });
 
   it('refuses any other address, mismatched roles and an unknown account type, making nothing', async () => {
     const { deps, request, emails } = await healthApp();
