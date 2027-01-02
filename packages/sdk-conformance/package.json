@@ -19,7 +19,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm --filter @ogm/contracts --filter @ogm/design-log build",
     "test": "vitest run",
-    "test:browser": "vitest run --config vitest.e2e.config.ts test/templates.spec.ts",
+    "test:browser": "pnpm build && vitest run --config vitest.e2e.config.ts test/templates.spec.ts",
     "test:e2e": "pnpm build && vitest run --config vitest.e2e.config.ts",
     "lint": "eslint src test"
   },

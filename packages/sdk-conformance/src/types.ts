@@ -42,7 +42,7 @@ export type OpenOptions = {
   capabilities: string[];
   viewport: ViewportSize;
   safe: Insets;
-  /** One of the manifest's `scenarios` to start in; without one the game starts as for a new player. */
+  /** One of the game's `scenarios` to start in; without one the game starts as for a new player. */
   scenario?: string;
 };
 
@@ -51,7 +51,7 @@ export interface Session {
   readonly manifest: GameManifest;
   advanceTime(ms: number): Promise<void>;
   setSeed(seed: number): Promise<void>;
-  /** What the player does, from the next step on, until the next call. */
+  /** What the player holds down, from the next step on, until the next call. */
   press(actions: ActionFrame['actions']): Promise<void>;
   text(): Promise<GameText>;
   /** Rejects with the game's `error` message when the apply fails. */
@@ -95,6 +95,8 @@ export type GameSource = {
   design: Record<string, unknown>;
   /** Entity ids across `design/*.json`. */
   entityIds: string[];
+  /** The names of the start states that the game declares. */
+  scenarios?: string[];
   /** `design/editor-check.json`: why the editor check sees nothing of a control. */
   noEffectSeen?: Record<string, string>;
   hasMigrateOverride: boolean;

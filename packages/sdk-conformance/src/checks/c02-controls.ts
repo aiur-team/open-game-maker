@@ -22,14 +22,14 @@ export const c02Controls: Check = {
         if (targets.length === 0) return fail(`control ${control.id} matches no design target`);
         for (const pointer of targets) {
           for (const value of controlValues(control)) {
-            const { doc, patches } = linkedChange(controls, control, pointer, design, value);
+            const { doc, patches, moved } = linkedChange(controls, control, pointer, design, value);
             const back = patches.map(({ path }) => {
               const at = `/${path.map((part) => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/')}`;
               return setPointer(design, at, getPointer(design, at)).patch;
             });
             try {
               const result = await session.applyDesign(doc, patches);
-              if (ctx.editor && result === 'restart-scene' && (control.applies ?? 'live') === 'live')
+              if (ctx.editor && result === 'restart-scene' && moved.every(({ applies = 'live' }) => applies === 'live'))
                 return fail(`control ${control.id} says it applies live, but it restarts the scene`);
               await session.applyDesign(design, back);
             } catch (error) {

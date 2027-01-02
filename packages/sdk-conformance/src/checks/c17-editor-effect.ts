@@ -1,7 +1,8 @@
+import type { Patch } from '@ogm/contracts/bridge';
 import type { ControlDecl } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
 
-import { differences, getPointer } from '../json.js';
+import { differences, getPointer, pointerSegments, setPointer } from '../json.js';
 import type { Check, CheckContext, GameText, Session } from '../types.js';
 import { effectValues } from './effect-values.js';
 import { linkedChange } from './linked-change.js';
@@ -40,7 +41,11 @@ function pressedAt(ctx: CheckContext, step: number): ActionFrame['actions'] {
 }
 
 /** One fresh game, the change if there is one, and the four seconds. */
-function play(ctx: CheckContext, scenario: string | undefined, change?: ReturnType<typeof linkedChange>): Promise<Run> {
+function play(
+  ctx: CheckContext,
+  scenario: string | undefined,
+  change?: { doc: unknown; patches: Patch[] },
+): Promise<Run> {
   return withSession(ctx, { scenario }, async (session) => {
     if (change) await session.applyDesign(change.doc, change.patches);
     const texts: GameText[] = [];
@@ -65,16 +70,22 @@ async function playPlain({ ctx, page }: Eyes, scenario: string | undefined): Pro
   return { run, noisyPaths, noisyPixels };
 }
 
-/** Whether the state or the picture is another one, beyond what changes by itself. */
-async function differs(page: Session, plain: Plain, before: Run, after: Run, { control }: Target, value: unknown) {
+/** A game that prints its settings has not done anything with them. */
+function isPrinted(path: string, texts: unknown, { control, pointer }: Target, doc: unknown): boolean {
   const own = `/${control.path.split('/').at(-1)}`;
-  const inState = differences(before.texts, after.texts).some((path) => {
-    if (plain.noisyPaths.has(path)) return false;
-    /* A game that prints its settings has not done anything with them. */
-    return !(path.endsWith(own) && JSON.stringify(getPointer(after.texts, path)) === JSON.stringify(value));
-  });
+  const at = `${path}/`.lastIndexOf(`${own}/`);
+  if (at < 0) return false;
+  const inside = path.slice(at + own.length);
+  return JSON.stringify(getPointer(texts, path)) === JSON.stringify(getPointer(doc, `${pointer}${inside}`));
+}
+
+/** Whether the state or the picture is another one, beyond what changes by itself. */
+async function differs(page: Session, plain: Plain, before: Run, after: Run, target: Target, doc: unknown) {
+  const isInState = differences(before.texts, after.texts).some(
+    (path) => !plain.noisyPaths.has(path) && !isPrinted(path, after.texts, target, doc),
+  );
   return (
-    inState ||
+    isInState ||
     (await page.changedPixels(before.picture, after.picture)) > Math.max(SMALLEST_CHANGE, plain.noisyPixels * 2)
   );
 }
@@ -83,20 +94,22 @@ async function hasEffect({ ctx, page }: Eyes, target: Target, scenario: string |
   const { controls, design } = ctx.game;
   const { control, pointer } = target;
   const original = getPointer(design, pointer) ?? control.default;
-  const changeTo = (value: unknown) => linkedChange(controls, control, pointer, design, value);
-  let untouched: Run | undefined;
   for (const value of effectValues(control)!) {
     if (JSON.stringify(value) === JSON.stringify(original)) continue;
-    const run = await play(ctx, scenario, changeTo(value));
-    if (!(await differs(page, plain, plain.run, run, target, value))) continue;
-    /* Applying anything may restart a scene. Only what the value itself does counts. */
-    untouched ??= await play(ctx, scenario, changeTo(original));
-    if (await differs(page, plain, untouched, run, target, value)) return true;
+    const change = linkedChange(controls, control, pointer, design, value);
+    const run = await play(ctx, scenario, change);
+    if (!(await differs(page, plain, plain.run, run, target, change.doc))) continue;
+    /* Applying anything may restart a scene, and a value takes others along. Only what it does itself counts. */
+    const own = pointerSegments(pointer);
+    const isOwn = (patch: Patch) => JSON.stringify(patch.path) === JSON.stringify(own);
+    const { doc, patch } = setPointer(change.doc, pointer, original);
+    const others = { doc, patches: change.patches.map((each) => (isOwn(each) ? patch : each)) };
+    if (await differs(page, plain, await play(ctx, scenario, others), run, target, change.doc)) return true;
   }
   return false;
 }
 
-const startsOf = ({ game }: CheckContext) => [undefined, ...(game.manifest.scenarios ?? [])];
+const startsOf = ({ game }: CheckContext) => [undefined, ...(game.scenarios ?? [])];
 const chosen = ({ game, only }: CheckContext) => game.controls.filter(({ id }) => only === undefined || id === only);
 
 /** Which controls change something. The first start that shows it is enough. */
@@ -131,7 +144,7 @@ export const c17EditorEffect: Check = {
     startsOf(ctx).length *
     chosen(ctx).reduce(
       (runs, control) =>
-        runs + (1 + (effectValues(control)?.length ?? 0)) * controlTargets(control, ctx.game.design).length,
+        runs + 2 * (effectValues(control)?.length ?? 0) * controlTargets(control, ctx.game.design).length,
       PLAIN_RUNS,
     ),
   async run(ctx) {

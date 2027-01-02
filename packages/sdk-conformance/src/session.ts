@@ -104,7 +104,8 @@ export class BrowserSession implements Session {
   }
 
   async press(actions: ActionFrame['actions']): Promise<void> {
-    await this.request('test.inject', { playerIndex: 0, tick: 0, source: 'keyboard', actions });
+    /* As a pad sends it: a game keeps it until the next frame. `test.inject` lasts for one step. */
+    await this.sendAndSettle('input.frame', { playerIndex: 0, tick: 0, source: 'gamepad', actions });
   }
 
   async text(): Promise<GameText> {

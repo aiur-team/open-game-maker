@@ -73,6 +73,7 @@ export async function loadGame(gameDir: string, workDir: string): Promise<GameSo
     controls: module.controls,
     design: module.designSchema.parse({}) as Record<string, unknown>,
     entityIds: await designEntityIds(join(gameDir, 'design')),
+    scenarios: Object.keys(module.scenarios ?? {}),
     noEffectSeen: await readExcuses(gameDir),
     hasMigrateOverride: typeof module.migrateOverride === 'function',
   };

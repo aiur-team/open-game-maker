@@ -29,6 +29,28 @@ describe('C17 editor-effect', () => {
     expect(await check({ printsSettings: true })).toMatchObject(failure);
   });
 
+  it('sees through a printed value of several numbers, and through what a dead value takes along', async () => {
+    const span = { kind: 'range', min: 1, max: 9 } as const;
+    const range: ControlDecl = {
+      ...TARGETING,
+      id: 'rules.span',
+      path: '/globals/rules.span',
+      widget: span,
+      default: [2, 4],
+    };
+    expect(await check({ controls: [range], printsSettings: true })).toMatchObject({
+      detail: 'rules.span: no effect seen',
+    });
+    const number = (id: string, value: number, max: number): ControlDecl => ({
+      ...{ id, label: id, scope: 'global', path: `/globals/${id}`, default: value },
+      widget: { kind: 'slider', min: 1, max, step: 1 },
+    });
+    const low = { ...number('rules.low', 3, 8), below: { control: 'rules.high', by: 1 } };
+    const tied = { controls: [low, number('rules.high', 5, 9)] };
+    expect(await check(tied)).toMatchObject({ status: 'pass' });
+    expect(await check({ ...tied, deadControl: 'rules.low' })).toMatchObject({ detail: 'rules.low: no effect seen' });
+  });
+
   it('accepts one that is excused, and shows the reason', async () => {
     expect(await check(dead, { 'rules.targeting': reason })).toEqual({
       status: 'pass',
@@ -52,7 +74,7 @@ describe('C17 editor-effect', () => {
   it('looks in the scenarios for what the normal start does not show', async () => {
     const script = { onlyIn: 'boss' };
     expect(await check(script)).toMatchObject({ status: 'fail' });
-    expect(await check({ ...script, manifest: { scenarios: ['boss'] } })).toMatchObject({ status: 'pass' });
+    expect(await check({ ...script, scenarios: ['boss'] })).toMatchObject({ status: 'pass' });
   });
 
   it('says which controls it cannot check instead of passing them', async () => {

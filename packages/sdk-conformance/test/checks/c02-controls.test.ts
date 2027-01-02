@@ -90,6 +90,13 @@ describe('C2 controls-round-trip', () => {
       controls: [{ ...number('rules.size', 2, 4), applies: 'restart' }],
     });
     expect(await c02Controls.run({ ...honest, editor: true })).toMatchObject({ status: 'pass' });
+    /* The live one takes along one that restarts, as the editor says it will. */
+    const controls = [
+      number('rules.low', 3, 7, { control: 'rules.high' }),
+      { ...number('rules.high', 3, 9), applies: 'restart' as const },
+    ];
+    const tied = fakeContext({ wrongApplies: 'rules.high', controls });
+    expect(await c02Controls.run({ ...tied, editor: true })).toMatchObject({ status: 'pass' });
   });
 
   it('is unchecked, not passed, when there are no controls', async () => {

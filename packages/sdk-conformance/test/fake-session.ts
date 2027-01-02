@@ -70,12 +70,14 @@ export type FakeScript = {
   deadControl?: string;
   /** C17: the state repeats the settings, and nothing acts on them. */
   printsSettings?: boolean;
+  /** The start states that the game declares. */
+  scenarios?: string[];
   /** C17: this control does something only in this scenario. */
   onlyIn?: string;
   /** C17: a spark somewhere else in each picture. */
   sparks?: boolean;
-  /** C2: a change in the running game starts the scene over. */
-  wrongApplies?: boolean;
+  /** C2: a change in the running game, or only one of this control, starts the scene over. */
+  wrongApplies?: true | string;
   /** C2: the design wants `rules.low` to stay below `rules.high`. */
   refusesCrossing?: boolean;
 };
@@ -217,7 +219,9 @@ export class FakeSession implements Session {
       throw new Error('low must stay below high');
     const ids = Object.keys(this.design.entities);
     this.state.entities = this.script.placementSticks ? [...new Set([...this.state.entities, ...ids])] : ids;
-    const isScene = this.script.wrongApplies || patches.some((patch) => patch.path[0] === 'entities');
+    const { wrongApplies } = this.script;
+    const isScene =
+      wrongApplies === true || patches.some(({ path }) => path[0] === 'entities' || path[1] === wrongApplies);
     return isScene ? 'restart-scene' : 'live';
   }
 
@@ -293,6 +297,7 @@ export function fakeGame(script: FakeScript = {}): GameSource {
     controls: script.controls ?? [SPEED],
     design: fakeDesign(script) as unknown as Record<string, unknown>,
     entityIds: Object.keys(DESIGN.entities),
+    scenarios: script.scenarios,
     hasMigrateOverride: false,
   };
 }

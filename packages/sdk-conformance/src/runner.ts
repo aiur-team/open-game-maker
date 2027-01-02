@@ -77,6 +77,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
   const outDir = resolve(options.outDir ?? (await mkdtemp(join(tmpdir(), 'gm-sdk-'))));
   if (options.outDir !== undefined) await validateOutput(outDir, gameDir);
   await mkdir(join(outDir, '.host'), { recursive: true });
+  const registered = options.editor ? EDITOR_CHECKS : CHECKS;
   const closers: Closer[] = [];
   const slot = await acquireSlot({ runtimeDir: options.runtimeDir });
   closers.push(async () => slot.release());
@@ -106,7 +107,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
       try {
         builds = await buildKinds(gameDir, outDir);
       } catch (error) {
-        return bootFailedResults(`build failed: ${message(error)}`);
+        return bootFailedResults(`build failed: ${message(error)}`, registered);
       }
       await copyFile(HOST_BUNDLE, join(outDir, '.host/main.js'));
       await writeFile(join(outDir, '.host/index.html'), HOST_HTML);
@@ -128,7 +129,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
       try {
         await (await open()).close();
       } catch (error) {
-        return bootFailedResults(message(error));
+        return bootFailedResults(message(error), registered);
       }
       const ctx: CheckContext = {
         game,
@@ -140,12 +141,13 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
         editor: options.editor,
         only: options.only,
       };
-      return runChecks(ctx, options.editor ? EDITOR_CHECKS : CHECKS);
+      return runChecks(ctx, registered);
     })();
   } catch (error) {
-    checks = bootFailedResults(message(error));
+    checks = bootFailedResults(message(error), registered);
   } finally {
-    if (scopedBrowser && (await pageExceededMemory(scopedBrowser))) checks = bootFailedResults('page exceeded 4 GB');
+    if (scopedBrowser && (await pageExceededMemory(scopedBrowser)))
+      checks = bootFailedResults('page exceeded 4 GB', registered);
     for (const close of closers.reverse()) await close().catch(() => undefined);
   }
 
