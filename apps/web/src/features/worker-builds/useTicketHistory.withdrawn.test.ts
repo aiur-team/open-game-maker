@@ -53,22 +53,64 @@ it('takes nothing off for an answer without the worker’s part', () => {
   expect(shown()).toEqual([1, 2, 3]);
 });
 
-it('reads the shown earlier lines again within a minute, and only when there are some', async () => {
-  let earlier = page([1, 3], undefined, true);
+/** A reader with lines 2 and 3 before the newest page, and the server's answers to the reads after it. */
+function scrolled(answer: () => TicketConversationPage | Promise<TicketConversationPage>) {
   const urls: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
     urls.push(url);
-    return Response.json(earlier);
+    return Response.json(await answer());
   });
-  const { shown, rerender } = open(page([2, 3, 4], 'page-1'));
+  const view = open(page([2, 3, 4], 'page-1'));
+  return { ...view, urls, scroll: () => view.rerender({ latest: page([4, 5, 6], 'page-2') }) };
+}
+
+it('reads earlier lines again within a minute, and only when some are shown', async () => {
+  let answer = page([1, 3, 4, 5, 6], undefined, true);
+  const { shown, scroll, urls } = scrolled(() => answer);
   await pass(60_000);
   expect(urls).toEqual([]);
-  rerender({ latest: page([4, 5, 6], 'page-2') });
+  scroll();
   await pass(60_000);
-  expect(urls).toEqual(['/api/v1/games/game/tickets/12/conversation?before=page-2&limit=200']);
+  expect(urls).toEqual(['/api/v1/games/game/tickets/12/conversation?limit=200']);
   expect(shown()).toEqual([2, 3, 4, 5, 6]);
-  earlier = page([1, 3]);
+  answer = page([1, 3, 4, 5, 6]);
   await pass(60_000);
   /* Line 1 was never shown: it comes with its own page. */
   expect(shown()).toEqual([3, 4, 5, 6]);
+});
+
+it('reads back over several pages', async () => {
+  const answers = [page([5, 6], 'a'), page([3, 4], 'b'), page([1])];
+  const { shown, scroll, urls } = scrolled(() => answers.shift()!);
+  scroll();
+  await pass(50_000);
+  expect(urls.map((url) => url.split('?')[1])).toEqual(['limit=200', 'limit=200&before=a', 'limit=200&before=b']);
+  expect(shown()).toEqual([3, 4, 5, 6]);
+});
+
+it('keeps an edited line that moved to the newest page while the earlier ones were read', async () => {
+  const moved = { ...line(2), at: line(7).at };
+  let reply: (answer: TicketConversationPage) => void = () => {};
+  const { shown, scroll, rerender, urls } = scrolled(() => new Promise((resolve) => (reply = resolve)));
+  scroll();
+  await pass(45_000);
+  rerender({ latest: { ...page([5, 6], 'page-3'), messages: [line(5), line(6), moved] } });
+  reply(page([3, 4, 5, 6]));
+  await pass(10);
+  expect(shown()).toEqual([3, 4, 5, 6, 2]);
+  /* That answer was older than the poll, so the lines are read once more at once. */
+  expect(urls).toHaveLength(2);
+  reply({ ...page([]), messages: [line(4), line(5), line(6), moved] });
+  await pass(10);
+  expect(shown()).toEqual([4, 5, 6, 2]);
+});
+
+it('reaches the older lines again after one answer that was too short', () => {
+  const { shown, rerender, result } = open(page([3, 4], 'page-1'));
+  rerender({ latest: page([4]) });
+  expect(shown()).toEqual([4]);
+  expect(result.current.hasOlder).toBe(false);
+  rerender({ latest: page([3, 4], 'page-1') });
+  expect(shown()).toEqual([3, 4]);
+  expect(result.current.hasOlder).toBe(true);
 });
