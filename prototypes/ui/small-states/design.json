@@ -1,6 +1,6 @@
 {
   "approval": null,
-  "note": "The new logo and the studio requests are approved. Offers and notifications are not approved: they are redrawn separately.",
+  "note": "The new logo and the studio requests are approved. Features sent from a fork and phone notifications are proposed, not approved.",
   "code": [
     "prototype.html",
     "bell-ask-desktop.html",
@@ -13,8 +13,8 @@
     "logo-offer-desktop.html",
     "logo-pick-desktop.html",
     "logo-pick-phone.html",
-    "offers-desktop.html",
-    "offers-phone.html",
+    "features-desktop.html",
+    "features-phone.html",
     "req-list-desktop.html",
     "req-list-phone.html",
     "req-open-desktop.html",
@@ -25,7 +25,7 @@
   "pages": [
     {
       "name": "bell-ask-desktop",
-      "shows": "Asked once, after Make the plan",
+      "shows": "Proposed: asked once, after Make the plan",
       "code": "bell-ask-desktop.html",
       "sizes": [
         "1440x900"
@@ -33,7 +33,7 @@
     },
     {
       "name": "bell-ask-phone",
-      "shows": "Asked once, after Make the plan",
+      "shows": "Proposed: asked once, after Make the plan",
       "code": "bell-ask-phone.html",
       "sizes": [
         "390x844"
@@ -41,7 +41,7 @@
     },
     {
       "name": "bell-dark",
-      "shows": "The notifications switch for this device",
+      "shows": "Proposed: the notifications switch for this device",
       "code": "bell-dark.html",
       "sizes": [
         "390x844"
@@ -49,7 +49,7 @@
     },
     {
       "name": "bell-desktop",
-      "shows": "The notifications switch on a computer",
+      "shows": "Proposed: the notifications switch on a computer",
       "code": "bell-desktop.html",
       "sizes": [
         "1440x900"
@@ -57,7 +57,7 @@
     },
     {
       "name": "bell-iphone",
-      "shows": "iPhone: the app has to be on the Home Screen first",
+      "shows": "Proposed: on an iPhone the app has to be on the Home Screen first",
       "code": "bell-iphone.html",
       "sizes": [
         "390x844"
@@ -65,7 +65,7 @@
     },
     {
       "name": "bell-light",
-      "shows": "The notifications switch, light",
+      "shows": "Proposed: the notifications switch, light",
       "code": "bell-light.html",
       "sizes": [
         "390x844"
@@ -112,17 +112,17 @@
       ]
     },
     {
-      "name": "offers-desktop",
-      "shows": "Offers you sent and what became of them",
-      "code": "offers-desktop.html",
+      "name": "features-desktop",
+      "shows": "Proposed: features sent from a fork, and what became of them",
+      "code": "features-desktop.html",
       "sizes": [
         "1440x900"
       ]
     },
     {
-      "name": "offers-phone",
-      "shows": "Offers you sent and what became of them",
-      "code": "offers-phone.html",
+      "name": "features-phone",
+      "shows": "Proposed: features sent from a fork, and what became of them",
+      "code": "features-phone.html",
       "sizes": [
         "390x844"
       ]
@@ -176,11 +176,11 @@
       ]
     }
   ],
-  "title": "Small states: fresh logo, notifications, your offers, instance requests",
+  "title": "Small states: fresh logo, notifications, your features, instance requests",
   "ticket": 5232,
   "source": {
     "url": "https://github.com/aiur-team/open-game-maker/issues/5232"
   },
   "date": "2027-01-01",
-  "version": "7f1e0f79d103"
+  "version": "44e6c1b2e8c3"
 }
