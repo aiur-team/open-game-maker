@@ -162,10 +162,10 @@ export async function backWithin(player: Pick<Started, 'page' | 'inPlay'>, ms: n
 
 /** Waits until the scene that opens a round stands still, or until `end`. Only looks that fit: in a round of a few seconds
  * on a slow host, two whole ones would leave no time to press. */
-export async function settled({ watch, inPlay }: Started, look: number, end: number): Promise<void> {
-  while (Date.now() + 2 * look <= end && (await inPlay())) {
-    const first = await watch(look);
-    if (changedCells(first, await watch(look)) < SETTLED_CELLS) return;
+export async function settled(player: Started, look: number, end: number): Promise<void> {
+  while (Date.now() + 2 * look <= end && (await player.inPlay())) {
+    const first = await player.watch(look);
+    if (changedCells(first, await player.watch(look)) < SETTLED_CELLS) return;
   }
 }
 

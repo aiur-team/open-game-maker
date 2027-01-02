@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { settled } from '../app-capture/play-terms.js';
 import { clock, inVirtualClock, type Game } from './input-play-fixture.js';
 import { padRepeated, padVerdict, type Pad } from './each-play-fixture.js';
 
@@ -62,6 +63,22 @@ describe('each control by itself (#4896)', () => {
       'fail: "b" never came on the screen in play: say in inputs.doesNothing how to get to it',
     );
   });
+});
+
+it('waits for the scene that opens a round on a player that keeps its own page', async () => {
+  class Player {
+    looks = 0;
+    async inPlay() {
+      return this.looks >= 0;
+    }
+    async watch() {
+      this.looks += 1;
+      return [[0, 0, 0]];
+    }
+  }
+  const player = new Player();
+  await settled(player as unknown as Parameters<typeof settled>[0], 10, Date.now() + 5_000);
+  expect(player.looks).toBe(2);
 });
 
 describe('each control in rounds of 4 to 5 s (#4813)', () => {
