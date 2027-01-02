@@ -252,6 +252,12 @@ for (const viewport of [phoneViewport, { width: 844, height: 390 }, { width: 144
     const log = page.getByRole('dialog').first().getByRole('log');
     const shown = (n: number) => log.getByText(new RegExp(`^Line ${n}\\. `));
     await expect(shown(43)).toBeInViewport();
+    /* A scroll without any input right after opening can count as the page's own, so the wheel comes first. */
+    await log.hover();
+    await expect(async () => {
+      await page.mouse.wheel(0, -400);
+      await expect(log.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible({ timeout: 500 });
+    }).toPass();
     /* Above the line being read, above all that is seen, and below it; each also with an older line added. */
     for (const [step, [reading, gone]] of (
       [
