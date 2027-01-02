@@ -9,7 +9,7 @@ import { openDb } from '../src/open.js';
 import { migrationsFrom } from './migration-fixtures.js';
 
 it('adds a table of further owners that goes with its game or account, and changes nothing else', () => {
-  const migration = '20270102092534_further_owners.sql';
+  const migration = '20270102172500_further_owners.sql';
   const dir = mkdtempSync(join(tmpdir(), 'ogm-further-owners-'));
   for (const file of readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith('.sql') && name < migration))
     copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));

@@ -19,6 +19,7 @@ import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
 import { playersVersion } from '../promotions/players.js';
 import { countSavesAboveSchema } from '../saves/store.js';
 import { publishWhenChecked } from './checked-save.js';
+import { releaseScenes } from './release-scenes.js';
 import { CommitUnavailable, HttpCommitClient } from './commit-client.js';
 import { checkPublishRights, RightsCheckUnavailable } from './rights.js';
 import { buildRetention, collectBuildArtifact } from './gc.js';
@@ -285,7 +286,8 @@ const routes = new Hono<ApiBindings>()
           error instanceof ReleaseError && ['release_check_required', 'input_check_required'].includes(error.code);
         if (checkFirst && error.code === 'input_check_required') askInputCheck(deps, buildId);
         if (rev === undefined || !checkFirst) throw withFaults(c, buildId, error);
-        const save = { gameId, buildId, rev, liveReleaseId, changelog, actor: principal.userId };
+        const scenes = await releaseScenes(deps, runtime(c).source, { id: buildId, gameId });
+        const save = { gameId, buildId, rev, liveReleaseId, changelog, actor: principal.userId, scenes };
         if (!publishWhenChecked(deps, save)) throw error;
         endHold(deps, { id: buildId, gameId }, principal.userId);
         return CHECKING;

@@ -1,5 +1,7 @@
 import { requireShown } from './checked-save.js';
 import { releaseResponse } from './release-response.js';
+import { insertRelease, scenesFor, type ReleaseInput } from './release-scenes.js';
+import { releaseSlug, releaseTag } from './release-tag.js';
 import { forgetUnreleasedSaves, savedAs, savedSource } from './saved-source.js';
 export { listReleases, published } from './release-response.js';
 import type { Build, ChangeNote, Release } from '@ogm/contracts';
@@ -11,6 +13,7 @@ import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readChain, stableId } from '../design/store.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
+import { releaseHash, releasePool } from '../scenes/release-pool.js';
 import type { CommitClient } from './commit-client.js';
 import { requireNotHeld } from './build-hold.js';
 import { ReleaseError } from './errors.js';
@@ -50,11 +53,6 @@ import {
 type BuildRow = typeof schema.builds.$inferSelect;
 type ReleaseRow = typeof schema.releases.$inferSelect;
 type SnapshotRow = typeof schema.overrideSnapshots.$inferSelect;
-type ReleaseTagInput = { version: string; slug: string; sourceSha: string };
-
-function releaseTag(input: ReleaseTagInput) {
-  return { gitTag: `${input.slug}/v${input.version}`, sourceSha: input.sourceSha };
-}
 export type ReleaseRuntime = {
   source: BaseDocSource;
   commit: CommitClient;
@@ -83,12 +81,6 @@ export function buildResponse(row: BuildRow): Build {
     artifact: row.artifact,
     createdAt: row.createdAt,
   };
-}
-
-// A release tag is the game's folder name plus the version: `<slug>/v<version>`. Rows written before slugs existed keep
-// their game id, which is still a valid ref segment.
-function releaseSlug(game: { slug: string | null; id: string }): string {
-  return game.slug ?? game.id;
 }
 
 function renderChangelog(changelog: Changelog): string {
@@ -196,14 +188,16 @@ async function prepareSnapshot(
   runtime: ReleaseRuntime,
   build: BuildRow,
   gated: boolean,
-  rev?: number,
+  rev: number | undefined,
+  scenes: string | undefined,
 ): Promise<SnapshotRow> {
   const { baseDoc, workingSet } = await releaseWorkingSet(deps, runtime, build);
   const branch = requireGameBranch(deps, build.gameId, build.branchId);
   requireShown({ ...branch, headRev: workingSet.headRev }, build.id, rev);
   if (gated) requireReleaseCheck(deps, build.id, workingSet.headRev);
   const folded = fold(baseDoc, workingSet);
-  if (releaseSnapshotFailed(deps, build.id, folded.sha256)) throw new ReleaseError('release_check_failed', 409);
+  if (releaseSnapshotFailed(deps, build.id, releaseHash(folded.sha256, scenes)))
+    throw new ReleaseError('release_check_failed', 409);
   const sameContent = and(
     eq(schema.overrideSnapshots.gameId, build.gameId),
     eq(schema.overrideSnapshots.buildId, build.id),
@@ -288,7 +282,7 @@ function appendRelease(
     mode?: PublishMode;
     designRev?: number;
     activeJobId?: string;
-  } & ReleaseTagInput,
+  } & ReleaseInput,
 ): ReleaseRow {
   return deps.sqlite
     .transaction(() => {
@@ -345,7 +339,7 @@ function appendRelease(
         .get(input.snapshotId);
       if (
         (input.restoresReleaseId && releaseFailed(deps, input.restoresReleaseId)) ||
-        (snapshot && releaseSnapshotFailed(deps, input.buildId, snapshot.sha256))
+        (snapshot && releaseSnapshotFailed(deps, input.buildId, releaseHash(snapshot.sha256, input.scenes)))
       )
         throw new ReleaseError('release_check_failed', 409);
       const row: ReleaseRow = {
@@ -363,7 +357,7 @@ function appendRelease(
         publishedBy: input.actor,
         publishedAt: runtime.now().toISOString(),
       };
-      deps.db.insert(schema.releases).values(row).run();
+      insertRelease(deps.db, row, input);
       if (current.release_state === 'released' && input.mode !== 'backfill')
         deps.db
           .insert(schema.gameHealthReleaseEvents)
@@ -438,7 +432,8 @@ export async function publish(deps: AppDeps, runtime: ReleaseRuntime, input: Pub
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
     const { prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId, input.changelog);
-    const snapshot = await prepareSnapshot(deps, runtime, build, gated === true, input.rev);
+    const scenes = await scenesFor(deps, runtime.source, build, input.scenes);
+    const snapshot = await prepareSnapshot(deps, runtime, build, gated === true, input.rev, scenes);
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     const version = reserveReleaseVersion(deps, input.gameId, prepared.impact);
     const result = await runtime.commit.execute({
@@ -463,6 +458,7 @@ export async function publish(deps: AppDeps, runtime: ReleaseRuntime, input: Pub
         kind: 'publish',
         changelog: prepared.changelog,
         noteIds: prepared.noteIds,
+        scenes,
         actor: input.actor,
         slug: releaseSlug(game),
         ...(input.requireListed ? { requireListed: true } : {}),
@@ -482,9 +478,10 @@ export async function rollback(
   input: { gameId: string; releaseId: string; actor: string },
 ): Promise<Release & { affectedSaves: number | null }> {
   const { game, target, snapshot, build } = requireRollbackTarget(deps, input.gameId, input.releaseId);
+  const scenes = releasePool(deps.db, target.id, build.id);
   const rejectFailedTarget = () => {
     requireReleaseCheck(deps, build.id);
-    if (releaseFailed(deps, target.id) || releaseSnapshotFailed(deps, build.id, snapshot.sha256))
+    if (releaseFailed(deps, target.id) || releaseSnapshotFailed(deps, build.id, releaseHash(snapshot.sha256, scenes)))
       throw new ReleaseError('release_check_failed', 409);
   };
   rejectFailedTarget();
@@ -526,6 +523,7 @@ export async function rollback(
       kind: 'rollback',
       policy: game,
       restoresReleaseId: target.id,
+      scenes,
       changelog,
       actor: input.actor,
       slug: releaseSlug(game),

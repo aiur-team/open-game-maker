@@ -282,6 +282,7 @@ export async function inspectGrant(
   userId?: string;
   kind?: 'player' | 'owner';
   snapshotBound?: boolean;
+  snapshotId?: string;
 }> {
   const operator = readOperatorGrant(deps, token, gameId, buildId);
   const sessionGrant = operator ? null : readSessionGrant(deps, token, gameId, buildId);
@@ -303,7 +304,10 @@ export async function inspectGrant(
     allowed,
     cacheable: allowed && sessionGrant !== null && !grant.snapshotId && !preview,
     ...(allowed
-      ? { userId: grant.userId, kind: grant.kind ?? 'owner', snapshotBound: grant.snapshotId !== undefined }
+      ? {
+          ...{ userId: grant.userId, kind: grant.kind ?? 'owner', snapshotBound: grant.snapshotId !== undefined },
+          ...(grant.snapshotId ? { snapshotId: grant.snapshotId } : {}),
+        }
       : {}),
   };
 }
