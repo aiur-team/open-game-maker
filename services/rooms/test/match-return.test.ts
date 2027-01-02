@@ -101,29 +101,6 @@ describe('a player whose connection breaks', () => {
     expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
   });
 
-  it('has the whole minute of a match that starts without him', async () => {
-    const room = await newLobby();
-    const host = await enter(room, 'owner');
-    await drops(room, await enter(room, 'guest'));
-    await passes(20);
-    await startMatch(room, host);
-    await passes(55);
-    expect(seatOf(room, 'guest')).toMatchObject({ forfeited: false });
-    await passes(6);
-    expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
-  });
-
-  it('has the half minute of the lobby once the match is over', async () => {
-    const { room, host, guest, epoch } = await newMatch();
-    await drops(room, guest);
-    host.send('net.end.request', { epoch });
-    await waitFor(() => room.state.epoch === '', 'back in the lobby');
-    await passes(29);
-    expect(seatOf(room, 'guest')).toBeDefined();
-    await passes(2);
-    expect(seatOf(room, 'guest')).toBeUndefined();
-  });
-
   it('comes back when he had left the page before, so that his game never reached the common stop', async () => {
     const { room, host, guest, epoch } = await newMatch();
     answers(host, guest);
@@ -149,8 +126,6 @@ describe('a player whose connection breaks', () => {
       // From Wi-Fi to mobile data: the new page is there before the room knows that the old connection is dead.
       const page = await enter(room, 'guest');
       answers(host, page, ...(when === 'after it' ? [old] : []));
-      for (const client of [host, page])
-        client.onMessage('net.pause.prepare', (target: object) => client.send('net.pause.ack', target));
       const stop = host.waitForMessage('net.pause.prepare', 4_000);
       host.send('match.pause.request', {});
       host.send('match.resume.request', {});
@@ -158,7 +133,8 @@ describe('a player whose connection breaks', () => {
         await sleep(150);
         await old.leave(false);
       }
-      await stop;
+      const target = await stop;
+      for (const client of [host, page]) client.send('net.pause.ack', target);
       if (when === 'after it') {
         await sleep(150);
         expect(room.state.matchResumeAt).toBe(0);

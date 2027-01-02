@@ -317,7 +317,10 @@ export class PerSeatMode {
       this.timing.roomTick((payload as { tick: number }).tick, this.options.now());
       return;
     }
-    if (type === 'net.pause.prepare') return this.fillTo((payload as { tick: number }).tick);
+    if (type === 'net.pause.prepare') {
+      this.fillTo((payload as { tick: number }).tick);
+      return;
+    }
     if (type === 'net.timing') {
       const told = payload as NetTimingPayload;
       return void (told.epoch === this.epoch && this.timing.told(told.seat, told, this.localSeat));
@@ -616,10 +619,8 @@ export class PerSeatMode {
     }
     const { tick, scope, seat } = message;
     const copy: StateCopy = { tick, scope, seat, snapshot };
-    // No seat runs past this one's newest input, so a copy from later belongs to a match this client has lost. So does one
-    // that comes instead of the input it waits for: nobody has that any more (#4008). With `view` a copy has no boards.
-    const instead = tick > this.currentTick && !this.options.hooks.view && this.wait.isOverdue(this.options.now());
-    if (scope === 'shared' && (tick > this.lastOwnTick || instead)) return this.rejoin(copy);
+    // No seat runs past this one's newest input, so a copy from later belongs to a match this client has lost.
+    if (scope === 'shared' && tick > this.lastOwnTick) return this.rejoin(copy);
     this.lost = false;
     if (!this.resync.wants(scope, seat)) return;
     if (tick > this.currentTick) this.resync.keep(copy);
@@ -651,10 +652,9 @@ export class PerSeatMode {
   private rejoin(copy: StateCopy): void {
     this.lost = false;
     this.currentTick = copy.tick;
-    this.lastOwnTick = Math.max(this.lastOwnTick, copy.tick);
+    this.lastOwnTick = copy.tick;
     for (const frame of copy.snapshot.match?.inputs ?? []) {
-      // What the others play counts: up to a pause this client may have filled in input of its own.
-      this.rings.replace(frame);
+      this.rings.record(frame);
       if (frame.seat === this.localSeat) this.lastOwnTick = Math.max(this.lastOwnTick, frame.tick);
     }
     this.inputSequence = this.lastOwnTick;

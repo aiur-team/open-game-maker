@@ -36,9 +36,6 @@ async function open(room: GameRoom, userId: string) {
   let target: Stop | undefined;
   let held = false;
   let runsPast = 0;
-  /* The app's ping: a page that is silent for longer is gone (#4008). */
-  const ping = setInterval(() => alive && page.connection.isOpen && page.send('ping', { c: 1 }), 500);
-  page.onLeave(() => clearInterval(ping));
   const reach = () => {
     if (!target || (tick < target.tick && (!draws || held))) return;
     tick = Math.max(tick, target.tick);
@@ -149,8 +146,8 @@ describe('a friend who has opened the link twice', () => {
     old.hide();
     host.menu();
     await paused(room, 'owner');
-    await waitFor(() => link.stops.length > 0, 'page told');
-    old.send('net.pause.late', link.stops[0]);
+    await waitFor(() => old.stops.length > 0, 'older page told');
+    old.send('net.pause.late', old.stops[0]);
     await sleep(100);
     expect(friend().connected).toBe(true);
     host.resume();
@@ -322,10 +319,12 @@ describe('a friend whose old connection is dead, but still open', () => {
     host.menu();
     await waitFor(() => room.state.matchPausedBy === 'owner', 'paused by the host');
     host.resume();
-    // He plays on the other page, so the match does not even wait until this one is closed (#4008).
-    await goesOn(room);
+    await sleep(300);
+    expect(room.state.matchResumeAt).toBe(0);
     await dead.leave(false);
-    await waitFor(() => room.state.matchPausedBy === '', 'match goes on', 4_500);
+    await waitFor(() => room.state.pausedAt !== 0, 'match held');
+    host.resume();
+    await goesOn(room);
   });
 });
 

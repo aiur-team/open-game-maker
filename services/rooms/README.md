@@ -43,8 +43,6 @@ For per-seat authority, the room first probes every seat for its simulation tick
 
 A player may have several pages on his seat, for example because he opened the invitation twice (#3988). Only the one he looks at counts. A page that said `away` in its `match.pause.request` neither starts a pause nor is waited for while another page of the same account is in use. A page is in use from its join on, and again after `match.resume.request` or `net.ready`. Once he has left all his pages, or closed the one he used, he is away like a player with one page. A player who is late loses all his pages at once.
 
-When he has several pages in sight during a per-seat match, for example on a phone and a laptop, one of them plays (#4008): the one that played already, or the one where he pressed Ready or Start before the match. The others stand still (`net.pause`), and the room hears none of their moves. They show the card of a pause in his own name (`match.pause`, sent to them alone). Resume there brings the match to that page, and the one before it stands still. A page that joins plays at once and stands still only when the one before it is heard again, because a page whose network has changed joins before its old connection counts as dead. A paired device that joins for the first time in a match takes the seat, because it has no such card. When it only connects again, the page he chose meanwhile keeps the seat.
-
 While a prepared pause waits, the room sends `net.pause.prepare` once a second to every page that has not acknowledged it. The app holds a page that opens during a pause, and its game's clock then starts only when it hears the boundary again.
 
 ## Seats and teams
@@ -85,11 +83,9 @@ Delivery never returns a message to its sender: it has already applied it locall
 
 A duplicated `net.event` is applied once by the **client**, not the room: `EventInbox` in `packages/contracts/src/net-events.ts` dedupes `(from, id)`, reports a sequence jump as a gap, and answers `missing()` for the recovery request. A relay that deduped would be interpreting.
 
-A `net.recovery.request` that a page has repeated is not passed on while the page it asks has said nothing since (#4008). The first one waits for it in its connection, and a phone that wakes up would answer all of them at once.
-
 ## Disconnects: pause, rejoin, forfeit
 
-Every seat has a window, the creator's included: 60 s in a running match, 30 s in a lobby. A window that is open when a match begins or ends starts over. A match that begins while a player is offline pauses at its first tick, as if he had dropped then, so the others see who is missing and may vote.
+Every seat has a window, the creator's included: 60 s in a running match, 30 s in a lobby.
 
 | Moment | Room |
 | --- | --- |
@@ -102,7 +98,7 @@ Every seat has a window, the creator's included: 60 s in a running match, 30 s i
 | every window of a match expires | the match ends, and the room is a lobby again for those who come back |
 | the last player leaves on purpose | `ended { reason: 'abandoned' }` |
 
-A seat is offline only when it has no sessions left, so two devices on one seat count as one. The creator's departure follows exactly the same rule: there is no "host leaves, room ends" in protocol 2. `pausedForHost` stays an editing-phase rule and never fires during a match.
+A seat is offline only when it has no sessions left, so two devices on one seat behave like one. The creator's departure follows exactly the same rule: there is no "host leaves, room ends" in protocol 2. `pausedForHost` stays an editing-phase rule and never fires during a match.
 
 Before a match and after it, there is nothing to forfeit (#3857). An emptied seat holds up nobody's start, and its account gets it back with an ordinary join: from the same page, by link or by code. A newcomer gets another seat first, then an absent guest's, never the creator's. A room that everybody has left lives for another 15 minutes (`lobbyIdleSec`), long enough to send an invitation from another app; during a match it is 5 (`idleDisposeSec`).
 

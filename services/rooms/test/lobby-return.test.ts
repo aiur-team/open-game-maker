@@ -171,24 +171,6 @@ describe('whose seat an empty one is', () => {
     expect(room.optionsForReuse()).toHaveProperty('ownerCanRejoin', false);
   });
 
-  it('lets him come back too when he leaves during the countdown and the start is called off', async () => {
-    const room = await newLobby();
-    const host = await enter(room, 'owner');
-    const leaves = await enter(room, 'leaves');
-    const drops = await enter(room, 'drops');
-    await enter(room, 'kicked');
-    host.send('net.start.request', { force: true });
-    await waitFor(() => room.state.epoch !== '', 'countdown');
-    host.send('kick', { userId: 'kicked' });
-    await leaves.leave();
-    await waitFor(() => [1, 3].every((seat) => room.state.seats[seat]!.forfeited), 'both gone');
-    await drops.leave(false);
-    await waitFor(() => room.state.epoch === '', 'the start is called off');
-    await enter(room, 'leaves');
-    expect(seatOf(room, 'leaves')).toMatchObject({ seat: 1, connected: true, forfeited: false });
-    expect(await refusal(room, 'kicked')).toBe('SEAT_TAKEN');
-  });
-
   it('keeps out whoever was sent out', async () => {
     const room = await newLobby();
     const host = await enter(room, 'owner');

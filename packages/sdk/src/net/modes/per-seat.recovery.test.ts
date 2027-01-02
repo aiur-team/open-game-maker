@@ -16,12 +16,7 @@ const manifest = {
   net: { authority: 'per-seat', maxSeats: 2 },
 } as unknown as GameManifest;
 
-function seat(
-  localSeat: number,
-  game: FixtureGame,
-  now = () => 1_000,
-  resetClock: (tick: number) => void = () => undefined,
-) {
+function seat(localSeat: number, game: FixtureGame) {
   const controller = createNetController({
     manifest,
     hooks: game,
@@ -31,10 +26,7 @@ function seat(
     syncPlayers: () => undefined,
     setLocalPlayerIndex: () => undefined,
     recordEvent: () => undefined,
-    now,
-    pauseClock: () => undefined,
-    resumeClock: () => undefined,
-    resetClock,
+    now: () => 1_000,
   });
   controller.handleMessage('net.start', {
     epoch: 'epoch-1',
@@ -56,14 +48,9 @@ function seat(
 }
 
 /** The arbiter's shared answer: the shared slice, with its copy of every seat. */
-function answer(
-  state: Record<string, unknown>,
-  slices: { seat: number; p: number; score: number }[],
-  tick = 30,
-  inputs: object[] = [],
-) {
+function answer(state: Record<string, unknown>, slices: { seat: number; p: number; score: number }[], tick = 30) {
   const seats = slices.map((slice) => ({ seat: slice.seat, snapshot: { tick, state: slice } }));
-  const snapshot = { tick, state, match: { seats, inputs } };
+  const snapshot = { tick, state, match: { seats, inputs: [] } };
   return {
     epoch: 'epoch-1',
     scope: 'shared',
@@ -108,37 +95,5 @@ describe('per-seat shared recovery', () => {
     expect(game.shared()).toEqual({ round: 0, boardSum: 0 });
     guest.handleMessage('net.recovery', answer({ round: 2, boardSum: 4 }, [{ seat: 0, p: 5, score: 1 }]), 0);
     expect(game.shared()).toEqual({ round: 2, boardSum: 4 });
-  });
-
-  /* A page loaded anew during a pause has filled in its seat's input up to the stop, so no copy is later than that (#4008). */
-  it('takes the match over from a copy that comes instead of the input it waits for', () => {
-    let now = 1_000;
-    const clock: number[] = [];
-    const game = createFixtureGame([0, 1]);
-    const guest = seat(
-      1,
-      game,
-      () => now,
-      (tick) => clock.push(tick),
-    );
-    guest.handleMessage('net.pause.prepare', { epoch: 'epoch-1', tick: 200 });
-    const slices = [
-      { seat: 0, p: 5, score: 1 },
-      { seat: 1, p: 7, score: 3 },
-    ];
-    const played = { seat: 1, seq: 151, tick: 151, axes: [1], buttons: 0 };
-    const copy = answer({ round: 2, boardSum: 4 }, slices, 150, [played]);
-
-    expect(guest.canStep(1)).toBe(false);
-    guest.handleMessage('net.recovery', copy, 0);
-    expect(game.shared()).toEqual({ round: 0, boardSum: 0 });
-
-    now += 500;
-    guest.handleMessage('net.recovery', copy, 0);
-    expect(game.shared()).toEqual({ round: 2, boardSum: 4 });
-    expect(game.owned(1)).toEqual({ p: 7, score: 3 });
-    expect(clock.at(-1)).toBe(150);
-    // What the page before this one sent is what the others play.
-    expect(guest.net.frameFor(1, 151)?.actions).toEqual({ move: 1 });
   });
 });
