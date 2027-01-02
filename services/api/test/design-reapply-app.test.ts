@@ -9,7 +9,7 @@ import {
 import { needsReview } from '../../../apps/web/src/features/editor/builds.js';
 import { switchBranchBuild } from '../src/design/reapply.js';
 import { getDesignRuntime } from '../src/design/routes.js';
-import { resolveBranch } from '../src/design/store.js';
+import { appendTransaction, resolveBranch } from '../src/design/store.js';
 import { ids, manifest, setGravity, setup, writeBuild } from './design-reapply.fixture.js';
 import { asUser } from './helpers.js';
 
@@ -29,7 +29,19 @@ async function arrived(mine: number, max: number) {
       headers: { ...Object.fromEntries(new Headers(init.headers)), ...asUser(ids.creator) },
     }),
   );
+  return context;
 }
+
+async function hold(sessionId: string) {
+  const lease = await acquireLease(ids.game, 'main', sessionId);
+  if (!lease.ok) throw new Error('no lease');
+  return { sessionId, token: lease.lease.token };
+}
+
+const question = async () => {
+  const report = await getOptionalReapply(ids.game, 'main', ids.to);
+  return report.available && needsReview(report.value);
+};
 
 /* The app asked an address that no server had, and took the 404 for "nothing to review" (#5277). */
 it.each([
@@ -42,9 +54,29 @@ it.each([
   await arrived(mine, max);
   const asked = await getOptionalReapply(ids.game, 'main', ids.to);
   expect(asked.available && needsReview(asked.value)).toBe(true);
-  const lease = await acquireLease(ids.game, 'main', 'browser-two');
-  if (!lease.ok) throw new Error('no lease');
-  const held = { sessionId: 'browser-two', token: lease.lease.token };
+  const held = await hold('browser-two');
   await submitReapply(ids.game, 'main', ids.to, held, [{ key: 'world.gravity@global', choice }]);
   expect((await getDesignSnapshot(ids.game, 'main')).doc.globals['world.gravity']).toBe(then);
+});
+
+it.each([
+  ['stays when its maker changes something else', 'world.wind', true],
+  ['goes when its maker sets that value', 'world.gravity', false],
+])('a question nobody has answered yet %s', async (_what, changed, asksStill) => {
+  const { deps } = await arrived(7, 20);
+  const branch = resolveBranch(deps.sqlite, ids.game, 'main');
+  const edit = { gameId: ids.game, branchId: branch.id, baseRev: branch.headRev, baseBuildId: ids.to };
+  const patch = { op: 'add' as const, path: ['globals', changed], value: 5 };
+  const entry = { actor: 'system', leaseToken: 0, kind: 'system' as const, label: 'Edit', commands: [], inverse: [] };
+  appendTransaction(deps.sqlite, { ...edit, ...entry, patches: [patch] });
+  expect(await question()).toBe(asksStill);
+});
+
+it('an answer that did not get through can be sent again', async () => {
+  await arrived(7, 20);
+  const answers = [{ key: 'world.gravity@global' as const, choice: 'use_builder' as const }];
+  await expect(submitReapply(ids.game, 'main', ids.to, { sessionId: 'gone', token: 99 }, answers)).rejects.toThrow();
+  expect(await question()).toBe(true);
+  await submitReapply(ids.game, 'main', ids.to, await hold('browser-two'), answers);
+  expect(await question()).toBe(false);
 });

@@ -156,7 +156,9 @@ export function reapply(input: ReapplyInput): ReapplyResult {
       continue;
     }
 
-    if (isDeepStrictEqual(builder, original.baseValueAtEdit) || isDeepStrictEqual(builder, entry.value)) {
+    /* The build can't have changed what it never had. */
+    const isOwn = entry.targetId !== 'global' && input.to.baseDoc.entities[entry.targetId] === undefined;
+    if (isOwn || isDeepStrictEqual(builder, original.baseValueAtEdit) || isDeepStrictEqual(builder, entry.value)) {
       if (!wasRenamed) report.carried.push(key);
       rebasedEntries[key] = cleanEntry(entry, { baseValueAtEdit: builder, status: wasRenamed ? 'renamed' : 'carried' });
       continue;

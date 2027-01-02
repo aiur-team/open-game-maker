@@ -1033,7 +1033,7 @@ export function GameScreen({
   }, [branch, gameId]);
   const { pendingBuild, confirmBuild } = useReadyBuild({
     ...{ gameId, branch, jobBranch, jobs: jobs.data?.jobs },
-    ...{ canEdit, activeSnapshot, setAdopted },
+    ...{ asks: mode === 'edit' && !otherBuild, activeSnapshot, editing, setAdopted },
   });
   const prepareFrame = () => {
     const container = containerRef.current;
@@ -2457,7 +2457,7 @@ export function GameScreen({
           onClose={() => setSaving(undefined)}
         />
       ) : null}
-      {canEdit && pendingBuild ? (
+      {mode === 'edit' && pendingBuild ? (
         <div style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }} inert={!isGameRoute}>
           <ReapplyCard
             report={pendingBuild.report}

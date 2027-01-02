@@ -18,9 +18,11 @@ export type BuildChange =
 export const lostChanges = ({ dropped }: ReapplyReport) =>
   dropped.filter(({ reason }) => reason !== 'superseded_by_job').length;
 
+/** Whether the maker has to pick a value. */
+export const hasChoice = ({ needsChoice, conflicts }: ReapplyReport) => needsChoice.length + conflicts.length > 0;
+
 /** Whether the card has something to say: a choice, or a change of theirs that is lost. */
-export const needsReview = (report: ReapplyReport) =>
-  report.needsChoice.length + report.conflicts.length + lostChanges(report) > 0;
+export const needsReview = (report: ReapplyReport) => hasChoice(report) || lostChanges(report) > 0;
 
 export async function inspectBuildChange(
   current: DesignSnapshot,

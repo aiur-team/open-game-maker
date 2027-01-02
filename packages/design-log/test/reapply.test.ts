@@ -191,6 +191,18 @@ describe('reapply', () => {
     });
   });
 
+  it('asks nothing about a thing that only its creator placed', () => {
+    const create = { kind: 'create' as const, entityId: createdEntity, parent: 'level_1', prefab: 'enemy' };
+    const level = { id: ids.entity, prefab: 'anchor', level: 'level_1', origin: 'build' as const, props: {} };
+    const result = run({
+      entries: [entry('enemy.color', 2, 1, createdEntity)],
+      toDoc: doc({}, { [ids.entity]: level }),
+      toControls: [control('enemy.color')],
+      entityOps: { [createdEntity]: { ...create, props: { 'enemy.color': 1 }, txId: ids.tx } },
+    });
+    expect(result.report).toMatchObject({ carried: [`enemy.color@${createdEntity}`], conflicts: [], dropped: [] });
+  });
+
   it('treats a builder value equal to mine as carried', () => {
     const result = run({
       entries: [entry('door.locked', 9, 5)],

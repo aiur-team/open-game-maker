@@ -94,7 +94,7 @@ function holderOf(keys: readonly string[], { manifest, doc }: ReapplyNames): str
   const label =
     (manifest?.editorCategories ?? []).flatMap(editorItems).find(({ id }) => id === prefab)?.label ??
     manifest?.palette?.items.find((item) => item.prefab === prefab)?.label ??
-    conflictName({ controlId: prefab, path: prefab });
+    conflictName({ controlId: prefab.split(':').at(-1), path: prefab });
   if (keys.length > 1) return `${keys.length} × ${label}`;
   const alike = Object.values(doc.entities).filter((other) => other.prefab === prefab);
   return thingOf(entity).name ?? (alike.length > 1 ? `${label} ${alike.indexOf(entity) + 1}` : label);
