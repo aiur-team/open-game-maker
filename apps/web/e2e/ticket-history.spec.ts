@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs';
 import { devices, expect, test, webkit, type Page, type TestInfo } from '@playwright/test';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
-import { mockGamesRoutes } from './fixtures/games-routes';
+import { mockTask, numbered, type Line } from './fixtures/task-conversation';
 
 // #3518: a finished task with several runs and no creator messages opens at its newest line on a phone, scrolls back
 // to the start a page at a time, and a running task adds lines without a reload.
@@ -21,8 +20,6 @@ async function ownMessageBox(page: Page) {
     });
   await expect.poll(uncovered).toBe(true);
 }
-
-type Line = { id: string; at: string; text: string; kind?: 'step' };
 
 const pageSize = 60;
 
@@ -54,32 +51,6 @@ function story(): Line[] {
     lines.push({ id: `r${run}-end`, at: at(59), kind: 'step', text: 'Finished this run' });
   }
   return lines;
-}
-
-async function mockTask(page: Page, detail: Record<string, string> = {}) {
-  await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
-  await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
-  await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
-  await page.route('**/api/v1/me/core-commands', (route) => route.fulfill({ json: { commands: [], targets: [] } }));
-  await installAuthRoutes(page, { signedIn: true });
-  await mockGamesRoutes(page);
-  await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
-  await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) =>
-    route.fulfill({ json: { title: 'Jump task', status: 'working', media: [], timeline: [], ...detail } }),
-  );
-  await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
-  await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
-    route.fulfill({ json: { workers: [{ ticket: '1', title: 'Jump task', state: 'in-progress', percent: 50 }] } }),
-  );
-  await page.route('**/api/v1/games/*/tickets/*/workflow?activity=1', (route) =>
-    route.fulfill({ json: { workflow: null } }),
-  );
-  await page.route('**/api/v1/games/*/tickets/*/timeline?activity=1', (route) =>
-    route.fulfill({ json: { timeline: [] } }),
-  );
-  await page.route('**/api/v1/games/*/tickets/*/stills?activity=1', (route) =>
-    route.fulfill({ json: { stills: [], pending: 0 } }),
-  );
 }
 
 async function checkHistory(page: Page, info: TestInfo) {
@@ -233,6 +204,75 @@ for (const viewport of [phoneViewport, { width: 844, height: 390 }, { width: 144
     await keepsPlace(page);
   });
 
+// #5144: the server takes back a line that is on screen. What stands below it, which the reader has come to, stays.
+for (const viewport of [phoneViewport, { width: 844, height: 390 }, { width: 1440, height: 900 }])
+  test(`at ${viewport.width}x${viewport.height} the text stays put when a line near it is taken back`, async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, 'sets its own size');
+    info.setTimeout(120_000);
+    await page.setViewportSize(viewport);
+    await mockTask(page);
+    const lines = Array.from({ length: 40 }, (_, index) => numbered(index + 4));
+    await page.route('**/api/v1/games/*/tickets/*/conversation*', (route) =>
+      route.fulfill({ json: { messages: lines, workerUnavailable: false } }),
+    );
+    await page.goto('/all/activity?game=g_1');
+    await page.getByText('Jump task', { exact: true }).first().click();
+    const log = page.getByRole('dialog').first().getByRole('log');
+    const shown = (n: number) => log.getByText(new RegExp(`^Line ${n}\\. `));
+    await expect(shown(43)).toBeInViewport();
+    /* A scroll without any input right after opening can count as the page's own, so the wheel comes first. */
+    await log.hover();
+    await expect(async () => {
+      await page.mouse.wheel(0, -400);
+      await expect(log.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible({ timeout: 500 });
+    }).toPass();
+    /* Above the line being read, above all that is seen, and below it; each also with an older line added. */
+    for (const [step, [reading, gone]] of (
+      [
+        [20, 19],
+        [23, 5],
+        [26, 25],
+        [29, 6],
+        [30, 31],
+      ] as const
+    ).entries()) {
+      const row = shown(reading);
+      const taken = shown(gone);
+      await log.evaluate((element) => (element.scrollTop = 0));
+      await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      /* The lowest line seen, where the arrow to the latest message stands over the lines. */
+      if (gone > reading)
+        await taken.evaluate((element) => {
+          const list = element.closest('[role="log"]')!;
+          list.scrollTop += element.getBoundingClientRect().top + 20 - list.getBoundingClientRect().bottom;
+        });
+      const top = () =>
+        row.evaluate(async (element) => {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          return element.getBoundingClientRect().top;
+        });
+      const before = await top();
+      if (reading - gone > 5) await expect(taken).not.toBeInViewport();
+      else await expect(taken).toBeInViewport();
+      lines.splice(
+        lines.findIndex(({ id }) => id === `l${gone}`),
+        1,
+      );
+      if (step >= 2) lines.unshift(numbered(5 - step));
+      /* Coming back to the page reads the conversation at once, not with the next poll. */
+      await expect(async () => {
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+        await expect(taken).toHaveCount(0, { timeout: 1000 });
+      }).toPass({ timeout: 60_000 });
+      expect(Math.abs((await top()) - before), `line ${gone} taken back, reading line ${reading}`).toBeLessThanOrEqual(
+        1,
+      );
+    }
+  });
+
 test('on a computer an open task shows only its own message box', async ({ page, isMobile }, info) => {
   test.skip(isMobile, 'The wide task window opens on a computer');
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -313,12 +353,6 @@ test('WebKit phone: a long task history keeps its place through three older page
   } finally {
     await browser.close();
   }
-});
-
-const numbered = (n: number): Line => ({
-  id: `l${n}`,
-  at: new Date(Date.UTC(2026, 11, 18, 10, 0, n)).toISOString(),
-  text: `Line ${n}. ${'The jump controls were checked on the smaller phone. '.repeat(1 + (n % 3))}`,
 });
 
 /** A task read by Aiur's package. Answers with the lines asked for by exact count, which only the package does. */
@@ -426,4 +460,15 @@ test('with Aiur’s ticket details nothing on screen moves or goes, except a lin
   await expect(shown(withdrawn)).toHaveCount(0, { timeout: 90_000 });
   await expect(shown(withdrawn - 1)).toHaveCount(1);
   expect(Math.abs((await top(lines.length - 21)) - before), 'the withdrawal').toBeLessThanOrEqual(1);
+
+  // Then one right above the line being read, on screen.
+  const reading = log.getByText(lines.at(-20)!.text, { exact: true });
+  const above = log.getByText(lines.at(-21)!.text, { exact: true });
+  const stands = () => reading.evaluate((element) => element.getBoundingClientRect().top);
+  await reading.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect(above).toBeInViewport();
+  const stood = await stands();
+  lines.splice(-21, 1);
+  await expect(above).toHaveCount(0, { timeout: 90_000 });
+  expect(Math.abs((await stands()) - stood), 'a withdrawal on screen').toBeLessThanOrEqual(1);
 });

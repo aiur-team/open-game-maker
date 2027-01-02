@@ -20,7 +20,7 @@ it('resumes the original protected screen after saving the required name', async
         JSON.stringify(
           needsName
             ? { name: 'user@example.test', nameSetupRequired: true, capability: 'creator' }
-            : { name: 'Finn', nameSetupRequired: false, capability: 'creator' },
+            : { name: 'Pip', nameSetupRequired: false, capability: 'creator' },
         ),
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
@@ -37,7 +37,7 @@ it('resumes the original protected screen after saving the required name', async
       <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/example'] })} />
     </QueryClientProvider>,
   );
-  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Finn' } });
+  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Pip' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('heading', { name: 'Destination' })).toBeVisible();
 });

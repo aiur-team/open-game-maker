@@ -1,4 +1,4 @@
-import type { PlacementResult } from '@ogm/contracts';
+import type { Patch, PlacementResult } from '@ogm/contracts';
 
 import type { TemplateContext } from './game.js';
 import { GROUND_Y, PLAYER_HEIGHT, PLAYER_WIDTH, startsOf, type Platform } from './state.js';
@@ -33,3 +33,7 @@ export function pieceFits({ design, state }: TemplateContext, prefab: string, x:
     return { ok: false, reason: 'overlaps an existing platform' };
   return { ok: true };
 }
+
+/** The level is drawn anew for its width and its pieces; `updateScenery` redraws a piece of scenery by itself. */
+export const redrawsLevel = ({ path: [section, key, , prop] }: Patch) =>
+  section === 'entities' ? !String(prop ?? '').startsWith('scenery.') : key === 'level.width';

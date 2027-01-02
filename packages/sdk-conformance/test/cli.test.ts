@@ -43,6 +43,13 @@ describe('gm-sdk check', () => {
     expect(t.out.at(-1)).toBe('report: /out/conformance.json');
   });
 
+  it('checks for the editor when asked, one control alone if named', async () => {
+    const t = io();
+    expect(await main(['check', 'g', '--editor', '--only', 'player.speed'], t.io)).toBe(0);
+    expect(t.runs[0]).toMatchObject({ editor: true, only: 'player.speed' });
+    expect(await main(['check', 'g', '--only', 'player.speed'], t.io)).toBe(2);
+  });
+
   it('exits 1 on any fail', async () => {
     const t = io([{ id: 'C6', name: 'pause-halts', status: 'fail', detail: 'tick moved' }]);
     expect(await main(['check', 'g'], t.io)).toBe(1);

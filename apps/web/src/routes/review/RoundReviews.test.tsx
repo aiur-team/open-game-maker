@@ -306,10 +306,14 @@ it('reports that the agent was sent the verdict only after the reconciler confir
 });
 
 // #3326: a thumbs-up on a creator edit promotes it; the card follows the promotion to Live.
-it('shows the promotion an approval started', async () => {
+it.each([
+  [{ step: 'live' }, 'Live'],
+  [{ step: 'publishing', waitsFor: 'somebody' }, 'Goes live when nobody plays'],
+  [{ step: 'publishing', waitsFor: 'unknown' }, 'Waits: can’t tell whether somebody plays'],
+])('shows the promotion %o an approval started', async (promotion, text) => {
   send.mockImplementation(async (path: string) =>
     path.endsWith('/promotion')
-      ? { promotion: { step: 'live' } }
+      ? { promotion }
       : path.endsWith('/status')
         ? { status: 'sent' }
         : { status: 'answered' },
@@ -321,7 +325,7 @@ it('shows the promotion an approval started', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
-  expect(await screen.findByText('Saved · sent to agent · Live')).toBeVisible();
+  expect(await screen.findByText(`Saved · sent to agent · ${text}`)).toBeVisible();
 });
 
 it('builds the note, Re-review and verdicts from the UI library', () => {

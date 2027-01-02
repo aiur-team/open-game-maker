@@ -293,15 +293,12 @@ function mockDelayedPublishedBuild() {
   return finishRelease;
 }
 
+/** The answer comes after the game has started, which goes on (#5067). */
 async function readyDelayedPublishedPlayFrame(finishRelease: () => void) {
-  await waitFor(() =>
-    expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'draft' })),
-  );
-  const ready = readyPublishedPlayFrame();
-  await act(async () => {});
-  expect(host.controller.setSettings).not.toHaveBeenCalled();
+  await readyPlayFrame();
+  const starts = host.mountGameFrame.mock.calls.length;
   await act(async () => finishRelease());
-  await ready;
+  expect(host.mountGameFrame).toHaveBeenCalledTimes(starts);
 }
 
 describe('GameScreen', () => {
@@ -3759,7 +3756,7 @@ describe('GameScreen', () => {
         Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
         document.dispatchEvent(new Event('visibilitychange'));
       });
-      expect(editorApi.getOptionalPublished).toHaveBeenCalledTimes(2);
+      expect(editorApi.getOptionalPublished).toHaveBeenCalledTimes(3);
     } else {
       await act(async () => client.invalidateQueries({ queryKey: ['design', 'game'] }));
     }

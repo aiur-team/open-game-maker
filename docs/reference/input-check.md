@@ -187,7 +187,8 @@ each version that `gm promote` or the studio brings. There is no setting that tu
   setting, or when that computer is off or somebody plays on it, the parts use the host's own browsers. Each reason says
   which one it was, and whether the other computer did not answer or refused (a wrong path, or another version of
   Playwright). A connection lost in the middle is no result. Uploaded builds always play on the host, cut off from any
-  network.
+  network. The app's resume check (`gm qa resume-check`) uses the same setting, and there only that computer counts: when
+  it doesn't answer for two minutes, the check is inconclusive.
 - **A changed design** on a build that passed needs no new check. **Going back** to a version that players had is never
   stopped, whatever a later check said.
 - **A version without a pass is held:** it is not sent to production, and the Versions page says why. An admin or an
