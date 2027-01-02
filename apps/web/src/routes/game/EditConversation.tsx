@@ -123,6 +123,7 @@ export function EditConversation({
               placeholder={placeholder}
               dictationTarget={dictationTarget}
               onOpenJob={openTask}
+              handsToMenu
               onReply={onReply}
               onSent={onSent}
               onHistory={onHistory}
