@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 
 import type { AdminAllowedUser, AllowListRole } from '../src/routes/admin/types';
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { costs, energy } from './support/admin-budget';
 import { expectAlignedHeader } from './support/admin-header';
 import { artifactShot } from './support/artifact-shot';
 import { taskCommandId, taskItem } from './support/task-fixtures';
@@ -379,14 +380,7 @@ async function installAdminRoutes(
       requests.userResends.push('pending@example.com');
       return route.fulfill({ status: 204, body: '' });
     }
-    if (path === '/api/v1/energy/admin')
-      return json(route, {
-        limits: { day: null, week: null, month: null },
-        usage: { day: 0, week: 0, month: 0 },
-        caps: [],
-        resources: [],
-        history: [],
-      });
+    if (path === '/api/v1/energy/admin') return json(route, energy);
     if (path === '/api/v1/admin/costs') return json(route, costs);
     if (path === '/api/v1/admin/settings' && request.method() === 'GET') {
       return json(route, currentSettings);
@@ -437,20 +431,6 @@ async function installAdminRoutes(
   });
   return requests;
 }
-
-const costs = {
-  total: {
-    spentUsd: 12,
-    forecastUsd: 20,
-    limitUsd: 700,
-    estimatedUsd: 0,
-    resetsAt: '2026-12-01T00:00:00.000Z',
-    autoStop: false,
-    stopped: null,
-    history: [],
-  },
-  providers: [],
-};
 
 const settings = {
   resetZone: 'UTC',
