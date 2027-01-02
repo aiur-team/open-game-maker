@@ -104,14 +104,15 @@ function world() {
     addBuild(deps, 'build_first', mergeSha, '2027-01-02T02:20:00.000Z');
     return { code: 0, stdout: '{}' };
   });
-  const run = createPromotions(deps, { github, gm, now: () => clock.now });
+  const io = { github, gm, now: () => clock.now, firstBuilds: true as boolean | undefined };
+  const run = createPromotions(deps, io);
   const pass = async (times = 1) => {
     for (let index = 0; index < times; index++) {
       clock.now += 61_000;
       await run();
     }
   };
-  return { deps, state, merges, repairs, gm, clock, pass };
+  return { deps, state, merges, repairs, gm, clock, pass, io };
 }
 
 it('takes a finished first build to its maker as the game, and no player gets anything', async () => {
@@ -140,6 +141,33 @@ it('takes a finished first build to its maker as the game, and no player gets an
   expect(deliver).toHaveBeenCalledWith(
     expect.objectContaining({ userId: owner, title: 'Your game is playable', url: `/play/${gameId}` }),
   );
+});
+
+it('merges and publishes nothing until the studio switches it on, nor once it is switched off again', async () => {
+  const { deps, state, merges, repairs, gm, clock, pass, io } = world();
+  io.firstBuilds = undefined;
+  await pass(4);
+  expect(merges).toEqual([]);
+  expect(readPromotion(deps.db, gameId, '12')).toBeUndefined();
+  io.firstBuilds = true;
+  state.refuse = new Error('github_review_http_502');
+  await pass();
+  io.firstBuilds = false;
+  clock.now += 2 * 60 * 60_000;
+  await pass(4);
+  io.firstBuilds = true;
+  await pass();
+  expect(repairs).toEqual([]); // The hours it was off don't count as stuck.
+  state.refuse = undefined;
+  await pass();
+  expect(merges).toHaveLength(1);
+  io.firstBuilds = false;
+  await pass(4);
+  expect(gm).not.toHaveBeenCalled();
+  io.firstBuilds = true;
+  await pass(2);
+  expect(gm).toHaveBeenCalledTimes(1);
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'drafted' });
 });
 
 it.each<[string, (state: ReturnType<typeof world>['state'], deps: ReturnType<typeof makeDeps>) => void]>([

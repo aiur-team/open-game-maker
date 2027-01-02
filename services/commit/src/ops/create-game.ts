@@ -289,11 +289,14 @@ async function createGameAttempt(
   let updatesRootLock: boolean;
   if (op.from === undefined) {
     const instance = { request: github.request, repository, sha: head.data.object.sha };
-    const rendered = await context.templates.render(
-      op.templateRef,
-      { gameId: op.gameId, owner: repository.owner, visibility: op.visibility },
-      await instanceCoreSha(instance),
-    );
+    const coreSha = await instanceCoreSha(instance);
+    const rendered = await context.templates
+      .render(op.templateRef, { gameId: op.gameId, owner: repository.owner, visibility: op.visibility }, coreSha)
+      .catch((error: unknown) => {
+        if (!coreSha) throw error;
+        return refused('denylist', `this host has no starter of core ${coreSha}: ${(error as Error).message}`);
+      });
+    if (!('files' in rendered)) return rendered;
     const files = await instanceGameFiles(
       instance,
       folder,

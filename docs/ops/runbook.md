@@ -223,6 +223,8 @@ and, in a shared repository, `ogm/boundary` passed, every changed file is the ga
 running, no conflict, no run of its worker going on, and no `hold*` label on the pull request or its ticket. The maker then opens the built game and gets "Your game is playable". Nothing goes to
 players, and a game that is already listed is left alone. An approved edit is merged by the same rule.
 
+- It is off until `OGM_LAND_FIRST_BUILDS=true` stands in `api.env` and the API has restarted. Off, nothing of a first build
+  is merged or published, also one that had begun. Approved edits don't read it.
 - To stop one: put a `hold` label on the pull request. Taking it off lets the merge go on.
 - A merge GitHub refuses for an hour, or a publish that fails twice 20 minutes apart, files one repair ticket and the task
   says Stopped (`agent:error`). After a failed merge a new push with `agent:ci-wait` is tried again; after a failed

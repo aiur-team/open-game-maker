@@ -50,6 +50,12 @@ export const OGM_PUBLISH_ENV_NAMES: readonly EnvName[] = [
     doc: 'free disk space in GB below which uploads of finished builds are refused (default 50)',
   },
   {
+    name: 'OGM_LAND_FIRST_BUILDS',
+    unit: 'api',
+    kind: 'bool',
+    doc: "merge and publish a new game's finished first build to its maker's draft by itself (default false, #5211)",
+  },
+  {
     name: 'OGM_PUBLISH_COMMAND',
     unit: 'api',
     kind: 'path',

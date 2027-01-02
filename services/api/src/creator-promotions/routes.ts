@@ -9,7 +9,7 @@ import { promotionStatus, readPromotion } from '../review-rounds/promotion-store
 import { getRound } from '../review-rounds/store.js';
 
 // A thumbs-up on a creator-edit round promotes it (#3326), and a new game's finished first build lands by itself
-// (#5211). The studio runs the promotions on its own timer, and the
+// (#5211) where OGM_LAND_FIRST_BUILDS is on. The studio runs the promotions on its own timer, and the
 // review card reads the step here.
 
 export const prefix = '/api/v1';
@@ -21,11 +21,17 @@ export function setup(deps: AppDeps): void {
   const env = loadEnv('api', {
     OGM_INTAKE_GITHUB_TOKEN: { kind: 'secret', required: false },
     OGM_PUBLISH_COMMAND: { kind: 'path', required: false },
+    OGM_LAND_FIRST_BUILDS: { kind: 'bool', default: 'false' },
   });
   // Without the tracker token there is no merge path to drive (tests, hosts without GitHub).
   if (!env.OGM_INTAKE_GITHUB_TOKEN || started.has(deps)) return;
   started.add(deps);
-  const run = promotionsWithToken(deps, env.OGM_INTAKE_GITHUB_TOKEN, env.OGM_PUBLISH_COMMAND || undefined);
+  const run = promotionsWithToken(
+    deps,
+    env.OGM_INTAKE_GITHUB_TOKEN,
+    env.OGM_PUBLISH_COMMAND || undefined,
+    env.OGM_LAND_FIRST_BUILDS,
+  );
   const pass = () =>
     void run().catch((error: unknown) => deps.log({ event: 'promotion_error', error: (error as Error).name }));
   setInterval(pass, PASS_MS).unref();

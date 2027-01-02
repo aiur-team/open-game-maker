@@ -138,13 +138,18 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
   }
 }
 
-export const promotionsWithToken = (deps: AppDeps, token: string, gmCommand?: string) =>
+export const promotionsWithToken = (deps: AppDeps, token: string, gmCommand?: string, firstBuilds = false) =>
   createPromotions(deps, {
     github: createReviewGitHubRequest(token, globalThis.fetch),
     gm: gmRunner(gmCommand),
+    firstBuilds,
   });
 
-export function createPromotions(deps: AppDeps, io: { github: GitHubRequest; gm?: GmRun; now?: () => number }) {
+export function createPromotions(
+  deps: AppDeps,
+  // `firstBuilds`: also merge and publish finished first builds (OGM_LAND_FIRST_BUILDS).
+  io: { github: GitHubRequest; gm?: GmRun; now?: () => number; firstBuilds?: boolean },
+) {
   const ctx: PromotionContext = {
     deps,
     github: io.github,
@@ -160,8 +165,13 @@ export function createPromotions(deps: AppDeps, io: { github: GitHubRequest; gm?
     running = true;
     try {
       enqueueApproved(deps.db, ctx.now());
-      await queueFirstBuilds();
+      if (io.firstBuilds) await queueFirstBuilds();
       for (const row of openPromotions(deps.db)) {
+        if (row.kind && !io.firstBuilds) {
+          // Time spent switched off is not time it was stuck.
+          writePromotion(deps.db, { ...row, stepAt: new Date(ctx.now()).toISOString() });
+          continue;
+        }
         // Each look at a merge that waits is several GitHub reads, so it is taken once a minute.
         const key = `${row.gameId}:${row.ticket}`;
         if (row.step === 'merging') {

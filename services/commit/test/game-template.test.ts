@@ -258,6 +258,17 @@ describe('create_game with an invalid or stale instance lock', () => {
     expect(calls.every((call) => call.route.startsWith('GET '))).toBe(true);
   });
 
+  it('refuses a game whose core this host has no starter of, before it writes anything', async () => {
+    const { request, calls } = instanceRequest();
+    await expect(
+      createGame(
+        { kind: 'create_game', gameId: 'g1', slug: 'castle-game', templateRef: 'game-2d@1', visibility: 'private' },
+        contextWith(request, { templates: new GameRepoTemplateSource() }),
+      ),
+    ).resolves.toMatchObject({ ok: false, verdict: { reasons: [{ code: 'denylist' }] } });
+    expect(calls.every((call) => call.route.startsWith('GET '))).toBe(true);
+  });
+
   it('refuses to merge a lockfile that has a broken resolution in another game', async () => {
     const snapshots = { ...instanceLock.snapshots };
     delete snapshots['three@0.186.1'];
