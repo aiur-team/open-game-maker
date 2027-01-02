@@ -11,7 +11,6 @@ import {
   WASM_THREADS_PARAM,
   type CreateJobRequest,
   type Entity,
-  type ReapplyReport,
   type SceneHead,
 } from '@ogm/contracts/browser';
 
@@ -32,7 +31,6 @@ import {
   requestArtifactAccess,
   requestSceneGrant,
   NO_BUILD_ID,
-  submitReapply,
   type DesignSnapshot,
 } from '../../features/editor/api';
 import { manifestControls } from '../../features/editor/manifest-controls';
@@ -441,7 +439,6 @@ export function GameScreen({
   useEffect(() => setEditorPlaying(false), [gameId, mode]);
   const fallbackInFlight = useRef(false);
   const [adopted, setAdopted] = useState<{ gameId: string; branch: string; snapshot: DesignSnapshot }>();
-  const [pendingBuild, setPendingBuild] = useState<{ snapshot: DesignSnapshot; report: ReapplyReport }>();
   const [lastSaveAt, setLastSaveAt] = useState<string>();
   /* Outlives the watcher overlay (unmounted while playing); a new frame starts its game on the default follow camera. */
   const [watcherCamera, setWatcherCamera] = useState<'follow' | 'free'>('follow');
@@ -1035,10 +1032,8 @@ export function GameScreen({
     [gameId],
   );
   useEffect(() => {
-    setPendingBuild(undefined);
     setLastSaveAt(undefined);
   }, [branch, gameId]);
-  useReadyBuild({ gameId, branch, jobBranch, activeSnapshot, jobs: jobs.data?.jobs, setAdopted, setPendingBuild });
   const prepareFrame = () => {
     const container = containerRef.current;
     const generation = ++snapshotGeneration.current;
@@ -1428,6 +1423,11 @@ export function GameScreen({
     frameRef,
     editing,
     setAdopted,
+  });
+  const { pendingBuild, confirmBuild } = useReadyBuild({
+    ...{ gameId, branch, jobBranch, jobs: jobs.data?.jobs },
+    ...{ asks: mode === 'edit' && !otherBuild, activeSnapshot, setAdopted },
+    ...{ editing, isStarting: editStartup === 'saving' },
   });
   const lastEdit = useLastEdit(sessionStore, gameId, branch);
 
@@ -2457,18 +2457,13 @@ export function GameScreen({
           onClose={() => setSaving(undefined)}
         />
       ) : null}
-      {canEdit && pendingBuild ? (
+      {mode === 'edit' && pendingBuild ? (
         <div style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }} inert={!isGameRoute}>
           <ReapplyCard
             report={pendingBuild.report}
-            onConfirm={(choices) => {
-              void submitReapply(gameId, branch, choices)
-                .then(() => {
-                  setAdopted({ gameId, branch, snapshot: pendingBuild.snapshot });
-                  setPendingBuild(undefined);
-                })
-                .catch(() => pushToast('Update failed'));
-            }}
+            manifest={frameState.manifest}
+            doc={pendingBuild.snapshot.doc}
+            onConfirm={confirmBuild}
           />
         </div>
       ) : null}

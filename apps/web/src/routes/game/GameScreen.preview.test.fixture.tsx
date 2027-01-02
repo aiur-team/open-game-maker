@@ -80,6 +80,7 @@ const host = vi.hoisted(() => {
 });
 
 vi.mock('../../features/editor/api', () => editorApi);
+vi.mock('../../features/editor/reapply-api', () => editorApi);
 vi.mock('../../lib/api/capability', () => ({
   useCreatorCapability: () => true,
   useCapability: () => ({ data: { requireGameGrants: false } }),

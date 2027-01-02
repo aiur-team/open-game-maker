@@ -17,6 +17,7 @@ import { reduce, reapply, type ReapplyInput, type ReapplyResult } from '@ogm/des
 
 import { HttpError } from '../app/errors.js';
 import type { BaseDocSource } from './base-doc.js';
+import { askAgain } from './open-questions.js';
 import { EMPTY_BUILD_ID } from './snapshot.js';
 import { appendBuildSwitch, appendTransaction, readChain, StaleBaseRev } from './store.js';
 
@@ -239,6 +240,7 @@ export async function computeReport(
     earlier: { ...released, edits: [...released.edits, editsAfter(transactions.slice(0, arrival + 1))] },
     targetControls: targetControls(sqlite, toManifest),
   });
+  askAgain(sqlite, branch, result.report, toDoc);
   storeComputedReport(sqlite, result, options.now ?? new Date(), branch);
   return result;
 }
@@ -402,6 +404,7 @@ function switchCommands(result: ReapplyResult): EditorCommand[] {
   const resets = new Set<OverrideKey>([
     ...result.report.renamed.map(({ from }) => from),
     ...result.report.dropped.map(({ key }) => key),
+    ...result.gone,
   ]);
   for (const key of [...resets].sort()) {
     const { controlId, targetId } = splitKey(key);

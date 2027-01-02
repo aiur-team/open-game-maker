@@ -4,6 +4,7 @@ import type { Branch, Transaction } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
 
 import { assertLeaseForWrite, LeaseMismatch } from './lease.js';
+import { keepOpenQuestions } from './open-questions.js';
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -283,7 +284,7 @@ function appendTransactionRow(
   sqlite
     .prepare('UPDATE branches SET head_rev = ? WHERE id = ? AND head_rev = ?')
     .run(transaction.rev, branch.id, branch.headRev);
-  sqlite.prepare('DELETE FROM reapply_reports WHERE branch_id = ?').run(branch.id);
+  keepOpenQuestions(sqlite, branch, input.patches);
   return transaction;
 }
 
