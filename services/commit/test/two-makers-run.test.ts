@@ -10,7 +10,7 @@ import { MAKERS, studioOnThisMachine } from './two-makers-world.js';
  */
 type How = 'with the history' | 'from one commit';
 type State = { gravity: number; wind: number; scene: number; jump: number; sky: string };
-type Studio = { studio: Actions; github: LocalGitHub; refused: () => string[] };
+type Studio = { studio: Actions; github: LocalGitHub };
 type Sent = Awaited<ReturnType<Actions['offer']>>;
 type Pair = { original: Game; copy: Game };
 /** What the original's owner keeps of their own where both changed the same. */
@@ -20,16 +20,26 @@ type Expected = { since: string; values: number; scene: number };
 
 const text = (value: unknown) => JSON.stringify(value);
 
-/** Compares each side with what has to be there, and names the one that is wrong. */
-function check(step: string, expected: { app: unknown; repository: unknown }, app: unknown, repository: unknown) {
-  const wrong = [
-    ...(text(app) === text(expected.app) ? [] : [`the app is wrong, expected ${text(expected.app)}`]),
-    ...(text(repository) === text(expected.repository)
-      ? []
-      : [`the repository is wrong, expected ${text(expected.repository)}`]),
-  ];
+/**
+ * Compares each side with what has to be there, and names the one that is wrong. With `sent`, what the app asked to be
+ * committed tells whether a wrong commit is its own fault or the commit service's.
+ */
+function check(
+  step: string,
+  expected: { app: unknown; repository: unknown },
+  app: unknown,
+  repository: unknown,
+  sent?: { value: unknown },
+) {
+  const wrong: string[] = [];
+  if (text(app) !== text(expected.app)) wrong.push(`the app is wrong, expected ${text(expected.app)}`);
+  if (text(repository) !== text(expected.repository)) {
+    const side = !sent ? 'repository' : text(sent.value) === text(expected.repository) ? 'commit service' : 'app';
+    const why = sent ? `: the app sent ${text(sent.value)}` : '';
+    wrong.push(`the ${side} is wrong, expected ${text(expected.repository)} in the repository${why}`);
+  }
   if (wrong.length)
-    expect.fail(`${step}: ${wrong.join('; ')}: app says ${text(app)}, repository holds ${text(repository)}`);
+    expect.fail(`${step}: ${wrong.join('; ')}. App says ${text(app)}, repository holds ${text(repository)}`);
 }
 const both = (value: unknown) => ({ app: value, repository: value });
 
@@ -41,23 +51,33 @@ function agree(step: string, app: unknown, repository: unknown) {
 
 /** `inGit` is what main still has of the values: a value that was changed in the app reaches it with a release. */
 async function compare(
-  { studio, github, refused }: Studio,
+  { studio, github }: Studio,
   step: string,
   game: Game,
   state: State,
   inGit: Partial<Pick<State, 'gravity' | 'wind'>> = {},
 ) {
-  /* The app tries these again and tells no maker, so they would only show as something that is missing. */
-  if (refused().length) expect.fail(`${step}: ${refused().join('; ')}`);
   const [{ doc }, scene, source] = [await studio.design(game), await studio.sceneOf(game), await studio.source(game)];
   const held = { ...state, ...inGit };
   const values = studio.valuesIn(game, 'main');
   for (const name of ['gravity', 'wind'] as const) {
     const key = `world.${name}` as const;
-    check(`${step}: ${name}`, { app: state[name], repository: held[name] }, doc.globals[key], values[key]);
+    check(
+      `${step}: ${name}`,
+      { app: state[name], repository: held[name] },
+      doc.globals[key],
+      values[key],
+      step === 'release' ? { value: studio.sentRelease(game)?.[key] ?? null } : undefined,
+    );
   }
   const head = studio.sceneIn(game, 'main');
-  check(`${step}: scene`, both(state.scene), orderOf(scene), orderOf(head));
+  check(
+    `${step}: scene`,
+    both(state.scene),
+    orderOf(scene),
+    orderOf(head),
+    step === 'copy' ? undefined : { value: studio.sentScene(game) },
+  );
   agree(`${step}: whole scene`, { rev: scene.rev, doc: scene.doc }, head);
   check(`${step}: code`, both(code(state.jump, state.sky)), source.code, studio.codeIn(game, 'main'));
   const { git, branch } = github.at(game.repository);
@@ -122,7 +142,11 @@ async function offered(
       expect.fail(`${step}: the app is wrong: it shows the ${who} ${contents?.values} values, expected ${values}`);
   }
   const { doc } = await studio.design(copy);
-  agree(`${step}: values`, doc.globals, studio.valuesIn(original, arrived));
+  for (const name of ['gravity', 'wind'] as const) {
+    const key = `world.${name}` as const;
+    const sent = { value: studio.sentOffer(original)?.[key] };
+    check(`${step}: ${name}`, both(state[name]), doc.globals[key], studio.valuesIn(original, arrived)[key], sent);
+  }
   agree(`${step}: scene`, orderOf(await studio.sceneOf(copy)), orderOf(studio.sceneIn(original, arrived)));
   check(
     `${step}: code`,
@@ -221,7 +245,7 @@ it.each<How>(['with the history', 'from one commit'])(
   async (how) => {
     const machine = await studioOnThisMachine();
     const studio = actionsOn(machine);
-    const at = { studio, github: machine.github, refused: machine.refused };
+    const at = { studio, github: machine.github };
     const [one, two] = MAKERS;
     /* A past with somebody's own name in it doesn't travel: the copy starts from one commit then. */
     const byHand = (game: Game) => {

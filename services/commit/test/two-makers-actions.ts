@@ -20,7 +20,9 @@ type Offer = { id: string; title: string; contents?: OfferContents };
 const MAIN_JS = 'src/main.js';
 /** The scene that the original starts with, so that both makers can change it. */
 export const SCENE = 'scene-1';
+const SCENE_FILE = `scenes/${SCENE}.scene.json`;
 const sessionId = 'two-makers';
+const parsed = <T>(text: string | null) => (text === null ? null : (JSON.parse(text) as T));
 const controls = [gravityControl, { ...gravityControl, id: 'world.wind', label: 'Wind', path: '/globals/world.wind' }];
 /** The app's database, for what no route gives or a faked part would write. This package has no `@ogm/db`. */
 type Row = Record<string, string | number | null>;
@@ -234,19 +236,31 @@ function repositoryReaders({ github }: Machine) {
       return null;
     }
   };
-  const parsed = <T>(text: string | null) => (text === null ? null : (JSON.parse(text) as T));
-  const sceneIn = (game: Game, ref: string) => parsed<SceneHead>(fileIn(game, ref, `scenes/${SCENE}.scene.json`));
+  const sceneIn = (game: Game, ref: string) => parsed<SceneHead>(fileIn(game, ref, SCENE_FILE));
   const valuesIn = (game: Game, ref: string) =>
     parsed<Design['doc']>(fileIn(game, ref, 'design/design.json'))?.globals ?? {};
   const codeIn = (game: Game, ref: string) => fileIn(game, ref, MAIN_JS);
   return { sceneIn, valuesIn, codeIn };
 }
 
+/** What the app sent for a commit, so that a commit with something else is the commit service's fault. Null for nothing. */
+function sentByApp({ lastSent }: Machine) {
+  const globals = (design: string | undefined) => parsed<Design['doc']>(design ?? null)?.globals ?? null;
+  return {
+    sentScene: ({ id }: Game) => {
+      const files = lastSent(id, 'save_editor_files')?.files ?? [];
+      return orderOf(parsed<SceneHead>(files.find(({ path }) => path === SCENE_FILE)?.content ?? null));
+    },
+    sentRelease: ({ id }: Game) => globals(lastSent(id, 'fold_design')?.files[0]?.content),
+    sentOffer: (original: Game) => globals(lastSent(original.id, 'bring_offer')?.design),
+  };
+}
+
 export function actionsOn(machine: Machine) {
   const asking = requests(machine);
   return {
     ...{ ...gameActions(machine, asking), ...editActions(machine, asking) },
-    ...{ ...offerActions(machine, asking), ...repositoryReaders(machine) },
+    ...{ ...offerActions(machine, asking), ...repositoryReaders(machine), ...sentByApp(machine) },
   };
 }
 export type Actions = ReturnType<typeof actionsOn>;

@@ -141,11 +141,6 @@ export async function studioOnThisMachine() {
   apps.commit = commitService(github, apiUrl, asked).fetch as Handler;
 
   const options = { commit: new HttpCommitClient(commitUrl, SERVICE_TOKEN), tell: async () => false };
-  const rounds = [editorCommitter, versionCommitter, offerLander, offerDropper].map((round) => round(deps, options));
-  /** Two rounds of `startEditorCommits`: saves that came with an offer wait for the offer's own commit. */
-  const background = async () => {
-    for (const round of [...rounds, ...rounds]) await round();
-  };
   /** Who is at fault for an answer that isn't ok; undefined for one that is. */
   const blame = ({ op, result, error }: Asked): string | undefined => {
     if (result?.ok) return undefined;
@@ -154,8 +149,21 @@ export async function studioOnThisMachine() {
     if (unknown.length) return `the app is wrong: it sent ${op.kind} with ${unknown.join()}, which no repository holds`;
     return `the commit service refused ${op.kind} of ${op.gameId}: ${error ?? JSON.stringify(result)}`;
   };
-  const refused = () => asked.flatMap((each) => blame(each) ?? []);
-  return { deps, apiUrl, github, asked, background, blame, refused };
+  const rounds = [editorCommitter, versionCommitter, offerLander, offerDropper].map((round) => round(deps, options));
+  /** Two rounds of `startEditorCommits`: saves that came with an offer wait for the offer's own commit. */
+  const background = async () => {
+    for (const round of [...rounds, ...rounds]) await round();
+    /* The app tries a refused one again and tells no maker. */
+    const refused = asked.flatMap((each) => blame(each) ?? []);
+    if (refused.length) throw new Error(refused.join('\n'));
+  };
+  /** The last of this kind that the app sent for a game. */
+  const lastSent = <K extends CommitOp['kind']>(gameId: string, kind: K) =>
+    asked
+      .map(({ op }) => op)
+      .filter((op): op is Extract<CommitOp, { kind: K }> => op.kind === kind && op.gameId === gameId)
+      .at(-1);
+  return { deps, apiUrl, github, asked, background, blame, lastSent };
 }
 
 export type Machine = Awaited<ReturnType<typeof studioOnThisMachine>>;
