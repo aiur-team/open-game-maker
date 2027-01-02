@@ -88,10 +88,9 @@ afterEach(() => {
 });
 
 /** Lets every answer that is not held back arrive. Counted in turns, not in time: a busy machine needs the same number. */
-const settle = () =>
-  act(async () => {
-    for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setTimeout(resolve));
-  });
+async function settle() {
+  for (let turn = 0; turn < 20; turn += 1) await act(() => new Promise((resolve) => setTimeout(resolve)));
+}
 const range = (name: string, from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => `${name} ${from + index}`);
 
