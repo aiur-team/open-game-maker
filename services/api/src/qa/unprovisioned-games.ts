@@ -62,10 +62,11 @@ function cleanupTarget(db: Db, id: string, config: QaConfig) {
 export function listNewQaGames(db: Db, config: QaConfig) {
   const qa = fixedMakers(db, config);
   return db
-    .select({ id: schema.games.id })
+    .select({ id: schema.games.id, ownerId: schema.games.ownerId })
     .from(schema.games)
     .where(and(inArray(schema.games.ownerId, qa.userIds), ne(schema.games.id, qa.gameId)))
-    .all();
+    .all()
+    .map(({ id, ownerId }) => ({ id, maker: ownerId === qa.userIds[0] ? ('maker' as const) : ('maker-2' as const) }));
 }
 
 function qaPlannerDetails(kind: string, plan: string) {
