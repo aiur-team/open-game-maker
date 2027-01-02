@@ -17,6 +17,9 @@ function stateLeaves(value: unknown, path: string, out: Map<string, string>): Ma
   return out;
 }
 
+/** Every field of a state with its value as JSON. */
+export const fieldValues = (state: unknown): Map<string, string> => stateLeaves(state, '', new Map());
+
 function changedLeaves(a: unknown, b: unknown): string[] {
   const [left, right] = [stateLeaves(a, '', new Map()), stateLeaves(b, '', new Map())];
   return [...new Set([...left.keys(), ...right.keys()])].filter((path) => left.get(path) !== right.get(path));

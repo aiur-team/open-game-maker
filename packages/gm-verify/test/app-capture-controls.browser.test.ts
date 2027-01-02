@@ -23,7 +23,9 @@ it('shows each control set on a touch screen and names a spot two sets give to d
     manifest.inputs = {
       actions: { attack: 'button', use: 'button', confirm: 'button' },
       controls: {
-        gameplay: { layout: 'tap', buttons: [tap('attack')] },
+        gameplay: { layout: 'tap', buttons: [tap('attack')], landscape: 'low' },
+        /* No player sees it next to another set of an upright screen. */
+        low: { layout: 'tap', buttons: [tap('use')] },
         menu: { layout: 'tap', buttons: [tap('confirm')] },
         /* The same action in the same spot is no problem. */
         map: { layout: 'tap', buttons: [tap('attack')] },

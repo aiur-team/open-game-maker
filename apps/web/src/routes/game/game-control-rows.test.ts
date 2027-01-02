@@ -55,6 +55,18 @@ describe('gameControlRows', () => {
     expect(glyphLabels(stick, 'gamepad').Move).toEqual(['Left stick']);
   });
 
+  it('shows the controller buttons of the set a game asks for, not of the one for a sideways screen', () => {
+    const button = (action: string) => ({ action, icon: 'use', label: action, behavior: 'tap' });
+    const inputs = {
+      actions: { jump: 'button', use: 'button' },
+      controls: {
+        gameplay: { layout: 'tap', buttons: [button('jump'), button('use')], landscape: 'low' },
+        low: { layout: 'tap', buttons: [button('use')] },
+      },
+    } as unknown as Inputs;
+    expect(glyphLabels(inputs, 'gamepad')).toEqual({ jump: ['Bottom button'], use: ['Left button'] });
+  });
+
   it('lists an action without an on-screen button for a controller and a keyboard, not for touch', () => {
     const inputs = {
       actions: { move: 'stick', ok: 'button', yes: 'button', use: 'button' },

@@ -22,7 +22,8 @@ Use the host's single pause and resume lifecycle. Pause native simulation and au
 
 `fitFrame(view, touch, screen, controls, options)` returns a safe-area rectangle. It aspect-fits freely by default;
 set `integerScale: true` for the existing mGBA device-pixel fit. It reserves room for host touch controls when requested.
-`observeFirstFrame` reports a visible, non-uniform WebGL frame and returns a cleanup function.
+`observeFirstFrame` reports a visible, non-uniform WebGL frame and returns a cleanup function. It watches the draw calls
+and, in WebGL 2, `blitFramebuffer` to the canvas, for an engine that draws off screen and copies the finished picture.
 
 `createKeyInput(bindings, clock, page, target?)` delivers synthetic host-action edges to a private target, or to the
 supplied target. It releases held keys on pause, blur and disposal; a held action must be released before it can fire
@@ -37,7 +38,90 @@ connections to `destination(context)` so volume and mute apply; forward host set
 controller with the frame. Registered contexts route `resume()` through the controller until disposal. Resume remains
 gated by activation or the host's audio mirror and cannot resume the context while the host is paused. Call
 `hostPress()` when the host passes on a press, so that sound also starts for a player who only uses the host's buttons
-or a controller; the browser still decides.
+or a controller; the browser still decides. It also brings back sound that a call or the system stopped without a pause,
+so a shim need not ask the context itself. Once the sound has started, it leaves a context that the game suspended alone;
+the game or a press in the frame resumes that one.
+
+For glue that calls `new AudioContext()` itself, use `capturePrebuiltAudio(page, hosted?)`. It wraps the page's
+`AudioContext` and `webkitAudioContext` until `dispose()`, so each context the glue makes is registered with a controller
+and plays through its master gain. Call it before the glue runs. It returns `hostPress()`, `setPaused(paused)`,
+`setVolume(settings)` and `dispose()`. Synthetic key, touch and mouse events on the `hosted` targets count as host
+presses.
+
+## Audio worklets and sound an engine mixes itself
+
+`audioWorklet.addModule()` follows the frame's `script-src`, and the two kinds of frame allow different addresses:
+
+| Frame                                                      | From a `blob:` address | From a file of the game |
+| ---------------------------------------------------------- | ---------------------- | ----------------------- |
+| Draft or preview without an origin (`script-src blob:`)    | loads in Chromium      | refused                 |
+| Published game on its own origin (`script-src 'self'`)     | refused                | loads in Chromium       |
+
+WebKit is reported to refuse a worklet from a blob in a frame without an origin (#4186); this was not tested here. So do
+not depend on a worklet: when `addModule()` rejects, go on without it. Do not ask for a wider page policy.
+
+With the host's audio mirror (`window.__ogmAudioOutput`, iPhone and iPad), the output of a worklet, a script processor or
+`createMediaElementSource` is not heard, even if it loads. Only nodes the mirror can rebuild are, such as buffer sources,
+gains and oscillators. For an engine that mixes its own sound, take the mixed samples in the staged build and give them to
+`createImportedAudio` from `@gm/sdk/audio` as a `pcm` producer: `read(frames)` returns the next block, and the SDK plays it
+as short buffers that the mirror carries across.
+
+## Input and state options
+
+`createExternalShim` takes these options. Each may be left out, and then nothing changes.
+
+- `types(event)` says whether a key press is text the game asked for, so the key does not act for the host too.
+- `state()` returns what tests read as the game's state. Only a test build asks for it.
+- `receiveTouch(contact)` gets each finger on the game, as `start`, `move`, `end` or `cancel` with a position from 0 to 1.
+  It starts once the engine runs, needs a host that sends touch contacts, and does nothing on any other. A pause lifts
+  every finger. Do not also call `connectExternalPointer` with `receiveTouch`, or each finger arrives twice.
+- `passSource: true` gives each frame the device its action came from: `touch`, `keyboard`, `gamepad` or `pointer`. A
+  release names the device that pressed. Without the option every frame says `gamepad`, as before. Presses from two devices
+  in the same step are merged, so they share one name. An adapter made without the shim gets the device as the third
+  argument of its bindings.
+
+## Save files in MEMFS
+
+`ExternalStorageConfig.memfs` takes `{ root, files }` with a fixed list, or `{ root, exclude }` for an engine that names
+its own files. `exclude` is required there and may be empty. It holds paths relative to `root`; a folder leaves out
+everything in it. Every other file below `root` is saved.
+
+```ts
+memfs: { root: '/home/web_user/game', exclude: ['logs', 'cache/shaders'] },
+```
+
+- The filesystem passed to `attachMemfs` needs `readdir`, as Emscripten's `FS` has.
+- A restore makes the folder match the save: a file the save does not have is deleted. Excluded paths are not touched.
+  Empty folders are not saved.
+- Keep files the game ships outside `root` or in `exclude`: a save made before such a file existed removes it.
+- A restore is refused, and changes nothing, when the save has a file where the game now has a folder of that name.
+- A symlink, or a name a save cannot carry (such as `a:b`), stops the capture with the path in the error. Exclude it.
+- The byte and entry limits of the config hold for the whole folder.
+- A save with a file that is excluded now is refused. Raise `saveSchemaVersion` when `exclude` grows over saved files.
+- The Emscripten family's own config still takes `files` only.
+
+## Checking a game with `gm-sdk check`
+
+`gm-sdk check <dir>` builds the game with Vite, or takes a finished folder as it is. A finished folder has `index.html`
+and a `manifest.json` with the `external-game` capability, and no `src/game.ts`. An imported game's `gm.manifest.json`
+still means a Vite build.
+
+```sh
+gm-sdk check dist/test --published dist/published
+```
+
+- The first folder must be a test build, because most checks ask the game questions that a published build refuses.
+- `--published` names the published build of the same game, with the same manifest `id`. Without it, C8 stays
+  unchecked. The private import asks for C8, so it needs both.
+- Files are copied into the report folder and served with the games host's headers. Nothing is built.
+
+An imported game may now declare `saves`, in a Vite build or a finished folder. It saves through `storage` or through its
+own `ExternalSavePort` (`save`), whose `data` is JSON or the bytes of `packImportedSave`. C3 lets the game run, pauses
+it, and gives the save it wrote to a fresh frame; C4 does the same with a previous save. Both prove that the game
+accepts the save without an error, not that it shows the right state. Compare that with
+`registerShimConformance`. In the report's `save.json`, the bytes stand as `{ "$bytes": "<base64>" }`.
+
+Publishing a finished folder without a Vite build is not part of this.
 
 ## Node staging
 
