@@ -155,16 +155,16 @@ describe('lock_slot_assets', () => {
       expect(tree()!.map(({ path }) => path)).not.toContain('games/sample/gm.manifest.json');
     });
 
-    it('leaves gm.manifest.json alone for a boot entry and refuses slot music without one', async () => {
+    it('leaves gm.manifest.json alone for a boot entry, and adds none to a new game that has none', async () => {
       const boot = setup(gameFiles({ id: 'sample' }));
       expect(await lockSlotAssets(op, boot.context)).toEqual({ ok: true, sha: 'commit' });
       expect(boot.tree()!.map(({ path }) => path)).not.toContain('games/sample/gm.manifest.json');
-      const missing = setup(gameFiles());
-      expect(await lockSlotAssets(musicOp, missing.context)).toMatchObject({
-        ok: false,
-        verdict: { reasons: [{ detail: 'gm.manifest.json is missing' }] },
-      });
-      expect(missing.tree()).toBeUndefined();
+      const created = setup(gameFiles());
+      expect(await lockSlotAssets(musicOp, created.context)).toEqual({ ok: true, sha: 'commit' });
+      expect(created.tree()!.map(({ path }) => path)).toEqual([
+        'games/sample/assets.lock.json',
+        'games/sample/CREDITS.md',
+      ]);
     });
   });
 });

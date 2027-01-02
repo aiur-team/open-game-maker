@@ -5,7 +5,10 @@ test('boots, advances deterministically, and renders a non-blank frame', async (
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
+  /* Without this list a song that the maker picked has no file to play. */
+  const list = page.waitForRequest('**/assets/manifest.json');
   await page.goto('/?build=test');
+  await list;
   await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 60_000 });
   await page.evaluate(() => window.advanceTime?.(1_000));
 

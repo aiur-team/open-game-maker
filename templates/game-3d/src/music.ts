@@ -10,6 +10,12 @@ export function musicToPlay(picks: Picks, carries: (id: string) => boolean): str
   return picks.find(({ id }) => carries(id))?.id ?? null;
 }
 
+/** Gets the build's files ready. It has no list of them until the maker picks a first asset, and then plays without. */
+export async function loadFiles(loader: AssetLoader): Promise<void> {
+  await loader.prepare();
+  await loader.load().catch(() => undefined);
+}
+
 /** Whether this build has the file of an asset. */
 export const carriedBy = (loader: AssetLoader) => (id: string) => {
   try {

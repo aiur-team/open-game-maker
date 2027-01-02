@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 test('boots, advances deterministically, and draws a non-blank frame', async ({ page }) => {
+  /* Without this list a song that the maker picked has no file to play. */
+  const list = page.waitForRequest('**/assets/manifest.json');
   await page.goto('/?build=test', { waitUntil: 'commit' });
+  await list;
   await page.waitForFunction(() => window.__ready === true);
 
   const initialTick = await page.evaluate(() => window.__gm!.renderGameToText().tick);
