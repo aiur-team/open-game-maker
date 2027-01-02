@@ -86,6 +86,15 @@ export function howFar({ delta, image, error }: PartResult): string {
   return ` [${[...shift, ...look, ...(error ? [error] : [])].join(' ')}]`;
 }
 
+/** Each size that is off its design, with its parts. */
+export const offDesign = (frames: ParityFrame[]): string[] =>
+  frames
+    .filter((frame) => !frame.pass)
+    .map(({ width, height, parts, image }) => {
+      const names = Object.entries(parts).flatMap(([name, part]) => (part.pass ? [] : [`${name}${howFar(part)}`]));
+      return `${width}x${height} ${[...(image.pass ? [] : ['frame']), ...names].join(', ')}`;
+    });
+
 /** Match every design part; a missing or malformed game box is a failure. */
 export function compareParts(
   design: Record<string, Rect>,

@@ -13,7 +13,7 @@ import { captureApp, serveApp } from './parity-app-live.js';
 import { captureMock } from './parity-app-mock.js';
 import { paritySheet } from './parity-app-sheet.js';
 import { SAME_LETTERS, measuredParts, scoreScreen } from './parity-app-score.js';
-import { howFar, type ParityFrame } from './parity-parts.js';
+import { offDesign, type ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
 
 type Size = { width: number; height: number };
@@ -182,17 +182,9 @@ export async function appParity(
     writeFileSync(join(stage, 'parity.json'), JSON.stringify(report, null, 2) + '\n');
     for (const frame of frames) renameSync(join(stage, frame.sheet!), join(out, frame.sheet!));
     renameSync(join(stage, 'parity.json'), reportPath);
-    const offDesign = frames
-      .filter((frame) => !frame.pass)
-      .map((frame) => {
-        const names = Object.entries(frame.parts).flatMap(([name, part]) =>
-          part.pass ? [] : [`${name}${howFar(part)}`],
-        );
-        if (!frame.image.pass) names.unshift('frame');
-        return `${frame.width}x${frame.height} ${names.join(', ')}`;
-      });
+    const off = offDesign(frames);
     ctx.out(
-      `app parity ${pass ? 'pass' : 'fail'}: ${reportPath}${offDesign.length ? ` (off design: ${offDesign.join('; ')})` : ''}${errors.size ? ` (${[...errors].join('; ')})` : ''}${dirty ? ' (source tree is dirty)' : ''}${notDesigned.length ? ` (skipped, not-designed: ${notDesigned.join(', ')})` : ''}`,
+      `app parity ${pass ? 'pass' : 'fail'}: ${reportPath}${off.length ? ` (off design: ${off.join('; ')})` : ''}${errors.size ? ` (${[...errors].join('; ')})` : ''}${dirty ? ' (source tree is dirty)' : ''}${notDesigned.length ? ` (skipped, not-designed: ${notDesigned.join(', ')})` : ''}`,
     );
     return pass ? EXIT.ok : EXIT.failed;
   } finally {
