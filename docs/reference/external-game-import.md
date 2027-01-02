@@ -8,16 +8,25 @@ is also available below.
 
 `GET /api/v1/admin/games/import/search?q=<words, owner/name or GitHub link>` finds public repositories on GitHub, and
 `POST /api/v1/admin/games/import/repository` with `{"repository":"<owner>/<name>"}` imports one. `title` and `ownerId` are
-optional. Whoever may register a game's repository may use both.
+optional; only an admin can name another owner. Whoever may register a game's repository may use both. One person can
+start 10 new imports an hour.
 
 The commit service copies the default branch with its history into a new private repository in the instance's account,
 with GitHub Actions turned off, and invites the agent account (`OGM_BUILDER_BOT_LOGIN`) with write access. The API then
 accepts the invitation as that account. It is a copy and no GitHub fork: the App can only fork from accounts it is
 installed on, and a fork of a public repository is public. Files in Git LFS and submodules are not copied. The game has
-no build until an agent has adapted it. Repeating the request finishes or returns the same game.
+no build until an agent has adapted it.
 
-An organization's App needs **Administration**, **Contents** and **Workflows**, each read and write. A personal account
-needs `OGM_REPOSITORY_CREATE_TOKEN`. In the answer, `agentAccess` says `ok`, `missing` or `unknown`.
+One original is copied at a time, and a copy stops when more than 1 GB arrives. The answer's `state` is `ready`, or
+`copying` with status 202 when the copy takes longer than 3 minutes or another request is already making it. The copy
+goes on without the request. Repeating the request never makes a second game: during a copy it answers `copying` again,
+and after one that is done or stopped it returns or finishes the same game. Repeats don't count as new imports.
+Nothing is made for a repository that is missing, empty or too large. If the original only turns out so during the
+copy, the answer is `repository_not_importable` and the unfinished game stays until its owner deletes it.
+
+The App must be installed on **all repositories** of the account, or it cannot reach the copy it just made. It needs
+**Administration**, **Contents** and **Workflows**, each read and write. A personal account also needs
+`OGM_REPOSITORY_CREATE_TOKEN`, which makes the repository and invites the agent account. In the answer, `agentAccess` says `ok`, `missing` or `unknown`.
 
 ## Plan a private import
 

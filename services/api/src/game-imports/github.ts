@@ -57,5 +57,6 @@ export async function requireImportable(deps: AppDeps, repository: string): Prom
   const [found] = await askGitHub(deps, { repository });
   if (!found) throw new HttpError(404, 'repository_not_found', 'GitHub shows no public repository with this name.');
   if (found.tooLarge) throw new HttpError(422, 'repository_too_large', 'This repository is too large to import.');
+  if (found.empty) throw new HttpError(422, 'repository_empty', 'This repository is empty.');
   return found;
 }

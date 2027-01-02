@@ -11,13 +11,18 @@ import { createRateLimiter } from '../auth/rate-limit.js';
 import { findRepositories, searchBusy } from '../game-imports/github.js';
 import { importRepository } from '../game-imports/repository.js';
 import { gameResponse } from '../games/games.js';
+import { COPY_RUNNING } from '../games/provision-failure.js';
 import { admin } from './authorization.js';
 
 const SEARCHES_A_MINUTE = 20;
 const IMPORTS_AN_HOUR = 10;
+/** Asking again is how a slow import is followed, so that has a limit of its own. */
+const REQUESTS_A_MINUTE = 20;
+const ASK_AGAIN_SEC = 30;
 const newLimits = () => ({
   search: createRateLimiter(SEARCHES_A_MINUTE, 60_000),
   import: createRateLimiter(IMPORTS_AN_HOUR),
+  request: createRateLimiter(REQUESTS_A_MINUTE, 60_000),
 });
 const limits = new WeakMap<AppDeps, ReturnType<typeof newLimits>>();
 function limitsOf(deps: AppDeps) {
@@ -57,15 +62,21 @@ export const repositoryImportRoutes = new Hono<ApiBindings>()
     if (ownerId !== actor.userId && actor.platformRole !== 'admin')
       throw new HttpError(403, 'import_owner_forbidden', 'Only an admin can import a game for someone else.');
     requireImportOwner(deps.db, ownerId);
-    const limit = limitsOf(deps).import;
-    if (!limit(actor.userId))
-      throw new HttpError(429, 'import_limit_reached', 'That is enough imports for now. Try again in an hour.', {
-        retryAfterSec: secondsUntil(limit.resetAt(actor.userId)),
+    const { request, import: imports } = limitsOf(deps);
+    if (!request(actor.userId))
+      throw new HttpError(429, 'import_busy', 'Too many requests right now. Wait a moment and try again.', {
+        retryAfterSec: secondsUntil(request.resetAt(actor.userId)),
       });
-    const { game, created, agentAccess } = await importRepository(deps, { ownerId, repository, title });
-    return c.json(
-      { ...gameResponse(game, deps.db), importedFrom: repository, agentAccess },
-      created ? 201 : 200,
-      privateResponse,
-    );
+    const countNew = () => {
+      if (!imports(actor.userId))
+        throw new HttpError(429, 'import_limit_reached', 'That is enough imports for now. Try again in an hour.', {
+          retryAfterSec: secondsUntil(imports.resetAt(actor.userId)),
+        });
+    };
+    const input = { ownerId, repository, title, countNew };
+    const { game, created, agentAccess, state } = await importRepository(deps, input);
+    const answer = { ...gameResponse(game, deps.db), importedFrom: repository, agentAccess, state };
+    if (state === 'ready') return c.json(answer, created ? 201 : 200, privateResponse);
+    const waiting = { ...answer, creationStatus: 'creating', message: COPY_RUNNING, retryAfterSec: ASK_AGAIN_SEC };
+    return c.json(waiting, 202, privateResponse);
   });

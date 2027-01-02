@@ -12,8 +12,8 @@ const found = {
 };
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const copied = () => json({ ok: true, sha: 'a'.repeat(40), repository: { owner: 'instance', name: 'lantern-game' } });
-const refusal = (detail: string) =>
-  json({ ok: false, verdict: { allowed: false, reasons: [{ code: 'denylist', detail }] } });
+const refusal = (detail: string, more = {}) =>
+  json({ ok: false, verdict: { allowed: false, reasons: [{ code: 'denylist', detail }] }, ...more });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -24,7 +24,7 @@ afterEach(() => {
 async function world() {
   const answers = {
     search: () => json({ repositories: [found] }),
-    commit: copied,
+    commit: copied as () => Response | Promise<Response>,
   };
   const asked: { path: string; body: Record<string, unknown> }[] = [];
   const agent = { canPush: false, invited: ['instance/other', 'Instance/Lantern-Game'], accepted: [] as string[] };
@@ -58,6 +58,15 @@ async function world() {
   const commits = () => asked.filter(({ path }) => path === '/internal/commit').map(({ body }) => body);
   const games = () => world.deps.db.select().from(schema.games).where(eq(schema.games.title, 'Lantern Game')).all();
   return { ...world, answers, asked, agent, search, start, commits, games };
+}
+
+/** Every reason for which whoever runs the studio was called. */
+function operatorCalls(deps: Awaited<ReturnType<typeof seededApp>>['deps']) {
+  const called: unknown[] = [];
+  vi.spyOn(deps, 'log').mockImplementation((entry) => {
+    if (entry.event === 'game-create-needs-operator') called.push(entry.reason);
+  });
+  return called;
 }
 
 describe('searching GitHub for a game to import', () => {
@@ -183,7 +192,9 @@ describe('importing a game by its repository alone', () => {
     expect(games()).toHaveLength(2);
     expect(commits()).toHaveLength(before + 1);
   });
+});
 
+describe('an import that cannot be made', () => {
   it('says why the studio refused, and finishes the same game later, also from its own page', async () => {
     const { start, answers, games, commits, app, agent } = await world();
     const reason = 'This studio can’t make a repository for the game yet.';
@@ -213,8 +224,109 @@ describe('importing a game by its repository alone', () => {
     expect(await missing.json()).toMatchObject({ error: 'repository_not_found' });
     answers.search = () => json({ repositories: [{ ...found, tooLarge: true }] });
     expect((await start()).status).toBe(422);
+    answers.search = () => json({ repositories: [{ ...found, empty: true }] });
+    const empty = await start();
+    expect(empty.status).toBe(422);
+    expect(await empty.json()).toEqual({ error: 'repository_empty', message: 'This repository is empty.' });
     expect(games()).toEqual([]);
     expect(commits()).toEqual([]);
+  });
+
+  it('calls nobody who runs the studio for a fault of the original', async () => {
+    const { start, answers, deps, games } = await world();
+    const called = operatorCalls(deps);
+    const gone = 'GitHub shows no public repository with this name.';
+    answers.commit = () => refusal(gone, { original: true });
+    const refused = await start();
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ error: 'repository_not_importable', message: gone });
+    expect(called).toEqual([]);
+    answers.commit = () => refusal('This studio can’t make a repository for the game yet.');
+    expect((await start()).status).toBe(502);
+    expect(called).toEqual(['refused']);
+    expect(games()).toHaveLength(1);
+  });
+});
+
+describe('an import that takes long', () => {
+  const copying = {
+    ...{ state: 'copying', creationStatus: 'creating', repo: null, agentAccess: 'unknown', retryAfterSec: 30 },
+    message: 'This game is still being copied. Ask again in a minute.',
+  };
+
+  it('tells a second click that it is still copying, and finishes on a later one', async () => {
+    const { start, answers, games, deps, app } = await world();
+    const called = operatorCalls(deps);
+    const { promise: slow, resolve: finish } = Promise.withResolvers<Response>();
+    answers.commit = () => slow;
+    const first = start();
+    await vi.waitFor(() => expect(games()).toHaveLength(1));
+    const [game] = games();
+    answers.commit = () => json({ error: 'create_in_progress' }, 409);
+    const second = await start();
+    expect(second.status).toBe(202);
+    expect(await second.json()).toMatchObject({ ...copying, id: game!.id, importedFrom: 'someone/lantern-game' });
+    finish(copied());
+    expect((await first).status).toBe(201);
+    answers.commit = copied;
+    const third = await start();
+    expect(third.status).toBe(200);
+    expect(await third.json()).toMatchObject({ id: game!.id, state: 'ready', agentAccess: 'ok' });
+
+    answers.commit = () => json({ error: 'create_in_progress' }, 409);
+    deps.db.update(schema.games).set({ repoUrl: null }).where(eq(schema.games.id, game!.id)).run();
+    const headers = { ...asUser(X.creator.userId), 'content-type': 'application/json' };
+    const resumed = await app.request(`/api/v1/games/${game!.id}/resume`, { method: 'POST', headers, body: '{}' });
+    expect(resumed.status).toBe(409);
+    expect(await resumed.json()).toMatchObject({ error: 'copy_in_progress', message: copying.message });
+    expect(called).toEqual([]);
+  });
+
+  it('answers the same when it has waited long enough itself, but not when the commit service is away', async () => {
+    const { start, answers, games, commits, deps } = await world();
+    deps.registry.creationRetryDelaysMs = [0];
+    answers.commit = () => Promise.reject(new DOMException('The operation timed out', 'TimeoutError'));
+    const waited = await start();
+    expect(waited.status).toBe(202);
+    expect(await waited.json()).toMatchObject(copying);
+    expect(commits()).toHaveLength(1);
+    answers.commit = () => Promise.reject(new TypeError('fetch failed'));
+    expect((await start()).status).toBe(502);
+    answers.commit = copied;
+    expect(await (await start()).json()).toMatchObject({ id: games()[0]!.id, state: 'ready' });
+    expect(games()).toHaveLength(1);
+  });
+});
+
+describe('how many imports one person may start', () => {
+  const nth = (at: number) => ({ repository: `someone/game-${at}` });
+
+  it('counts new games only, not a busy GitHub, a missing name or a repeat', async () => {
+    const { start, answers } = await world();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    answers.search = () => json({ error: 'github_busy', retryAfterSec: 12 }, 429);
+    for (let at = 0; at < 6; at += 1) expect((await start(nth(at))).status).toBe(429);
+    answers.search = () => json({ repositories: [] });
+    for (let at = 0; at < 6; at += 1) expect((await start(nth(at))).status).toBe(404);
+    vi.setSystemTime(Date.now() + 61_000);
+    answers.search = () => json({ repositories: [found] });
+    for (let at = 0; at < 10; at += 1) expect((await start(nth(at))).status).toBe(201);
+    expect((await start(nth(0))).status).toBe(200);
+    const refused = await start(nth(10));
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({ error: 'import_limit_reached' });
+    expect((await start(nth(0))).status).toBe(200);
+    expect((await start(nth(10), X.admin)).status).toBe(201);
+  });
+
+  it('asks somebody to wait who sends the request all the time', async () => {
+    const { start, asked } = await world();
+    for (let at = 0; at < 20; at += 1) expect((await start()).ok).toBe(true);
+    const before = asked.length;
+    const refused = await start();
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({ error: 'import_busy' });
+    expect(asked).toHaveLength(before);
   });
 });
 
