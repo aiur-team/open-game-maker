@@ -60,10 +60,11 @@ export function scenarioCards(scenarios: readonly string[], scenes: readonly Sce
 }
 
 /**
- * The model editor creates a persisted blank scene; sprite packs still need their own creation rules.
+ * The model editor creates a persisted blank scene; sprite packs still need their own creation rules. A 2D game reads
+ * such a scene only when its list of scenes says that they are seen from the side.
  */
-export function canCreateScene(dimension?: string): boolean {
-  return dimension === '3d';
+export function canCreateScene(dimension?: string, view?: 'side'): boolean {
+  return dimension === '3d' || view === 'side';
 }
 
 /** A new, empty scene owned by the creator. */

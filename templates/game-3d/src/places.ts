@@ -1,3 +1,4 @@
+import { readScenePool } from '@gm/sdk/core';
 import { isFree } from '@gm/sdk/motion';
 import type { HostApi, SceneDoc, SceneHead, SceneRef } from '@ogm/contracts';
 
@@ -101,16 +102,16 @@ export function createPlaces() {
       return saved;
     },
     /** Reads every place the creator put into the game, and goes to one of them. Answers with its id. */
-    async read({ scenes, rng }: HostApi): Promise<string | undefined> {
-      const pool = (await scenes?.list().catch(() => undefined)) ?? [];
-      const read = async ({ scene, rev, hash }: SceneRef): Promise<Place> => {
-        const { doc } = await scenes!.read({ scene, rev, hash });
-        return { key: doc.scene, doc, plan: planOf(doc), from: { scene, rev, hash } };
-      };
-      const places = await Promise.all(pool.map((entry) => read(entry).catch(() => undefined)));
-      const playable = places.filter((one) => one !== undefined).filter((one) => !refusal(one.plan));
+    async read(host: HostApi): Promise<string | undefined> {
+      const places = (await readScenePool(host)).map(({ from, doc }) => ({
+        key: doc.scene,
+        doc,
+        plan: planOf(doc),
+        from,
+      }));
+      const playable = places.filter((one) => !refusal(one.plan));
       for (const one of playable) known.set(one.key, one);
-      const first = playable[playable.length > 1 ? rng.int(playable.length) : 0];
+      const first = playable[playable.length > 1 ? host.rng.int(playable.length) : 0];
       if (first) show(first);
       return first?.key;
     },

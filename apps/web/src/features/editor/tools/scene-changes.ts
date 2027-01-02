@@ -76,7 +76,7 @@ export function stepsOf({ gameId, scene, select, hold: show }: Shown) {
 /** The ways a piece can look, one quarter turn after the other, and the one it does. */
 export function facingOf(pack: MapPack, doc: SceneDoc, unit: string): { ways: readonly string[]; now?: string } {
   const ref = pieceOf(doc, unit);
-  if (!ref) return { ways: [] };
+  if (!ref || pack.isFixed) return { ways: [] };
   const ways = ref.objectId === undefined ? pack.adapter.facings(tileAt(doc, ref)!.asset) : FACING_ORDER;
   return { ways, now: drawPiece(pack, doc, ref)?.facing };
 }

@@ -13,7 +13,7 @@ import {
   type SceneDoc,
   type ScenePackAdapter,
 } from '@ogm/contracts/browser';
-import { modelPack } from './model-pack';
+import { fromTheSide, modelPack } from './model-pack';
 
 import type { Cell, SceneRules, TileRef } from './edit';
 
@@ -35,6 +35,8 @@ export type PlainPiece = Pick<SceneDrawPiece, 'asset' | 'x' | 'y' | 'center'>;
  */
 export type MapPack = {
   adapter: SceneRules;
+  /** Its pieces look one way only, so they have no control to turn them. */
+  isFixed?: boolean;
   /** Visible pieces back to front, positioned in map pixels. */
   draw(doc: SceneDoc): SceneDrawPiece[];
   /** Draws a piece without an image in its own way. False when it has none. */
@@ -78,9 +80,11 @@ function isoPack(packAdapter: string, sprites: Sprites): MapPack {
   };
 }
 
-export function packFor(doc: SceneDoc, sprites: Sprites): MapPack | undefined {
+/** With `side`, a scene of models is drawn as the level seen from the side that it is. */
+export function packFor(doc: SceneDoc, sprites: Sprites, side = false): MapPack | undefined {
   if (ISO_SCENE_ADAPTERS.includes(doc.packAdapter)) return isoPack(doc.packAdapter, sprites);
-  return doc.packAdapter === SCENE_MODEL_PACK_ADAPTER ? modelPack(doc) : undefined;
+  if (doc.packAdapter !== SCENE_MODEL_PACK_ADAPTER) return undefined;
+  return side ? fromTheSide(modelPack(doc)) : modelPack(doc);
 }
 
 /** Whether a scene of this pack can show an asset: one of models its models and plain blocks, the others a drawn side. */

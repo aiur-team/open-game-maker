@@ -190,6 +190,75 @@ test('a new 3D game has a place to walk in from a shape and a name, and its open
   await expect(map).toBeVisible();
 });
 
+test('a new 2D game has a level of its own from New scene, and its platform is there after a reload (#5392)', async ({
+  page,
+}, { project }) => {
+  await openTemplate(page, 'game-2d');
+  const request = await routeScenes(page, []);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const pieces = async () => {
+    const { body } = await request('GET', '/editor/scenes/scene-1');
+    const { doc } = JSON.parse(body) as { doc?: SceneDoc };
+    return Object.values(doc?.objects ?? {}).map(({ asset, pose }) => [asset, pose.x, pose.y]);
+  };
+  const map = page.locator('canvas[aria-label="Map"]');
+  /** The middle of a cell of the map, which is seen from the side as the level is: a higher one is further up. */
+  const cell = async (x: number, y: number): Promise<Point> => {
+    await expect(map).toHaveAttribute('data-view', /./u);
+    const [scale, left, top] = (await map.getAttribute('data-view'))!.split(' ').map(Number) as [
+      number,
+      number,
+      number,
+    ];
+    const box = (await map.boundingBox())!;
+    return { x: box.x + left + (x + 0.5) * 64 * scale, y: box.y + top + (y + 0.5) * 64 * scale };
+  };
+  const drafts = page.getByRole('region', { name: 'Draft scenes' });
+
+  await category(page, 'Map').click();
+  await button('New scene').click();
+  await page.getByRole('textbox', { name: 'Scene name' }).fill('High road');
+  await page.keyboard.press('Enter');
+  await expect(drafts.getByRole('button', { name: /^High road/u })).toBeVisible();
+  expect(await pieces(), 'it starts empty').toEqual([]);
+
+  await button('Pieces').click();
+  const hand = await creator(page, project.name === 'phone');
+  await card(page, 'Platform').click();
+  await hand.tap(await cell(7, 8));
+  await button('Save').click();
+  await expect(button('Saved')).toBeVisible();
+  expect(await pieces()).toEqual([['item:platform', 7, 8]]);
+  await expect(button('Rotate'), 'the game has no turned platforms').toHaveCount(0);
+
+  await page.reload();
+  await category(page, 'Map').click();
+  await expect(drafts.getByRole('button', { name: /^High road/u })).toHaveAttribute('aria-current', 'true');
+  /* The colour the game gives its platforms, in the middle of that cell and not of the one above. */
+  const colour = async (x: number, y: number) => {
+    const at = await cell(x, y);
+    return map.evaluate((canvas: HTMLCanvasElement, at) => {
+      const box = canvas.getBoundingClientRect();
+      const ratio = canvas.width / box.width;
+      const context = canvas.getContext('2d')!;
+      return [...context.getImageData((at.x - box.x) * ratio, (at.y - box.y) * ratio, 1, 1).data.slice(0, 3)];
+    }, at);
+  };
+  await expect.poll(() => colour(7, 8)).toEqual([0x72, 0x7c, 0x91]);
+  expect(await colour(7, 7)).not.toEqual([0x72, 0x7c, 0x91]);
+
+  await button('Try it').click();
+  await expect(button('Pause')).toBeVisible();
+  const place = () =>
+    gameFrame(page)!.evaluate(() => {
+      const text = (window as Window & { render_game_to_text?(): string }).render_game_to_text?.();
+      return (JSON.parse(text!) as { state: { place?: string } }).state.place;
+    });
+  await expect.poll(place).toBe('scene-1');
+  await mode(page, 'Edit').click();
+  await expect(map).toBeVisible();
+});
+
 test('a wall goes into the room the player stands in, and Play goes on in it (#5148)', async ({ page }, {
   project,
 }) => {

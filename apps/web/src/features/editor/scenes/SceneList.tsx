@@ -93,7 +93,9 @@ export function SceneList({
     ? []
     : (manifest.scenarios ?? []).filter((name) => scenes.every(({ id }) => id !== name));
   const canCreate =
-    canCreateScene(manifest.dimension) && frame?.state().sceneLoading === true && shown.get('room') === null;
+    canCreateScene(manifest.dimension, subcategory.view) &&
+    frame?.state().sceneLoading === true &&
+    shown.get('room') === null;
   const canStart = canCreate && list.isSuccess && !start.isPending;
 
   const roll = usePoolRoll(frame, inPool, (id) => go({ scene: id }));

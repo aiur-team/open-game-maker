@@ -5,6 +5,7 @@ import { sceneItemAsset, type EditorCategory, type EditorIcon } from '@ogm/contr
 import type { AssetBrowserItem } from '../../../components/glass';
 import type { Enemy } from '../arena';
 import { blockPicture } from '../map/block-picture';
+import { useSide } from '../map/use-pack';
 import type { AssetsChip } from './approved-assets';
 
 /** A card that can be placed: one of the game's own things, or an approved asset. */
@@ -40,8 +41,9 @@ export function itemAttachment(
   chip: string,
   { id, label, asset, thumbnail, block }: Item,
   pictures: Readonly<Record<string, AssetBrowserItem>>,
+  side = false,
 ): AssetBrowserItem {
-  const own = thumbnail ?? (asset === undefined && block ? blockPicture(block) : undefined);
+  const own = thumbnail ?? (asset === undefined && block ? blockPicture(block, side) : undefined);
   const picture = own ? { image: own } : asset === undefined ? {} : pictures[asset];
   return { ...picture, id: `${category}/${chip}/${id}`, name: label };
 }
@@ -54,11 +56,12 @@ export function usePlaceCards(
   assets: readonly AssetBrowserItem[],
   words: string,
 ): readonly PlaceCard[] {
+  const side = useSide();
   return useMemo(() => {
     const icon = chip.icon ?? category.icon;
     const own = (chip.items ?? []).map((item): PlaceCard => {
       const { id, label, asset: art, data, thumbnail } = item;
-      const attachment = itemAttachment(category.id, chip.id, item, pictures);
+      const attachment = itemAttachment(category.id, chip.id, item, pictures, side);
       const look = thumbnail || art === undefined ? undefined : (pictures[art]?.id ?? art);
       return { id, label, chip, icon, item: { id, label, data }, art, look, attachment };
     });
@@ -78,5 +81,5 @@ export function usePlaceCards(
           return { id, label, chip, icon, item, asset: id, art: id, look: id, attachment: asset };
         }),
     ];
-  }, [category, chip, pictures, assets, words]);
+  }, [category, chip, pictures, assets, words, side]);
 }

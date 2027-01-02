@@ -1298,6 +1298,10 @@
                       ],
                       "additionalProperties": {}
                     },
+                    "view": {
+                      "type": "string",
+                      "const": "side"
+                    },
                     "fields": {
                       "minItems": 1,
                       "maxItems": 20,

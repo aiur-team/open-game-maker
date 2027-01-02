@@ -31,7 +31,7 @@ export interface Arena {
   step(state: SimulationState, design: PlatformDesign, dt: number): void;
   /** The editor's "Enemies still": they neither move nor hurt, and can be beaten. */
   keepStill(still: boolean): void;
-  fits(x: number, y: number, design: PlatformDesign): PlacementResult;
+  fits(x: number, y: number, design: PlatformDesign, top: number): PlacementResult;
   position(id: string): Vec3 | undefined;
   pick(x: number, y: number): string[];
 }
@@ -112,8 +112,8 @@ export function createArena(host: Pick<HostApi, 'events'>): Arena {
       }
     },
     keepStill: (still) => void (isStill = still),
-    fits: (x, y, design) =>
-      x >= WALKER_SIZE / 2 && x <= design.globals['level.width'] - WALKER_SIZE / 2 && y >= 0 && y <= GROUND_Y + 40
+    fits: (x, y, design, top) =>
+      x >= WALKER_SIZE / 2 && x <= design.globals['level.width'] - WALKER_SIZE / 2 && y >= top && y <= GROUND_Y + 40
         ? { ok: true }
         : { ok: false, reason: 'outside level bounds' },
     position(id) {

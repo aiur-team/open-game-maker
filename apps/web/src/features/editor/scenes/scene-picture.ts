@@ -53,10 +53,11 @@ export async function drawScenePicture(
   scene: EditorScene,
   signal: AbortSignal,
   blocks: Blocks = {},
+  side = false,
 ): Promise<HTMLCanvasElement | null> {
   const { doc } = scene;
   const sprites = sceneSprites(scene, doc.packAdapter);
-  const drawing = packFor(doc, sprites);
+  const drawing = packFor(doc, sprites, side);
   const pack = drawing && withBlocks(drawing, blocks);
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');

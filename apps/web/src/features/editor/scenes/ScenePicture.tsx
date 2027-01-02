@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { useBlocks } from '../map/use-pack';
+import { useBlocks, useSide } from '../map/use-pack';
 import { sceneList, type ListedScene } from './scene-api';
 import { drawScenePicture } from './scene-picture';
 import { savedScene } from './use-blank';
@@ -21,6 +21,7 @@ export function ScenePicture({
 }) {
   const client = useQueryClient();
   const blocks = useBlocks();
+  const side = useSide();
   const place = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined');
   useEffect(() => {
@@ -34,7 +35,7 @@ export function ScenePicture({
   const { data } = useQuery({
     queryKey: [...sceneList(gameId).queryKey, id, 'picture', rev],
     queryFn: async ({ signal }) =>
-      drawScenePicture(await client.fetchQuery(savedScene(gameId, { id, rev })), signal, blocks),
+      drawScenePicture(await client.fetchQuery(savedScene(gameId, { id, rev })), signal, blocks, side),
     enabled: seen,
     retry: false,
     staleTime: Infinity,
