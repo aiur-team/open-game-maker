@@ -79,7 +79,7 @@ const canSetControls = ({ manifest, session }: GameEditorProps) =>
 
 /** Which category, chip, gear and thing are open. Each category keeps its last chip. `scene` is the address's. */
 function useEditorPlace(gameId: string, categories: readonly EditorCategory[], scene: string | undefined) {
-  const [categoryId, setCategoryId] = useState(() => ownLevelCategory(gameId));
+  const [categoryId, setCategoryId] = useState(() => ownLevelCategory(gameId, scene));
   const goAlong = useOwnLevel(gameId, categories, scene);
   const [chips, setChips] = useState<Record<string, readonly string[]>>({});
   const [settings, openSettings] = useState<'scene' | 'category'>();

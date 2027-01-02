@@ -35,6 +35,7 @@ it('closes a level seen from the side for the game’s own one, and opens it aga
   expect(open('feel')).toBe('mode=edit&scene=road&rev=3');
   expect(open('level')).toBe('mode=edit');
   expect(ownLevelCategory('side'), 'for the editor that starts over with the game').toBe('level');
+  expect(ownLevelCategory('side', 'road'), 'for a link to a scene').toBeUndefined();
   expect(open('feel')).toBe('mode=edit');
   /* The editor that came after it. */
   const next = editor('side', 'side', '?mode=edit');

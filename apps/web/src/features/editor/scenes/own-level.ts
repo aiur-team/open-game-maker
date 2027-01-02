@@ -10,8 +10,9 @@ import { showsScenes } from './use-waiting-scenes';
  */
 const left = new Map<string, { scene: string; category: string }>();
 
-/** The category to begin with, when the game started over to show its own level. */
-export const ownLevelCategory = (gameId: string): string | undefined => left.get(gameId)?.category;
+/** The category to begin with, when the game started over to show its own level and no scene is open. */
+export const ownLevelCategory = (gameId: string, scene?: string): string | undefined =>
+  scene === undefined ? left.get(gameId)?.category : undefined;
 
 /**
  * For a game whose scenes are levels seen from the side. Each is a level of its own, so the category of the game's own
