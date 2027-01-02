@@ -410,8 +410,8 @@ systemctl --user restart ogm-api
 The sign-in allow list is data, not config: table `allowed_users` holds a lowercase email, its role (`player`,
 `maker`, `admin`), who added it and when. Manage it at `<app-origin>/settings/people` — add an
 address with a role, change a role, remove an address (which ends its sessions) or resend the invite mail. Each
-addition mails a sign-in link through the instance's mail sender, and the one URL to share with testers is
-`<app-origin>/login`.
+addition mails a link to the "You're invited" page through the instance's mail sender, where the person signs in, and
+the one URL to share with testers is `<app-origin>/login`.
 
 `OGM_ALLOWED_EMAILS` and `OGM_MAINTAINER_EMAILS` seed that table on the first start only: the allowed addresses
 become makers and the maintainers become admins. Editing either list afterwards changes nothing.

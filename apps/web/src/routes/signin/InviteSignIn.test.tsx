@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const auth = vi.hoisted(() => ({
@@ -7,7 +7,7 @@ const auth = vi.hoisted(() => ({
   authErrorMessage: (_error: unknown, fallback: string) => fallback,
   getAuthCapabilities: vi.fn(async () => ({ providers: ['magic-link', 'passkey', 'google'] })),
   safeNext: (value: string | null, fallback: string) => value ?? fallback,
-  useSession: () => ({ data: null, isPending: false }),
+  useSession: vi.fn((): { data: object | null; isPending: boolean } => ({ data: null, isPending: false })),
 }));
 vi.mock('../../lib/api/auth', () => auth);
 
@@ -73,7 +73,7 @@ it.each([
   ['player', 'You’re invited to play'],
   ['maker', 'You’re invited to make games'],
   ['admin', 'You’re invited as an admin'],
-])('welcomes somebody an admin invited as a %s, also after a link that did not work (#4009)', async (role, words) => {
+])('welcomes somebody an admin invited as a %s, and keeps that in their sign-in link (#4009)', async (role, words) => {
   open('/games', `&invite=${role}`);
   expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(words);
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'kim@example.com' } });
@@ -81,6 +81,23 @@ it.each([
   expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeVisible();
   const callback = new URL(auth.authClient.signIn.magicLink.mock.calls[0]![0].callbackURL);
   expect(Object.fromEntries(callback.searchParams)).toEqual({ next: '/games', magic: '1', invite: role });
+});
+
+it('shows an admin’s invitation where somebody else is signed in or asked for a link before', async () => {
+  localStorage.setItem('ogm.signinEmail', JSON.stringify({ email: 'kim@example.com', at: Date.now() }));
+  auth.useSession.mockReturnValue({ data: { user: { id: 'u_other' } }, isPending: false });
+  render(
+    <MemoryRouter initialEntries={['/signin?invite=maker&next=%2Fgames']}>
+      <Routes>
+        <Route path="/signin" element={<SignInScreen />} />
+        <Route path="/games" element={<p>Games</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole('heading', { name: 'You’re invited to make games' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Join with a passkey' }));
+  expect(await screen.findByText('Games')).toBeVisible();
+  auth.useSession.mockReset().mockReturnValue({ data: null, isPending: false });
 });
 
 it('says what went wrong and lets the friend try again', async () => {

@@ -23,7 +23,9 @@ export function SignInScreen() {
   const fromInvite = invitedAs !== null || isInvitePath(next) || next.startsWith('/welcome');
   const magicCompleted = params.get('magic') === '1' && !params.has('error');
   const reauth = params.get('reauth') === '1';
-  // An expired invite link also returns here with `error`, but with `magic=1`.
+  // An admin's invitation is for somebody new, so whoever is signed in here is somebody else (#4009).
+  const signsInAnyway = reauth || invitedAs !== null;
+  // An expired email link also returns with `error`, but with `magic=1`.
   const googleFailed = params.has('error') && params.get('magic') !== '1';
   const { data: session, isPending } = useSession();
   // Coming back from the mail app asks who is signed in again. That must not take the typed digits away (#3912).
@@ -35,7 +37,7 @@ export function SignInScreen() {
   const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(preview ? false : null);
   const [passkeyAvailable, setPasskeyAvailable] = useState<boolean | null>(null);
   const [pending, setPending] = useState<Method | null>(null);
-  const [sentTo, setSentTo] = useState(readSentEmail);
+  const [sentTo, setSentTo] = useState(() => (invitedAs && !params.has('magic') ? null : readSentEmail()));
   const [error, setError] = useState('');
   const mounted = useRef(true);
   // The session can refresh before the code step has moved on, which must not skip the link's passkey offer.
@@ -90,8 +92,8 @@ export function SignInScreen() {
   }, [fromInvite, googleAvailable, session, sessionPending]);
 
   useEffect(() => {
-    if (!sessionPending && session && !magicCompleted && !reauth && !codeSigningIn.current) finish();
-  }, [finish, magicCompleted, reauth, session, sessionPending]);
+    if (!sessionPending && session && !magicCompleted && !signsInAnyway && !codeSigningIn.current) finish();
+  }, [finish, magicCompleted, signsInAnyway, session, sessionPending]);
 
   useEffect(() => {
     if (!sessionPending && session && magicCompleted && (preview || passkeyAvailable === false)) finish();
@@ -99,10 +101,10 @@ export function SignInScreen() {
 
   // A signed-in visit ends the wait, however it happened: the link, the code or a passkey.
   useEffect(() => {
-    if (session && (!reauth || magicCompleted)) storeSentEmail(null);
-  }, [magicCompleted, reauth, session]);
+    if (session && (!signsInAnyway || magicCompleted)) storeSentEmail(null);
+  }, [magicCompleted, signsInAnyway, session]);
 
-  if (sessionPending || (session && !reauth && (!magicCompleted || passkeyAvailable === null))) return null;
+  if (sessionPending || (session && !signsInAnyway && (!magicCompleted || passkeyAvailable === null))) return null;
   /* Previews use the app's passkeys; enrolment stays on the app itself. */
   if (session && magicCompleted && passkeyAvailable && !preview) return <PasskeyOffer onDone={finish} />;
   if (session && magicCompleted) return null;
@@ -136,8 +138,7 @@ export function SignInScreen() {
     void run('magic-link', () => requestLink(email));
   }
 
-  // A typed code finishes exactly like the link: same destination, same passkey offer.
-  // The code step stays up until the refreshed session arrives, so the email form does not flash back.
+  // Like the link: same destination, same passkey offer. The code step stays up until the refreshed session arrives.
   function completeCode() {
     const search = new URLSearchParams({ next, magic: '1', ...(reauth ? { reauth: '1' } : {}) });
     void navigate(`/signin?${search}`, { replace: true });
@@ -162,7 +163,7 @@ export function SignInScreen() {
   const signInWithPasskey = () =>
     void run('passkey', async () => {
       const result = await authClient.signIn.passkey();
-      if (reauth && !result.error) finish();
+      if (signsInAnyway && !result.error) finish();
       return result;
     });
   const passkeyChoice = passkeyAvailable && (
