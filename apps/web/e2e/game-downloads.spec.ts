@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { startBrowserSystem } from '../../../services/api/test/browser-system-harness';
 import { signIn } from './support/auth-system';
@@ -75,8 +75,9 @@ for (const engine of ['chromium', 'webkit'] as const)
         args: engine === 'chromium' ? launchArgs() : [],
       });
     let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
-    let context = await launch();
+    let context: BrowserContext | undefined;
     try {
+      context = await launch();
       system = await startBrowserSystem(log.appOrigin, game.directory, log.gamesOrigin);
       log.upstream.api = system.origin;
       let page = await context.newPage();
@@ -117,7 +118,7 @@ for (const engine of ['chromium', 'webkit'] as const)
       await page.clock.setSystemTime(Date.now() + MONTH_MS);
       await again('a month later, in a new browser');
     } finally {
-      await context.close();
+      await context?.close();
       await system?.close();
       await log.close();
       game.remove();
