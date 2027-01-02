@@ -15,8 +15,12 @@ type BoundaryProps = {
 
 type BoundaryState = { crashed: boolean };
 
-/** Resources and the game's assets open over its editor (`routes/game`), which stays as it was behind them. */
-const screenOf = (pathname: string) => pathname.replace(/^(\/g\/[^/]+)\/(?:resources|assets(?:\/scope)?)$/u, '$1');
+/**
+ * Resources and the game's assets open over its editor (`routes/game`), which stays as it was behind them. The tabs of
+ * Settings are one page: its Back and the tab just chosen stay, so neither a key press nor the focus is lost (#5267).
+ */
+const screenOf = (pathname: string) =>
+  pathname.replace(/^(\/g\/[^/]+)\/(?:resources|assets(?:\/scope)?)$/u, '$1').replace(/^(\/settings)\/[^/]+$/u, '$1');
 
 export function ScreenErrorBoundary({ children }: { children: ReactNode }) {
   const location = useLocation();

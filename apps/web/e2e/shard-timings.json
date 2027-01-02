@@ -89,7 +89,7 @@
   "e2e/forks-tree.spec.ts": 47,
   "e2e/game-detail-controls.spec.ts": 93,
   "e2e/game-detail-tags.spec.ts": 16,
-  "e2e/game-downloads.spec.ts": 23,
+  "e2e/game-downloads.spec.ts": 45,
   "e2e/game-editor.spec.ts": 37,
   "e2e/game-menu-lists.spec.ts": 39,
   "e2e/game-menu.spec.ts": 28,

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { and, eq, gt, ne } from 'drizzle-orm';
 
 import { schema } from '@ogm/db';
 
@@ -34,6 +34,21 @@ const routes = new Hono<ApiBindings>()
       .run();
     if (!result.changes) throw new HttpError(404, 'user_not_found');
     return c.json({ name });
+  })
+  /** How many other devices this account is signed in on. Better Auth's own list refuses a sign-in older than a day. */
+  .get('/me/sign-ins', (c) => {
+    c.header('Cache-Control', 'no-store');
+    const principal = requirePrincipal(c, ['user']);
+    const sessionId = c.get('sessionId');
+    if (!sessionId) throw new HttpError(403, 'session_required');
+    const { session } = schema;
+    const others = c
+      .get('deps')
+      .db.select({ id: session.id })
+      .from(session)
+      .where(and(eq(session.userId, principal.userId), ne(session.id, sessionId), gt(session.expiresAt, new Date())))
+      .all();
+    return c.json({ userId: principal.userId, sessionId, others: others.length });
   })
   .get('/me', async (c) => {
     c.header('Cache-Control', 'no-store');

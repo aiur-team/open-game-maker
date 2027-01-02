@@ -1,12 +1,11 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { Icon } from '../../components/Icon';
-import { GlassField } from '../../components/glass';
-import { GlassButton, GlassInput } from '../../components/glass/Glass';
+import { GlassButton } from '../../components/glass/Glass';
 import { GlassUserList, GlassUserRow } from '../../components/glass/GlassUserList';
 import kit from '../glass-kit.module.css';
-import { SettingsSheet } from '../settings/SettingsSheet';
-import { hasJoined, personName, RoleChoice, sentText, userRoleLabel } from './glass-users-parts';
+import { hasJoined, personName, sentText, userRoleLabel } from './glass-users-parts';
+import { InviteDialog } from './InviteDialog';
 import { PersonSheet, type PersonChange } from './PersonSheet';
 import type { AdminAllowedUser, AdminBudget, AllowListRole } from './types';
 
@@ -27,6 +26,7 @@ export function GlassUsers({
   resendErrorEmail,
   resentEmails = [],
   budget,
+  budgetFailed = false,
   onInvite,
   onSave,
   onRemove,
@@ -41,9 +41,12 @@ export function GlassUsers({
   /** Users whose invite was sent again on this visit; the server keeps no date for that. */
   resentEmails?: readonly string[];
   budget?: AdminBudget;
+  budgetFailed?: boolean;
 } & Actions) {
   const [inviting, setInviting] = useState(false);
-  const [selected, setSelected] = useState<AdminAllowedUser | null>(null);
+  // The address alone: the person is read from the list, which has what was saved since.
+  const [opened, setOpened] = useState<string | null>(null);
+  const selected = users.find(({ email }) => email === opened);
   const active = users.filter(hasJoined);
   const invited = users.filter((user) => !hasJoined(user));
   const resendError = resendErrorEmail ? `Invite to ${resendErrorEmail} could not be sent. Try again.` : undefined;
@@ -58,17 +61,13 @@ export function GlassUsers({
             <GlassUserList label="Members" material="canvas">
               {active.map((user) => {
                 const own = user.email === currentEmail;
-                const detail = memberText(user, own);
-                // Your own row opens nothing: nobody changes their own role.
-                return own ? (
-                  <GlassUserRow key={user.email} name={personName(user)} role={user.role} detail={detail} />
-                ) : (
+                return (
                   <GlassUserRow
                     key={user.email}
                     name={personName(user)}
                     role={user.role}
-                    detail={detail}
-                    onClick={() => setSelected(user)}
+                    detail={memberText(user, own)}
+                    onClick={() => setOpened(user.email)}
                   />
                 );
               })}
@@ -92,7 +91,7 @@ export function GlassUsers({
                 role="invited"
                 detail={`${userRoleLabel[user.role]} · ${sentText(user, resentEmails.includes(user.email))}`}
                 arrow={false}
-                onClick={() => setSelected(user)}
+                onClick={() => setOpened(user.email)}
                 action={
                   user.role !== 'qa' && (
                     <GlassButton
@@ -121,14 +120,16 @@ export function GlassUsers({
           key={selected.email}
           person={selected}
           account={budget?.accounts.find(({ email }) => email.toLowerCase() === selected.email.toLowerCase())}
+          accountFailed={budgetFailed}
+          own={selected.email === currentEmail}
           busy={busy}
           failed={selected.email === saveErrorEmail}
           onSave={(change) => onSave(selected, change)}
           onRemove={() => {
             onRemove(selected);
-            setSelected(null);
+            setOpened(null);
           }}
-          onClose={() => setSelected(null)}
+          onClose={() => setOpened(null)}
         />
       )}
     </div>
@@ -141,55 +142,4 @@ function memberText(user: AdminAllowedUser, own: boolean) {
   return [userRoleLabel[user.role], own && 'you', games !== null && `${games} ${games === 1 ? 'game' : 'games'} a week`]
     .filter(Boolean)
     .join(' · ');
-}
-
-function InviteDialog({
-  busy,
-  error,
-  onInvite,
-  onClose,
-}: Pick<Actions, 'onInvite'> & { busy: boolean; error?: string; onClose(): void }) {
-  const formId = useId();
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState<AllowListRole>('player');
-  // A failure from an earlier invite is not about this one.
-  const [sent, setSent] = useState(false);
-  return (
-    <SettingsSheet
-      title="Invite someone"
-      onClose={onClose}
-      actions={
-        <GlassButton tone="go" labelStyle="display" type="submit" form={formId} block disabled={busy}>
-          Send invite
-        </GlassButton>
-      }
-    >
-      <form
-        id={formId}
-        className="people-sheet"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setSent(true);
-          void onInvite(email.trim(), role)
-            .then(onClose)
-            .catch(() => {});
-        }}
-      >
-        <GlassField id="invite-email" label="Email">
-          <GlassInput
-            id="invite-email"
-            variant="flat"
-            type="email"
-            autoFocus
-            required
-            disabled={busy}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </GlassField>
-        <RoleChoice value={role} disabled={busy} onChange={setRole} />
-        {sent && error && <p role="alert">{error}</p>}
-      </form>
-    </SettingsSheet>
-  );
 }

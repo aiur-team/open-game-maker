@@ -33,6 +33,7 @@ export function EditorAssetBrowser({
   game,
   opener,
   host = document.body,
+  loading,
   onClose,
   ...browser
 }: Omit<ComponentProps<typeof AssetBrowser>, 'surface' | 'use' | 'game'> & {
@@ -42,6 +43,8 @@ export function EditorAssetBrowser({
   game?: EditorGame;
   opener?: HTMLButtonElement;
   host?: HTMLElement;
+  /** Shows the sheet, with its way back, before the browser can start. */
+  loading?: boolean;
   onClose(): void;
 }) {
   useOnlySheet(onClose);
@@ -50,12 +53,17 @@ export function EditorAssetBrowser({
     <EditorAssetOverlay opener={opener} host={host} onClose={onClose}>
       <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label={label} {...height}>
         <div className="editor-asset-browser-grab" aria-hidden="true" />
-        <AssetBrowser
-          {...browser}
-          surface="picks"
-          use="in-game"
-          game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}
-        />
+        {/* The browser takes its selection when it starts, so it waits for a slot to learn what it holds. */}
+        {loading ? (
+          <p role="status">Loading assets…</p>
+        ) : (
+          <AssetBrowser
+            {...browser}
+            surface="picks"
+            use="in-game"
+            game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}
+          />
+        )}
       </GlassSheet>
     </EditorAssetOverlay>
   );

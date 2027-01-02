@@ -240,8 +240,9 @@ gm review card-check <card.json> [--games-root <Open-Games checkout>]
 
 In a configured worker workspace, the submission uses that ticket's scoped relay credential. For a standalone host
 checkout without that credential, pass `--game <slug>` when the registered slug differs from the checkout directory.
-For a live gameplay round, run `gm live-build` first and use a build media item with `"ref": "live"` and its
-`"scenario"`. The round links to the workspace's current completed generation without uploading a preview.
+For a live gameplay round, commit, run `gm live-build` and `gm preview`, then use a build media item with
+`"ref": "live"` and its `"scenario"`. The card plays the preview build of that commit, also after the worker has
+ended; without one the post is refused. A game with its OGM files in `ogm/` needs no preview and keeps the live link.
 
 After applying clear notes from an unchecked Re-review verdict, run `gm review changed <ticket> <round-id-or-preview-id> <commit-sha> <pr-number>` from the ticket workspace. Keep the PR limited to those notes, include `Changed per notes: <round-id>` in its body, and reference only that ticket. The PR head must match the commit; the review settles after the PR merges. If the notes are ambiguous or Re-review was checked, post another round instead.
 
