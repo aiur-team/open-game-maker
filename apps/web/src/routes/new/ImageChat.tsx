@@ -10,6 +10,7 @@ import {
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
 import { ChatSignIn } from '../../features/build-chat/ChatSignIn';
 import { useChatConfirmation } from '../../features/build-chat/useChatConfirmation';
+import { failureLine, imageNoun } from './logo-response';
 import { LOGO_MESSAGE_LIMIT, logoImage, type LogoImage, type useNewGameLogo } from './new-game-logo';
 
 type Thread = Pick<ReturnType<typeof useNewGameLogo>, 'title' | 'turns' | 'selected' | 'retry' | 'select'> & {
@@ -74,7 +75,7 @@ export function ImageChat({
     <div className="new-logo-layout" hidden={hidden} data-part={`${kind}-chat`}>
       {preview}
       <div className="new-logo-controls">
-        <div className="new-logo-history lg-history" role="log" aria-label={`${noun[kind]} chat`} ref={history}>
+        <div className="new-logo-history lg-history" role="log" aria-label={`${imageNoun[kind]} chat`} ref={history}>
           <div className="new-logo-thread thread lg-thread">
             {made.length > 0 && (
               <div className="new-logo-response lg-a" data-part={`${kind}-options`}>
@@ -84,7 +85,7 @@ export function ImageChat({
                       key={`${batch}:${index}`}
                       kind={kind}
                       logo={url}
-                      label={`${noun[kind]} ${position + 1}`}
+                      label={`${imageNoun[kind]} ${position + 1}`}
                       selected={model.selected?.index === index && model.selected.requestId === batch}
                       onSelect={() => model.select(batch, index)}
                     />
@@ -119,8 +120,6 @@ export function ImageChat({
     </div>
   );
 }
-
-const noun = { logo: 'Logo', background: 'Background' } as const;
 
 /** A message without an image yet: the working line, or why it failed with what was asked and Retry. */
 function OpenTurn({ kind, turn, model }: { kind: 'logo' | 'background'; turn: Turn; model: Thread }) {
@@ -162,27 +161,4 @@ function OpenTurn({ kind, turn, model }: { kind: 'logo' | 'background'; turn: Tu
       </GlassChatMessage>
     </>
   );
-}
-
-function failureLine(reason: string | undefined, kind: 'logo' | 'background') {
-  const lines: Record<string, string> = {
-    not_configured: `${noun[kind]} images are not set up on this server.`,
-    paused_by_admin: 'New images are paused by an admin. Try again later.',
-    service_unavailable: 'The image service is unavailable right now.',
-    hourly_limit: 'You reached the hourly image limit. Try again later.',
-    daily_limit: 'The daily image limit has been reached. Try again later.',
-    timed_out: `The ${kind} took too long.`,
-    invalid_image: `The ${kind} came back unusable.`,
-    storage_unavailable: `The ${kind} could not be saved.`,
-    not_queued: 'The request could not be started.',
-    not_completed: 'The request could not be completed.',
-    invalid_response: 'The image service sent an invalid reply.',
-    generation_failed: `The ${kind} could not be made.`,
-    connection: 'Could not reach the image service. Check your connection.',
-    photo_lost: 'Your photo was not sent. Attach it again.',
-    not_allowed: 'Your account cannot make images. Ask an administrator for access.',
-    rate_limited: 'Too many requests. Try again later.',
-    sign_in: 'Sign in again to make images.',
-  };
-  return (reason && Object.hasOwn(lines, reason) ? lines[reason] : lines.generation_failed)!;
 }

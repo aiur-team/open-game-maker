@@ -175,6 +175,10 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
     why: 'what administrators do with a game',
     asks: ['POST /api/v1/admin/games/*/*', 'PATCH /api/v1/games/*'],
   },
+  'routes/games/GameNameField.tsx': {
+    why: 'the name and logo of a game, for its maker',
+    asks: ['PATCH /api/v1/games/*'],
+  },
   'routes/games/useActiveJobs.ts': { why: 'running work of a maker', asks: ['GET /api/v1/jobs'] },
   'routes/games/useBranches.ts': {
     why: 'the versions of a game; without an answer there is one, the main version',

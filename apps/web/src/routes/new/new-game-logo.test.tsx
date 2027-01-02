@@ -284,15 +284,27 @@ it('keeps each earlier request as a fallback when Skip leaves multiple batches p
   await expect(result.current.finishSelection('Lantern Bay')).resolves.toEqual(selection);
 });
 
-it('makes another logo request when Finish retries a retitled batch that reported failure', async () => {
+it('makes a logo with the agreed title, not the old one, when the only message never reached the service', async () => {
+  const { result, requests } = mount((path, body) => {
+    if (body?.title === 'New Title') return batch('agreed');
+    return new Response('{}', { status: path.endsWith('/logos') ? 503 : 404 });
+  });
+  await act(() => result.current.send('Copper letters'));
+  await waitFor(() => expect(result.current.turns[1]?.status).toBe('failed'));
+  act(() => result.current.confirm('skip'));
+  await expect(result.current.finishSelection('New Title')).resolves.toEqual({ requestId: 'agreed' });
+  expect(requests.filter(({ body }) => body?.title === 'Lantern Bay')).toHaveLength(1);
+});
+
+it('makes a logo with the agreed title when the maker has none, and another when that one failed', async () => {
   let attempts = 0;
   const { result, requests } = mount((_path, body) => {
-    if (body?.title !== 'New Title') return batch('refinement');
+    if (body?.title !== 'New Title') return batch('refinement', 'failed');
     return ++attempts === 1 ? batch('failed', 'failed') : batch('retried');
   });
   await act(() => result.current.send('Use brighter colors.'));
-  await waitFor(() => expect(result.current.turns[1]?.status).toBe('ready'));
-  act(() => result.current.confirm('next'));
+  await waitFor(() => expect(result.current.turns[1]?.status).toBe('failed'));
+  act(() => result.current.confirm('skip'));
 
   await expect(result.current.finishSelection('New Title')).resolves.toEqual({ requestId: 'failed' });
   await expect(result.current.finishSelection('New Title')).resolves.toEqual({ requestId: 'retried' });

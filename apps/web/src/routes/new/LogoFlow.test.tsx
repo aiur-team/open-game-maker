@@ -361,25 +361,20 @@ it('explains a malformed progress response after the logo was queued', async () 
   expect(button('Retry')).toBeEnabled();
 });
 
-it('makes the agreed Talk title from the confirmed logo conversation and its image', async () => {
+// #5212: a rename alone never changes the logo and never starts an image.
+it('makes the game with the logo on screen when Talk agrees on another title', async () => {
   titleAgreedInTalk = 'Lantern Hollow';
-  const requests = visitLogo((_path, body) =>
-    Response.json(body?.title === 'Lantern Hollow' ? batch('retitled', 'pending') : batch('described', 'ready')),
-  );
-  await attach('Use copper letters', sketch());
+  const requests = visitLogo(() => Response.json(batch('described', 'ready')));
+  await sendMessage('Use copper letters');
   expect(await screen.findByRole('button', { name: 'Logo 1' })).toBeVisible();
   fireEvent.click(button('Next'));
   fireEvent.click(button('Skip'));
   fireEvent.click(button('Finish'));
   expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
-  // The new title is drawn from the confirmed message, so its image goes with it.
-  expect(requests.find(({ body }) => body?.title === 'Lantern Hollow' && body?.messages)?.body).toMatchObject({
-    messages: ['Use copper letters'],
-    image: { mime: 'image/png', data: 'iVBORw==' },
-  });
+  expect(logoRequests(requests)).toHaveLength(1);
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body).toMatchObject({
     title: 'Lantern Hollow',
-    logo: { requestId: 'retitled' },
+    logo: { requestId: 'described', index: 0 },
   });
 });
 
