@@ -6,8 +6,11 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
 import { MemoryBaseDocSource } from '../src/design/base-doc.js';
+import { weeklyJobs } from '../src/budget/weekly-jobs.js';
 import { changes } from '../src/mcp/changes.js';
+import { tools } from '../src/mcp/tools.js';
 import { setReleaseRuntime } from '../src/releases/routes.js';
+import { saveUpload } from '../src/uploads/store.js';
 import { EMAIL, OTHERS_GAME } from './agents.fixture.js';
 import { mcpFixture } from './mcp.fixture.js';
 import { classifiedBuild, designDoc, fixtureManifest } from './release-fixtures.js';
@@ -21,6 +24,15 @@ const step = { key: 'jump', title: 'Jump', skills: [], dependsOn: [], acceptance
 const scope = { included: ['A jump'], excluded: [] };
 const plan = { title: 'Forest', summary: 'A walk.', scope, tickets: [step], complexity: 1 };
 const newPlan = { ...plan, open_questions: [], ideas: [] };
+
+/** What the app takes of the settings that the tool leaves out. */
+const HIDDEN = [
+  { visibility: 'private' },
+  { releaseState: 'coming_soon' },
+  { preserveSlug: true },
+  { preserveVisibility: true },
+  { unreleasedInGit: true },
+];
 
 let app: Awaited<ReturnType<typeof mcpFixture>>;
 let headers: Record<string, string>;
@@ -66,7 +78,10 @@ beforeAll(async () => {
     gamesOrigin: deps.config.gamesOrigin,
     now: () => new Date(AT),
   });
-  const message: WorkRunner['message'] = async (...sent) => void outside.push(sent);
+  const message: WorkRunner['message'] = async (...sent) => {
+    outside.push(sent);
+    return { status: 'sent' } as never;
+  };
   Object.assign(deps.registry.workRunner!, { message });
   deps.gameConversation = {
     answer: async ({ message }) => {
@@ -267,7 +282,7 @@ it.each([
   ['change_game', { game: OTHERS_GAME, title: 'Mine now' }, 404],
   ['change_game', game, 400],
   ['write_game_chat', { game: OTHERS_GAME, text: 'Hello', key: 'chat-2' }, 404],
-  ['answer_review', { ...game, review: 'mcp-other', verdict: 'approved' }, 404],
+  ['answer_review', { ...game, review: 'mcp-other', verdict: 'needs_work' }, 404],
   ['create_game', { title: 'Forest', draft: 'another', revision: 1 }, 404],
   ['create_game', { title: 'Forest', draft: () => made.draft, revision: 2 }, 409],
   ['submit_plan', { game: OTHERS_GAME, plan }, 404],
@@ -288,10 +303,7 @@ it.each([
 });
 
 it.each([
-  ...['visibility', 'releaseState', 'preserveSlug', 'unreleasedInGit'].map((name) => [
-    'change_game',
-    { ...game, title: 'New', [name]: 'listed' },
-  ]),
+  ...HIDDEN.map((field) => ['change_game', { ...game, title: 'New', ...field }]),
   ['change_game', { ...game, title: 'New', from: 0 }],
   ['change_game', { game: '../me', title: 'New' }],
   ['change_game', { ...game, title: ' ' }],
@@ -305,6 +317,7 @@ it.each([
   ['write_ticket_message', { ...game, ticket: 1, text: 'Hello' }],
   ['answer_review', { ...game, review: 'mcp-round', verdict: 'kill' }],
   ['answer_review', { ...game, review: '..', verdict: 'approved' }],
+  ['answer_review', { ...game, review: 'mcp-round', verdict: 'approved', reReview: true }],
   ['submit_new_game_plan', { choices }],
   ['submit_new_game_plan', { choices, plan: { ...newPlan, tickets: [] } }],
   ['create_game', { title: 'Forest' }],
@@ -393,4 +406,89 @@ it('sends the app the credential, the id of the request and a body of JSON, and 
       body: '{"title":"New name"}',
     },
   ]);
+});
+
+it('leaves out settings that the app would take', async () => {
+  app.role(EMAIL, 'maker');
+  for (const field of HIDDEN) {
+    const { answer } = await effect(async () => app.send(GAME, headers, { title: 'New', ...field }, 'PATCH'));
+    expect([field, answer.status]).toEqual([field, 200]);
+  }
+});
+
+it('approves a review that publishes only when the call says so', async () => {
+  app.role(EMAIL, 'maker');
+  const { db } = app.deps;
+  const answer = (args: object) =>
+    effect(async () => {
+      const round = { gameId: 'agent-game', round: 1, ticket: '5', sha: 'a'.repeat(40), media: '[]', postedAt: AT };
+      const edit = { ...round, id: 'mcp-edit', track: 'creator-edit-5', phase: 'build', question: 'Good?' } as const;
+      db.insert(schema.reviewRounds)
+        .values([
+          { ...edit, category: 'art' },
+          { ...edit, id: 'mcp-unseen', category: 'gameplay', ticket: '6', track: 'creator-edit-6' },
+        ])
+        .run();
+      const { result } = await app.call('answer_review', { ...game, review: 'mcp-edit', ...args }, headers);
+      const rows = db.select().from(schema.reviewRounds).all();
+      const verdict = (id: string) => rows.find((row) => row.id === id)!.verdict;
+      return [result.isError ? result.content[0]!.text : 'done', verdict('mcp-edit'), verdict('mcp-unseen')];
+    }).then((done) => done.answer);
+  const approved = { verdict: 'approved' };
+  for (const publishes of [{}, { publishes: false }])
+    expect(await answer({ ...approved, ...publishes })).toEqual([
+      expect.stringMatching(/players.*publishes/u),
+      null,
+      null,
+    ]);
+  expect(await answer({ ...approved, publishes: true })).toEqual(['done', 'approved', null]);
+  expect(await answer({ verdict: 'needs_work' })).toEqual(['done', 'needs_work', null]);
+  // One that the list leaves out may publish too, and nobody can say.
+  const unseen = { ...approved, review: 'mcp-unseen' };
+  expect(await answer(unseen)).toEqual([expect.stringContaining('list_reviews'), null, null]);
+  expect(await answer({ ...approved, review: 'mcp-round' })).toEqual(['done', null, null]);
+  app.role(EMAIL, 'player');
+  expect(await answer(approved)).toEqual([expect.stringContaining('The app answered 403'), null, null]);
+});
+
+it('passes on that an uploaded build is not released this way', async () => {
+  app.role(EMAIL, 'maker');
+  const { db } = app.deps;
+  const { answer } = await effect(async () => {
+    db.update(schema.builds).set({ status: 'building' }).where(eq(schema.builds.id, 'mcp-next')).run();
+    const upload = { gameId: 'agent-game', buildId: 'mcp-next', commit: 'e'.repeat(40), by: app.user.id };
+    saveUpload(app.deps, { ...upload, sha256: 'b'.repeat(64), at: AT, state: 'ready', tries: 1 });
+    return (await app.call('preview_publish', { ...game, build: 'mcp-next' }, headers)).result;
+  });
+  expect([answer.isError, answer.content[0]!.text]).toEqual([true, 'The app answered 409: {"error":"not_tested"}']);
+});
+
+it('uses up a new game of the week when it starts, not when its plan is handed in', async () => {
+  app.role(EMAIL, 'maker');
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 61 * 60_000 });
+  const left = () => weeklyJobs(app.deps.db, app.user.id, new Date(), 'UTC').remaining.newGames;
+  for (const [tool, used] of [
+    ['submit_new_game_plan', 0],
+    ['start_new_game', 1],
+  ] as const) {
+    const { answer } = await effect(async () => {
+      const before = left()!;
+      await app.call(tool, rowOf(tool).args, headers);
+      return before - left()!;
+    });
+    expect([tool, answer]).toEqual([tool, used]);
+  }
+  vi.useRealTimers();
+});
+
+it.each([
+  ['answer_review', /publishes.*players/u],
+  ['answer_review', /approval with a note can count as needs_work/u],
+  ['roll_back_game', /code on main.*merged work that came later has to be brought back/u],
+  ['preview_publish', /gm publish <slug> --build <id>/u],
+  ['publish_game', /gm publish <slug> --build <id>/u],
+  ['submit_new_game_plan', /refuses it when this person has no new games left this week/u],
+  ['start_new_game', /uses up one of this person's new games of the week/u],
+])('says of %s what it has to: %s', (tool, words) => {
+  expect({ ...tools, ...changes }[tool]!.description).toMatch(words);
 });

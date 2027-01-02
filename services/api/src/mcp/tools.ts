@@ -23,12 +23,16 @@ const ofGame = z.strictObject({ game: Game });
 const ofAsset = z.strictObject({ asset: Asset });
 const nothing = z.strictObject({});
 
+/** What to read first, and what in the answer speaks against the change: the words that the client gets instead. */
+export type Check = { path: string; refuse: (answer: unknown) => string | undefined };
 /** What a tool that changes something adds: how it asks, and the hints that MCP has for it. */
 export type Change = {
   /** POST, unless it says otherwise. */
   method?: 'PATCH';
   /** The body, made of the arguments that `input` let through. */
   body: (args: never) => object | undefined;
+  /** A look at what the change would do, when that depends on more than the arguments. */
+  first?: (args: never) => Check | undefined;
   /** It can replace or end something, rather than only add. */
   destructive: boolean;
   /** The same call again changes nothing more. */
@@ -92,7 +96,8 @@ export const tools: Readonly<Record<string, Tool>> = {
   ),
   preview_publish: tool(
     'What publishing a build would bring players: the new version and its notes, with the `rev` and `liveReleaseId` ' +
-      'that publish_game needs. Changes nothing. Needs the right to publish the game.',
+      'that publish_game needs. Changes nothing. Needs the right to publish the game. A build uploaded with gm answers ' +
+      'not_tested here: it is published with `gm publish <slug> --build <id>`.',
     z.strictObject({ game: Game, build: Word.describe('The id of a build, from list_builds') }),
     (args) => `${game(args.game)}/publish-preview?buildId=${at(args.build)}`,
   ),

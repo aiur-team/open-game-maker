@@ -79,19 +79,27 @@ should ask first, and the annotations let a client ask by itself.
 | `change_game`          | `PATCH /api/v1/games/:game`                                   | The new title, maker's name or demo mark, at once       |
 | `write_game_chat`      | `POST /api/v1/games/:game/conversation/messages?branch=main`  | The work that the game's agent starts or stops          |
 | `write_ticket_message` | `POST /api/v1/games/:game/tickets/:ticket/conversation`       | The message, for whoever may edit the game              |
-| `answer_review`        | `POST /api/v1/games/:game/review-rounds/:review/answer`       | The decision, which cannot be taken back                |
+| `answer_review`        | `POST /api/v1/games/:game/review-rounds/:review/answer`       | The decision, for good; some approvals publish          |
 | `submit_new_game_plan` | `POST /api/v1/game-drafts`                                    | Nothing yet                                             |
 | `create_game`          | `POST /api/v1/games`                                          | Nothing: only the owner and who runs the app see it     |
 | `start_new_game`       | `POST /api/v1/games/:game/resume`                             | The tickets of the plan                                 |
 | `submit_plan`          | `POST /api/v1/games/:game/plan`                               | The tickets of the plan, for whoever may edit the game  |
 | `publish_game`         | `POST /api/v1/games/:game/publish`                            | Players get the build                                   |
-| `roll_back_game`       | `POST /api/v1/games/:game/rollback`                           | Players get the older version                           |
+| `roll_back_game`       | `POST /api/v1/games/:game/rollback`                           | Players get the older version, and `main` its code      |
 
 - A new game takes three calls: `submit_new_game_plan`, `create_game`, `start_new_game`.
 - The server never repeats a request. Where the route knows a repeat, the tool says how: the `key` of a message, the `draft`
   of a new game. `submit_new_game_plan` and `roll_back_game` do their work again each time.
 - `publish_game` needs the `rev` and `liveReleaseId` of `preview_publish`, and is refused when either has moved on.
   `roll_back_game` has no such check.
+- Approving an edit that was asked for in the app (a review whose track is `creator-edit-<ticket>`) merges it and publishes
+  it to players. `answer_review` reads the review first, and refuses such an approval without `publishes: true`. It does the
+  same when it cannot find the review in the list.
+- `roll_back_game` also puts the game's code on `main` back to the older version: merged work that came later has to be
+  brought back.
+- An upload of `gm publish` is released with `gm publish <slug> --build <id>`, not with `publish_game`.
+- A new game counts against the person's new games of the week once `start_new_game` files its tickets. When none are left,
+  `submit_new_game_plan` is refused.
 - An answer that is cut cannot be continued, because that would ask again.
 - Not here: who sees a game, accounts, keys, invitations, deleting and dismissing; changes to settings in the editor, which
   need its lock on the game; questions other than reviews; pictures in a message; and the code of a game, which needs `gm`.

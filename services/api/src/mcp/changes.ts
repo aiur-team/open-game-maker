@@ -1,7 +1,8 @@
 import { AgreedScope, GamePlan, ScopeChoices } from '@ogm/contracts';
 import { z } from 'zod';
 
-import { at, Game, game, Ticket, Word, type Change, type Tool } from './tools.js';
+import { isCreatorEditRound } from '../review-rounds/promotion-store.js';
+import { at, Game, game, Ticket, Word, type Change, type Check, type Tool } from './tools.js';
 
 /** The names that the routes of both chats take. */
 const Key = z
@@ -19,16 +20,31 @@ const change = <S extends z.ZodObject>(
   path: (args: z.output<S>) => string,
   body: (args: z.output<S>) => object | undefined,
   hints: Pick<Change, 'destructive' | 'idempotent' | 'method'>,
+  first?: (args: z.output<S>) => Check | undefined,
 ): Tool => ({
   description: `${description} Ask the person you act for first.`,
   input,
   path,
-  change: { ...hints, body },
+  change: { ...hints, body, ...(first ? { first } : {}) },
+});
+
+const Rounds = z.object({ rounds: z.array(z.object({ id: z.string(), track: z.string(), ticket: z.string() })) });
+/** Approving the review of an edit that a person asked for merges it and publishes it (promotion-store.ts). */
+const publishing = (gameId: string, review: string): Check => ({
+  path: `${game(gameId)}/review-rounds`,
+  refuse: (answer) => {
+    const round = Rounds.parse(answer).rounds.find(({ id }) => id === review);
+    if (round && !isCreatorEditRound(round)) return undefined;
+    const go = ' Ask the person. Only if they want that, call again with "publishes": true. Nothing was changed.';
+    return round
+      ? `Approving this review merges the change into the game and gives it to players: it publishes a new version.${go}`
+      : `This review is not in list_reviews, so approving it may publish a new version to players.${go}`;
+  },
 });
 
 /**
  * The tools that change something (#4787). Each is one request to a route that agent-table.ts opens to agents, with a
- * body made of the checked arguments alone. Nothing here repeats a request, deletes, or decides who has access.
+ * body made of the checked arguments alone; answer_review may read the review before it. Nothing here repeats a request, deletes, or decides who has access.
  */
 export const changes: Readonly<Record<string, Tool>> = {
   change_game: change(
@@ -69,23 +85,38 @@ export const changes: Readonly<Record<string, Tool>> = {
   ),
   answer_review: change(
     "Gives this person's own decision on a review from list_reviews; never decide it yourself. Whoever made the work " +
-      'goes on from it, and it cannot be taken back. The app refuses a second answer. An approval with a note can ' +
-      'count as needs_work, so leave the note out to approve as it is.',
-    z.strictObject({
-      game: Game,
-      review: Word.describe('The `id` of an entry in list_reviews'),
-      verdict: z.enum(['approved', 'needs_work']),
-      note: z.string().max(3900).optional().describe('What should change, in the words of the person'),
-      reReview: z.boolean().optional().describe('Whether the person wants to see it again after the change'),
-    }),
+      'goes on from it, and it cannot be taken back. Approving an edit that was asked for in the app (its track is ' +
+      '`creator-edit-` and its ticket) merges it and publishes it to all players, so that needs `publishes`: true. ' +
+      'The app refuses a second answer. An approval with a note can count as needs_work, so leave the note out to ' +
+      'approve as it is.',
+    z
+      .strictObject({
+        game: Game,
+        review: Word.describe('The `id` of an entry in list_reviews'),
+        verdict: z.enum(['approved', 'needs_work']),
+        note: z.string().max(3900).optional().describe('What should change, in the words of the person'),
+        reReview: z
+          .boolean()
+          .optional()
+          .describe('Only with needs_work: whether the person wants to see it again after the change'),
+        publishes: z
+          .boolean()
+          .optional()
+          .describe('True when the person knows that approving publishes to players, and wants it'),
+      })
+      .refine(({ verdict, reReview }) => verdict !== 'approved' || reReview !== true, {
+        path: ['reReview'],
+        message: 'The app would take this as needs_work: say that, or leave reReview out to approve',
+      }),
     (args) => `${game(args.game)}/review-rounds/${at(args.review)}/answer`,
     (args) => ({ verdict: args.verdict, note: args.note, reReview: args.reReview }),
     { destructive: true, idempotent: true },
+    (args) => (args.verdict === 'approved' && !args.publishes ? publishing(args.game, args.review) : undefined),
   ),
   submit_new_game_plan: change(
-    "Hands in the agreed plan of a new game. It counts against this person's new games of the week. Nobody else sees " +
-      'it, and no game exists yet: go on with create_game. Each call hands in another plan; if no answer came, ask ' +
-      'the person before you send it again.',
+    'Hands in the agreed plan of a new game. The app refuses it when this person has no new games left this week. ' +
+      'Nobody else sees it, and no game exists yet: go on with create_game. Each call hands in another plan; if no ' +
+      'answer came, ask the person before you send it again.',
     z.strictObject({
       choices: ScopeChoices.omit({ fonts: true, assetPreferences: true }),
       plan: AgreedScope.omit({ session_id: true, revision: true }),
@@ -112,7 +143,8 @@ export const changes: Readonly<Record<string, Tool>> = {
     { destructive: false, idempotent: true },
   ),
   start_new_game: change(
-    'Files the tickets of the plan of a new game, after create_game, or goes on where making the game stopped. The ' +
+    'Files the tickets of the plan of a new game, after create_game, or goes on where making the game stopped. It ' +
+      "uses up one of this person's new games of the week. The " +
       "tickets of a plan from submit_new_game_plan are this person's: nobody from the studio starts one. A game that " +
       "was planned in the app itself is built by the studio, within this person's limits.",
     z.strictObject({ game: Game }),
@@ -133,7 +165,8 @@ export const changes: Readonly<Record<string, Tool>> = {
   publish_game: change(
     'Publishes a build: players get it instead of the version they have now, with its notes. First call ' +
       'preview_publish, show the person what changes, and give the `rev` and `liveReleaseId` of that answer: the app ' +
-      'refuses when either has moved on since. If the answer is `checking`, the app publishes by itself once its checks pass.',
+      'refuses when either has moved on since. If the answer is `checking`, the app publishes by itself once its checks pass. A build ' +
+      'uploaded with gm is not published here but with `gm publish <slug> --build <id>`.',
     z.strictObject({
       game: Game,
       build: z.string().min(1).max(200).describe('The id of a build, from list_builds'),
@@ -150,7 +183,8 @@ export const changes: Readonly<Record<string, Tool>> = {
     { destructive: true, idempotent: true },
   ),
   roll_back_game: change(
-    'Gives players an older version of a game again, as a new version. First call preview_rollback, and tell the person ' +
+    'Gives players an older version of a game again, as a new version. It also puts the code on main back to ' +
+      'that version, so merged work that came later has to be brought back. First call preview_rollback, and tell the person ' +
       'how many saved games will not load in it. The app does not check whether another version went live meanwhile, so ' +
       'read get_live_version just before. Each call makes another version.',
     z.strictObject({ game: Game, version: Word.describe('The `id` of a version in list_versions') }),
