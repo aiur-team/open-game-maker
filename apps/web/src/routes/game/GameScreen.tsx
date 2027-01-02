@@ -121,6 +121,7 @@ import { gameLoadActivity } from './load-analytics';
 import { useGameHandoff } from './use-game-handoff';
 import { loadGameDesign } from './load-design';
 import { useLoadingMenu } from './use-loading-menu';
+import { usePauseRequest } from './use-pause-request';
 import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
@@ -948,6 +949,12 @@ export function GameScreen({
   }, [setSearchParams]);
   const roomPausedRef = useRef(false);
   roomPausedRef.current = room.snapshot?.matchPause !== undefined;
+  const onPauseRequest = usePauseRequest(
+    mode === 'play' || previewPlaying,
+    editMenuOpenRef,
+    roomPausedRef,
+    setMenuOpen,
+  );
   /* Leaving a room for the title remounts only once the URL has dropped the room, so the new game is a solo one. */
   const {
     checkpoint: persistNativeBeforeClose,
@@ -1165,11 +1172,7 @@ export function GameScreen({
             },
             canHandleGamepadStart: () => modeRef.current === 'play',
             isHostMenuOpen: () => editMenuOpenRef.current,
-            onPauseRequest: (page) => {
-              if (editMenuOpenRef.current || roomPausedRef.current) return;
-              editMenuOpenRef.current = true;
-              setMenuOpen(true, page);
-            },
+            onPauseRequest,
             allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
             onRootRequest: () => void returnToRootRef.current(),
             roomRequests: !isolatedFrame && !framePreview && roomBuildId === snapshot.buildId,

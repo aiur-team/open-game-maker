@@ -51,6 +51,9 @@ const drawsRings = {
 /* A build that can go back to a moment, and starts at others, only where a spec asks for it. */
 const rewinds = (window as { __rewinds?: boolean }).__rewinds === true;
 
+/* A game that asks for the pause menu when its fight ends, as one does that goes back to its own menu. */
+const asksForMenu = (window as { __asksForMenu?: boolean }).__asksForMenu === true;
+
 /* A scene with a light, which tints its floor, and every light the editor sent it to look at. */
 const own = (window as { __light?: Hd2dSceneConfig }).__light;
 const lights: { doc: Hd2dSceneConfig; weather?: string }[] = [];
@@ -105,6 +108,7 @@ const game: GameModule<Design, CounterSave> = {
       editorArena({ phase, layout }: ArenaUpdate) {
         if (phase !== 'close' && layout.some(({ asset }) => asset?.includes('unshipped')))
           throw new Error('This build has no model for it.');
+        if (asksForMenu && playing && phase !== 'play') host.requestPause?.();
         playing = phase === 'play';
         arena = phase === 'close' ? undefined : layout;
       },
