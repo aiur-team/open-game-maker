@@ -35,8 +35,13 @@ function next() {
  * How far the text being read aloud has got, in characters rather than seconds: a reply's caption only needs the share
  * that was heard (useSpokenCaption).
  */
-export function speechProgress(): { played: number; received: number } | undefined {
-  return current && { played: current.read, received: current.entry.text.length };
+export function speechProgress(text: string): { played: number; received: number } | undefined {
+  // Only speech that says `text`: an earlier reply still being read, or a line read after it, doesn't count.
+  if (!text) return undefined;
+  if (current?.entry.text.startsWith(text))
+    return { played: Math.min(current.read, text.length), received: text.length };
+  if (queue.some((entry) => entry.text.startsWith(text))) return { played: 0, received: text.length };
+  return undefined;
 }
 
 export function enqueueSpeech(owner: symbol, text: string, callbacks?: PlaybackCallbacks) {

@@ -8,7 +8,7 @@ import { conversationJobQueryKey } from '../../../features/build-chat/conversati
 import { budgetPauseLabel } from '../../../features/build-chat/job-status';
 import { gameJobsQueryKey, myJobsQueryKey } from '../../../features/build-chat/jobs';
 import { formatUnits } from '../../../features/build-chat/units';
-import { formatEditableUnits, parseUnits } from '../Budgets';
+import { formatEditableUnits, parseUnits } from '../money';
 import { adminKeys, adminRequest, useAdminBuilds, useAdminMe, useAdminSettings, useBuildTimeline } from '../api';
 import { requireAdmin } from '../guard';
 import type { AdminBuild, AdminSettings } from '../types';

@@ -32,16 +32,6 @@ export type AdminAllowedUser = {
   weeklyBudget?: { newGames: number | null };
 };
 
-export type AdminInvitation = {
-  id: string;
-  kind: 'play' | 'room';
-  email: string;
-  expiresAt: string;
-  acceptedAt: string | null;
-  revokedAt: string | null;
-  createdAt: string;
-};
-
 export type AdminSettings = {
   resetZone: string;
   unitLabel: string;

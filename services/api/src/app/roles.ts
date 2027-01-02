@@ -188,6 +188,7 @@ export const identityWriteRoutes: readonly (readonly [method: string, path: stri
   ['DELETE', '/api/v1/admin/users/:email'],
   ['POST', '/api/v1/admin/users/:email/invite'],
   ['PUT', '/api/v1/games/:gameId/access/:email'],
+  ['DELETE', '/api/v1/games/:gameId/invited/:email'],
   ['POST', '/api/v1/invites'],
   ['POST', '/api/v1/invites/:token/accept'],
   ['DELETE', '/api/v1/invites/:id'],

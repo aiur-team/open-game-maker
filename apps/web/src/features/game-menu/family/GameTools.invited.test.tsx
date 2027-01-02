@@ -18,6 +18,8 @@ function openAccess(invited: string[] | undefined, ...more: object[]) {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/v1/invites' && init?.method === 'POST')
       list.invited = [...(list.invited ?? []), (JSON.parse(String(init.body)) as { email: string }).email];
+    if (init?.method === 'DELETE')
+      list.invited = list.invited?.filter((email) => path !== `/api/v1/games/g1/invited/${encodeURIComponent(email)}`);
     return new Response(JSON.stringify(path === '/api/v1/invites' ? {} : list), {
       headers: { 'content-type': 'application/json' },
     });
@@ -49,6 +51,13 @@ it('shows a friend under Invited as soon as the invitation is sent', async () =>
   // The switch would change nothing before the friend has opened the email.
   expect(within(row.closest('li')!).queryByRole('group')).toBeNull();
   expect(within(invited).getByRole('group', { name: 'added@example.test access' })).toBeVisible();
+});
+
+it('takes an open invitation back', async () => {
+  openAccess(['friend@example.test', 'kim@example.test']);
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel the invitation of friend@example.test' }));
+  await waitFor(() => expect(screen.queryByText('friend@example.test')).toBeNull());
+  expect(screen.getByText('kim@example.test')).toBeVisible();
 });
 
 it('works with a server that names no invitations yet', async () => {
