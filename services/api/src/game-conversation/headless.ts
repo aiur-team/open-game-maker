@@ -101,13 +101,14 @@ function scopeRules(input: Input): string[] {
 
 /** Placed things, which the editor changes with its own actions (#4482). */
 const THINGS_RULE =
-  'Placed things change at once too. When the new message clearly asks to colour, change a value of, remove or copy ' +
-  'placed things, add a "change" with exactly one step. Its "who" is {"marks": [1]} for pointed or selected things by ' +
+  'Placed things change at once too. When the new message clearly asks to colour, change a value of, remove, copy or ' +
+  'move placed things, add a "change" with exactly one step. Its "who" is {"marks": [1]} for pointed or selected things by ' +
   '"mark" ("that one", "it", "these"), {"kind": "..."} for every one of a kind, or {"tag": "..."}; if they mean one ' +
   'thing and none is selected, it is {"ask": true} (with "kind" when they named one), never a guess. Then exactly ' +
   'one of "look": {"tint": "#rrggbb"} (null for the game\'s own colour), "value": {"field": "...", and one of "to", ' +
   '"times", "add"} (a field in its "values", or "size"), "remove": true, or "copy": {"times": 2} (how many more; ' +
-  'add "near": {"marks": [2]} to put them beside another selected thing). A step for things is the only step of ' +
+  'add "near": {"marks": [2]} to put them beside another selected thing), or "move": true (always with "near": ' +
+  '{"marks": [2]}, the selected thing they go beside; without one, ask where). A step for things is the only step of ' +
   'its "change".';
 
 /** Only what the rules above allow: a model shown a shape uses it, whatever the rules say. */

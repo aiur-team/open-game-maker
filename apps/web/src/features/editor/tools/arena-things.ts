@@ -1,6 +1,7 @@
 import type { HeldEnd } from '@ogm/contracts/game';
 import { editorSubcategories, thingOf, type ArenaPlacement } from '@ogm/contracts/browser';
 
+import { pushToast } from '../../../lib/notify/slice';
 import type { NormalizedPoint } from '../canvas';
 import { framePoint, movedPlace, useCanvasView, type PagePoint } from '../canvas-view';
 import type { EditorShell } from '../shell';
@@ -12,6 +13,7 @@ import {
   dataAfter,
   isRecord,
   isTaken,
+  isWhereItWas,
   movedBy,
   sayNoRoom,
   shifted,
@@ -75,6 +77,44 @@ async function copyBeside(
     frame?.select(ids);
   }
   if (!isFree || sets.length < times) sayNoRoom();
+}
+
+/** Moves each thing to the nearest spot beside another that the game takes for it, all of them or none. */
+async function moveThemBeside(
+  { editor: { arena }, size }: EditorShell,
+  things: readonly ArenaPlacement[],
+  beside: (thing: ArenaPlacement, from: NormalizedPoint, by: PagePoint) => Promise<Position | undefined>,
+  near: string,
+): Promise<boolean> {
+  const from = place(near);
+  if (!from) {
+    /* The game only knows the spots in the picture. */
+    pushToast('That spot is out of view. Move the picture there first.');
+    return false;
+  }
+  const isMoving = ({ id }: ArenaPlacement) => things.some((thing) => thing.id === id);
+  const standing = (layout: readonly ArenaPlacement[]) =>
+    layout.filter((entry) => !isMoving(entry)).map(({ position }) => position);
+  const to = new Map<string, Position>();
+  let ways = around(size);
+  for (const thing of things)
+    for (const by of ways) {
+      const spot = await beside(thing, from, by);
+      if (!spot || isTaken([spot], [...to.values(), ...standing(arena?.layout ?? [])])) continue;
+      to.set(thing.id, spot);
+      ways = ways.filter((way) => way !== by);
+      break;
+    }
+  if (isWhereItWas(things, to)) return false;
+  let isFree = false;
+  const isSent = arena?.edit((now) => {
+    /* What was placed or removed in the meantime counts too. */
+    isFree = now.filter(isMoving).length === to.size && !isTaken([...to.values()], standing(now));
+    isFree &&= to.size > 0 && to.size === things.length;
+    return isFree ? now.map((entry) => ({ ...entry, position: to.get(entry.id) ?? entry.position })) : now;
+  });
+  if (!isFree) sayNoRoom('it');
+  return isFree && isSent === true;
 }
 
 type Change = (ids: readonly string[], next: (entry: ArenaPlacement) => ArenaPlacement) => boolean;
@@ -243,6 +283,13 @@ export function arenaThings(shell: EditorShell): PlacedThings {
         ids.flatMap((id) => placed(id) ?? []),
         beside,
         { times, near: placed(near) },
+      ),
+    moveBeside: (ids, near) =>
+      moveThemBeside(
+        shell,
+        ids.flatMap((id) => placed(id) ?? []),
+        beside,
+        near,
       ),
   };
 }

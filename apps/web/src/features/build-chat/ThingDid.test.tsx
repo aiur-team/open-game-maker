@@ -12,6 +12,7 @@ import { editorAssetDraftKey } from './asset-draft';
 import { enterComposerText } from './composer.testing';
 import { offerContext } from './context-draft';
 import { GameConversation } from './GameConversation';
+import { thingLine } from './ThingDid';
 import type { GameConversationTurn } from './useGameConversation';
 
 const api = vi.hoisted(() => vi.fn<(path: string, init?: ApiInit) => Promise<unknown>>());
@@ -41,6 +42,7 @@ async function openChat(step: object, labels = { a: 'Big imp', b: 'Small imp' })
     remove: vi.fn(() => void (depth += 1)),
     set: vi.fn(() => void (depth += 1)),
     copy: vi.fn(),
+    moveBeside: vi.fn(async () => Boolean((depth += 1))),
     selection: [],
   };
   leave = offerContext(editorAssetDraftKey('g_1', 'main'), {
@@ -88,6 +90,16 @@ it('colours only the marked thing at once, says it, and takes it back with the t
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(did()).toBe('Undone'));
   expect(undo).toHaveBeenCalledOnce();
+});
+
+it('says what it moved, with Undo', async () => {
+  const step = { who: { marks: [1] }, move: true, near: { marks: [2] }, label: 'Imp', ids: ['a'], nearId: 'b' };
+  const { tools } = await openChat(step);
+  await waitFor(() => expect(did()).toBe('Moved ImpUndo'));
+  expect(tools.moveBeside).toHaveBeenCalledExactlyOnceWith(['a'], 'b');
+  const did2 = { did: 'move' as const, ids: ['a', 'b'], kept: ['c'] };
+  expect(thingLine({ ...step, move: true, label: '3 things' }, did2).words).toBe('Moved 2, 1 kept (locked)');
+  expect(thingLine({ ...step, move: true }, { did: 'move', ids: [] }).words).toBe('Not moved');
 });
 
 it('asks "Which one?" instead of guessing, finishes on a tap, and drops it on Escape', async () => {

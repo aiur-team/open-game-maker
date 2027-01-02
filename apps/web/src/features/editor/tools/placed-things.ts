@@ -110,6 +110,8 @@ export type PlacedThings = {
   set(ids: readonly string[], change: Own): void;
   /** Copies things beside themselves, or beside another, as one step, and selects the copies. */
   copy(ids: readonly string[], how?: CopyHow): void;
+  /** Moves things to the nearest free spots beside another, as one step: all of them or none. Says whether it did. */
+  moveBeside(ids: readonly string[], near: string): Promise<boolean>;
   /** Shows a change in the running game before it is saved. */
   preview?(ids: readonly string[], change: Own): Pick<EditorIntent, 'doc' | 'patches'>;
 };
@@ -144,6 +146,7 @@ const NOTHING: PlacedThings = {
   put: () => {},
   set: () => {},
   copy: () => {},
+  moveBeside: async () => false,
 };
 
 /** Everything of the kind that is selected, if that is one. */
@@ -163,7 +166,7 @@ export function useSelect() {
 }
 
 export const sayLocked = ({ label }: PlacedThing) => pushToast(`${label} is locked.`);
-export const sayNoRoom = () => pushToast('There is no room for a copy here.');
+export const sayNoRoom = (what = 'a copy') => pushToast(`There is no room for ${what} here.`);
 
 /** A locked thing stays where it is and is not deleted. Its other values can change. */
 function guarded(things: CanvasThings): CanvasThings {
@@ -187,6 +190,11 @@ function guarded(things: CanvasThings): CanvasThings {
       ),
     shift: (ids) => things.shift(ids.filter((id) => !locked(id))),
     put: (id, to) => void (locked(id) || things.put(id, to)),
+    moveBeside: (ids, near) =>
+      things.moveBeside(
+        ids.filter((id) => !locked(id)),
+        near,
+      ),
   };
 }
 
@@ -259,3 +267,9 @@ export const movedBy = (position: Position, from: Position, to: Position) =>
 /** Whether one of these spots is one of those. */
 export const isTaken = (spots: readonly Position[], by: readonly Position[]) =>
   spots.some((spot) => by.some((other) => spot.every((value, axis) => Math.abs(value - other[axis]!) < 0.001)));
+
+/** Every thing would stand where it stands now. */
+export const isWhereItWas = (
+  things: readonly { id: string; position: Position }[],
+  to: ReadonlyMap<string, Position>,
+) => to.size === things.length && things.every(({ id, position }) => isTaken([position], [to.get(id)!]));
