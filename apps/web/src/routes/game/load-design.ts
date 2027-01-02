@@ -1,5 +1,21 @@
-import { getBuildDesign, getDesignSnapshot, getOptionalPublished } from '../../features/editor/api';
+import {
+  getBuildDesign,
+  getDesignSnapshot,
+  getOptionalPublished,
+  type PublishedCapability,
+  type PublishedRelease,
+} from '../../features/editor/api';
 import { ApiError, studioAway } from '../../lib/api/client';
+
+/** How long an opened draft waits to hear whether it is the released build, which starts another way (#5067). */
+const RELEASE_WAIT_MS = 300;
+
+type Opened = {
+  snapshot: Awaited<ReturnType<typeof getDesignSnapshot>> & { legacy?: true };
+  release: PublishedCapability | undefined;
+  /** The live version, where a draft was opened and the answer came in time. */
+  live?: PublishedRelease;
+};
 
 type Opening = {
   gameId: string;
@@ -11,10 +27,17 @@ type Opening = {
 };
 
 /** What the game's screen opens: the draft for somebody who may see it, the live version for everybody else. */
-export async function loadGameDesign({ gameId, branch, canInspect, publicPlay, publishedSlice, wantsEdit }: Opening) {
+export async function loadGameDesign(opening: Opening): Promise<Opened> {
+  const { gameId, branch, canInspect, publicPlay, publishedSlice, wantsEdit } = opening;
   if (canInspect && !publicPlay) {
+    const asked = getOptionalPublished(gameId).catch(() => undefined);
     try {
-      return { snapshot: await getDesignSnapshot(gameId, branch), release: undefined };
+      const snapshot = await getDesignSnapshot(gameId, branch);
+      const live = await Promise.race([
+        asked,
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), RELEASE_WAIT_MS)),
+      ]);
+      return { snapshot, release: undefined, ...(live?.available && live.modified ? { live: live.value } : {}) };
     } catch (error) {
       // Production keeps no drafts (#3723): a link without mode=play opens the live version there. So it does while the
       // studio, which has them, doesn't answer.
