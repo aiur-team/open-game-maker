@@ -15,7 +15,6 @@ async function parts(page: Page) {
     chat,
     field: chat.locator('aiur-composer textarea'),
     panel: page.getByRole('region', { name: 'Catalogue' }),
-    strip: page.getByRole('navigation', { name: 'Subcategories' }),
     game: page.locator('.game-stage'),
     tools: page.getByRole('navigation', { name: 'Tools' }),
   };
@@ -28,11 +27,11 @@ const reachable = (locator: Locator) =>
     return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
   });
 
-/** The tools, the game, the panel (or its strip) and the chat stand in a row, none over another. */
-async function expectInARow(page: Page, width: number, nav: 'panel' | 'strip' = 'panel') {
+/** The tools, the game, the panel and the chat stand in a row, none over another. */
+async function expectInARow(page: Page, width: number) {
   const found = await parts(page);
-  await expect(found[nav]).toBeVisible();
-  const [game, catalogue, chat, tools] = await Promise.all([found.game, found[nav], found.chat, found.tools].map(box));
+  await expect(found.panel).toBeVisible();
+  const [game, catalogue, chat, tools] = await Promise.all([found.game, found.panel, found.chat, found.tools].map(box));
   expect(chat!.width).toBe(420);
   expect(chat!.x + chat!.width).toBeLessThanOrEqual(width);
   expect(catalogue!.x + catalogue!.width, 'the panel ends before the chat').toBeLessThanOrEqual(chat!.x);
@@ -59,10 +58,10 @@ for (const [width, height, panelWidth] of [
     await expect.poll(() => reachable(card)).toBe(true);
     await info.attach(`both-${width}x${height}`, { body: await page.screenshot(), contentType: 'image/png' });
 
-    /* The folded panel keeps its place beside the chat, and the game takes the room. */
+    /* The closed panel is gone, and its category opens it again beside the chat. */
     await panel.getByRole('button', { name: 'Collapse the panel' }).click();
-    await expectInARow(page, width, 'strip');
-    await page.getByRole('button', { name: 'Show the panel' }).click();
+    await expect(panel).toHaveCount(0);
+    await page.getByRole('button', { name: 'Arena', exact: true }).click();
     await expectInARow(page, width);
 
     await chat.getByRole('button', { name: 'Minimise' }).click();
