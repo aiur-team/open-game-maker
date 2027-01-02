@@ -170,6 +170,8 @@ it('gives the QA administrator no owner rights', async () => {
   expect(answer).not.toHaveBeenCalled();
   expect((await post(crash(), ids.admin)).status).toBe(201);
   expect(jobs()).toEqual([]);
+  deps.config.instanceOwnerId = ids.owner;
+  for (const path of ['/me/commands', '/me/tasks']) expect((await call(ids.admin, 'GET', path)).status, path).toBe(403);
 });
 
 it('repairs a bug an administrator files at once, booked on them and not on the owner', async () => {

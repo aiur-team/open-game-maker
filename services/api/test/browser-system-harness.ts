@@ -220,7 +220,7 @@ export async function startBrowserSystem(
           .prepare("UPDATE games SET visibility = 'listed', repo_url = coalesce(repo_url, ?) RETURNING owner_id")
           .get(directApi ? 'https://example.test/example/game' : null) as { owner_id: string } | undefined;
         if (!game) throw new Error('seed a game before publishing');
-        publishBrowserSystemBuild(deps!, game.owner_id);
+        return publishBrowserSystemBuild(deps!, game.owner_id);
       },
       makePlayer() {
         const owner = 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e03';

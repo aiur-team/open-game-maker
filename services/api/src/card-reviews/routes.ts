@@ -4,7 +4,7 @@ import { HttpError } from '../app/errors.js';
 import { AIUR_OFF, aiurOff } from '../app/aiur-switch.js';
 import { resourceOrigin } from '../app/browser-origins.js';
 import type { ApiBindings } from '../app/types.js';
-import { instanceOwner } from '../commands/core.js';
+import { requireCommandOwner } from '../commands/owner.js';
 import { answerCard, askForCardMedia, findCard, listCardCommands } from './commands.js';
 import { cardConversation, cardTicket, postCardMessage } from './conversation.js';
 import { dismissCard, undoCardDismissal } from './dismissal.js';
@@ -18,22 +18,21 @@ export default new Hono<ApiBindings>()
   .use('/me/core-commands', async (c, next) => {
     const deps = c.get('deps');
     if (c.req.method !== 'GET' || !aiurOff(deps)) return next();
-    instanceOwner(c);
+    requireCommandOwner(c);
     const cards = await listCardCommands(deps, resourceOrigin(deps.config, c.req.raw));
     return c.json({ commands: cards.commands, targets: [], targetsUnavailable: cards.incomplete, ...AIUR_OFF });
   })
   .use('/core/commands/:id/answer', async (c, next) => {
     if (c.req.method !== 'POST') return next();
-    instanceOwner(c);
+    requireCommandOwner(c);
     const found = await findCard(c.get('deps'), c.req.param('id'));
     if (!found) return next();
     if (found.state === 'dismissed') throw new HttpError(409, 'command_dismissed');
-    // Already delivered: a repeated send (a double tap, a lost reply) gets the same answer and posts nothing.
-    return found.state === 'answered' ? c.json({ delivered: true }) : answerCard(c, found.card);
+    return answerCard(c, found.card);
   })
   .use('/core/commands/:id/dismiss', async (c, next) => {
     if (c.req.method !== 'POST') return next();
-    instanceOwner(c);
+    requireCommandOwner(c);
     const found = await findCard(c.get('deps'), c.req.param('id'));
     if (!found) return next();
     if (found.state !== 'open') throw new HttpError(409, 'command_dismissed');
@@ -41,12 +40,12 @@ export default new Hono<ApiBindings>()
   })
   .use('/core/inbox-dismissals/:id', async (c, next) => {
     if (c.req.method !== 'DELETE') return next();
-    instanceOwner(c);
+    requireCommandOwner(c);
     return undoCardDismissal(c.get('deps'), c.req.param('id')) ? c.json({ status: 'restored' }) : next();
   })
   .use('/core/commands/:id/missing-media', async (c, next) => {
     if (c.req.method !== 'POST') return next();
-    instanceOwner(c);
+    requireCommandOwner(c);
     const found = await findCard(c.get('deps'), c.req.param('id'));
     if (!found) return next();
     if (found.state !== 'open') throw new HttpError(409, 'command_changed');
@@ -57,7 +56,7 @@ export default new Hono<ApiBindings>()
   .use('/core/tickets/:ticket/conversation', async (c, next) => {
     const deps = c.get('deps');
     if (!aiurOff(deps) || !['GET', 'POST'].includes(c.req.method)) return next();
-    instanceOwner(c);
+    requireCommandOwner(c);
     const ref = await cardTicket(deps, c.req.param('ticket'));
     if (!ref) return next();
     return c.req.method === 'GET' ? c.json(await cardConversation(c, ref)) : postCardMessage(c, ref);

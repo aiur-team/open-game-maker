@@ -80,7 +80,7 @@ export function bindPublishedFrame(
   const binding = bindAssetFrame(frame, gameId, buildId, {
     startBroker: (port, game, build) =>
       serveAssetPort(port, game, build, {
-        ...(files ? { files } : {}),
+        ...(files ? { files, playToken: () => playToken() } : {}),
         frameBinding: true,
         ...(assetApiUrl ? { assetApiUrl } : {}),
         ...(onProgress ? { onProgress } : {}),
@@ -89,7 +89,7 @@ export function bindPublishedFrame(
   const first = fetchPlayToken(gameId, buildId, assetApiUrl);
   let current = first;
   let issuedAt = Date.now();
-  const loading = cdnFrameFiles(root, `files/${gameId}/${buildId}`, (renew) => {
+  const playToken = (renew = false) => {
     // A failed read is more often the network than the token, so it asks for a new one at most once a minute.
     if (Date.now() - issuedAt > (renew ? RENEW_AFTER_MS : TOKEN_LIFE_MS)) {
       const last = issuedAt;
@@ -102,7 +102,8 @@ export function bindPublishedFrame(
       });
     }
     return current;
-  });
+  };
+  const loading = cdnFrameFiles(root, `files/${gameId}/${buildId}`, playToken);
   const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), CDN_WAIT_MS));
   const entry = Promise.race([loading, late]).then(async (loaded) => {
     files = loaded;

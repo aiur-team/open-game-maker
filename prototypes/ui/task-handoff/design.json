@@ -1,0 +1,69 @@
+{
+  "approval": null,
+  "note": "Treatment A (the a pages) is approved. Treatments B and C are not approved.",
+  "code": [
+    "prototype.html",
+    "a-desktop.html",
+    "b-desktop.html",
+    "b-phone.html",
+    "c-desktop.html",
+    "c-phone.html"
+  ],
+  "pages": [
+    {
+      "name": "a-desktop",
+      "shows": "The card flies into the menu, which opens for a moment",
+      "code": "a-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "a-phone",
+      "shows": "The card flies into the menu, which opens for a moment",
+      "code": "prototype.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "b-desktop",
+      "shows": "The card stays in the chat, the menu counts up",
+      "code": "b-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "b-phone",
+      "shows": "The card stays in the chat, the menu counts up",
+      "code": "b-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "c-desktop",
+      "shows": "The line as today, plus a dot on the menu",
+      "code": "c-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "c-phone",
+      "shows": "The line as today, plus a dot on the menu",
+      "code": "c-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    }
+  ],
+  "title": "A request becomes its own task",
+  "ticket": 5217,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/5217"
+  },
+  "date": "2027-01-01",
+  "version": "7a48acb58b2b"
+}

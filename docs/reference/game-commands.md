@@ -106,18 +106,19 @@ provide the same controls. Swipe between Command options or use the letter butto
 add a typed or dictated note before sending it. After a verdict is saved, the inbox opens the ticket conversation,
 where the creator can see the answer, worker progress and replies. A command verdict is retried if its delivery to
 the worker is interrupted; a ticket waiting for review or checks is reworked with the verdict as its reason.
-Core Commands are labeled Core and are visible only to the instance owner. The API connects to the local core daemon
-using `AIUR_API_URL` and `AIUR_API_TOKEN` from its environment. `OGM_INSTANCE_OWNER_ID` authorizes the owner and
+Core Commands are labeled Core and are visible to the instance owner and every administrator, who have
+equal rights in Commands, the inbox and the task list. Makers, players and the QA administrator are refused. The API connects to the local core daemon
+using `AIUR_API_URL` and `AIUR_API_TOKEN` from its environment. `OGM_INSTANCE_OWNER_ID` names the owner and
 `OGM_CORE_BUMP_CORE_REPO` identifies the core tracker. The core source or its target list is unavailable when its required
 settings are unset or the tracker cannot be read; the API cannot safely separate core and game tickets without it.
-Administrators can inspect other creators' review cards, while verdicts remain with the game creator.
+An administrator may answer any game's review cards, as its owner may.
 PC core daemon Commands can also be included by setting `OGM_CORE_PC_AIUR_URL` and
 `OGM_CORE_PC_AIUR_TOKEN` to the PC daemon's loopback endpoint and token, and `OGM_CORE_PC_REPO` to its `owner/repository` tracker. Core command routes accept `?daemon=pc`;
 they default to the existing core daemon.
 A Command card sends a pick or change note through `POST /api/v1/games/:gameId/commands/:decisionId/answer`
 with the displayed version. Aiur records the creator's answer and the review ledger records its notes.
 Core ticket conversations use `GET` and `POST /api/v1/core/tickets/:ticket/conversation` and accept the same optional
-daemon selector as core Commands. They are limited to the instance owner and tickets belonging to that core tracker.
+daemon selector as core Commands. They are limited to the instance owner, administrators and tickets belonging to that core tracker.
 
 When a review lacks media, the inbox does not offer a verdict. It requests media from the owning ticket with an
 idempotent message and shows whether that request was confirmed. A human-review ticket without a matching Command or
