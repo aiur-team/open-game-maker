@@ -43,6 +43,10 @@
   font-weight: 700;
   letter-spacing: -0.035em;
 }
+.ow p,
+.ow li {
+  text-wrap: pretty;
+}
 .ow-sec {
   position: relative;
   isolation: isolate;
@@ -199,6 +203,8 @@
 .ow-film-play { position: absolute; z-index: 2; top: 50%; left: 50%; translate: -50% -50%; width: 96px; height: 96px; } .ow-film-play[hidden] { display: none; } .ow-film-play svg { width: 44px; height: 44px; }
 @container (max-width: 1100px) { .ow-film-bar { padding: 0 20px 20px; gap: 14px; } }
 @container (max-width: 560px) { .ow-film-bar { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding-bottom: 28px; } .ow-film-bar .ow-btn { justify-content: center; } .ow-film-bar small { grid-row: 2; grid-column: 1; text-align: center; } .ow-film-bar .ow-film-sound { grid-row: 1; grid-column: 2; } }
+.ow-film-words { position: relative; z-index: 2; align-self: center; margin: 0 20px 24px; padding: 6px 14px; border-radius: 10px; background: rgba(23, 20, 31, 0.72); color: #fff; font-size: 20px; line-height: 28px; font-weight: 600; text-align: center; }
+@container (max-width: 1100px) { .ow-film-words { font-size: 16px; line-height: 24px; margin-bottom: 16px; } }
       body {
         margin: 0;
       }
@@ -242,6 +248,7 @@
           <h1 class="sr">Open Game Maker: Game Factory that Supports Humans</h1>
           <div class="ow-film"><img src="../../../docs/design/ux-canvas/_blob/1f72e615416034c1804c3659c388f6d7" alt=""></div>
           <button type="button" class="ow-film-play" aria-label="Play the trailer" hidden=""><svg viewBox="16 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M88 56v144l112-72Z" fill="currentColor"></path></g></svg></button>
+          <p class="ow-film-words">I love it. Let’s get to work.</p>
           <div class="ow-film-bar">
             <a class="ow-btn" href="/signin">Start a game<svg viewBox="0 0 256 256" aria-hidden="true">
                 <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
