@@ -152,6 +152,7 @@ export function serveAssetPort(
     : undefined;
   let refused = false;
   const registerBinding = async (held?: string): Promise<FrameBinding | null> => {
+    refused = false;
     const body = JSON.stringify({
       id: frameId,
       kind: limits.liveTicket ? 'live' : limits.previewTicket ? 'preview' : 'build',

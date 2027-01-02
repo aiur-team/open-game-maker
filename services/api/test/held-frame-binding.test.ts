@@ -100,10 +100,11 @@ describe('registering a frame from the CDN after a newer version came out', () =
   });
 
   it('refuses a version that was never served, one replaced too long ago, and a player without access', async () => {
+    // One that did not pass the input check (#4531) never went to players, also right after the next one came out.
     const neverServed = world();
-    neverServed.replace(hoursAgo(9));
-    neverServed.deps.db.update(schema.branches).set({ latestBuildId: ids.build }).run();
-    expect((await neverServed.register(pass(player, ids.build2), player, { build: ids.build2 })).status).toBe(404);
+    neverServed.replace();
+    neverServed.deps.inputChecks = { cleared: () => false };
+    expect((await neverServed.register(pass())).status).toBe(404);
 
     const old = world();
     old.replace(hoursAgo(3));
