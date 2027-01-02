@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import type { DesignDoc } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import { sha256Canonical } from '@ogm/design-log';
 import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
@@ -17,30 +18,20 @@ it('starts a copy with the design that was released, not with that of its build'
   const rock = { id: rockId, origin: 'build', prefab: 'rock', level: 'l_one', props: {} };
   const built = { ...context.doc, entities: { [rockId]: rock } };
   await writeFile(join(context.artifactPath, 'design', 'design.json'), JSON.stringify(built));
-  const entry = {
-    controlId: 'world.gravity',
-    targetId: 'global',
-    value: 7,
-    baseValueAtEdit: null,
-    txId: 'tx_0000000000000000000000000A',
-    rev: 1,
-  };
-  const lamp = {
-    kind: 'create',
-    entityId: lampId,
-    parent: 'l_one',
-    prefab: 'lamp',
-    props: { glow: 2 },
-    txId: 'tx_0000000000000000000000000A',
-  };
+  const txId = 'tx_0000000000000000000000000A';
+  const gravity = { controlId: 'world.gravity', targetId: 'global', value: 7, baseValueAtEdit: null, txId, rev: 1 };
+  const entry = { ...gravity, key: 'world.gravity@global', status: 'carried' };
+  const lamp = { kind: 'create', entityId: lampId, parent: 'l_one', prefab: 'lamp', props: { glow: 2 }, txId };
+  const removed = { kind: 'delete', entityId: rockId, txId };
   context.deps.db
     .update(schema.overrideSnapshots)
     .set({
-      entriesJson: JSON.stringify([{ ...entry, key: 'world.gravity@global', status: 'carried' }]),
-      entityOpsJson: JSON.stringify([
-        lamp,
-        { kind: 'delete', entityId: rockId, txId: 'tx_0000000000000000000000000A' },
-      ]),
+      sha256: sha256Canonical({
+        entries: { [entry.key]: entry },
+        entityOps: { [lampId]: lamp, [rockId]: removed },
+      }),
+      entriesJson: JSON.stringify([entry]),
+      entityOpsJson: JSON.stringify([lamp, removed]),
     })
     .where(eq(schema.overrideSnapshots.id, snapshotId))
     .run();
@@ -50,9 +41,11 @@ it('starts a copy with the design that was released, not with that of its build'
   const response = await context.app.request(`/api/v1/games/${game.id}/branches/main/design`, {
     headers: asUser(ids.user),
   });
-  const { doc } = (await response.json()) as { doc: DesignDoc };
+  const { rev, doc } = (await response.json()) as { rev: number; doc: DesignDoc };
   expect(doc.globals).toEqual({ ...context.doc.globals, 'world.gravity': 7 });
   expect(doc.entities).toEqual({
     [lampId]: expect.objectContaining({ prefab: 'lamp', level: 'l_one', props: { glow: 2 } }),
   });
+  /* Nothing of it is a change of the copy's maker, for an offer or the next build to carry. */
+  expect(rev).toBe(0);
 });

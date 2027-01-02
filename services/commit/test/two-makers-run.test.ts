@@ -266,11 +266,6 @@ it.each<How>(['with the history', 'from one commit'])(
     /* An offer goes only from a copy to its original, so for the other direction the first maker copies the copy. */
     byHand(copy);
     await release(at, copy, state);
-    /*
-     * A copy's editor opens the build of the release, which lacks the values that were changed after it was built
-     * (two-makers-released-value.test.ts). The build of this second release has them.
-     */
-    await release(at, copy, state);
     await studio.list(copy);
     const back = await copied(at, copy, one, state, how);
     await round(at, { original: copy, copy: back }, state, 'scene');

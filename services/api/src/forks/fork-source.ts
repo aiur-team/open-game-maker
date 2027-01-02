@@ -64,10 +64,10 @@ export function requireRelease(deps: AppDeps, sourceGameId: string, releaseId: s
     .where(and(eq(schema.overrideSnapshots.id, release.snapshotId), eq(schema.overrideSnapshots.gameId, sourceGameId)))
     .get();
   const foldSha = snapshot?.foldSha;
-  if (!build || build.artifact !== 'present' || !snapshot || !foldSha) {
+  if (!build || build.artifact !== 'present' || !foldSha) {
     throw new ForkError('release_incomplete', 409);
   }
   // The commit service writes the copy into the shared repository before it checks it (#3732).
   if (mayHoldGrantedFiles(deps.db, sourceGameId, build.releaseNotesJson)) throw new ForkError('host_file_grants', 422);
-  return { release, build, snapshot, foldSha };
+  return { release, build, foldSha };
 }

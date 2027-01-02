@@ -11,7 +11,7 @@ import { ensureMainBranch, stableId } from '../design/store.js';
 import { findGame, findVisibleGame, gameCreatorNames, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import type { ReleaseRuntime } from '../releases/service.js';
-import { aliasArtifact } from './alias-artifact.js';
+import { aliasArtifact, releasedDesign } from './alias-artifact.js';
 import { buildResponse } from './build-response.js';
 import { checkCopyRights, seesFiles } from './copy-check.js';
 import { copySource } from './copy-source.js';
@@ -19,7 +19,6 @@ import { ForkError, requireRelease, type ForkResult } from './fork-source.js';
 import { findForksGame, forkRefusal, requireForkSource } from './forkable.js';
 import { readInheritedSaves, storeInheritedSaves } from './inherited-saves.js';
 import { mayOfferChange } from './permissions.js';
-import { readReleasedValues, storeReleasedValues } from './released-values.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
 
@@ -40,7 +39,7 @@ export async function forkGame(
   const source = requireRelease(deps, sourceGame.id, input.releaseId);
   const rights = await checkCopyRights(deps, runtime, sourceGame, source, input.visibility);
   if (rights.length) throw new ForkError('rights', 422, seesFiles(sourceGame, input.actor) ? { rights } : undefined);
-  const released = await readReleasedValues(deps, source.snapshot);
+  const design = await releasedDesign(deps, source.release);
   const createdAt = runtime.now().toISOString();
   const gameId = stableId('g', runtime.now());
   const branchId = stableId('b', runtime.now());
@@ -95,7 +94,7 @@ export async function forkGame(
   };
   const copy = findGame(deps.db, gameId);
   const inherited = await readInheritedSaves(deps, copy, saves ?? []);
-  const cleanupArtifact = await aliasArtifact(deps.config.gamesRoot, source.build.artifactPath, gameId, buildId);
+  const cleanupArtifact = await aliasArtifact(deps.config.gamesRoot, source.build, { gameId, buildId, design });
   try {
     deps.db.transaction((tx) => {
       const branch = ensureMainBranch(deps.sqlite, gameId, { id: branchId, now: new Date(createdAt) });
@@ -103,7 +102,6 @@ export async function forkGame(
       tx.update(schema.branches).set({ latestBuildId: buildId }).where(eq(schema.branches.id, branch.id)).run();
       copyCatalog(deps.db, sourceGame.id, gameId, source.release.id, createdAt, source.release.id);
       storeInheritedSaves(deps, copy, inherited);
-      storeReleasedValues(deps, released, { gameId, branchId, buildId, createdAt });
     });
   } catch (error) {
     await cleanupArtifact();
