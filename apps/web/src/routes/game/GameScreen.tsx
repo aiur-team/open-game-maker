@@ -39,6 +39,7 @@ import {
 import { manifestControls } from '../../features/editor/manifest-controls';
 import { GameEditor, usesEditorShell, type EditorBar, type GameEditorProps } from '../../features/editor/GameEditor';
 import { HintStrip } from '../../features/editor/HintStrip';
+import { usePlayAfterSave } from '../../features/editor/play-after-save';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayControls } from '../../features/editor/ReplayViewer';
 import { defaultsOf } from '../../features/editor/defaults-of';
@@ -1532,6 +1533,7 @@ export function GameScreen({
       void requestMode('play');
     else setEditorPlaying(true);
   }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection, usesShell]);
+  const playFromMenu = usePlayAfterSave(gameId, playFromEditor);
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && hasOwnerRights(game.data, session.user?.id));
   const filesBugAsOwner = (ownsGame || canEdit) && room.snapshot?.role !== 'peer' && jobBranch === 'main';
@@ -1802,7 +1804,7 @@ export function GameScreen({
                       icon: 'play',
                       disabled:
                         room.snapshot?.role === 'peer' || openingScene || arena.pending > 0 || arena.recoveryRequired,
-                      onSelect: playFromEditor,
+                      onSelect: playFromMenu,
                     },
                   ]
                 : []),
@@ -1841,7 +1843,7 @@ export function GameScreen({
                 label: 'Play',
                 icon: 'play',
                 disabled: room.snapshot?.role === 'peer' || openingScene || arena.pending > 0 || arena.recoveryRequired,
-                onSelect: playFromEditor,
+                onSelect: playFromMenu,
               },
               { id: 'games', label: 'Games', icon: 'games', onSelect: (): void => void leaveRoom() },
               ...preferenceAction,
@@ -1869,7 +1871,7 @@ export function GameScreen({
       leaveRoom,
       mode,
       openingScene,
-      playFromEditor,
+      playFromMenu,
       requestMode,
       room.snapshot?.role,
       preferenceAction,
@@ -2411,7 +2413,9 @@ export function GameScreen({
         style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }}
         inert={!isGameRoute}
       >
-        {mode === 'edit' && !noEditor && !(editorShell && editorChrome) ? <EditPlayBar {...editorBar} /> : null}
+        {mode === 'edit' && !noEditor && !(editorShell && editorChrome) ? (
+          <EditPlayBar {...editorBar} onPlay={playFromMenu} />
+        ) : null}
         <GameEditWorkspace
           editing={mode === 'edit'}
           chatDisabledReason={askChange.reason}
