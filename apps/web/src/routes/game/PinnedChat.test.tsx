@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
 import { composerControls, enterComposerText } from '../../features/build-chat/composer.testing';
+import { setEditorSize } from '../../features/editor/shell/shell.testing';
 import { EditWorkspace, GameEditWorkspace } from './EditWorkspace';
 
 /* What the workspace asks the conversation to call its message field. */
@@ -30,6 +32,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  Reflect.deleteProperty(HTMLElement.prototype, 'animate');
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -59,6 +62,41 @@ it('pins the message bar under the shell and opens the conversation from its tex
   /* One field throughout, so the draft, the attachments and a running dictation stay. */
   expect(container.querySelector('aiur-composer')).toBe(composer);
   expect(composerControls(container).input).toHaveValue('Make the goblins faster');
+});
+
+/* The creator, 2027-01-02 (#5150): "only on send should it animate a smooth transition to the right". */
+it('opens on a computer only once a message is sent, slides to the right, and its X takes it back', () => {
+  setEditorSize('desktop');
+  const slides: Keyframe[][] = [];
+  const animate = vi.fn((frames: Keyframe[]) => (slides.push(frames), { cancel: vi.fn() }));
+  Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
+  const workspace = (lastSent: number) => (
+    <EditWorkspace shell game={<div />} editor={shell} chat={chat()} lastSent={lastSent} />
+  );
+  const { container, rerender } = render(workspace(0));
+  const composer = container.querySelector('aiur-composer');
+  fireEvent.click(composerControls(container).input);
+  expect(sheet()).toHaveClass('library-composer');
+  expect(animate).not.toHaveBeenCalled();
+
+  rerender(workspace(1));
+  expect(sheet()).not.toHaveClass('library-composer');
+  expect(slides).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Minimise' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Close the chat' }));
+  expect(sheet()).toHaveClass('library-composer');
+  expect(slides).toHaveLength(2);
+  expect(container.querySelector('aiur-composer')).toBe(composer);
+  /* Another message opens it again. */
+  rerender(workspace(2));
+  expect(sheet()).not.toHaveClass('library-composer');
+});
+
+it('leaves the conversation folded for a dialog over the page that hangs in the bar', () => {
+  const dialog = createPortal(<textarea aria-label="Note" />, document.body);
+  render(<EditWorkspace shell game={<div />} editor={shell} chat={dialog} />);
+  fireEvent.click(screen.getByRole('textbox', { name: 'Note' }));
+  expect(sheet()).toHaveClass('library-composer');
 });
 
 it('leaves the conversation folded for the bar’s own buttons', () => {

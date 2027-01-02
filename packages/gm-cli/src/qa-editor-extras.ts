@@ -148,7 +148,7 @@ export async function checkChat(run: EditorRun): Promise<void> {
     });
   } else await sendMessage(run, prompt);
   await run.step('Chat', 'fold it away again', async () => {
-    const fold = page.locator('#edit-chat').getByRole('button', { name: /^(Minimise|Back)/u });
+    const fold = page.locator('#edit-chat').getByRole('button', { name: /^(Minimise|Close the chat|Back)/u });
     if (await fold.first().isVisible()) await press(fold.first());
     await until('the open chat still lies over the editor', 10_000, async () => run.panel.first().isVisible());
   });

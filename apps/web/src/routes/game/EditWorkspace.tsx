@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ComponentProps,
@@ -23,7 +24,8 @@ import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditChange } from './EditChange';
 import { EditConversation } from './EditConversation';
-import { ChatHead, ChatUnavailable, usePinnedChat } from './PinnedChat';
+import { useEditorSize } from '../../features/editor/shell/size';
+import { ChatHead, ChatUnavailable, useChatSlide, usePinnedChat } from './PinnedChat';
 import './edit-workspace.css';
 
 type EditWorkspaceProps = {
@@ -129,11 +131,10 @@ export function EditWorkspace({
   reviewOpen = false,
 }: EditWorkspaceProps) {
   const firstMessageBar = barUntilSent && !hasSent;
-  const [open, setOpen] = useState(false);
+  const [open, setOpened] = useState(false);
+  /* There only a sent message opens the chat, on the right, where it stays until its X (#5150). */
+  const beside = useEditorSize() === 'desktop' && shell;
   const chatOpen = open && !chatDisabledReason;
-  const toggleChat = () => {
-    if (!chatDisabledReason) setOpen((was) => !was);
-  };
   const [seen, setSeen] = useState(lastReply);
   const { gameRef, bubbleRef, rise } = useTouchControlsRise(editing);
   const swipeFrom = useRef<number | undefined>(undefined);
@@ -141,15 +142,29 @@ export function EditWorkspace({
     if (chatOpen) setSeen(lastReply);
   }, [chatOpen, lastReply]);
   const unread = !chatDisabledReason && !chatOpen && lastReply > seen;
-  useEffect(() => {
-    if (lastSent && (panelChat || barUntilSent)) setOpen(true);
-  }, [lastSent, panelChat, barUntilSent]);
   /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
   const composerOnly =
     editing && (panelChat || firstMessageBar) && !chatOpen && (shell || firstMessageBar || !chatDisabledReason);
-  const pinnedChat = usePinnedChat(shell && composerOnly, () => {
-    if (!chatDisabledReason) setOpen(true);
-  });
+  const pinnedChat = usePinnedChat(
+    shell && composerOnly,
+    beside
+      ? undefined
+      : () => {
+          if (!chatDisabledReason) setOpen(true);
+        },
+  );
+  const beforeMove = useChatSlide(pinnedChat.chat, chatOpen, beside);
+  const setOpen = (next: boolean) => {
+    beforeMove();
+    setOpened(next);
+  };
+  const toggleChat = () => {
+    if (!chatDisabledReason) setOpen(!open);
+  };
+  const openOnSend = useEffectEvent(() => setOpen(true));
+  useEffect(() => {
+    if (lastSent && (panelChat || barUntilSent)) openOnSend();
+  }, [lastSent, panelChat, barUntilSent]);
   /* Escape does what Minimise does, unless a nearer layer in the chat (a dialog, a dictation) took the key. */
   const minimiseOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
@@ -220,7 +235,9 @@ export function EditWorkspace({
                 swipeFrom.current = undefined;
               }}
             />
-            {shell && chatOpen && !ticketChat ? <ChatHead title={chatTitle} onMinimise={() => setOpen(false)} /> : null}
+            {shell && chatOpen && !ticketChat ? (
+              <ChatHead title={chatTitle} beside={beside} onMinimise={() => setOpen(false)} />
+            ) : null}
             <ComposerAway value={reviewOpen}>{chat}</ComposerAway>
           </GlassSheet>
         )}

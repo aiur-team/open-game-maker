@@ -6,8 +6,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { decodeReply } from '../worker-builds/ticket-reply';
+import { SentAssetTags } from './ComposerAssetTags';
 import { QuotedReply } from '../worker-builds/TicketConversationMessages';
-import { claimChatAssets, editorAssetDraftKey, withChatAssetIds } from './asset-draft';
+import { claimChatAssets, editorAssetDraftKey, sentAssets, withChatAssetIds } from './asset-draft';
 import { ChatDid, TurnWork } from './ChatDid';
 import { ChatHead } from './ChatHead';
 import { sendsContext, takeDraft } from './context-draft';
@@ -301,8 +302,10 @@ export function GameConversation({
 
 function CreatorTurn({ message, attachments }: { message: string; attachments: readonly ShownAttachment[] }) {
   const reply = decodeReply(message);
+  const { words, assets } = sentAssets(reply?.text ?? message);
   const bubble = (
-    <GlassChatMessage tone="self" className="build-chat-row text creator" text={reply?.text ?? message}>
+    <GlassChatMessage tone="self" className="build-chat-row text creator" text={words}>
+      {assets.length > 0 && <SentAssetTags assets={assets} />}
       {attachments.length > 0 && <Thumbnails attachments={attachments} />}
     </GlassChatMessage>
   );

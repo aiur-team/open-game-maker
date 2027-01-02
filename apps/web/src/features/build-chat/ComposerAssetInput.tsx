@@ -3,7 +3,9 @@ import { defineComposer, type AiurComposer as ComposerElement, type ComposerErro
 
 import { GlassAssetChip, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { readChatAssets, removeChatAssets, stageChatAssets, useChatAssets } from './asset-draft';
+import { useEditorSize } from '../editor/shell/size';
+import { readChatAssets, stageChatAssets, useChatAssets } from './asset-draft';
+import { ComposerAssetTags } from './ComposerAssetTags';
 import { ComposerAssetDrawer, type ComposerAssetGame } from './ComposerAssetDrawer';
 import { startPointing, stopPointing, unpoint, usePointing } from '../editor/point/point-store';
 import { removeContextPart, useContextChips, usePointOffer } from './context-draft';
@@ -146,6 +148,7 @@ export function ComposerAssetInput({
   /* The same pieces never show twice: the tags wait while the catalogue is open (#5150). */
   const choosing = useCatalogueOpen((catalogue) => catalogue.open);
   const showTags = !choosing && assets.length > 0 && !draftOnly;
+  const computer = useEditorSize() === 'desktop';
   const showContext = chips.length > 0 && !draftOnly;
   return (
     <>
@@ -173,23 +176,11 @@ export function ComposerAssetInput({
                 ))}
               </div>
             )}
-            {showTags && (
-              <div role="group" aria-label="Tagged assets">
-                {assets.map((asset) => (
-                  <GlassAssetChip
-                    key={asset.id}
-                    label={asset.name}
-                    image={asset.image}
-                    review={asset.review ?? undefined}
-                    note={asset.note}
-                    onRemove={() => removeChatAssets(draftKey, [asset])}
-                  />
-                ))}
-              </div>
-            )}
+            {showTags && <ComposerAssetTags draftKey={draftKey} assets={assets} />}
           </div>
         ),
-        point && !draftOnly && (
+        /* Not on a phone: the creator, 2027-01-02, "i have no idea what the hand icon is in the message, remove it". */
+        point && !draftOnly && computer && (
           <GlassOrb
             slot="asset-point"
             className="composer-point"

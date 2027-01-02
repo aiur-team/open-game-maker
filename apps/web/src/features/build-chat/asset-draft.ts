@@ -145,3 +145,37 @@ export function withChatAssetIds(
     .join('\n');
   return (instructionFirst ? [text.trim(), context] : [context, text.trim()]).filter(Boolean).join('\n\n');
 }
+
+export type SentAsset = { id?: string; name?: string; note?: string; review?: 'want' | 'avoid' };
+
+/** What a paragraph of `withChatAssetIds` names, or nothing when it is the creator's own words. */
+function namedAssets(paragraph: string): SentAsset[] | undefined {
+  const assets = new Map<string, SentAsset>();
+  const categories: SentAsset[] = [];
+  const add = (id: string, more: SentAsset) => assets.set(id, { ...assets.get(id), ...more, id });
+  for (const line of paragraph.split('\n')) {
+    const [, kind, json] = /^Asset (IDs|notes|reviews|categories): (\[.*\])$/u.exec(line) ?? [];
+    if (!json) return undefined;
+    try {
+      const list = JSON.parse(json) as unknown[];
+      if (kind === 'IDs') (list as string[]).forEach((id) => add(id, {}));
+      else if (kind === 'categories') categories.push(...(list as SentAsset[]));
+      else
+        for (const { ids, id, ...rest } of list as (SentAsset & { ids?: string[] })[])
+          (ids ?? [id!]).forEach((one) => add(one, rest));
+    } catch {
+      return undefined;
+    }
+  }
+  return [...assets.values(), ...categories.map(({ name, note, review }) => ({ name, note, review }))];
+}
+
+/** A sent message's own words, and the assets that `withChatAssetIds` put before or after them. */
+export function sentAssets(text: string): { words: string; assets: readonly SentAsset[] } {
+  const paragraphs = text.split('\n\n');
+  for (const at of [0, paragraphs.length - 1]) {
+    const assets = namedAssets(paragraphs[at]!);
+    if (assets) return { words: paragraphs.filter((_, index) => index !== at).join('\n\n'), assets };
+  }
+  return { words: text, assets: [] };
+}

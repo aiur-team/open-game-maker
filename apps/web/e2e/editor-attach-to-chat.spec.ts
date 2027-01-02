@@ -3,6 +3,7 @@ import type { EditorContext } from '@ogm/contracts';
 
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
 import { creator, middle, pointAt } from './support/editor-arena';
+import { closesChat, openConversation } from './support/editor-shell';
 import { openNewScene } from './support/scene-editor';
 
 // #3891, #4429: what the creator attaches in the editor goes out with one message. What is selected goes with every one.
@@ -48,10 +49,10 @@ test('the second of two gravestones goes to the chat and out with the message', 
   const chips = page.getByLabel('Tagged assets', { exact: true });
   await expect(chips).toContainText('Gravestone');
   /* The bar keeps it for the words, and the game stays in view. */
-  await expect(button('Minimise')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: closesChat })).toHaveCount(0);
   await expect(button('Send tagged assets')).toBeHidden();
   const box = page.locator('aiur-composer textarea').filter({ visible: true });
-  await box.click();
+  await openConversation(page);
   /* The page read its history before the answer above was there. */
   await button('Retry history').click();
   await expect(button('Retry history')).toHaveCount(0);
@@ -61,7 +62,7 @@ test('the second of two gravestones goes to the chat and out with the message', 
   await button('Remove Gravestone').click();
   await expect(chips).toHaveCount(0);
   await expect(chosen).toContainText('Gravestone');
-  await button('Minimise').click();
+  await page.getByRole('button', { name: closesChat }).click();
   await button('Attach to the chat').click();
   await expect(chips).toContainText('Gravestone');
 
