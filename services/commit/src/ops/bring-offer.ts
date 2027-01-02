@@ -15,6 +15,7 @@ import type { ExtractCommitOp } from './operation-types.js';
 import { statusOf, tipOf } from './save-version.js';
 import { findCommit, keepOffered, offeredHere, storedCommit } from './stored-commit.js';
 import { checkOffered } from './take-offer.js';
+import { keptFromPublic } from './unreleased-work.js';
 
 type BringOffer = ExtractCommitOp<'bring_offer'>;
 type ReadOffer = ExtractCommitOp<'read_offer'>;
@@ -228,6 +229,8 @@ export async function bringOffer(op: BringOffer, context: OperationContext): Pro
   const repositories = await repositoriesOf(op, context);
   if (!repositories) return unrelated;
   const { copy, original, carrier } = repositories;
+  const kept = keptFromPublic(copy, op.unreleased);
+  if (kept) return kept;
   const prepared = await prepare(op, context, repositories);
   if (!('base' in prepared)) return prepared;
   const { request } = prepared;

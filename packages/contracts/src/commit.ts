@@ -145,6 +145,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       waiting: Sha.optional(),
       // Offers of this copy that the original took, the newest first: this one goes on from there.
       taken: OffersTaken.optional(),
+      // Like in `save_editor_files`, of the copy's repository.
+      unreleased: z.literal(true).optional(),
     })
     .strict(),
   // Says what a `bring_offer` would bring, and writes nothing.
