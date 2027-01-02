@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../../app/query';
@@ -16,9 +16,10 @@ const replies = (day: number | null) => ({
   'energy/admin': { limits: { day, week: null, month: 300_000_000 } },
 });
 
+let answers: Record<string, unknown>;
 function open(day: number | null = null) {
   const sent: string[] = [];
-  const answers: Record<string, unknown> = replies(day);
+  answers = replies(day);
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -80,6 +81,19 @@ it('shows the lower of two limits an earlier version let a day have, and leaves 
     'PATCH admin/settings {"platformCapMicroUsd":25000000}',
     'PUT energy/admin/limits {"day":null,"week":null,"month":300000000}',
   ]);
+});
+
+it('keeps a limit that another admin changed while the sheet was open', async () => {
+  const sent = open();
+  fireEvent.click(await screen.findByRole('button', { name: /^Most in a day/ }));
+  write('In a day', '50');
+  answers['energy/admin'] = { limits: { day: null, week: 90_000_000, month: 300_000_000 } };
+  await act(() => queryClient.invalidateQueries());
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'In a week' })).toHaveValue('$90'));
+  expect(screen.getByRole('textbox', { name: 'In a day' })).toHaveValue('50');
+  save();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(sent).toEqual(['PATCH admin/settings {"platformCapMicroUsd":50000000}']);
 });
 
 it('lets games use paid services while they are played', async () => {

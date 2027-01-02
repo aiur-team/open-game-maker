@@ -164,7 +164,8 @@ function AtOnce({
   onSave,
   ...sheet
 }: SheetProps & { title: string; inUse: number; value: number; onSave(value: number): void }) {
-  const [next, setNext] = useState(value);
+  // Only a change made here is kept; until then it is what is saved now.
+  const [next = value, setNext] = useState<number>();
   return (
     <LimitSheet {...sheet} title={title} detail={`${inUse} now`} onSave={() => onSave(next)}>
       <GlassRow className="settings-row limit-step">
@@ -184,9 +185,9 @@ type Amounts = { day: number; week: number | null; month: number | null };
 
 function Most({ values, onSave, ...sheet }: SheetProps & { values: Amounts; onSave(next: Amounts): void }) {
   const textOf = (value: number | null) => (value === null ? '' : dollarText(value));
-  const [day, setDay] = useState(textOf(values.day));
-  const [week, setWeek] = useState(textOf(values.week));
-  const [month, setMonth] = useState(textOf(values.month));
+  const [day = textOf(values.day), setDay] = useState<string>();
+  const [week = textOf(values.week), setWeek] = useState<string>();
+  const [month = textOf(values.month), setMonth] = useState<string>();
   // Empty is no limit; the day always has one.
   const optional = (text: string) => (text.trim() === '' ? null : (parseDollars(text) ?? undefined));
   const next = { day: parseDollars(day), week: optional(week), month: optional(month) };
@@ -236,7 +237,7 @@ function Zone({
   onSave,
   ...sheet
 }: SheetProps & { zone: string; resetsAt: string; onSave(zone: string): void }) {
-  const [next, setNext] = useState(zone);
+  const [next = zone, setNext] = useState<string>();
   const zones = [...new Set([zone, 'UTC', ...Intl.supportedValuesOf('timeZone')])];
   const starts = new Date(resetsAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   return (

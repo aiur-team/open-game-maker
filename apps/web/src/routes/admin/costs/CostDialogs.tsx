@@ -165,8 +165,9 @@ function Spent({ cost, until }: { cost: Cost; until: string }) {
 
 function EditDialog({ id, about, changes, onClose, onStop }: DialogProps & { onStop(): void }) {
   const { cost } = about;
-  const [limit, setLimit] = useState(cost.limitUsd === null ? '' : `$${cost.limitUsd}`);
-  const [autoStop, setAutoStop] = useState(cost.autoStop);
+  // Only a change made here is kept; until then it is what is saved now.
+  const [limit = cost.limitUsd === null ? '' : `$${cost.limitUsd}`, setLimit] = useState<string>();
+  const [autoStop = cost.autoStop, setAutoStop] = useState<boolean>();
   const plans = usePlans(id === 'agents');
   const usd = parseUsd(limit);
   const fixed = cost.limitUsd === null;
