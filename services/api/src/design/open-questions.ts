@@ -50,11 +50,13 @@ export function keepOpenQuestions(sqlite: Sqlite, branch: Branch, patches: reado
  */
 export function askAgain(sqlite: Sqlite, branch: Branch, report: ReapplyReport, doc: DesignDoc): void {
   if (report.toBuildId === branch.latestBuildId) return;
-  for (const { key, mine } of openReport(sqlite, branch)?.conflicts ?? []) {
+  for (const { key: was, mine } of openReport(sqlite, branch)?.conflicts ?? []) {
+    const key = report.renamed.find(({ from }) => from === was)?.to ?? was;
     const inDoc = (at: unknown, part: string) => (at as Record<string, unknown> | undefined)?.[part];
     const builder = pathOf(key).reduce<unknown>(inDoc, doc) ?? null;
-    if (!report.carried.includes(key) || isDeepStrictEqual(builder, mine)) continue;
-    report.carried.splice(report.carried.indexOf(key), 1);
+    const isSettled = [...report.needsChoice, ...report.conflicts, ...report.dropped].some((item) => item.key === key);
+    if (isSettled || !(was !== key || report.carried.includes(key)) || isDeepStrictEqual(builder, mine)) continue;
+    report.carried = report.carried.filter((carried) => carried !== key);
     report.conflicts.push({ key, mine, builder });
   }
 }

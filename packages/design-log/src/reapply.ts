@@ -5,7 +5,6 @@ import {
   withHostControls,
   type ControlDecl,
   type DesignDoc,
-  type EntityOverride,
   type GameManifest,
   type OverrideEntry,
   type OverrideKey,
@@ -15,6 +14,7 @@ import {
 } from '@ogm/contracts';
 
 import { rebaseThings } from './reapply-things.js';
+import { baseValue, switchingTo } from './switch-patches.js';
 import { keepTakenBack, type Earlier } from './taken-back.js';
 import { validateValue } from './validate.js';
 
@@ -42,10 +42,6 @@ function controlsFrom(manifest: GameManifest): Map<string, ControlDecl> {
   return new Map(withHostControls(parsed.data).map((control) => [control.id, control]));
 }
 
-function baseValue(doc: DesignDoc, controlId: string, targetId: OverrideEntry['targetId']): unknown {
-  return targetId === 'global' ? doc.globals[controlId] : doc.entities[targetId]?.props[controlId];
-}
-
 function allowedValue(control: ControlDecl, value: unknown): unknown {
   switch (control.widget.kind) {
     case 'slider':
@@ -57,21 +53,6 @@ function allowedValue(control: ControlDecl, value: unknown): unknown {
     default:
       return control.default;
   }
-}
-
-function propertyPath(targetId: OverrideEntry['targetId'], controlId: string): Patch['path'] {
-  return targetId === 'global' ? ['globals', controlId] : ['entities', targetId, 'props', controlId];
-}
-
-function appendSetPatch(patches: Patch[], inverse: Patch[], doc: DesignDoc, entry: OverrideEntry): void {
-  const current = baseValue(doc, entry.controlId, entry.targetId);
-  const path = propertyPath(entry.targetId, entry.controlId);
-  patches.push({ op: current === undefined ? 'add' : 'replace', path, value: entry.value });
-  inverse.unshift(
-    current === undefined ? { op: 'remove', path } : { op: 'replace', path, value: structuredClone(current) },
-  );
-  if (entry.targetId === 'global') doc.globals[entry.controlId] = structuredClone(entry.value);
-  else doc.entities[entry.targetId]!.props[entry.controlId] = structuredClone(entry.value);
 }
 
 function drop(report: ReapplyReport, entry: OverrideEntry, reason: ReapplyReport['dropped'][number]['reason']): void {
@@ -131,7 +112,7 @@ export function reapply(input: ReapplyInput): ReapplyResult {
       rebasedEntityOps[entry.targetId]?.kind === 'create' ||
       (input.to.baseDoc.entities[entry.targetId] !== undefined && rebasedEntityOps[entry.targetId]?.kind !== 'delete');
     if (!targetExists) {
-      const before = entityOps[original.targetId]?.kind;
+      const before = input.workingSet.entityOps[original.targetId]?.kind;
       const was = before === undefined ? input.from.baseDoc.entities[original.targetId] : before === 'create';
       if (was) drop(report, entry, 'target_removed');
       else gone.push(entry.key);
@@ -185,41 +166,6 @@ export function reapply(input: ReapplyInput): ReapplyResult {
   report.conflicts.sort((left, right) => left.key.localeCompare(right.key));
   report.dropped.sort((left, right) => left.key.localeCompare(right.key));
 
-  const patches: Patch[] = [];
-  const inverse: Patch[] = [];
-  const nextDoc = structuredClone(input.to.baseDoc);
-  for (const operation of Object.values(rebasedEntityOps).filter(
-    (candidate): candidate is Extract<EntityOverride, { kind: 'create' }> => candidate.kind === 'create',
-  )) {
-    const previous = nextDoc.entities[operation.entityId];
-    const entity = {
-      ...(previous ?? { origin: 'creator' as const }),
-      id: operation.entityId,
-      prefab: operation.prefab,
-      level: operation.parent,
-      props: structuredClone(operation.props),
-    };
-    const path: Patch['path'] = ['entities', operation.entityId];
-    patches.push({ op: previous === undefined ? 'add' : 'replace', path, value: entity });
-    inverse.unshift(
-      previous === undefined ? { op: 'remove', path } : { op: 'replace', path, value: structuredClone(previous) },
-    );
-    nextDoc.entities[operation.entityId] = entity;
-  }
-  for (const operation of Object.values(rebasedEntityOps).filter(
-    (candidate): candidate is Extract<EntityOverride, { kind: 'delete' }> => candidate.kind === 'delete',
-  )) {
-    const previous = nextDoc.entities[operation.entityId];
-    if (previous === undefined) continue;
-    const path: Patch['path'] = ['entities', operation.entityId];
-    patches.push({ op: 'remove', path });
-    inverse.unshift({ op: 'add', path, value: structuredClone(previous) });
-    delete nextDoc.entities[operation.entityId];
-  }
-  for (const entry of Object.values(rebasedEntries).sort((left, right) => left.key.localeCompare(right.key))) {
-    if (entry.status !== 'needs_choice') appendSetPatch(patches, inverse, nextDoc, entry);
-  }
-
   return {
     report,
     rebased: {
@@ -228,8 +174,7 @@ export function reapply(input: ReapplyInput): ReapplyResult {
       entries: rebasedEntries,
       entityOps: rebasedEntityOps,
     },
-    switchPatches: patches,
-    switchInverse: inverse,
+    ...switchingTo(input.to.baseDoc, rebasedEntityOps, rebasedEntries),
     gone,
   };
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 
 import type { ReapplyReport } from '@ogm/contracts/browser';
 import { GlassButton, GlassDevControl, GlassDialog, GlassSegmented } from '../../components/glass';
-import type { ReapplyAnswer } from './api';
+import type { ReapplyAnswer } from './reapply-api';
 import { lostChanges } from './builds';
 import { reapplyRows, type ReapplyNames, type ReapplyOption } from './reapply-rows';
 import { editorSfx } from './sfx';

@@ -93,8 +93,6 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
       'DELETE /api/v1/games/*/branches/*/lease',
       'GET /api/v1/games/*/branches/*/editor/baseline',
       'GET /api/v1/games/*/branches/*/transactions',
-      'GET /api/v1/games/*/branches/*/reapply/*',
-      'POST /api/v1/games/*/branches/*/reapply/*/answers',
       'GET /api/v1/games/*/editor/fallback',
       'GET /api/v1/games/*/editor/previews',
       'GET /api/v1/games/*/editor/scenes',
@@ -110,6 +108,10 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
       'POST /api/v1/games/*/editor/scenes/*',
       'POST /api/v1/games/*/editor/scenes/*/revisions',
     ],
+  },
+  'features/editor/reapply-api.ts': {
+    why: 'what a new build does to the changes of its maker, asked in the editor',
+    asks: ['GET /api/v1/games/*/branches/*/reapply/*', 'POST /api/v1/games/*/branches/*/reapply/*/answers'],
   },
   'features/editor/design-api.ts': {
     why: 'the history of the editor',

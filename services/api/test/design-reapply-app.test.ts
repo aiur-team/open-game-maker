@@ -1,12 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import {
-  acquireLease,
-  getDesignSnapshot,
-  getOptionalReapply,
-  submitReapply,
-} from '../../../apps/web/src/features/editor/api.js';
+import { acquireLease, getDesignSnapshot } from '../../../apps/web/src/features/editor/api.js';
 import { needsReview } from '../../../apps/web/src/features/editor/builds.js';
+import { getOptionalReapply, submitReapply } from '../../../apps/web/src/features/editor/reapply-api.js';
 import { switchBranchBuild } from '../src/design/reapply.js';
 import { getDesignRuntime } from '../src/design/routes.js';
 import { appendTransaction, resolveBranch } from '../src/design/store.js';
@@ -83,6 +79,19 @@ it('an answer that did not get through can be sent again', async () => {
   expect(await question()).toBe(true);
   await submitReapply(ids.game, 'main', ids.to, await hold('browser-two'), answers);
   expect(await question()).toBe(false);
+});
+
+it('a question nobody has answered yet follows its setting to a new name', async () => {
+  const { deps } = await arrived(7, 20);
+  const next = manifest({ max: 20, default: 4, seq: 15 });
+  next.controls![0]!.id = 'world.pull';
+  next.overrides.aliases = { 'world.gravity': 'world.pull' };
+  writeBuild(deps.config.gamesRoot, ids.failed, 4, next);
+  const branch = resolveBranch(deps.sqlite, ids.game, 'main');
+  const lease = { actor: 'system', token: 0 };
+  await switchBranchBuild(deps.sqlite, getDesignRuntime(deps).source, branch, ids.failed, lease);
+  const asked = await getOptionalReapply(ids.game, 'main', ids.failed);
+  expect(asked).toMatchObject({ value: { conflicts: [{ key: 'world.pull@global', mine: 7 }] } });
 });
 
 it('a question nobody has answered yet comes again with the next build', async () => {

@@ -59,3 +59,22 @@ it('says nothing of the edits of a thing that its maker took away', () => {
   expect(run({}, baseDoc)).toMatchObject({ report: { dropped: [] }, gone: [key] });
   expect(run({}, had)).toMatchObject({ report: { dropped: [{ key, reason: 'target_removed' }] }, gone: [] });
 });
+
+it("says what is lost of a thing that the maker placed, once a release has made it the game's own", () => {
+  const create = { entityId: ids.entity, parent: 'level_1', prefab: 'enemy', props: {}, txId: ids.tx };
+  const entries = {
+    [key]: { ...{ key, controlId: 'enemy.speed', targetId: ids.entity, value: 2 }, baseValueAtEdit: 1 },
+  };
+  const edits = {
+    entries: { [key]: { ...entries[key]!, txId: ids.tx, rev: 2, status: 'carried' as const } },
+    entityOps: { [ids.entity]: { ...create, kind: 'create' as const } },
+  };
+  const { report } = reapply({
+    from: { buildId: ids.build, baseDoc, manifest },
+    to: { buildId: 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ', baseDoc, manifest },
+    workingSet: { ...{ gameId: ids.game, branchId: ids.branch, buildId: ids.build, headRev: 2 }, ...edits },
+    earlier: { edits: [edits], source: 0 },
+    targetControls: [],
+  });
+  expect(report.dropped).toEqual([{ key, reason: 'target_removed' }]);
+});

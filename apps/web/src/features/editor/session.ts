@@ -1,4 +1,4 @@
-import type { DesignDoc, EditorCommand, Patch, Transaction } from '@ogm/contracts/browser';
+import type { DesignDoc, Patch, Transaction } from '@ogm/contracts/browser';
 import { apply, canonical } from '@ogm/design-log/browser';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { ApiError } from '../../lib/api/client';
@@ -10,10 +10,11 @@ import type { KeptEdits, LeftEdits } from './kept-edits';
 import { previewInstanceReset } from './preview-instance-reset';
 import { takeBackRefused } from './refused-edits';
 import { inverseIntent, isLocal, rewound, withCreated, type HistoryEntry, type LocalChange } from './session-history';
+import type { SessionApi } from './session-api';
 import { lines, moved, playOf, withoutLost, withStep, type EditSteps, type HistoryMode } from './session-steps';
 import { intentSfx, type EditorSfx } from './sfx';
 import { answerOf, isUnanswered, postAsset, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
-import type { DesignSnapshot, InstanceResetRequest, LeaseResult, TransactionBody, TransactionPostResult } from './api';
+import type { DesignSnapshot, InstanceResetRequest, TransactionPostResult } from './api';
 import { buildAfter, coalesceIntents, madeOn, toTransactionBody, type EditorIntent } from './transactions';
 
 /** While `retrying`, the server gives no answer. The edits on the screen wait and are sent when it is back. */
@@ -57,18 +58,6 @@ export type EditorSessionState = EditSteps & {
   setTool(tool: string): void;
 };
 
-type SessionApi = {
-  postTransaction(body: TransactionBody, signal?: AbortSignal): Promise<TransactionPostResult>;
-  getSnapshot(signal?: AbortSignal): Promise<DesignSnapshot>;
-  /** The changes saved after a revision. */
-  getTransactions?(after: number, signal: AbortSignal): Promise<Transaction[]>;
-  /** A gap may have let the lease lapse. It comes back unless somebody else has taken over. */
-  renewLease?(): Promise<LeaseResult | undefined>;
-  resetInstances?(
-    input: InstanceResetRequest,
-  ): Promise<{ transaction: Transaction; doc: DesignDoc; inverseCommands: EditorCommand[] }>;
-};
-
 export type EditorSessionOptions = {
   sessionId: string;
   leaseToken: number;
@@ -109,8 +98,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     assetRecoveryGeneration: 0,
     ephemeral: !!options.ephemeral,
     previewBaseline: options.ephemeral ? structuredClone(options.snapshot.doc) : undefined,
-    canUndo: false,
-    canRedo: false,
+    ...{ canUndo: false, canRedo: false },
     selection: [],
     tool: 'select',
     submit: (intent) => change([intent], () => intent),

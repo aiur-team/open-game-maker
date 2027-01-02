@@ -157,6 +157,7 @@ const host = vi.hoisted(() => {
 });
 
 vi.mock('../../features/editor/api', () => editorApi);
+vi.mock('../../features/editor/reapply-api', () => editorApi);
 vi.mock('./recordPlay', () => ({ recordPlay: vi.fn().mockResolvedValue(undefined) }));
 const playerSave = vi.hoisted(() => ({
   recovery: undefined as SaveRecoveryApi | undefined,

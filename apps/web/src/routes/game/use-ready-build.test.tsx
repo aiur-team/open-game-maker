@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   NO_BUILD_ID: 'none',
 }));
 vi.mock('../../features/editor/api', () => api);
+vi.mock('../../features/editor/reapply-api', () => api);
 const lease = { sessionId: 's', token: 7 };
 const taken = vi.hoisted(() => ({ byOther: false }));
 vi.mock('./merge/use-merge', () => {
@@ -50,6 +51,7 @@ beforeEach(() => {
   Object.assign(editor, { saved: 'saved', readOnly: false });
   api.getDesignSnapshot.mockResolvedValueOnce(next).mockResolvedValue(answered);
   api.getOptionalReapply.mockResolvedValue({ available: true, value: report });
+  api.submitReapply.mockResolvedValue({ rev: 3 });
 });
 
 it('asks the maker first, sends the pick with the lease of the editor and then opens the build', async () => {
@@ -123,6 +125,15 @@ it('takes the card of a build away when a newer one needs no answer', async () =
   api.getOptionalReapply.mockResolvedValue({ available: true, value: none });
   rerender({ jobs: [{ id: 'k', branchId: 'main', state: 'done', updatedAt: '2027-01-02T01:00:00Z' }] as never });
   await waitFor(() => expect(setAdopted).toHaveBeenCalledWith({ ...adopted, snapshot: newest }));
+  expect(result.current.pendingBuild).toBeUndefined();
+});
+
+it('takes a new lease when the one of the editor has lapsed', async () => {
+  const { result } = open();
+  await waitFor(() => expect(result.current.pendingBuild).toBeDefined());
+  api.submitReapply.mockRejectedValueOnce(new ApiError(423, { holder: 'other-session' }));
+  await act(() => result.current.confirmBuild(pick));
+  expect(api.submitReapply).toHaveBeenLastCalledWith('g', 'main', 'new', lease, pick);
   expect(result.current.pendingBuild).toBeUndefined();
 });
 

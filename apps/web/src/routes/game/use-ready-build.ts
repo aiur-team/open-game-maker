@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { ReapplyReport } from '@ogm/contracts/browser';
 import type { StoreApi } from 'zustand/vanilla';
-import {
-  getDesignSnapshot,
-  getOptionalReapply,
-  NO_BUILD_ID,
-  submitReapply,
-  type DesignSnapshot,
-  type ReapplyAnswer,
-  type listJobs,
-} from '../../features/editor/api';
+import { getDesignSnapshot, NO_BUILD_ID, type DesignSnapshot, type listJobs } from '../../features/editor/api';
 import { hasChoice, inspectBuildChange, readyBuildSignal } from '../../features/editor/builds';
+import { getOptionalReapply, submitReapply, type ReapplyAnswer } from '../../features/editor/reapply-api';
 import type { EditorSessionState } from '../../features/editor/session';
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
@@ -105,11 +98,18 @@ export function useReadyBuild(options: Options) {
       if (answers.length) {
         const lease = await editorLease(now);
         const send = (held: Lease) => submitReapply(gameId, branch, buildId, held, answers);
-        await (lease ? send(lease) : withLease(gameId, branch, send));
+        const sendAnew = () => withLease(gameId, branch, send);
+        /* The editor's lease may have lapsed, or moved to another tab. */
+        await (lease
+          ? send(lease).catch((error: unknown) => {
+              if (!isLeaseLost(error)) throw error;
+              return sendAnew();
+            })
+          : sendAnew());
       }
     } catch (error) {
-      const isTaken = error instanceof LeaseTaken || (error instanceof ApiError && error.status === 423);
-      if (isTaken) pushToast('Somebody else is editing. You can choose the next time you edit.');
+      if (error instanceof LeaseTaken || isLeaseLost(error))
+        pushToast('Somebody else is editing. You can choose the next time you edit.');
       else if (!(error instanceof ApiError && error.status === 409)) throw error;
       else {
         /* Something else was changed meanwhile, and with it what there is to choose. */
@@ -125,6 +125,8 @@ export function useReadyBuild(options: Options) {
   };
   return { pendingBuild, confirmBuild };
 }
+
+const isLeaseLost = (error: unknown) => error instanceof ApiError && error.status === 423;
 
 type Lease = { sessionId: string; token: number };
 const PATIENCE_MS = 15_000;

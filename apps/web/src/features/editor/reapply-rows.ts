@@ -9,7 +9,7 @@ import {
 } from '@ogm/contracts/browser';
 
 import { conflictName } from '../../routes/game/merge/resolution';
-import type { ReapplyAnswer } from './api';
+import type { ReapplyAnswer } from './reapply-api';
 import { manifestControls } from './manifest-controls';
 import { isSame } from './settings/control-inputs';
 
