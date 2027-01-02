@@ -7,8 +7,9 @@ import { normalizeEmail } from './access.js';
 
 export { isQaAddedBy } from '@ogm/contracts';
 
-// One fixed account per role. The platform QA account has read-only review access.
-export const QA_ACCOUNT_ROLES = ['admin', 'maker', 'player', 'qa'] as const;
+// One fixed account per role, and a second maker for what takes two people, such as an offer (#5222). The platform QA
+// account has read-only review access.
+export const QA_ACCOUNT_ROLES = ['admin', 'maker', 'maker-2', 'player', 'qa'] as const;
 export type QaAccountRole = (typeof QA_ACCOUNT_ROLES)[number];
 
 // A QA session ends this long after it was minted, however much it is used.
