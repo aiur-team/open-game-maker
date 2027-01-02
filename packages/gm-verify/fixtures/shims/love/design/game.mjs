@@ -38,6 +38,8 @@ const controls = [
 ];
 
 const fixture = new URLSearchParams(location.search).get('fixture');
+const online = fixture === 'online' || fixture === 'network';
+const buttons = fixture === 'network' ? ['net.host', 'net.join', 'net.kick', 'net.leave'] : ['player.jump'];
 const response = await fetch(`./${fixture}.json`);
 const { config } = await response.json();
 const base = createCounterGame().module.manifest;
@@ -48,9 +50,9 @@ await bootLoveGame({
     ...base,
     saves: false,
     inputs: { actions: {} },
-    ...(fixture === 'online' ? { net: { authority: 'host', maxSeats: 4, whenPlayerAway: 'play-on' } } : {}),
+    ...(online ? { net: { authority: 'host', maxSeats: 4, whenPlayerAway: 'play-on' } } : {}),
     editorPanels: [
-      { id: 'tuning', controls: controls.map(({ id }) => id), actions: [{ id: 'player.jump', label: 'Jump' }] },
+      { id: 'tuning', controls: controls.map(({ id }) => id), actions: buttons.map((id) => ({ id, label: id })) },
     ],
   },
   design: { schema, controls },
