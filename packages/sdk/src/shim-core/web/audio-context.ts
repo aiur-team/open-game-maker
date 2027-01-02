@@ -107,12 +107,13 @@ class AudioContextController {
   /**
    * A press or release the host passed on is no gesture in this frame, but the player made it on the page around it, and
    * that page lets the frame play sound. Whether that is enough is the browser's decision: ask it to start what the game
-   * already has, and count the sound as unlocked only once it runs.
+   * already has, and count the sound as unlocked only once it runs. Once unlocked, a press still brings back sound that a
+   * phone call or the system stopped without a pause; iPhone calls that state `interrupted`.
    */
   readonly hostPress = (): void => {
-    if (this.unlocked || this.paused || this.disposed) return;
+    if (this.paused || this.disposed) return;
     for (const { context, resume } of this.contexts.values()) {
-      if (context.state !== 'suspended') continue;
+      if (context.state === 'running' || context.state === 'closed') continue;
       this.asked = true;
       void resume().catch(() => undefined);
     }

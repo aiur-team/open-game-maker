@@ -368,6 +368,31 @@ it('stays silent when the browser refuses a host press, until the player acts in
   }
 });
 
+it.each(['suspended', 'interrupted'])(
+  'brings back sound that was %s without a pause on a host press',
+  async (state) => {
+    const { context, native, audio, end, volume } = heldSound(true);
+    try {
+      audio.register(context as unknown as AudioContext);
+      audio.hostPress();
+      await Promise.resolve();
+      Object.assign(context, { state });
+      context.dispatchEvent(new Event('statechange'));
+      native.resume.mockRejectedValueOnce(new DOMException('In a call', 'NotAllowedError'));
+      audio.hostPress();
+      await Promise.resolve();
+      expect(context.state).toBe(state);
+      audio.hostPress();
+      await Promise.resolve();
+      expect(context.state).toBe('running');
+      expect(volume()).toBe(0.4);
+      expect(native.resume).toHaveBeenCalledTimes(3);
+    } finally {
+      end();
+    }
+  },
+);
+
 it('leaves a muted game silent when a host press starts its sound', async () => {
   const { context, audio, end, volume } = heldSound(true);
   try {

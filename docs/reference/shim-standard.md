@@ -38,7 +38,9 @@ connections to `destination(context)` so volume and mute apply; forward host set
 controller with the frame. Registered contexts route `resume()` through the controller until disposal. Resume remains
 gated by activation or the host's audio mirror and cannot resume the context while the host is paused. Call
 `hostPress()` when the host passes on a press, so that sound also starts for a player who only uses the host's buttons
-or a controller; the browser still decides.
+or a controller; the browser still decides. It also brings back sound that a call or the system stopped without a pause,
+so a shim need not ask the context itself. Like a press in the frame, it resumes a context that the game suspended on its
+own.
 
 For glue that calls `new AudioContext()` itself, use `capturePrebuiltAudio(page, hosted?)`. It wraps the page's
 `AudioContext` and `webkitAudioContext` until `dispose()`, so each context the glue makes is registered with a controller
