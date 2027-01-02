@@ -12,7 +12,7 @@ import { hasInput } from '../settings/control-inputs';
 import { useEditorShell } from '../shell';
 import { usePlacedThings, type CanvasThings } from '../tools/placed-things';
 import { hail, hailSeen, offerShower, useHailed, type Shower } from './show-request';
-import '../settings/hailed.css';
+import '../../../components/glass/glass-hailed.css';
 
 /** The category and the chips at `category/chip`, with the group a chip is in. Without a chip it is the gear. */
 function placeOf(categories: readonly EditorCategory[], panel: string) {
