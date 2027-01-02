@@ -126,7 +126,7 @@ export function useAwayPause({
     });
   }, [buildId, captureSaves, frame, note]);
 
-  useLeavingSave({ frame, enabled: captureSaves && solo && gameId !== '', note, latestSave, restoredSave });
+  useLeavingSave({ frame, key, enabled: captureSaves && solo && gameId !== '', note, latestSave, restoredSave });
   useAwayEvents({
     frame,
     buildId,

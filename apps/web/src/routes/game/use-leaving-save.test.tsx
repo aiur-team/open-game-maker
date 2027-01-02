@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { readAway } from './away-pause';
 import { fakeFrame, mount } from './away-pause.test-fixture';
-import { rememberStored, storageKey, wentOnFrom } from './away-storage';
+import { wentOnFrom } from './away-storage';
 
 const run = (counter: number) => ({ saveSchemaVersion: 1, data: { counter } });
 
@@ -44,18 +44,9 @@ it('leaves no note when the player stays after all', async () => {
   expect(sessionStorage.length).toBe(0);
 });
 
-it('asks a game that does not say where it is only once it has saved', async () => {
-  const { controller, captureSave, write } = playing({});
-  mount({ frame: controller });
-  window.dispatchEvent(new Event('beforeunload'));
-  expect(captureSave).not.toHaveBeenCalled();
-  write({ ...run(4), reason: 'interval' });
-  window.dispatchEvent(new Event('beforeunload'));
-  expect(captureSave).toHaveBeenCalledOnce();
-});
-
 it.each([
   ['a game on its menus', { inPlay: false }, {}, {}],
+  ['a game that does not say where it is', {}, {}, {}],
   ['a room', { inPlay: true }, {}, { solo: false }],
   ['a game whose save could not be restored', { inPlay: true }, { startupSaveError: 'x' }, {}],
   ['an imported game', { inPlay: true }, { manifest: { importedSave: {} } }, {}],
@@ -68,13 +59,31 @@ it.each([
   expect(captureSave).not.toHaveBeenCalled();
 });
 
-it('remembers which stored save the run goes on from', () => {
+it('notes which stored save the run goes on from, also through a second reload', async () => {
   const { controller } = playing({ inPlay: true });
+  const first = mount({ frame: controller });
+  first.result.current.onSavePersisted(run(4));
+  await reload();
+  expect(wentOnFrom(readAway('game', 'b1')!, run(4))).toBe(true);
+  expect(wentOnFrom(readAway('game', 'b1')!, run(5))).toBe(false);
+
+  /* The next page starts from that note, and is gone again before the game could answer. */
+  const note = sessionStorage.getItem('ogm.away.game')!;
+  first.unmount();
+  sessionStorage.setItem('ogm.away.game', note);
+  mount({ frame: playing({ inPlay: true }).controller });
+  act(() => void window.dispatchEvent(new Event('pagehide')));
+  expect(readAway('game', 'b1')?.save).toEqual(run(9));
+  expect(wentOnFrom(readAway('game', 'b1')!, run(4))).toBe(true);
+});
+
+it('never lets an older autosave pass for the successor of a newer stored save', () => {
+  const { controller, write } = playing({ inPlay: true });
   const { result } = mount({ frame: controller });
-  const key = storageKey('game');
-  result.current.onSavePersisted(run(4));
-  expect(wentOnFrom(key, run(4))).toBe(true);
-  expect(wentOnFrom(key, run(5))).toBe(false);
-  rememberStored(key, { saveSchemaVersion: 1, data: new Uint8Array([1]) });
-  expect(wentOnFrom(key, run(4))).toBe(false);
+  write({ ...run(6), reason: 'interval' });
+  result.current.onSavePersisted(run(8));
+  act(() => void window.dispatchEvent(new Event('pagehide')));
+  const away = readAway('game', 'b1')!;
+  expect(away.save).toEqual(run(6));
+  expect(wentOnFrom(away, run(8))).toBe(false);
 });

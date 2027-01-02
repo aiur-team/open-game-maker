@@ -149,6 +149,7 @@ export function saveOptions(
   const key = storageKey(gameId, expectedUserId);
   /** The stored save this start goes on from, known once the game took it. */
   let goesOnFrom: SaveData<unknown> | undefined;
+  let follows = false;
   return {
     startupRestore: async (manifest: GameManifest) => {
       // OGM's coming-back rule (core 3985): a game that names its run never opens paused from the host's away note;
@@ -165,8 +166,10 @@ export function saveOptions(
           return room.current === undefined ? comeBackSave(manifest, local.save, away.at ?? Date.now()) : undefined;
         }
         // The run that went on from the stored save is newer than it, not another one the player must choose between.
-        if (local && local.state !== 'conflict' && wentOnFrom(key, local.save)) goesOnFrom = local.save;
-        else await playerSaves?.protectUnversioned('auto');
+        if (local && local.state !== 'conflict' && wentOnFrom(away, local.save)) {
+          goesOnFrom = local.save;
+          follows = true;
+        } else await playerSaves?.protectUnversioned('auto');
         return room.current === undefined ? save : undefined;
       }
       const useLocal = async () => {
@@ -203,9 +206,16 @@ export function saveOptions(
     },
     onStartupRestoreSuccess: async () => {
       if (room.current !== undefined) throw new Error('room changed during save restore');
-      await playerSaves?.confirmRead('auto');
+      try {
+        await playerSaves?.confirmRead('auto');
+      } catch (error) {
+        // Another tab stored a save meanwhile: then the player chooses between the two.
+        if (!follows) throw error;
+        goesOnFrom = undefined;
+        await playerSaves?.protectUnversioned('auto');
+      }
       if (room.current !== undefined) throw new Error('room changed during save restore');
-      if (goesOnFrom) rememberStored(key, goesOnFrom);
+      rememberStored(key, goesOnFrom);
     },
     resumeAfterStartup: () => !awayHold?.current && !menu.current && document.visibilityState !== 'hidden',
   };

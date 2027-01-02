@@ -246,8 +246,20 @@ test('a reload in play goes on from where the player was, and its saves still re
   test.setTimeout(300_000);
   await signIn(page, system);
   system.seedChat();
+  /* This game never says that the player is in play, as games should (#4945), so the test says it in its place. */
+  await page.addInitScript(() => {
+    if (window === window.top) return;
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...rest: []) {
+      post.call(this, message, ...rest);
+      if (typeof message !== 'string' || !message.includes('"t":"ready"')) return;
+      const inPlay = { v: 1, id: 'in-play', t: 'host.inPlay', payload: { inPlay: true } };
+      Object.assign(window, { sayInPlay: () => post.call(this, JSON.stringify(inPlay)) });
+    } as typeof post;
+  });
   const a = await player(page, await system.seedEditor(), system);
   await a.open();
+  await gameFrame(page)!.evaluate(() => (window as Window & { sayInPlay?: () => void }).sayInPlay!());
   await a.walk(1);
   await a.pause();
   const saved = await a.onScreen();
