@@ -33,7 +33,7 @@ function placeOf(categories: readonly EditorCategory[], panel: string) {
 export function ShowLayer() {
   const shell = useEditorShell();
   const { categories, controls, editor, gameId, playing, scene } = shell;
-  const { closeChat } = usePanelNavigation();
+  const { closeChat, makeWay = closeChat } = usePanelNavigation();
   const goTo = useGoTo();
   const things = usePlacedThings();
   /* The level's things are known while a category that places them is open. */
@@ -60,7 +60,7 @@ export function ShowLayer() {
     },
     show(shown) {
       if (playing) shell.edit();
-      closeChat();
+      makeWay();
       /* The open catalogue lies over what is to be seen. */
       useCatalogueOpen.getState().hide();
       if ('ids' in shown) {

@@ -4,10 +4,10 @@
   "route": "/g/:id?mode=edit",
   "source": {
     "url": "https://github.com/its-everdred/open-game-maker/issues/5150",
-    "note": "Round 3 with the changes that came with its approval. The pictures are from the running code, over the test game and its free pictures (apps/web/e2e/editor-catalogue.spec.ts)."
+    "note": "Round 3 with the changes that came with its approval. The pictures are from the running code, over the test game and its free pictures (apps/web/e2e/editor-catalogue.spec.ts, editor-message-pieces.spec.ts and editor-turn-handle.spec.ts)."
   },
   "date": "2027-01-02",
-  "version": "722bc37bd1af",
+  "version": "288954c22441",
   "code": [
     "stills/catalogue-carried-1440x900.png",
     "stills/catalogue-carried-390x844.png",
@@ -20,7 +20,27 @@
     "stills/catalogue-open-844x390.png",
     "stills/catalogue-placed-1440x900.png",
     "stills/catalogue-placed-390x844.png",
-    "stills/catalogue-placed-844x390.png"
+    "stills/catalogue-placed-844x390.png",
+    "stills/chat-and-catalogue-1440x900.png",
+    "stills/handle-left-390x844.png",
+    "stills/handle-left-844x390.png",
+    "stills/handle-right-390x844.png",
+    "stills/handle-right-844x390.png",
+    "stills/message-all-1440x900.png",
+    "stills/message-all-390x844.png",
+    "stills/message-all-844x390.png",
+    "stills/message-review-1440x900.png",
+    "stills/message-review-390x844.png",
+    "stills/message-review-844x390.png",
+    "stills/message-sent-1440x900.png",
+    "stills/message-sent-390x844.png",
+    "stills/message-sent-844x390.png",
+    "stills/message-stack-1440x900.png",
+    "stills/message-stack-390x844.png",
+    "stills/message-stack-844x390.png",
+    "stills/message-tags-1440x900.png",
+    "stills/message-tags-390x844.png",
+    "stills/message-tags-844x390.png"
   ],
   "pages": [
     {
@@ -62,10 +82,86 @@
         "844x390",
         "1440x900"
       ]
+    },
+    {
+      "name": "message-tags",
+      "shows": "Pieces in the message: a tag each",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "message-review",
+      "shows": "A tag opens the review of its piece",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "message-stack",
+      "shows": "Five pieces are one stack",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "message-all",
+      "shows": "The stack opens the reviews of all its pieces",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "message-sent",
+      "shows": "A sent message shows its pieces; on a computer Send moved the chat to the right",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "chat-and-catalogue",
+      "shows": "The catalogue along the bottom left while the chat is open",
+      "picture": true,
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "handle-left",
+      "shows": "A finger drags the turn handle left: the piece turns left",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "handle-right",
+      "shows": "And right: the piece turns right",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
     }
   ],
   "approval": {
-    "version": "722bc37bd1af",
+    "version": "288954c22441",
     "date": "2027-01-02",
     "words": "Round 3 is approved, with these changes.",
     "url": "https://github.com/its-everdred/open-game-maker/issues/5150#issuecomment-8298036191"

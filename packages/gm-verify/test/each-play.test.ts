@@ -57,6 +57,11 @@ describe('each control by itself (#4896)', () => {
       expect(await padVerdict(seed, lives, { ...alive, b: 'cools' })).toBe(proves('move.left, move.right, a, b'));
   });
 
+  it('proves a jump that is over soon after the button is let go', async () => {
+    for (let seed = 1; seed <= 10; seed += 1)
+      expect(await padVerdict(seed, lives, { ...alive, b: 'hops' })).toBe(proves('move.left, move.right, a, b'));
+  });
+
   it('fails a button that is on the screen and cannot be pressed, and one that is never there', async () => {
     expect(await padVerdict(1, lives, { ...alive, b: 'covered' })).toMatch(/^fail: "b" cannot be pressed in play/u);
     expect(await padVerdict(1, lives, { ...alive, b: 'absent' })).toBe(
@@ -176,7 +181,7 @@ describe('a control that is declared to do nothing at a moment', () => {
     expect(await padVerdict(1, lives, door, shut())).toBe(
       'fail: "b" does nothing when the door is shut, but no other moment proves it: say in "then" how to get to one',
     );
-    expect(await padVerdict(1, lives, { ...door, b: 'nothing' }, shut('host:opens'))).toBe(
+    expect(await padVerdict(2, lives, { ...door, b: 'nothing' }, shut('host:opens'))).toBe(
       'fail: "b" does nothing when the door is shut, and nothing after host:opens either',
     );
   });

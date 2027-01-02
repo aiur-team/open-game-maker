@@ -11,6 +11,22 @@ import { bridgeOrigin } from './visibility';
 const board = new URL('../../../../docs/design/ux-canvas/project/', import.meta.url);
 export const boardAsset = (path: string) => readFileSync(new URL(path, board));
 
+/** What closes the open chat: an X beside the game on a computer. */
+export const closesChat = /^(?:Minimise|Close the chat)$/u;
+
+/**
+ * Opens the conversation. On a computer only a sent message does that, and one that is open stays open there: a spec
+ * that sends nothing opens it in a narrower window first.
+ */
+export async function openConversation(page: Page): Promise<void> {
+  const size = page.viewportSize()!;
+  if (size.width >= 1024) await page.setViewportSize({ ...size, width: 1000 });
+  await page.locator('#edit-chat aiur-composer textarea').filter({ visible: true }).click();
+  if (size.width < 1024) return;
+  await expect(page.locator('#edit-chat')).not.toHaveClass(/library-composer/);
+  await page.setViewportSize(size);
+}
+
 /** A fixture game that declares one of the contract's five outlines, as the boards draw them, open in the editor. */
 export async function openShell(
   page: Page,

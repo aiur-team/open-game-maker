@@ -1,6 +1,7 @@
 import type { FeelSummary, PacingSummary } from '../probe-trace.js';
 /** The pure half of `gm qa playtest`: the seeded bot's moves and the verdict, kept out of the browser runner. */
 import { REVIEW_VIEWPORTS, VIEWPORTS } from '@ogm/contracts';
+import { askedControls } from '@ogm/contracts/input';
 
 /** The four touch sizes every playtest covers: phone and tablet, portrait and landscape. */
 export const PLAYTEST_SIZES = REVIEW_VIEWPORTS.map((id) => [VIEWPORTS[id].width, VIEWPORTS[id].height] as const);
@@ -45,17 +46,19 @@ type ControlSet = {
   secondStickTap?: string;
   secondStickMode?: string;
   buttons?: { action: string }[];
+  landscape?: string;
 };
 
 /**
  * The sticks and buttons the bot may touch, from the manifest's `inputs`: the `gameplay` control set when it declares a
  * playable control, else the first set that does. Buttons that leave the match are left out, like keys; a tap on the
- * second stick counts only on a floating stick, the one the host fires taps from.
+ * second stick counts only on a floating stick, the one the host fires taps from. `landscape`: on a sideways screen.
  */
 export function botControls(
   inputs: { actions?: Record<string, string>; controls?: Record<string, ControlSet> } | undefined,
+  landscape = false,
 ): BotControls | undefined {
-  const sets = inputs?.controls ?? {};
+  const sets = askedControls(inputs?.controls ?? {}, landscape);
   const kind = (action: string | undefined, want: string) =>
     action && inputs?.actions?.[action] === want && !LEAVING.test(action) ? action : undefined;
   const read = (set: ControlSet): BotControls | undefined => {
@@ -77,6 +80,19 @@ export function botControls(
     if (controls) return controls;
   }
   return undefined;
+}
+
+export type BotPlan = {
+  keys: BotKey[];
+  /** A game with no key bindings: the on-screen stick and buttons it declares, which the bot touches instead. */
+  controls?: BotControls;
+  /** What replaces `controls` on a sideways screen, for a game that has other controls there; null for none. */
+  sideways?: BotControls | null;
+};
+
+/** The controls the bot plays on a screen of this size. */
+export function controlsAt(plan: Omit<BotPlan, 'keys'>, width: number, height: number): BotControls | undefined {
+  return plan.sideways === undefined || width <= height ? plan.controls : (plan.sideways ?? undefined);
 }
 
 /** The action moves the declared controls allow: a tap on the second stick, then each button. */

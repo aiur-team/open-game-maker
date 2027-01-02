@@ -10,7 +10,7 @@ import { formatReport, reportFailed, type ConformanceReport } from './report.js'
 import { runConformance, type RunOptions } from './runner.js';
 
 export const USAGE =
-  'usage: gm-sdk check <gameDir> [--previous <dir>] [--out <dir>] [--json] [--software-gl] [--browser chromium|webkit]';
+  'usage: gm-sdk check <gameDir> [--published <dir>] [--previous <dir>] [--out <dir>] [--json] [--editor [--only <control>]] [--software-gl] [--browser chromium|webkit]';
 
 export type CliIo = {
   out(line: string): void;
@@ -27,9 +27,12 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       args: argv,
       allowPositionals: true,
       options: {
+        published: { type: 'string' },
         previous: { type: 'string' },
         out: { type: 'string' },
         json: { type: 'boolean' },
+        editor: { type: 'boolean' },
+        only: { type: 'string' },
         'software-gl': { type: 'boolean' },
         browser: { type: 'string' },
       },
@@ -40,7 +43,9 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
   }
   const [command, gameDir, ...extra] = parsed.positionals;
   const browser = parsed.values.browser ?? 'chromium';
-  if (command !== 'check' || !gameDir || extra.length > 0 || (browser !== 'chromium' && browser !== 'webkit')) {
+  const { editor, only } = parsed.values;
+  const wrongUse = command !== 'check' || !gameDir || extra.length > 0 || (only !== undefined && !editor);
+  if (wrongUse || (browser !== 'chromium' && browser !== 'webkit')) {
     io.err(USAGE);
     return 2;
   }
@@ -55,7 +60,10 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
   const report = await (io.run ?? runConformance)({
     gameDir,
     outDir: parsed.values.out,
+    publishedDir: parsed.values.published,
     previousDir: parsed.values.previous,
+    editor,
+    only,
     softwareGl: parsed.values['software-gl'] === true || env.GM_VERIFY_SOFTWARE_GL === true,
     browser,
     runtimeDir: env.XDG_RUNTIME_DIR,

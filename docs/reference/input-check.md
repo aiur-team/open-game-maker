@@ -25,12 +25,13 @@ round may be as short as four seconds.
 
 ## Every control by itself
 
-Every control that the game declares for play has to change it by itself: each way of a stick, each button of the control
-sets, each action with a key (#4896). The check presses all of them in turn, in an order left to chance, and puts looks of
-the same length without a press among them. A control is proven once something (a field of the game's state, more of the
-picture than any wait changed, or play left for another screen) follows its presses so much more often than the waits that
-chance explains it less than once in 5,000 times. That takes five presses or more. One that did nothing in eight fails the
-build, and the reason names it: `"b" did nothing`.
+Every control that the game declares for play has to change it by itself: each way of a stick, each button of the
+control sets, each action with a key (#4896). The check presses all of them in turn, in an order left to chance, and
+puts looks of the same length without a press among them, and asks for the state twice after each: a short jump is over
+by the second. A control is proven once something (a field of the game's state, more of the picture than any wait
+changed, or play left for another screen) follows its presses so much more often than the waits that chance explains it
+less than once in 5,000 times. That takes five presses or more. One that did nothing in eight fails the build, and the
+reason names it: `"b" did nothing`.
 
 - **Many controls:** they share the same waits, so nine take about two minutes and sixteen fit into one play of four. When
   the time is over, the case is inconclusive, names the controls without a result and is played again with twice the time.
@@ -63,6 +64,38 @@ The steps of `then` are controls of play, each pressed once: a stick or a key fo
 screen for a tap. Repeat a step to go further. Without a proof there the build fails. `then` may be left out
 in two cases: for one way of a stick, since the app draws a stick whole, and for a control that the declared start
 presses, since there it has worked. A button that never does anything belongs off the screen.
+
+### A control that does more than it says
+
+In a puzzle game, down lowered the piece and moved it one column to the side as well. It changed the game, so it passed.
+A game can say what each control may change, in fields of the state that it reports:
+
+```json
+"inputs": {
+  "changes": {
+    "move.down": ["piece.row"],
+    "move.left": ["piece.column"],
+    "drop": ["piece", "board", "next", "score"]
+  }
+}
+```
+
+The controls have the names they have in `doesNothing`. A field covers all below it (`piece` covers `piece.row`), and the
+numbers of lists are left out (`board` covers `board.3.7`). A control whose presses also change another field fails the
+build, with both values of one press: `"move.down" also changed piece.column from 3 to 4: make it change only piece.row, or
+add piece.column to inputs.changes`. That takes the same certainty as the proof of a control, in two presses of five or
+more. A control without an entry is checked as before.
+
+- **What a press leads to counts as well:** where down lands nearly every piece, name what a landing changes (`piece.id`,
+  `board`), but not the column: that it starts anew with the next piece is no fault, once the check saw a piece land by
+  itself. For that, report something that only changes with a new piece, such as its number or the board.
+- **What changes by itself all the time** cannot be told from the press: a falling piece's row says nothing of left, nor does
+  a clock. Where the game did the same by itself only now and then, the build passes and the reason says so:
+  `"move.down" may also change piece.column: it changed with 8 of 8 presses, but perhaps by itself`.
+  One that changed with too few of the presses is named in the same way.
+- **Not checked, and named in the reason:** every control in a game that reports no state, and one whose presses end play,
+  such as pause. A name that the state never had a value for is named too; the control is checked all the same. WebKit
+  proves no single control, so it does not check this either.
 
 ## Whether the game plays at all
 
@@ -141,8 +174,9 @@ A screen in `screens` whose path has a `type:` step is opened too.
 
 ## An action without an on-screen button
 
-Every action in `inputs.actions` needs a stick or a button in some control set, unless it is only a second way to
-something a finger can reach anyway. Do not add a button for such a key; say what does the same:
+Every action in `inputs.actions` needs a stick or a button in some control set that is drawn upright (not only in one that
+another names as its `landscape`), unless it is only a second way to something a finger can reach anyway. Do not add a
+button for such a key; say what does the same:
 
 ```json
 "shortcuts": { "slot1": "inventory", "newGame": "tap" }
@@ -154,8 +188,15 @@ these pairs, because only a person can judge them.
 
 ## A game without a title
 
-`"playArea": { "directToPlay": true }`. Then the first picture has to be play: moving changes at least a twentieth of it, and
-no start button is on it.
+`"playArea": { "directToPlay": true }`, without a `start`. Then the first picture has to be play, and no start button is on
+it: moving changes at least a twentieth of it, or, where a small hero leaves most of it as it is, his place in
+the state that the game reports (`serialize()`: `players.0.pos.x`, `hero.x`, `entities.p0.p.0`) goes with the stick,
+right and left in turn, ten times in a row.
+
+The starter templates open like this. Once such a game gets a title, take `directToPlay` out and declare `start`. Their
+`controlBindings` are the keys that the game itself uses, so a new key is added there and nowhere else.
+
+`gm publish` and `gm preview` name what a build does not declare, before anybody plays it.
 
 ## Nobody else plays a build before it passed
 
@@ -187,7 +228,8 @@ each version that `gm promote` or the studio brings. There is no setting that tu
   setting, or when that computer is off or somebody plays on it, the parts use the host's own browsers. Each reason says
   which one it was, and whether the other computer did not answer or refused (a wrong path, or another version of
   Playwright). A connection lost in the middle is no result. Uploaded builds always play on the host, cut off from any
-  network.
+  network. The app's resume check (`gm qa resume-check`) uses the same setting, and there only that computer counts: when
+  it doesn't answer for two minutes, the check is inconclusive.
 - **A changed design** on a build that passed needs no new check. **Going back** to a version that players had is never
   stopped, whatever a later check said.
 - **A version without a pass is held:** it is not sent to production, and the Versions page says why. An admin or an

@@ -55,7 +55,7 @@ import {
   viewerTrailerUrl,
 } from './public-card.js';
 import { gameAccesses, playGrants } from './access-batch.js';
-import { gameLogoBytes, gameLogoMedia, gameLogoRequests, withWizardLogo } from '../new-game/game-logos.js';
+import { artworkWithLogo, gameLogoBytes, gameLogoRequests } from '../new-game/game-logos.js';
 import { chooseGameLogo, logoImageResponse } from '../new-game/logos.js';
 export const prefix = '/api/v1';
 
@@ -170,9 +170,7 @@ const routes = new Hono<ApiBindings>()
         const game = createGameRow(deps.db, {
           ownerId: principal.userId,
           title: body.title,
-          ...(body.logo
-            ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
-            : {}),
+          ...(body.logo ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.logo) ?? undefined } : {}),
           repoVisibility: body.repoVisibility,
         });
         if (body.draftId) attachDraftAtCreate(deps.db, body.draftId, principal.userId, game.id);
@@ -292,7 +290,7 @@ const routes = new Hono<ApiBindings>()
                 ownerId: game.ownerId,
               }).ok),
           canPlay,
-          ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game, logoRequests)),
+          ...(await artworkWithLogo(c.get('deps'), game, artwork, principal.userId, logoRequests)),
           ...(trailerUrl ? { trailerUrl: apiOrigin + trailerUrl } : {}),
           stats: stats.get(game.id),
           lastPlayedAt: playedAt.get(game.id) ?? null,
@@ -344,7 +342,7 @@ const routes = new Hono<ApiBindings>()
         (principal.platformRole === 'admin' ||
           principal.platformRole === 'maintainer' ||
           game.ownerId === principal.userId),
-      ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game)),
+      ...(await artworkWithLogo(c.get('deps'), game, artwork, principal.userId)),
       ...(trailerUrl ? { trailerUrl: apiOrigin + trailerUrl } : {}),
       ...creationLook(c.get('deps').db, game),
       stats: gameStats(c.get('deps').db, [game]).get(game.id),
@@ -442,8 +440,7 @@ const routes = new Hono<ApiBindings>()
         ? assignSlug(deps.db, title, { gameId: game.id, slug: game.slug })
         : game.slug;
     deps.db.transaction((tx) => {
-      const logoChange =
-        logo === undefined ? {} : { newGameLogo: chooseGameLogo(deps, game.ownerId, title ?? game.title, logo) };
+      const logoChange = logo === undefined ? {} : { newGameLogo: chooseGameLogo(deps, game.ownerId, logo) };
       tx.update(schema.games)
         .set({ ...changes, slug, ...logoChange })
         .where(eq(schema.games.id, game.id))

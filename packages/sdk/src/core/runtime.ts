@@ -454,8 +454,8 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       pace: () => (this.netController?.pace ?? 1) * (this.clock.rate || 1),
       isPaused: () => this.clock.paused,
       advance: (ms, mayContinue) => this.clock.advance(ms, mayContinue),
-      /* The picture slows with the rules. */
-      render: () => this.render(this.clock.dt * this.clock.rate),
+      /* The picture takes the time that passed, and slows with the rules. */
+      render: (elapsedMs) => this.render((elapsedMs / 1000) * this.clock.rate),
       onFailed: (message) => {
         if (this.sender) this.send('error', { code: 'runtime_failed', message });
       },

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { arenaGame, cell, creator, middle, openArena, openCatalogue, pointAt, tool } from './support/editor-arena';
+import { closesChat, openConversation } from './support/editor-shell';
 
 /* The catalogue beside the running game: from the left bar, into the room, and gone once it is closed (#5151). */
 
@@ -84,9 +85,9 @@ for (const width of [1100, 1440])
     test.skip(info.project.name !== 'desktop', 'a phone has the chat over the whole page');
     await page.setViewportSize({ width, height: 900 });
     await openArena(page);
-    await page.locator('#edit-chat aiur-composer textarea').click();
+    await openConversation(page);
     const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
-    await expect(page.getByRole('button', { name: 'Minimise' })).toBeVisible();
+    await expect(page.getByRole('button', { name: closesChat })).toBeVisible();
     await openCatalogue(page);
     const orc = page.locator('.editor-asset-browser .asset-browser-asset', { hasText: 'Orc' });
     await orc.scrollIntoViewIfNeeded();

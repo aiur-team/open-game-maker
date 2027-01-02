@@ -1,5 +1,6 @@
+import type { GameManifest } from '@ogm/contracts/game';
 import type { TouchIcon } from '@ogm/contracts/input';
-import { TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
+import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
 export const STICK_SIZE = 100;
 export const STICK_TRAVEL = STICK_SIZE / 2;
@@ -202,4 +203,109 @@ export function addStickIcon(document: Document, nub: HTMLElement, name: TouchIc
   icon.innerHTML = TOUCH_ICON_SVG[name];
   Object.assign(icon.style, { display: 'block', width: '24px', height: '24px', margin: '10px', color: ink });
   nub.append(icon);
+}
+
+/** A stick at rest in its corner; one that floats waits there faintly. */
+export function drawStick(
+  document: Document,
+  action: string,
+  side: 'left' | 'right',
+  { surface, rim, ink }: { surface: string; rim: string; ink: string },
+  floating: boolean,
+  icon?: TouchIcon,
+): { stick: HTMLElement; nub: HTMLElement } {
+  const stick = document.createElement('div');
+  stick.dataset.ogmSafeSide = side;
+  stick.dataset.stick = action;
+  stick.setAttribute('role', 'button');
+  stick.setAttribute('aria-label', actionLabel(action));
+  Object.assign(stick.style, {
+    position: 'absolute',
+    left: side === 'left' ? `${EDGE}px` : 'auto',
+    right: side === 'right' ? `${EDGE}px` : 'auto',
+    bottom: `${EDGE}px`,
+    width: `${STICK_SIZE}px`,
+    height: `${STICK_SIZE}px`,
+    borderRadius: '50%',
+    background: surface,
+    border: `1px solid ${rim}`,
+    pointerEvents: 'auto',
+    touchAction: 'none',
+    ...(floating ? { opacity: STICK_REST_OPACITY, transition: 'opacity 150ms' } : {}),
+  });
+  const nub = document.createElement('span');
+  nub.style.display = 'grid';
+  nub.style.width = `${STICK_NUB_SIZE}px`;
+  nub.style.height = `${STICK_NUB_SIZE}px`;
+  nub.style.margin = `calc((100% - ${STICK_NUB_SIZE}px) / 2)`;
+  nub.style.borderRadius = '50%';
+  nub.style.background = rim;
+  if (icon) addStickIcon(document, nub, icon, ink);
+  stick.append(nub);
+  return { stick, nub };
+}
+
+/** A button's icon, size and place in the cluster at `side`; the first one is the largest. */
+export function drawButton(
+  button: HTMLElement,
+  name: TouchIcon,
+  side: 'left' | 'right',
+  index: number,
+  base: number,
+  columns: number,
+): void {
+  const size = index === 0 ? 64 : 44;
+  const icon = button.ownerDocument.createElement('span');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.dataset.icon = name;
+  icon.innerHTML = TOUCH_ICON_SVG[name];
+  icon.style.display = 'block';
+  icon.style.width = `${Math.round(size * 0.5)}px`;
+  icon.style.height = `${Math.round(size * 0.5)}px`;
+  button.append(icon);
+  const inset = (64 - size) / 2;
+  button.dataset.side = side;
+  button.dataset.ogmSafeSide = side;
+  button.style.setProperty('--ogm-landscape-offset', `${8 + index * 64 + inset}px`);
+  button.style.setProperty('--ogm-landscape-bottom', `${8 + inset}px`);
+  Object.assign(button.style, {
+    position: 'absolute',
+    right: side === 'right' ? `${EDGE + (index % columns) * BUTTON_PITCH + inset}px` : 'auto',
+    left: side === 'left' ? `${EDGE + (index % columns) * BUTTON_PITCH + inset}px` : 'auto',
+    bottom: `${base + Math.floor(index / columns) * BUTTON_PITCH + inset}px`,
+    width: `${size}px`,
+    height: `${size}px`,
+  });
+}
+
+/** Halfway up its edge, above the floating stick zones, inside the safe insets. */
+export function placeMid(button: HTMLElement, side: 'left' | 'right', floor: number): HTMLElement {
+  delete button.dataset.ogmSafeSide;
+  button.dataset.side = side;
+  button.dataset.ogmMid = side;
+  button.style.setProperty('--ogm-mid-floor', `${floor * 100}%`);
+  Object.assign(button.style, {
+    left: side === 'left' ? `${EDGE}px` : 'auto',
+    right: side === 'right' ? `${EDGE}px` : 'auto',
+    bottom: '',
+    width: `${MID_SIZE}px`,
+    height: `${MID_SIZE}px`,
+  });
+  const icon = button.querySelector<HTMLElement>('[data-icon]')!;
+  icon.style.width = icon.style.height = `${MID_SIZE / 2}px`;
+  return button;
+}
+
+/** The hard drop that a double tap of a down button makes, in a game that has one. */
+export function hardDropFor(
+  { actions, icons }: Pick<GameManifest['inputs'], 'actions' | 'icons'>,
+  action: string,
+  name: TouchIcon,
+): string | undefined {
+  if (name !== 'down' && iconForWords(actionLabel(action)) !== 'down') return undefined;
+  return Object.keys(actions).find(
+    (candidate) =>
+      actions[candidate] === 'button' &&
+      (actionIcon(candidate, icons) === 'hard-drop' || iconForWords(actionLabel(candidate)) === 'hard-drop'),
+  );
 }

@@ -1,6 +1,9 @@
-import type { ControlDecl } from '@ogm/contracts/game';
+import type { ControlDecl, SaveData } from '@ogm/contracts/game';
 
 import type { CheckContext, CheckResult, OpenOptions, Session } from '../types.js';
+
+/** For a build whose `ready` has no `editor` list, and so says nothing about its hooks. */
+export const OLDER_SDK = 'the build is made with an SDK that does not say what the editor can do with it';
 
 export type Outcome = Omit<CheckResult, 'id' | 'name'>;
 
@@ -24,6 +27,27 @@ export async function withSession<T>(
   } finally {
     await session.close();
   }
+}
+
+/** An imported game takes a save only before its engine starts, so its saves are checked with a fresh start. */
+export const restartsToRestore = ({ game }: CheckContext) =>
+  game.manifest.saves && game.manifest.capabilities.includes('external-game');
+
+/** Let an imported game run for `ms` of real time, pause it and take the save it writes for that. */
+export async function playAndSave(ctx: CheckContext, ms: number, save?: SaveData<unknown>) {
+  return withSession(ctx, save ? { save } : {}, async (session) => {
+    const before = (await session.saves()).length;
+    await session.advanceTime(ms);
+    await session.idle(ms);
+    await session.pause();
+    /* Its bytes are packed asynchronously, so they can arrive after the pause was handled. */
+    for (let wait = 0; wait < 20; wait += 1) {
+      const written = (await session.saves()).slice(before).at(-1);
+      if (written) return { saveSchemaVersion: written.saveSchemaVersion, data: written.data };
+      await session.idle(100);
+    }
+    return undefined;
+  });
 }
 
 /**

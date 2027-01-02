@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { createArena, type Arena } from './arena.js';
 import { controls, manifest } from './manifest.js';
-import { pieceFits, piecesAt } from './pieces.js';
+import { pieceFits, piecesAt, redrawsLevel } from './pieces.js';
 import {
   addPlayer,
   applyInput,
@@ -215,9 +215,7 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
             addPlayer(context.state, next, playerIndex, id);
         context.updateScenery?.();
         context.updateMusic?.();
-        const restart = patches.some(
-          ({ path }) => path[0] === 'entities' || (path[0] === 'globals' && path[1] === 'level.width'),
-        );
+        const restart = patches.some(redrawsLevel);
         if (restart) context.lifecycle?.restartScene({ width: next.globals['level.width'] });
         return restart ? 'restart-scene' : 'live';
       },

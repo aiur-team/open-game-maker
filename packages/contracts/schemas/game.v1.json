@@ -259,6 +259,9 @@
                             ],
                             "additionalProperties": {}
                           },
+                          "walk": {
+                            "type": "boolean"
+                          },
                           "data": {
                             "type": "object",
                             "propertyNames": {
@@ -769,6 +772,9 @@
                                     "height"
                                   ],
                                   "additionalProperties": {}
+                                },
+                                "walk": {
+                                  "type": "boolean"
                                 },
                                 "data": {
                                   "type": "object",
@@ -1677,6 +1683,9 @@
                               "height"
                             ],
                             "additionalProperties": {}
+                          },
+                          "walk": {
+                            "type": "boolean"
                           },
                           "data": {
                             "type": "object",
@@ -2985,6 +2994,10 @@
               "touchEvents": {
                 "type": "boolean"
               },
+              "landscape": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+              },
               "padButtons": {
                 "maxItems": 8,
                 "type": "array",
@@ -3325,6 +3338,24 @@
               "when"
             ],
             "additionalProperties": false
+          }
+        },
+        "changes": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "additionalProperties": {
+            "minItems": 1,
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
           }
         },
         "mouse": {
