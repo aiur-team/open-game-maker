@@ -42,6 +42,7 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `trap`: in play, Confirm opens a screen without the app's buttons, which only its own drawing would close.
  * - `idle-confirm`: Confirm is on the screen and does nothing in play, beside a stick that works. `idle-said` is the same
  *   game, and its manifest says so without another moment in which Confirm works.
+ * - `sideways`: Confirm lights the lamp and moves the hero too; its manifest lets it change only the lamp.
  * - `lost` drops the app's copy of a controller press when its own frame reads no controller (the SDK did, until #4193).
  */
 type Fault =
@@ -67,6 +68,7 @@ type Fault =
   | 'resumes-over'
   | 'idle-confirm'
   | 'idle-said'
+  | 'sideways'
   | undefined;
 /**
  * How long a round of `mortal` and `resumes` lasts: under the 15 s of a brief round, as short as the shortest real one
@@ -147,7 +149,7 @@ const controls = (layout) => send('host.controls', { layout });
 ${startScript(fault)}
 const walk = () => { hero = (hero + 90) % 180; draw(); };
 /* What Confirm does in play. */
-const light = () => { if (${LIT(fault)}) { lamp = !lamp; draw(); } };
+const light = () => { if (${LIT(fault)}) { lamp = !lamp; if (${fault === 'sideways'}) walk(); draw(); } };
 let asked = 0;
 window.__gmHitAreas = {
   start: () => {
@@ -184,7 +186,9 @@ setInterval(() => {
   for (const { t, payload, id } of fixture.messages.slice(read)) {
     /* The check asks for the game's state first. A published game refuses at once; an imported engine never answers and
        is waited for, some 45 s a way. The phone stands for the second. */
-    if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
+    if (t === 'test.renderGameToText' && ${fault === 'sideways'})
+      send('test.result', { ok: true, value: { tick: Math.round(performance.now() / 16), state: { hero, lamp } } }, id);
+    else if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
     if (t === 'save.restore') {
       send('save.restored', {}, id);
       over = payload.data.over;
@@ -242,6 +246,7 @@ function makeGame(name: string, fault: Fault): string {
           ),
           ...(fault === 'idle-said' ? { confirm: { when: 'nobody is near' } } : {}),
         },
+        ...(fault === 'sideways' ? { changes: { confirm: ['lamp'], 'move.right': ['hero'] } } : {}),
         controls: { gameplay: { layout: 'stick', stick: 'move', buttons: [confirm] } },
       },
     }),
@@ -321,6 +326,7 @@ it.each<[Fault, string, InputResult['verdict'], string]>([
   ['idle-said', 'mouse', 'fail', 'no other moment proves it'],
   /* Enter started the game: that is the other moment. */
   ['idle-said', 'keyboard', 'pass', '"confirm (Enter)" does nothing when nobody is near'],
+  ['sideways', 'keyboard', 'fail', '"confirm (Enter)" also changed hero from '],
   ['mortal', 'touch-tablet-chromium', 'pass', 'changed the game'],
   /* It reports no hero, and good games with rounds this short end the same way: held back, but not blamed. */
   ['mortal-deaf', 'keyboard', 'inconclusive', 'a person has to look: its rounds are too short to tell'],
