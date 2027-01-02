@@ -46,4 +46,11 @@ for (const pauses of [0, 3])
     await isOpen(false);
     await menu.click();
     await isOpen(true);
+    await page.keyboard.press('Escape');
+    await isOpen(false);
+
+    const { run } = await arenaGame(page);
+    await mode(page, 'Play').click();
+    await expect.poll(async () => (await arenaGame(page)).run, 'the run goes on').toBeGreaterThan(run + 30);
+    await isOpen(false);
   });

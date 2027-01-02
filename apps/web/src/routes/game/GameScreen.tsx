@@ -949,7 +949,10 @@ export function GameScreen({
   }, [setSearchParams]);
   const roomPausedRef = useRef(false);
   roomPausedRef.current = room.snapshot?.matchPause !== undefined;
-  const openPause = usePauseRequest(mode === 'play' || previewPlaying, editMenuOpenRef, roomPausedRef, setMenuOpen);
+  const openPause = usePauseRequest({
+    ...{ plays: mode === 'play' || previewPlaying, menuOpen: editMenuOpenRef, roomPaused: roomPausedRef },
+    ...{ openMenu: setMenuOpen, resume: () => frameRef.current?.menuResume?.() },
+  });
   /* Leaving a room for the title remounts only once the URL has dropped the room, so the new game is a solo one. */
   const {
     checkpoint: persistNativeBeforeClose,

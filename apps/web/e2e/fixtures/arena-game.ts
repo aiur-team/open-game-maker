@@ -51,8 +51,10 @@ const drawsRings = {
 /* A build that can go back to a moment, and starts at others, only where a spec asks for it. */
 const rewinds = (window as { __rewinds?: boolean }).__rewinds === true;
 
-/* A game that asks for the pause menu when its fight ends, as one does that goes back to its own menu. */
+/* A game that asks for the pause menu as its fight ends, where the player's own run stands until that menu closes. */
 const asksForMenu = (window as { __asksForMenu?: boolean }).__asksForMenu === true;
+let waitsForMenu = false;
+addEventListener('gm-menu-resume', () => (waitsForMenu = false));
 
 /* A scene with a light, which tints its floor, and every light the editor sent it to look at. */
 const own = (window as { __light?: Hd2dSceneConfig }).__light;
@@ -108,7 +110,10 @@ const game: GameModule<Design, CounterSave> = {
       editorArena({ phase, layout }: ArenaUpdate) {
         if (phase !== 'close' && layout.some(({ asset }) => asset?.includes('unshipped')))
           throw new Error('This build has no model for it.');
-        if (asksForMenu && playing && phase !== 'play') host.requestPause?.();
+        if (asksForMenu && playing && phase !== 'play') {
+          waitsForMenu = true;
+          host.requestPause?.();
+        }
         playing = phase === 'play';
         arena = phase === 'close' ? undefined : layout;
       },
@@ -137,6 +142,7 @@ runtime.onStep(() => {
     if (playing && tests['test.still'] !== true) for (const thing of arena) thing.position[0] += 0.02;
     return;
   }
+  if (waitsForMenu) return;
   const save = runtime.instance.serialize();
   save.data.counter += 1;
   runtime.instance.restore(save);
