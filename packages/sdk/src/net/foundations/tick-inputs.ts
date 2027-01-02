@@ -96,6 +96,12 @@ export class InputRings {
     return 'stored';
   }
 
+  /** Takes this frame over the one that is held for its tick. */
+  replace(frame: StampedFrame): void {
+    this.rings.get(frame.seat)?.delete(frame.tick);
+    this.record(frame);
+  }
+
   /** The window a 30 Hz send carries for local tick `tick`: frames `t`, `t-1`, `t-2`, newest first. */
   window(seat: number, tick: number): StampedFrame[] {
     const frames: StampedFrame[] = [];

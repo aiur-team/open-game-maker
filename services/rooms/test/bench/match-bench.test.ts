@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type BenchPage, createMatchBench, differences } from './match-bench.js';
 
@@ -19,6 +19,7 @@ async function enter(...names: string[]): Promise<BenchPage[]> {
   }
   return pages;
 }
+const seat = (userId: string) => [...bench.room.state.seats].find((row) => row.userId === userId);
 
 /** From here on every page plays on, and the same match as the first one. */
 async function expectOneMatch(...pages: BenchPage[]) {
@@ -38,4 +39,31 @@ it('plays one match on every page, also after a pause', async () => {
   await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 5_000);
   await expectOneMatch(host, guest);
   expect(differences(host, guest)).toEqual([]);
+});
+
+describe('a page that is loaded anew', () => {
+  it.each([2_000, 2_750, 3_500])('takes the match over that was paused after %i ms', async (ms) => {
+    const [host, guest] = (await enter('host', 'guest')) as [BenchPage, BenchPage];
+    await bench.start(ms);
+    guest.hide();
+    await bench.run(2_000);
+    const back = await bench.reload(guest);
+    await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 10_000);
+    expect(seat('guest')).toMatchObject({ connected: true, forfeited: false });
+    await expectOneMatch(host, back);
+  });
+
+  it('brings a friend back who missed the last input of the page before it', async () => {
+    const [host, guest, third] = (await enter('host', 'guest', 'third')) as [BenchPage, BenchPage, BenchPage];
+    await bench.start(1_000);
+    const lost = guest.connection;
+    guest.loseNetwork();
+    bench.notices(lost);
+    await bench.run(1_000);
+    const again = await bench.reload(host);
+    guest.findNetwork();
+    await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 10_000);
+    await bench.run(2_000);
+    await expectOneMatch(again, guest, third);
+  });
 });

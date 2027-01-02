@@ -70,7 +70,12 @@ export class InputWait {
       this.waitCount += 1;
     }
     this.recordHold(nowMs, seats);
-    return nowMs - this.waitingSince >= ASK_AGAIN_AFTER_MS;
+    return this.isOverdue(nowMs);
+  }
+
+  /** The input has been missing for so long that its seat is asked for it again. */
+  isOverdue(nowMs: number): boolean {
+    return this.waitingSince !== undefined && nowMs - this.waitingSince >= ASK_AGAIN_AFTER_MS;
   }
 
   /** A tick is held because these seats are offline (never alters input-delivery stall accounting). */
