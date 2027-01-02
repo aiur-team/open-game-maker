@@ -669,7 +669,7 @@ async function processRequest(
             );
           });
         }
-        await keepRoundQuestions(deps.db, workspace, game, submission.data);
+        await keepRoundQuestions(deps.db, game, submission.data, workspace);
         result = { state: 'done', id: round.id, round: round.round };
         await response.writeFile(Buffer.from(JSON.stringify(result)));
         return;

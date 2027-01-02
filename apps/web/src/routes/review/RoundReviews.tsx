@@ -195,7 +195,9 @@ export function RoundCard({
   const slice = round.sliceUrl ? (
     <ReviewSlice url={inAppPath(round.sliceUrl)} title={`Play the build for task ${round.ticket}`} />
   ) : undefined;
-  if (slice && round.playUrl) {
+  /* A published build has an item of its own; a live round's build sits behind the card's Play button. */
+  const published = round.track === 'prototype-publish';
+  if (slice && published) {
     items.push({
       id: 'play',
       label: 'Playable build',
@@ -261,7 +263,7 @@ export function RoundCard({
         disabled={disabled || answer.isPending || needsPreview}
         playUrl={round.playUrl ? inAppPath(round.playUrl) : undefined}
         onPlay={round.playUrl ? onPlay : undefined}
-        playable={round.playUrl ? undefined : slice}
+        playable={published ? undefined : slice}
       >
         {(round.sliceUrl || round.playUrl) && (
           <UnreachableLine

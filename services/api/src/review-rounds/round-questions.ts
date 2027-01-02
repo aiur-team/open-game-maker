@@ -3,8 +3,17 @@ import { readGit } from '@ogm/config/checkout-git';
 import { CreatorDecision, gameSourcePrefix, type ReviewSubmission } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 
+import { reviewDaemonForGame } from './daemon.js';
+import { reviewCheckout } from './tracks.js';
+
 type RoundQuestion = { question: string; recommendation: string };
 const keyFor = (roundId: string) => `review:round-questions:${roundId}`;
+
+/** The folder that holds a ticket's work: its fleet workspace, or the game's one checkout. */
+export async function roundCheckout(db: Db, gameId: string, ticket: string): Promise<string | undefined> {
+  const daemon = reviewDaemonForGame(db, gameId);
+  return daemon && reviewCheckout(daemon.checkoutPath, ticket, daemon.repo).catch(() => daemon.checkoutPath);
+}
 
 /**
  * Keeps the questions behind a round's decision ids, read from the game's decision list at the round's commit: the
@@ -12,11 +21,13 @@ const keyFor = (roundId: string) => `review:round-questions:${roundId}`;
  */
 export async function keepRoundQuestions(
   db: Db,
-  checkout: string | undefined,
-  game: { slug: string | null; githubPath: string | null },
-  { id, sha, decisionIds = [] }: Pick<ReviewSubmission, 'id' | 'sha' | 'decisionIds'>,
+  game: { id: string; slug: string | null; githubPath: string | null },
+  { id, ticket, sha, decisionIds = [] }: Pick<ReviewSubmission, 'id' | 'ticket' | 'sha' | 'decisionIds'>,
+  workspace?: string,
 ): Promise<void> {
-  if (!checkout || game.githubPath == null || !decisionIds.length) return;
+  if (game.githubPath == null || !decisionIds.length) return;
+  const checkout = workspace ?? (await roundCheckout(db, game.id, ticket));
+  if (!checkout) return;
   const found = new Map<string, RoundQuestion>();
   const paths = [`${gameSourcePrefix(game.githubPath)}docs/decisions.json`, `docs/${game.slug}/decisions.json`];
   if (game.githubPath === '') paths.push('ogm/docs/decisions.json');

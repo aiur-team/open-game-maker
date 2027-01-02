@@ -9,7 +9,7 @@ import { expect, it } from 'vitest';
 
 import { authorizedPreview } from '../../src/artifacts/authorized-preview.js';
 import { assertReviewMayPost } from '../../src/previews/store.js';
-import { liveRoundOfBuild } from '../../src/review-rounds/round-build.js';
+import { bindRoundBuild, liveRoundOfBuild } from '../../src/review-rounds/round-build.js';
 import { keepRoundQuestions, roundQuestions } from '../../src/review-rounds/round-questions.js';
 import roundRoutes from '../../src/review-rounds/routes.js';
 import { postRound } from '../../src/review-rounds/store.js';
@@ -31,8 +31,8 @@ it('plays the kept build of a live round once the worker is gone, and names no c
     ...{ ticket: '12', sha, question: 'Does it feel right?', postedAt: '2026-11-21T00:00:00.000Z' },
     media: JSON.stringify([{ kind: 'build', ref: 'live-first', scenario: 'yard' }]),
   });
-  const read = async () => {
-    const response = await app.request(`http://example.test/api/v1/games/${ids.game}/review-rounds`, {
+  const read = async (query = '') => {
+    const response = await app.request(`http://example.test/api/v1/games/${ids.game}/review-rounds${query}`, {
       headers: asUser(ids.user),
     });
     return ((await response.json()) as { rounds: unknown[] }).rounds[0];
@@ -65,6 +65,18 @@ it('plays the kept build of a live round once the worker is gone, and names no c
     .where(eq(schema.reviewRounds.id, 'first'))
     .run();
   expect(await opens()).toBe(false);
+  expect(await read('?historyTicket=12'), 'an answered round starts no check').toMatchObject({
+    sliceUrl: null,
+    playUnchecked: false,
+  });
+
+  // A second round on the same commit is the one the check now opens the build for.
+  postRound(deps.db, {
+    ...{ id: 'second', gameId: ids.game, track: 'game', phase: 'prototype', category: 'gameplay', round: 2 },
+    ...{ ticket: '12', sha, question: 'And now?', media: '[]', postedAt: '2026-11-23T00:00:00.000Z' },
+  });
+  deps.db.insert(schema.appMeta).values({ key: 'review:round-build:second', value: buildId }).run();
+  expect(await opens()).toBe(true);
 });
 
 it('refuses a live round without a preview build of its exact commit', async () => {
@@ -80,6 +92,10 @@ it('refuses a live round without a preview build of its exact commit', async () 
   await expect(post()).rejects.toThrow('preview_not_found');
   keepPreview(deps, ids.game, '12', 'f'.repeat(40));
   await expect(post()).rejects.toThrow('preview_not_found');
+  const dismissedBuild = keepPreview(deps, ids.game, '12', sha);
+  const dismissal = { buildId: dismissedBuild, gameId: ids.game, ticket: '12', dismissedAt: '2026-11-21' };
+  deps.db.insert(schema.previewDismissals).values(dismissal).run();
+  await expect(post()).rejects.toThrow('preview_not_found');
   const buildId = keepPreview(deps, ids.game, '12', sha);
   await post();
   postRound(deps.db, {
@@ -87,6 +103,33 @@ it('refuses a live round without a preview build of its exact commit', async () 
     ...{ question: 'Does it feel right?', media: '[]', postedAt: '2026-11-21T00:00:00.000Z' },
   });
   expect(liveRoundOfBuild(deps.db, ids.game, '12', buildId)?.id).toBe(id);
+});
+
+it('lets a game with its OGM files in ogm/ post a live round, as gm preview cannot build it', async () => {
+  const { deps } = world();
+  const checkout = mkdtempSync(join(tmpdir(), 'round-overlay-'));
+  mkdirSync(join(checkout, 'ogm'));
+  writeFileSync(join(checkout, 'ogm/gm.manifest.json'), '{}');
+  deps.db.update(schema.games).set({ slug: 'demo', githubOwner: 'example', githubRepo: 'games', githubPath: '' }).run();
+  deps.db
+    .insert(schema.gameDaemons)
+    .values({
+      ...{ slug: 'demo', repo: 'example/games', checkoutPath: checkout, unit: 'demo', envFile: '/tmp/demo.env' },
+      ...{ port: 24680, status: 'running', createdAt: '2026-11-21T00:00:00.000Z' },
+    })
+    .run();
+  const id = '00000000-0000-4000-8000-000000000003';
+  await bindRoundBuild(deps, ids.game, {
+    ...{ id, track: 'game', phase: 'prototype', category: 'gameplay', ticket: '12', sha },
+    ...{ question: 'Does it feel right?', media: [{ kind: 'build', ref: `live-${id}` }] },
+  });
+  expect(
+    deps.db
+      .select()
+      .from(schema.appMeta)
+      .all()
+      .map(({ key }) => key),
+  ).not.toContain(`review:round-build:${id}`);
 });
 
 it('keeps the questions of the open decisions a round names, read at its commit', async () => {
@@ -113,7 +156,12 @@ it('keeps the questions of the open decisions a round names, read at its commit'
   git('add', '.');
   git('commit', '-qm', 'decisions');
   const decisionIds = ['jump-feel', 'walk-speed', 'not-in-the-list'];
-  const game = { slug: 'demo', githubPath: 'games/demo' };
-  await keepRoundQuestions(deps.db, checkout, game, { id: 'round', sha: git('rev-parse', 'HEAD'), decisionIds });
+  const game = { id: ids.game, slug: 'demo', githubPath: 'games/demo' };
+  await keepRoundQuestions(
+    deps.db,
+    game,
+    { id: 'round', ticket: '12', sha: git('rev-parse', 'HEAD'), decisionIds },
+    checkout,
+  );
   expect(roundQuestions(deps.db, 'round')).toEqual([{ question: 'How should a jump feel?', recommendation: 'Snappy' }]);
 });

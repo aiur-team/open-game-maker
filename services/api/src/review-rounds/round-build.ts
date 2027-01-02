@@ -1,13 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { ReviewSubmission } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { schema, type Db } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { editorBuildUrl, previewPlayUrl, sliceUrl } from '../games/editor-url.js';
 import { checkedLinks } from './checked-links.js';
+import { roundCheckout } from './round-questions.js';
 import type { ReviewRound } from './store.js';
 
 /*
@@ -23,7 +25,13 @@ export async function bindRoundBuild(deps: AppDeps, gameId: string, submission: 
   const preview = await readFile(file, 'utf8')
     .then((text) => JSON.parse(text) as { buildId: string; sha: string; answered: boolean })
     .catch(() => null);
-  if (!preview || preview.answered || preview.sha !== submission.sha) throw new Error('preview_not_found');
+  const { previewDismissals } = schema;
+  const dismissed =
+    preview && deps.db.select().from(previewDismissals).where(eq(previewDismissals.buildId, preview.buildId)).get();
+  if (!preview || preview.answered || dismissed || preview.sha !== submission.sha) {
+    if (await isOverlayGame(deps.db, gameId, submission.ticket)) return;
+    throw new Error('preview_not_found');
+  }
   deps.db
     .insert(schema.appMeta)
     .values({ key: `${PREFIX}${submission.id}`, value: preview.buildId })
@@ -31,7 +39,15 @@ export async function bindRoundBuild(deps: AppDeps, gameId: string, submission: 
     .run();
 }
 
-/** The live round that plays this preview build. */
+/** `gm preview` can't build a game that keeps its OGM files in `ogm/`; its card keeps the worker's live link. */
+async function isOverlayGame(db: Db, gameId: string, ticket: string): Promise<boolean> {
+  const game = db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
+  if (game?.githubPath !== '') return false;
+  const checkout = await roundCheckout(db, gameId, ticket);
+  return checkout !== undefined && overlayDirectory(checkout) !== null;
+}
+
+/** The live round that plays this preview build: the open one, as two rounds may show the same commit. */
 export function liveRoundOfBuild(db: Db, gameId: string, ticket: string, buildId: string): ReviewRound | undefined {
   return db
     .select()
@@ -43,7 +59,17 @@ export function liveRoundOfBuild(db: Db, gameId: string, ticket: string, buildId
         sql`EXISTS (SELECT 1 FROM app_meta WHERE key = ${PREFIX} || ${schema.reviewRounds.id} AND value = ${buildId})`,
       ),
     )
+    .orderBy(sql`${schema.reviewRounds.verdict} IS NOT NULL`, desc(schema.reviewRounds.postedAt))
     .get();
+}
+
+function isOpen(db: Db, round: ReviewRound): boolean {
+  const { olderReviewFeedback: older, reviewDismissals: dismissed } = schema;
+  return (
+    !round.verdict &&
+    !db.select().from(dismissed).where(eq(dismissed.roundId, round.id)).get() &&
+    !db.select().from(older).where(eq(older.roundId, round.id)).get()
+  );
 }
 
 /** What a round's card may open: a published build, the commit's preview build, or for an older round the live folder. */
@@ -73,6 +99,8 @@ export async function roundPlayLinks(
     .where(eq(schema.appMeta.key, `${PREFIX}${round.id}`))
     .get();
   if (kept) {
+    /* An answered card's build is closed to the iPhone check too, which would fail it again and again. */
+    if (!isOpen(deps.db, round)) return checkedLinks({ ...none, candidateSlice: null, checkSlice: undefined });
     const candidateSlice = previewPlayUrl(origin, game.id, round.ticket, kept.value, scenario);
     return checkedLinks({ ...none, candidateSlice, checkSlice: check(candidateSlice) });
   }

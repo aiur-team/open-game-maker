@@ -365,7 +365,7 @@ export function buildRoutes(opts: {
           if (existing && existing.value !== value) throw new Error('review_track_conflict');
           deps.db.insert(schema.appMeta).values({ key, value }).onConflictDoNothing().run();
         }
-        await keepRoundQuestions(deps.db, daemonRow?.checkoutPath, game, parsed.data);
+        await keepRoundQuestions(deps.db, game, parsed.data);
         if (!wasPublished)
           await (opts.publishLog ?? logReviewPublish)(
             game.id,
