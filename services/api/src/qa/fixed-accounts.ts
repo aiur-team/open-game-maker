@@ -26,7 +26,7 @@ export function ensureFixedQaAccount(
   // The marker grants platform QA access while the underlying allow-list role stays player.
   const { role } = input;
   const qa = role === 'qa';
-  const allowListRole = qa ? 'player' : role;
+  const allowListRole = role === 'qa' ? 'player' : role === 'maker-2' ? 'maker' : role;
   return db.transaction((tx) => {
     const allowed = tx.select().from(schema.allowedUsers).where(eq(schema.allowedUsers.email, email)).get();
     const user = tx

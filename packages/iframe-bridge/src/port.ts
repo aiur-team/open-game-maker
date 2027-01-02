@@ -13,6 +13,7 @@ import {
   type WireSave,
 } from './binary-save.js';
 import { TokenBucket } from './limits.js';
+import { patientTimeout } from './patient-timeout.js';
 import type { Bridge, BridgeStats, Validator } from './types.js';
 
 // prettier-ignore
@@ -20,7 +21,7 @@ export interface PortOptions { validate: Validator; onMessage: (env: Envelope<st
 // prettier-ignore
 interface HandshakeOptions extends PortOptions { localWindow: Window; origin: string; source?: MessageEventSource | null; cleanup?: () => void; }
 // prettier-ignore
-type Pending = { resolve: (value: unknown) => void; reject: (error: BridgeError) => void; timer: ReturnType<typeof setTimeout>; type: string; };
+type Pending = { resolve: (value: unknown) => void; reject: (error: BridgeError) => void; stop: () => void; type: string; };
 type DeferredSave = { data: WireSave; migration: boolean; settle: (posted: boolean) => void };
 type Drop = keyof BridgeStats['dropped'];
 const zeroStats = (): BridgeStats => ({ dropped: { tooLarge: 0, rateLimited: 0, invalid: 0 }, sent: 0, received: 0 });
@@ -112,14 +113,14 @@ export class PortBridge implements Bridge {
   request<R>(env: Envelope<string, unknown>, timeoutMs = 5000): Promise<R> {
     if (!this.port) return Promise.reject(new BridgeError(this.closed ? 'closed' : 'not_ready'));
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const stop = patientTimeout(() => {
         this.pending.delete(env.id);
         reject(new BridgeError('timeout'));
       }, timeoutMs);
-      this.pending.set(env.id, { resolve: resolve as (value: unknown) => void, reject, timer, type: env.t });
+      this.pending.set(env.id, { resolve: resolve as (value: unknown) => void, reject, stop, type: env.t });
       try { this.send(env); }
       catch (error) {
-        clearTimeout(timer);
+        stop();
         this.pending.delete(env.id);
         reject(error);
       }
@@ -133,7 +134,7 @@ export class PortBridge implements Bridge {
     this.port?.close();
     if (!this.settled) this.fail(new BridgeError('closed'));
     for (const request of this.pending.values()) {
-      clearTimeout(request.timer);
+      request.stop();
       request.reject(new BridgeError('closed'));
     }
     this.pending.clear();
@@ -237,7 +238,7 @@ export class PortBridge implements Bridge {
     const request = env.replyTo ? this.pending.get(env.replyTo) : undefined;
     if (!request) return this.opts.onMessage(env);
     this.pending.delete(env.replyTo!);
-    clearTimeout(request.timer);
+    request.stop();
     request.resolve(env);
   }
   private drop(kind: Drop): void {

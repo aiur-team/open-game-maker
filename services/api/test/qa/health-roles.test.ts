@@ -166,11 +166,11 @@ it('opens each game with exactly the accounts that the API lets in', async () =>
   for (const [name, id] of Object.entries(games)) expect(await letIn(id), name).toEqual(opened[id]);
 }, 60_000);
 
-it('leaves out test games, which nobody finds in the list, and a game that is still being made', async () => {
+it('leaves out test games, which only test accounts find in their list, and a game that is still being made', async () => {
   const { game, build, checked, letIn } = await host();
   const test = build(game('Leftover', { visibility: 'listed', test: true }));
   game('Being made');
   const listed = build(game('Listed', { visibility: 'listed' }));
-  expect(await letIn(test)).toEqual([]);
+  expect(await letIn(test)).toEqual(['player', 'maker']);
   expect(Object.keys(checked())).toEqual([listed]);
 }, 60_000);

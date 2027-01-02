@@ -1222,6 +1222,10 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    `OGM_ENV_DIR`, also refreshes
    `~/.config/ogm/qa/storage.json` (mode 600) for signed-in browser captures. A custom `--out` does not replace that
    shared browser state. The session and its agent proof expire after 24 hours; run it again for later captures.
+   `ops/bin/ogm-qa-session --second` signs in a second QA maker, for what takes two people, such as copying a test game
+   and offering a change. Its session is in `~/.config/ogm/env/qa-maker-2.env` and
+   `~/.config/ogm/qa/storage-maker-2.json`, and it starts without a game. Test accounts reach each other's test games by
+   the rules of every other game: visibility and the access list. Nobody else finds them, administrators' lists included.
 2. After obtaining a fresh instance-owner session with edit access to the QA game, run
    `gm qa review-e2e --sha <deployed sha>`, at 390×844, 844×390, 820×1180 and 1180×820: seeds a round (picture, clip,
    sound) and a Command (A picture, B clip, C sound), verifies the image decodes and the video and audio load, swipes

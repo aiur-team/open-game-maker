@@ -38,8 +38,8 @@ export function useChatWork(turns: readonly GameConversationTurn[], viewerId: st
 export function refusalLine(code: string): string {
   if (code === 'game_not_ready')
     return "I couldn't start that change because this game isn't ready for editing yet. Try again once it's ready.";
-  if (code === 'allowance_exceeded' || code === 'energy_limit_reached')
-    return "I couldn't start that: today's allowance is used up.";
+  if (code === 'allowance_exceeded') return "I couldn't start that: today's allowance is used up.";
+  if (code === 'energy_limit_reached') return "I couldn't start that: the studio budget is used up for now.";
   if (code === 'platform_cap_reached') return "I couldn't start that: the studio is at its limit for now.";
   if (code === 'rate_limited') return "I couldn't start that: too many changes in one hour. Ask again later.";
   return "I couldn't start that change.";

@@ -13,12 +13,17 @@ export async function expectAlignedHeader(page: Page, title: string) {
   await expect(menu).toBeVisible();
   await expect(menu).toHaveCSS('width', '44px');
   await expect(page.locator('.studio-logo')).toBeHidden();
-  const [headingBox, backBox, menuBox, viewportWidth] = await Promise.all([
-    heading.boundingBox(),
-    back.boundingBox(),
-    menu.boundingBox(),
-    page.evaluate(() => document.documentElement.clientWidth),
-  ]);
+  const measure = () =>
+    Promise.all([
+      heading.boundingBox(),
+      back.boundingBox(),
+      menu.boundingBox(),
+      page.evaluate(() => document.documentElement.clientWidth),
+    ]);
+  // The header can render once more as the account arrives, so a box read between two renders is missing.
+  let boxes = await measure();
+  await expect.poll(async () => (boxes = await measure()).slice(0, 3).every(Boolean)).toBe(true);
+  const [headingBox, backBox, menuBox, viewportWidth] = boxes;
   if (!headingBox || !backBox || !menuBox) throw new Error('Header controls must be laid out');
   const menuY = menuBox.y + menuBox.height / 2;
   if (title === 'Settings' && viewportWidth < 700) {

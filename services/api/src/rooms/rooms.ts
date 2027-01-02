@@ -20,7 +20,6 @@ import { openRoomShare } from './share.js';
 import { seatCount } from './seat-count.js';
 
 const ROOM_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 type RoomRow = typeof schema.rooms.$inferSelect;
 type RelayOptions = NonNullable<Awaited<ReturnType<typeof relayRoomOptions>>>;
@@ -294,7 +293,8 @@ export async function freshRoomGrant(
   if (!room) throw new HttpError(404, 'room_not_found');
   requireDeviceMatch(principal, room.initialPhase);
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, room.gameId)).get();
-  if (!game || !mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
+  if (!game || !mayReachTestGame(deps.db, game, actorFromPrincipal(principal)))
+    throw new HttpError(404, 'game_not_found');
   if (principal.capability === 'player' || principal.deviceId) {
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {

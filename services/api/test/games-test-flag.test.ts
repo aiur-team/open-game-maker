@@ -116,7 +116,7 @@ describe('test games', () => {
     deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, games.review.id)).run();
     const game = { ...games.review, visibility: 'listed' } as const;
     expect(() => findVisibleGame(deps.db, game.id, actor)).toThrow('game_not_found');
-    expect(() => requireGameVisibility(game, actor)).toThrow('game_not_found');
+    expect(() => requireGameVisibility(deps.db, game, actor)).toThrow('game_not_found');
     const headers = asUser(person.userId);
     for (const path of [`/games/${game.id}`, `/games/resolve/${game.id}`, `/games/resolve/${game.slug}`]) {
       const response = await app.request(`/api/v1${path}`, { headers });
