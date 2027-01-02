@@ -177,7 +177,27 @@ function EditDialog({ id, about, changes, onClose, onStop }: DialogProps & { onS
     else if (usd !== null) changes.setLimit(id, usd, autoStop, onClose);
   };
   return (
-    <SettingsSheet title={about.name} detail={about.reading} onClose={onClose}>
+    <SettingsSheet
+      title={about.name}
+      detail={about.reading}
+      onClose={onClose}
+      actions={
+        <div className="settings-sheet-two">
+          <GlassButton tone="ghost" accent="danger" labelStyle="display" className="costs-stop" onClick={onStop}>
+            <StopIcon />
+            {about.stop}
+          </GlassButton>
+          <GlassButton
+            tone="go"
+            labelStyle="display"
+            disabled={changes.isPending || plans.busy || (fixed ? plans.wrong : usd === null)}
+            onClick={save}
+          >
+            Save
+          </GlassButton>
+        </div>
+      }
+    >
       <div className="costs-sheet" data-part="provider">
         <Spent cost={cost} until={`${fixed ? 'until' : 'resets'} ${dayMonth(cost.resetsAt)}`} />
         {fixed ? (
@@ -212,20 +232,6 @@ function EditDialog({ id, about, changes, onClose, onStop }: DialogProps & { onS
         <LimitLink about={about} />
         <Failed changes={changes} />
         {plans.failed && <p role="alert">Change could not be saved. Try again.</p>}
-        <div className="settings-sheet-two">
-          <GlassButton tone="ghost" accent="danger" labelStyle="display" className="costs-stop" onClick={onStop}>
-            <StopIcon />
-            {about.stop}
-          </GlassButton>
-          <GlassButton
-            tone="go"
-            labelStyle="display"
-            disabled={changes.isPending || plans.busy || (fixed ? plans.wrong : usd === null)}
-            onClick={save}
-          >
-            Save
-          </GlassButton>
-        </div>
       </div>
     </SettingsSheet>
   );
@@ -286,6 +292,17 @@ function ResumeDialog({ id, about, changes, onClose }: DialogProps) {
       title={`Turn ${about.name} back on`}
       detail={cost.stopped ? stoppedText(cost.stopped) : undefined}
       onClose={onClose}
+      actions={
+        <GlassButton
+          tone="go"
+          labelStyle="display"
+          block
+          disabled={changes.isPending || (!free && usd === null)}
+          onClick={() => changes.resume(id, free ? undefined : (usd ?? undefined), onClose)}
+        >
+          Turn back on
+        </GlassButton>
+      }
     >
       <div className="costs-sheet" data-part="resume">
         <Spent cost={cost} until={`resets ${dayMonth(cost.resetsAt)}`} />
@@ -308,14 +325,6 @@ function ResumeDialog({ id, about, changes, onClose }: DialogProps) {
           </div>
         )}
         <Failed changes={changes} />
-        <GlassButton
-          tone="go"
-          labelStyle="display"
-          disabled={changes.isPending || (!free && usd === null)}
-          onClick={() => changes.resume(id, free ? undefined : (usd ?? undefined), onClose)}
-        >
-          Turn back on
-        </GlassButton>
       </div>
     </SettingsSheet>
   );

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { Icon } from '../../components/Icon';
 import {
@@ -130,9 +130,20 @@ function LimitSheet({
   onSave,
   children,
 }: SheetProps & { title: string; detail?: string; wrong?: boolean; onSave(): void; children: ReactNode }) {
+  const formId = useId();
   return (
-    <SettingsSheet title={title} detail={detail} onClose={onClose}>
+    <SettingsSheet
+      title={title}
+      detail={detail}
+      onClose={onClose}
+      actions={
+        <GlassButton tone="go" labelStyle="display" type="submit" form={formId} block disabled={busy || wrong}>
+          Save
+        </GlassButton>
+      }
+    >
       <form
+        id={formId}
         className="limit-sheet"
         onSubmit={(event) => {
           event.preventDefault();
@@ -141,9 +152,6 @@ function LimitSheet({
       >
         {children}
         {failed && <p role="alert">Change could not be saved. Try again.</p>}
-        <GlassButton tone="go" labelStyle="display" type="submit" disabled={busy || wrong}>
-          Save
-        </GlassButton>
       </form>
     </SettingsSheet>
   );
