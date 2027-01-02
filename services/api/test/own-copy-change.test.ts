@@ -23,8 +23,11 @@ async function world() {
   const { deps, app, forkId } = context;
   Object.assign(deps.config, { commitInternalUrl: 'http://commit.test', commitServiceToken: 'x'.repeat(32) });
   const handed: string[] = [];
+  const read = { answer: { ok: true, sha: SHA } as object };
   vi.stubGlobal('fetch', async (_: unknown, init: RequestInit) => {
-    handed.push((JSON.parse(init.body as string) as { gameId: string }).gameId);
+    const op = JSON.parse(init.body as string) as { kind: string; gameId: string };
+    if (op.kind === 'read_offer') return Response.json(read.answer);
+    handed.push(op.gameId);
     return Response.json({ ok: true, sha: SHA, change: 12, ticket: 11 });
   });
   const { email } = forker;
@@ -43,7 +46,7 @@ async function world() {
     return { status: response.status, body: (await response.json()) as { error?: string; details?: unknown } };
   };
   const title = deps.db.select().from(schema.games).where(eq(schema.games.id, forkId)).get()!;
-  return { ...context, handed, send, copy: { id: forkId, slug: title.slug!, title: title.title } };
+  return { ...context, handed, read, send, copy: { id: forkId, slug: title.slug!, title: title.title } };
 }
 
 it('sends the change of an editor to their own copy, and takes it there', async () => {
@@ -64,6 +67,16 @@ it('takes the owner’s change, and one that replaces a change from before', asy
 it('takes the change of an editor who has no copy', async () => {
   const { send, set, forkId, handed } = await world();
   set(forkId, { ownerId: ids.user });
+  expect((await send(ids.game)).status).toBe(201);
+  expect(handed).toEqual([ids.game]);
+});
+
+it.each([
+  ['shares no commit with the original', { ok: false, unrelated: true, error: { code: 'x', message: 'x' } }],
+  ['can’t be read now', { nothing: true }],
+])('takes the change when the copy %s', async (_why, answer) => {
+  const { send, read, handed } = await world();
+  read.answer = answer;
   expect((await send(ids.game)).status).toBe(201);
   expect(handed).toEqual([ids.game]);
 });

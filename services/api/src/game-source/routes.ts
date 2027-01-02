@@ -58,9 +58,9 @@ const routes = new Hono<ApiBindings>()
       const deps = c.get('deps');
       const change = await parseBody(c, SourceChangeRequestSchema);
       const principal = requirePrincipal(c, ['user']);
-      /* One that was handed in before can still be put right. */
-      if (change.change === undefined) requireOwnCopy(deps, game, principal);
       const client = new HttpCommitClient(deps.config.commitInternalUrl, deps.config.commitServiceToken);
+      /* One that was handed in before can still be put right. */
+      if (change.change === undefined) await requireOwnCopy(deps, client, game, principal);
       const result = await client
         .execute({ kind: 'submit_change', gameId: game.id, ...change, ...fileGrantFlag(deps, game.id) })
         .catch((error: unknown) => {

@@ -41,6 +41,26 @@ export const offersInGit = (copy: GameRow, original: GameRow): boolean =>
     `${original.githubOwner}/${original.githubRepo}`.toLowerCase() &&
   (copy.repoVisibility === 'private' || copy.unreleasedInGit);
 
+/** Whether an offer of this copy's Main holds its code. Only git knows whether the two share a commit; unsure is no. */
+export async function codeTravels(
+  deps: AppDeps,
+  commit: ReleaseRuntime['commit'],
+  copy: GameRow,
+  original: GameRow,
+): Promise<boolean> {
+  if (!offersInGit(copy, original)) return false;
+  try {
+    const main = getBranch(deps.sqlite, copy.id, 'main');
+    const { doc } = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, main.id, main.headRev);
+    const names = { gameId: original.id, copyId: copy.id };
+    return (await commit.execute({ kind: 'read_offer', ...names, design: JSON.stringify(doc) })).ok;
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : 'unknown';
+    deps.log({ event: 'offer_read_failed', gameId: original.id, copyId: copy.id, reason });
+    return false;
+  }
+}
+
 /** Whether everyone can read the offer once it is taken, and not before. */
 export const becomesPublic = (copy: GameRow, original: GameRow): boolean =>
   offersInGit(copy, original) && original.repoVisibility === 'public' && copy.repoVisibility === 'private';
