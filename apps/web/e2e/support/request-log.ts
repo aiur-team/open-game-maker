@@ -47,7 +47,8 @@ type Moved = { status: number; bytes: number };
 
 /**
  * `builtGamesOrigin` is the games origin compiled into the app: its scripts are served with this stack's own instead.
- * The app's files get the headers its host gives them: hashed ones are immutable and text is compressed.
+ * The app's files get the headers its host gives them: hashed ones are immutable and text is compressed. Its service
+ * worker carries a build name, as `tools/deploy.sh` stamps it, and `deploy` puts the next one live.
  */
 export async function startRequestLog(appDir: string, builtGamesOrigin: string) {
   const entries: LoggedRequest[] = [];
@@ -58,6 +59,7 @@ export async function startRequestLog(appDir: string, builtGamesOrigin: string) 
   const games = createServer((input, output) => forward(input, output, upstream.games, record('games', input)));
   const gamesOrigin = `http://127.0.0.1:${await listen(games)}`;
   const packed = new Map<string, Buffer>();
+  let build = 'first';
   const app = createServer((input, output) => {
     const path = new URL(input.url ?? '/', 'http://app.invalid').pathname;
     if (/^\/(?:api|auth|blobs)\//u.test(path)) return forward(input, output, upstream.api, record('api', input));
@@ -78,7 +80,8 @@ export async function startRequestLog(appDir: string, builtGamesOrigin: string) 
     }
     let body = packed.get(file);
     if (!body) {
-      body = gzipSync(readFileSync(file, 'utf8').replaceAll(builtGamesOrigin, gamesOrigin));
+      const text = readFileSync(file, 'utf8').replaceAll(builtGamesOrigin, gamesOrigin);
+      body = gzipSync(file === join(root, 'sw.js') ? text.replace('__BUILD__', build) : text);
       packed.set(file, body);
     }
     output.writeHead(200, { ...headers, 'content-encoding': 'gzip', 'content-length': String(body.byteLength) });
@@ -90,6 +93,11 @@ export async function startRequestLog(appDir: string, builtGamesOrigin: string) 
     appOrigin,
     gamesOrigin,
     upstream,
+    /** Puts an update of the app live. */
+    deploy(name: string) {
+      build = name;
+      packed.clear();
+    },
     /** Everything recorded since the last call. */
     take: () => entries.splice(0),
     async close() {
