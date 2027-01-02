@@ -6,11 +6,12 @@ import { GlassPlayButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { getBuildDesign } from '../../features/editor/api';
 import { mountGameFrame, type GameFrameState } from '../../features/editor/frame';
+import { useTellSliceShown } from '../../features/worker-builds/slice-frame';
 import { FrameCover } from '../../features/live-preview/FrameCover';
 import '../../features/commands-inbox/review-deck.css';
 import '../slice/slice.css';
 
-/** The checker opens the same build and scenario as the embedded card. */
+/** The checker opens the same build and scenario as the embedded card, and a card may hold this page itself. */
 export function ReviewPlayTestScreen() {
   const { gameId = '' } = useParams();
   const [search] = useSearchParams();
@@ -19,7 +20,10 @@ export function ReviewPlayTestScreen() {
   const branch = search.get('branch');
   const rev = search.get('rev');
   const container = useRef<HTMLDivElement>(null);
-  const [started, setStarted] = useState(false);
+  const embedded = window.parent !== window;
+  // `start`: the tap on the review card that holds this page was the play tap.
+  const [started, setStarted] = useState(embedded && search.has('start'));
+  const [shown, setShown] = useState(false);
   const [state, setState] = useState<GameFrameState['bridgeState']>('connecting');
   const safe =
     [...search].every(
@@ -47,12 +51,8 @@ export function ReviewPlayTestScreen() {
         return { ...snapshot, buildId, previewTicket: undefined };
       }
       if (!preview) return { ...(await getBuildDesign(gameId, buildId)), previewTicket: undefined };
-      const root = `/games/${encodeURIComponent(gameId)}/previews`;
-      const list = await api<{ previews: { ticket: string; buildId: string }[] }>(root);
-      const item = list.previews.find((entry) => entry.ticket === preview && entry.buildId === buildId);
-      if (!item) throw new Error('preview not found');
       const snapshot = await api<{ rev: number; doc: DesignDoc }>(
-        `${root}/${encodeURIComponent(preview)}/design?buildId=${encodeURIComponent(buildId)}`,
+        `/games/${encodeURIComponent(gameId)}/previews/${encodeURIComponent(preview)}/design?buildId=${encodeURIComponent(buildId)}`,
       );
       return { ...snapshot, buildId, previewTicket: preview };
     },
@@ -66,7 +66,9 @@ export function ReviewPlayTestScreen() {
     let frame: ReturnType<typeof mountGameFrame> | undefined;
     const input = new URLSearchParams(query);
     const params = Object.fromEntries(
-      [...input].flatMap(([key, value]) => (key.startsWith('p.') ? [[key.slice(2), value]] : [])),
+      [...input].flatMap(([key, value]) =>
+        key.startsWith('p.') ? [[key.slice(2), value]] : key === 'scenario' ? [[key, value]] : [],
+      ),
     );
     const mount = async () => {
       if (cancelled || !container.current) return;
@@ -80,7 +82,10 @@ export function ReviewPlayTestScreen() {
         mode: 'play',
         design: snapshot,
         params,
-        onState: (next) => setState(next.bridgeState),
+        onState: (next) => {
+          setState(next.bridgeState);
+          setShown(next.firstFrame === true);
+        },
       });
     };
     void mount().catch(() => {
@@ -92,6 +97,7 @@ export function ReviewPlayTestScreen() {
     };
   }, [started, snapshot, gameId, buildId, query]);
   const failed = state === 'error' || design.isError || !safe;
+  useTellSliceShown(embedded, shown || failed);
   return (
     <main className="slice-screen">
       <div className="review-deck-playable-frame" ref={container} />
