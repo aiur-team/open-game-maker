@@ -202,26 +202,6 @@ describe('the people a game was offered to by email, in its access list (#3967)'
     expect(await access(world)).toEqual({ status: 200, invited: [], listed: 1 });
   });
 
-  it('marks someone the list already holds as invited until the invitation is opened or taken back', async () => {
-    const world = await setup();
-    world.db
-      .insert(allowedUsers)
-      .values({ email: friend.email, role: 'player', addedBy: host.userId, addedAt: new Date().toISOString() })
-      .run();
-    const { app } = await makeApp(world.deps);
-    const marked = async () => {
-      const response = await app.request('/api/v1/games/g-1/access', { headers: asUser(host.userId) });
-      const { users } = (await response.json()) as { users: { email: string; invited?: true }[] };
-      return users.find(({ email }) => email === friend.email)?.invited;
-    };
-    expect(await marked()).toBeUndefined();
-    await world.invite();
-    expect(await marked()).toBe(true);
-    const path = `/api/v1/games/g-1/invited/${encodeURIComponent(friend.email)}`;
-    expect((await app.request(path, { method: 'DELETE', headers: asUser(host.userId) })).status).toBe(204);
-    expect(await marked()).toBeUndefined();
-  });
-
   it('tells nobody but the owner, not even others who may open the game', async () => {
     const world = await setup();
     const { token } = await world.invite();
@@ -248,5 +228,27 @@ describe('the people a game was offered to by email, in its access list (#3967)'
         body: { error },
       });
     }
+  });
+});
+
+describe('an invitation to someone with an account, in the access list (#5123)', () => {
+  it('marks someone the list already holds as invited until the invitation is opened or taken back', async () => {
+    const world = await setup();
+    world.db
+      .insert(allowedUsers)
+      .values({ email: friend.email, role: 'player', addedBy: host.userId, addedAt: new Date().toISOString() })
+      .run();
+    const { app } = await makeApp(world.deps);
+    const marked = async () => {
+      const response = await app.request('/api/v1/games/g-1/access', { headers: asUser(host.userId) });
+      const { users } = (await response.json()) as { users: { email: string; invited?: true }[] };
+      return users.find(({ email }) => email === friend.email)?.invited;
+    };
+    expect(await marked()).toBeUndefined();
+    await world.invite();
+    expect(await marked()).toBe(true);
+    const path = `/api/v1/games/g-1/invited/${encodeURIComponent(friend.email)}`;
+    expect((await app.request(path, { method: 'DELETE', headers: asUser(host.userId) })).status).toBe(204);
+    expect(await marked()).toBeUndefined();
   });
 });
