@@ -28,8 +28,7 @@ export default new Hono<ApiBindings>()
     const found = await findCard(c.get('deps'), c.req.param('id'));
     if (!found) return next();
     if (found.state === 'dismissed') throw new HttpError(409, 'command_dismissed');
-    // Already delivered: a repeated send (a double tap, a lost reply) gets the same answer and posts nothing.
-    return found.state === 'answered' ? c.json({ delivered: true }) : answerCard(c, found.card);
+    return answerCard(c, found.card);
   })
   .use('/core/commands/:id/dismiss', async (c, next) => {
     if (c.req.method !== 'POST') return next();

@@ -9,6 +9,7 @@ import { HttpError } from '../app/errors.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { isForCreator } from '../job-commands/correlate.js';
+import { answerOnce } from './answer-once.js';
 import { requireCommandOwner } from './owner.js';
 import { reviewDecisionFields, reviewMessage, reviewProblem } from '../reviews/review-answer.js';
 import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
@@ -303,7 +304,7 @@ export default new Hono<ApiBindings>()
         : undefined;
     const deliveryId = delivery ? queueReviewDelivery(deps, delivery) : undefined;
     try {
-      await client.answerAsCreator(id, {
+      await answerOnce(client, id, {
         ticket: command.ticket!,
         principal,
         expected_version: body.version,

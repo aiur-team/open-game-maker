@@ -1,11 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { AiurClient } from '@ogm/aiur-client';
+import type { AiurClient, CreatorAnswer } from '@ogm/aiur-client';
 import { createWorkEventLog } from '@ogm/builder';
 import type { WorkRef, WorkRunner } from '@ogm/contracts';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { answerOnce } from '../../src/commands/answer-once.js';
 import { testTempDir } from '../../../../scripts/test/temp-directories.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 
@@ -75,17 +76,32 @@ it('gives a second administrator the same inbox and task list, and one answer co
   expect((await list('admin', 'tasks')).page.tasks).toHaveLength(1);
 
   const [card] = (await list('admin', 'core-commands')).page.commands;
-  const answer = (as: string) =>
+  const answer = (as: string, option = 0) =>
     app.request(`/api/v1/core/commands/${card.decision_id}/answer`, {
       method: 'POST',
       headers: { ...asUser(as), 'content-type': 'application/json' },
-      body: JSON.stringify({ version: card.version, option_id: card.options[0].id }),
+      body: JSON.stringify({ version: card.version, option_id: card.options[option].id }),
     });
   for (const as of nobodyElse) expect((await answer(as)).status, as).toBe(403);
   expect(message).not.toHaveBeenCalled();
   expect((await answer('admin')).status).toBe(200);
   expect(message).toHaveBeenCalledOnce();
+  // The owner still had the card open: another choice is refused, the same one is fine, and the worker hears one answer.
+  expect((await answer('owner', 1)).status).toBe(409);
+  expect((await answer('owner')).status).toBe(200);
+  expect(message).toHaveBeenCalledOnce();
   expect((await list('owner', 'core-commands')).page.commands).toEqual([]);
+});
+
+it('refuses an answer that aiur takes after somebody else’s', async () => {
+  const answerAsCreator = vi.fn().mockResolvedValue(undefined);
+  const answered = (id: string) => vi.fn().mockResolvedValue({ answer: { actor: { kind: 'operator', id } } });
+  const send = (winner: string) =>
+    answerOnce({ answerAsCreator, decision: answered(winner) } as unknown as AiurClient, 'd', {
+      principal: 'admin',
+    } as CreatorAnswer);
+  await expect(send('owner')).rejects.toMatchObject({ status: 409 });
+  await expect(send('admin')).resolves.toBeUndefined();
 });
 
 it('keeps the Executor’s thread with the instance owner, whether aiur is on or off', async () => {

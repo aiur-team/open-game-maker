@@ -33,6 +33,7 @@ import { getRound, latestPublishedPrototypeRound, latestRoundForTicket } from '.
 import { latestTaskRound } from '../review-rounds/task-links.js';
 import { assignCommandAnswer, releaseCommandAttempt, roundAlreadyHandled } from './round-answer.js';
 import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
+import { answerOnce } from './answer-once.js';
 import { requireAnswerer, requireCommandOwner } from './owner.js';
 import {
   dismissInbox,
@@ -339,7 +340,7 @@ export default new Hono<ApiBindings>()
       );
     try {
       // A review's answer is its like/dislike map; aiur takes one of an option or a response, never both.
-      await client.answerAsCreator(decisionId, {
+      await answerOnce(client, decisionId, {
         ticket: canonical.ticket,
         principal: requirePrincipal(c, ['user']).userId,
         expected_version: body.version,
