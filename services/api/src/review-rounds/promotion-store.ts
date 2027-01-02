@@ -70,7 +70,7 @@ export function dropPromotion(db: Db, { gameId, ticket }: Promotion): void {
 }
 
 // Approvals older than this are never queued: the first run on a host must not promote every edit approved before it.
-export const APPROVAL_WINDOW_MS = 2 * 60 * 60_000;
+const APPROVAL_WINDOW_MS = 2 * 60 * 60_000;
 
 /** Queue every recently approved creator-edit round that has no promotion yet. */
 export function enqueueApproved(db: Db, now: number): void {
@@ -116,6 +116,20 @@ const allPromotions = (db: Db): Promotion[] =>
     .all()
     .map((row) => JSON.parse(row.value) as Promotion);
 
+const SHOWN_LIVE_MS = 60 * 60_000;
+
+/**
+ * The newest change from the editor's chat that was sent on its way to players (#4981): while it goes, for an hour once
+ * they have it, and for as long as it could not get there. Undefined when there is none to speak of.
+ */
+export function newestChange(db: Db, gameId: string, now: number): Promotion | undefined {
+  const newest = allPromotions(db)
+    .filter((row) => row.gameId === gameId && !row.kind && row.jobId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  if (!newest || newest.step === 'drafted' || newest.error === STOPPED) return undefined;
+  return newest.step === 'live' && now - Date.parse(newest.stepAt) > SHOWN_LIVE_MS ? undefined : newest;
+}
+
 /** Promotions still moving, and failed ones whose repair ticket is not filed yet. */
 export function openPromotions(db: Db): Promotion[] {
   return allPromotions(db).filter(
@@ -136,6 +150,12 @@ export function approvedEdit(db: Db, gameId: string, buildId: string): Promotion
   return allPromotions(db).find(
     (row) => row.gameId === gameId && row.mergeSha === sha && !row.kind && row.step !== 'live',
   );
+}
+
+/** An edit merged after this one that is on its way to players or there: this one is in it, and older. */
+export function newerEdit(db: Db, { gameId, ticket, mergedAt }: Promotion): Promotion | undefined {
+  const isNewer = (row: Promotion) => row.gameId === gameId && row.ticket !== ticket && row.mergedAt! > mergedAt!;
+  return allPromotions(db).find((row) => !row.kind && ['promoting', 'live'].includes(row.step) && isNewer(row));
 }
 
 /** An edit whose promotion stopped goes on where it stopped (#4981); false when there is nothing to go on with. */

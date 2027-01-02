@@ -1,12 +1,24 @@
 import { loadEnv } from '@ogm/config';
+import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { requireReviewOwner } from '../commands/owner.js';
+import { requirePrincipal } from '../app/principal.js';
 import { authorizedCreatorReviewGame } from '../games/authorize.js';
+import { hasOwnerRights } from '../games/review-admin.js';
+import type { GameRow } from '../games/games.js';
+import { playersVersion } from '../promotions/players.js';
 import { promotionsWithToken } from '../review-rounds/promotion.js';
-import { promotionStatus, readPromotion, retryPromotion } from '../review-rounds/promotion-store.js';
+import {
+  newestChange,
+  promotionStatus,
+  readPromotion,
+  retryPromotion,
+  type Promotion,
+} from '../review-rounds/promotion-store.js';
 import { getRound } from '../review-rounds/store.js';
 
 // A thumbs-up on a creator-edit round, or on the last step of a change from the editor's chat (#4981), promotes it (#3326), and a new game's finished first build lands by itself
@@ -38,7 +50,43 @@ export function setup(deps: AppDeps): void {
   setInterval(pass, PASS_MS).unref();
 }
 
+/** The version players have while this one is not live; undefined when the studio can't tell. */
+function playersHave(deps: AppDeps, game: GameRow, promotion: Promotion): string | undefined {
+  const elsewhere = playersVersion(deps, game.id);
+  const released = () =>
+    deps.db
+      .select()
+      .from(schema.releases)
+      .where(eq(schema.releases.id, game.publishedReleaseId ?? ''))
+      .get()?.version;
+  const version = elsewhere && elsewhere.state !== 'here' ? elsewhere.version : released();
+  return version === promotion.version ? undefined : version;
+}
+
 export default new Hono<ApiBindings>()
+  /** The change from the editor's chat that is on its way to players, for the editor on any device (#4981). */
+  .get('/games/:gameId/change-release', (c) => {
+    const game = authorizedCreatorReviewGame(c);
+    const deps = c.get('deps');
+    const change = newestChange(deps.db, game.id, Date.now());
+    c.header('cache-control', 'private, no-store');
+    if (!change) return c.json({ change: null });
+    const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, change.jobId!)).get();
+    const status = promotionStatus(change)!;
+    const before = change.step === 'live' ? undefined : playersHave(deps, game, change);
+    return c.json({
+      change: {
+        ...status,
+        ...(status.mayRetry && { mayRetry: hasOwnerRights(deps, game, requirePrincipal(c, ['user'])) }),
+        ...{
+          roundId: change.roundId,
+          jobId: change.jobId,
+          title: (JSON.parse(job?.plan ?? '{}') as { title?: string }).title ?? '',
+        },
+        ...(before && { playersHave: before }),
+      },
+    });
+  })
   .get('/games/:gameId/review-rounds/:id/promotion', (c) => {
     const game = authorizedCreatorReviewGame(c);
     const deps = c.get('deps');

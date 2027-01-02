@@ -28,6 +28,7 @@ import {
   approvedEdit,
   enqueueApproved,
   isWaiting,
+  newerEdit,
   openPromotions,
   readPromotion,
   STOPPED,
@@ -94,6 +95,9 @@ async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
     recordStage(ctx, game, row.ticket, 'cdn_verified', new Date(ctx.now()).toISOString(), done.version);
     return { step: 'promoting', version: done.version };
   }
+  // Publishing it now, as somebody who presses Try again would, takes players back behind the newer one.
+  const newer = newerEdit(ctx.deps.db, row);
+  if (newer) return { step: 'promoting', version: newer.version };
   const waits = await waitForPlayers(ctx, row, game);
   if (waits) return waits;
   if (row.retryAt && ctx.now() < Date.parse(row.retryAt)) return null;

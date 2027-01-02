@@ -7,6 +7,7 @@ import { reviewRepoPath } from './github.js';
 import { landing, mergeHead, readPull, ticketRepo, type PullDetail } from './landing.js';
 import type { PlayCheck } from './nobody-plays.js';
 import type { Promotion } from './promotion-store.js';
+import { latestRoundForTicket } from './store.js';
 
 // The GitHub side of a creator-edit promotion (#3326): mark its PR ready, merge it once it is green, file repairs.
 
@@ -85,6 +86,9 @@ export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: Ga
   // A hold stops the clock too: lifting it lets the merge go on.
   if (state === 'held') return {};
   if (state === 'ready') {
+    // A change from the chat whose worker asks about something more waits for that answer too (#4981).
+    const newest = row.jobId && !row.kind && latestRoundForTicket(ctx.deps.db, row.gameId, row.ticket);
+    if (newest && newest.id !== row.roundId && newest.verdict !== 'approved') return {};
     // Somebody may have pushed something else since the approval.
     if (!(await contains(ctx, repo, row.sha, pull.head.sha))) throw new StepFailure('pr_lacks_approved_commit');
     pull = await mergeHead(ctx, repo, pull);
@@ -121,13 +125,15 @@ export async function fileRepair(ctx: PromotionContext, row: Promotion, game: Ga
     ...(row.mergeSha ? [`Merge: ${row.mergeSha}`] : []),
     ...(row.version ? [`Version: ${row.version}`] : []),
   ].join('\n\n');
-  if (known) {
-    const issue = (await ctx.github('GET', `${reviewRepoPath(repo)}/issues/${known.value}`).catch(() => ({}))) as {
+  // A number without its repository was filed where the game's code is.
+  const [knownRepo, number] = known?.value.includes('#') ? known.value.split('#') : [code, known?.value];
+  if (number && knownRepo!.toLowerCase() === repo.toLowerCase()) {
+    const issue = (await ctx.github('GET', `${reviewRepoPath(repo)}/issues/${number}`).catch(() => ({}))) as {
       state?: string;
     };
     if (issue.state === 'open') {
-      await ctx.github('POST', `${reviewRepoPath(repo)}/issues/${known.value}/comments`, { body: text });
-      return Number(known.value);
+      await ctx.github('POST', `${reviewRepoPath(repo)}/issues/${number}/comments`, { body: text });
+      return Number(number);
     }
   }
   const created = (await ctx.github('POST', `${reviewRepoPath(repo)}/issues`, {
@@ -137,7 +143,7 @@ export async function fileRepair(ctx: PromotionContext, row: Promotion, game: Ga
     body: text,
     labels: ['bug'],
   })) as { number: number };
-  const value = String(created.number);
+  const value = `${repo}#${created.number}`;
   ctx.deps.db
     .insert(schema.appMeta)
     .values({ key, value })

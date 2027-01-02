@@ -3,7 +3,13 @@ import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
 import { createPromotions, type GitHubRequest } from '../../src/review-rounds/promotion.js';
-import { promotionStatus, readPromotion } from '../../src/review-rounds/promotion-store.js';
+import {
+  addPromotion,
+  promotionStatus,
+  readPromotion,
+  retryPromotion,
+  writePromotion,
+} from '../../src/review-rounds/promotion-store.js';
 import { postRound } from '../../src/review-rounds/store.js';
 import { fakeGitHub, fakeGm, gameId, nobody, now, owner, seedRelease, setup, sha } from '../creator-promotion-world.js';
 import { asUser, installUsers, makeApp } from '../helpers.js';
@@ -26,10 +32,11 @@ function chatJob({ deps }: World, key = 'chat:turn-1', repo = 'example/games') {
   deps.db.insert(schema.jobTickets).values({ jobId: 'j_1', key: 't1', issueNumber: 12, repo, sig: 's' }).run();
 }
 
-function round({ deps }: World, phase: string, number = 1, verdict: 'approved' | 'needs_work' | null = 'approved') {
-  const id = `round-${phase}-${number}`;
+type Answer = 'approved' | 'needs_work' | null;
+function round({ deps }: World, phase: string, number = 1, verdict: Answer = 'approved', track = 'road') {
+  const id = `round-${track}-${phase}-${number}`;
   postRound(deps.db, {
-    ...{ id, gameId, track: 'road', phase, category: 'art', round: number, ticket: '12', sha },
+    ...{ id, gameId, track, phase, category: 'art', round: number, ticket: '12', sha },
     ...{
       media: JSON.stringify([{ kind: 'still', ref: 'x' }]),
       postedAt: new Date(Date.parse(now) + number).toISOString(),
@@ -42,12 +49,13 @@ function round({ deps }: World, phase: string, number = 1, verdict: 'approved' |
 /** GitHub with the track file of the approved commit; null when that commit has none. */
 function github(phases: string[] | null = ['mock', 'build'], folder = 'games/demo/') {
   const fake = fakeGitHub();
-  const track = phases && { id: 'road', category: 'art', phases: phases.map((id) => ({ id, template: 'x' })) };
+  const track = phases && { category: 'art', phases: phases.map((id) => ({ id, template: 'x' })) };
   const request = vi.fn<GitHubRequest>(async (method, path, body) => {
     if (!path.includes('/contents/')) return fake.github(method, path, body);
-    expect(path).toBe(`/repos/example/games/contents/${folder}review/tracks/road.json?ref=${sha}`);
+    const id = /tracks\/(.+)\.json/u.exec(path)![1]!;
+    expect(path).toBe(`/repos/example/games/contents/${folder}review/tracks/${id}.json?ref=${sha}`);
     if (!track) throw new Error('github_review_http_404');
-    return { content: Buffer.from(JSON.stringify(track)).toString('base64') };
+    return { content: Buffer.from(JSON.stringify({ id, ...track })).toString('base64') };
   });
   return { ...fake, github: request };
 }
@@ -96,6 +104,14 @@ it.each<[string, (world: World) => void, (string[] | null)?]>([
   [
     'another game or repository has that ticket',
     (world) => (chatJob(world, 'chat:1', 'example/other'), round(world, 'build')),
+  ],
+  [
+    'another track of its ticket was sent back',
+    (world) => (chatJob(world), round(world, 'build', 1, 'needs_work', 'hud'), round(world, 'build', 2)),
+  ],
+  [
+    'another track of its ticket has a step to go',
+    (world) => (chatJob(world), round(world, 'mock', 1, 'approved', 'hud'), round(world, 'build', 2)),
   ],
   ['the approved commit has no track', (world) => (chatJob(world), round(world, 'build')), null],
 ])('sends nothing when %s', async (_why, arrange, phases) => {
@@ -215,4 +231,123 @@ it('starts over with a newer approval after one that could not go live', async (
   const id = round(world, 'build', 2);
   await run();
   expect(promotion(world)).toMatchObject({ step: 'merging', roundId: id });
+});
+
+it('tells the editor on any device which change is on its way, and for an hour that players have it', async () => {
+  const world = setup();
+  const { deps } = world;
+  chatJob(world);
+  installUsers(deps, [
+    { kind: 'user', userId: owner, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
+    { kind: 'user', userId: editor, platformRole: 'none', capability: 'creator', email: 'editor@example.test' },
+  ]);
+  const { app } = await makeApp(deps);
+  const read = async (userId = owner) => {
+    const answer = await app.request(`/api/v1/games/${gameId}/change-release`, { headers: asUser(userId) });
+    return answer.status === 200 ? ((await answer.json()) as { change: unknown }).change : answer.status;
+  };
+  expect(await read()).toBeNull();
+
+  const id = round(world, 'build');
+  const gm = fakeGm({ code: 1, buildId: 'build_1' });
+  const at = Date.now();
+  deps.db
+    .update(schema.reviewRounds)
+    .set({ verdictAt: new Date(at).toISOString() })
+    .run();
+  const run = createPromotions(deps, { plays: nobody, github: github().github, gm, now: () => at });
+  await run();
+  const change = { roundId: id, jobId: 'j_1', title: 'Wider road' };
+  expect(await read()).toEqual({ ...change, step: 'merging' });
+  for (let pass = 0; pass < 2; pass++) await run();
+  seedRelease(deps, 'build_1', true);
+  deps.db.update(schema.games).set({ publishedReleaseId: 'rel_build_1' }).run();
+  const failed = { step: 'failed', failedStep: 'publishing', reason: 'publish_failed', mayRetry: true };
+  expect(await read()).toEqual({ ...change, ...failed, playersHave: '1.1.0' });
+  /* Somebody without a right to the game learns nothing. */
+  expect(await read(editor)).toBeGreaterThanOrEqual(403);
+
+  const live = {
+    ...promotion(world)!,
+    step: 'live' as const,
+    version: '1.2.0',
+    failedStep: undefined,
+    error: undefined,
+  };
+  writePromotion(deps.db, { ...live, stepAt: new Date(at).toISOString() });
+  expect(await read()).toEqual({ ...change, step: 'live', version: '1.2.0', liveAt: new Date(at).toISOString() });
+  writePromotion(deps.db, { ...live, stepAt: new Date(at - 61 * 60_000).toISOString() });
+  expect(await read()).toBeNull();
+});
+
+it('looks again for an approved commit that its worker has not pushed yet', async () => {
+  const world = setup();
+  chatJob(world);
+  round(world, 'build');
+  const pushed = github();
+  const request = vi.fn<GitHubRequest>().mockRejectedValue(new Error('github_review_http_404'));
+  let at = Date.parse(now);
+  const io = { plays: nobody, gm: fakeGm({ code: 1, buildId: '' }), now: () => at };
+  const run = createPromotions(world.deps, { ...io, github: request });
+  await run();
+  expect(promotion(world)).toBeUndefined();
+  /* Another game's publish may take the next pass hours later. */
+  at += 3 * 60 * 60_000;
+  request.mockImplementation(pushed.github);
+  await run();
+  expect(promotion(world)).toMatchObject({ step: 'merging' });
+});
+
+it('does not merge while its worker asks about something more', async () => {
+  const world = setup();
+  chatJob(world);
+  round(world, 'build');
+  let at = Date.parse(now);
+  const gm = fakeGm({ code: 1, buildId: '' });
+  const run = createPromotions(world.deps, { plays: nobody, github: github().github, gm, now: () => at });
+  await run();
+  const more = round(world, 'build', 2, null);
+  for (let pass = 0; pass < 3; pass++) {
+    at += 61_000;
+    await run();
+  }
+  expect(promotion(world)).toMatchObject({ step: 'merging' });
+  const answer = { verdict: 'approved', verdictAt: now, verdictSource: 'command' } as const;
+  world.deps.db.update(schema.reviewRounds).set(answer).where(eq(schema.reviewRounds.id, more)).run();
+  for (let pass = 0; pass < 2; pass++) {
+    at += 61_000;
+    await run();
+  }
+  expect(promotion(world)).toMatchObject({ mergeSha: expect.any(String) });
+});
+
+it('sends a later change of the same ticket after an earlier one went live', async () => {
+  const world = setup();
+  chatJob(world);
+  const first = round(world, 'build');
+  const row = { gameId, ticket: '12', sha, createdAt: now, stepAt: now, jobId: 'j_1' };
+  addPromotion(world.deps.db, { ...row, roundId: first, step: 'live' });
+  const gm = fakeGm({ code: 1, buildId: '' });
+  const run = createPromotions(world.deps, { plays: nobody, github: github().github, gm, now: () => Date.parse(now) });
+  await run();
+  expect(promotion(world)).toMatchObject({ roundId: first, step: 'live' });
+  const second = round(world, 'build', 2);
+  await run();
+  expect(promotion(world)).toMatchObject({ roundId: second, step: 'merging' });
+});
+
+it('never publishes an older change over a newer one, which holds it', async () => {
+  const world = setup();
+  const { db } = world.deps;
+  const row = { gameId, sha, createdAt: now, stepAt: now, jobId: 'j_1' };
+  const older = { ticket: '12', roundId: 'r1', mergeSha: 'a'.repeat(40), mergedAt: '2026-01-01T00:00:00Z' };
+  const newer = { ticket: '13', roundId: 'r2', mergeSha: 'b'.repeat(40), mergedAt: '2026-01-01T01:00:00Z' };
+  addPromotion(db, { ...row, ...older, step: 'failed', failedStep: 'publishing', error: 'publish_failed' });
+  addPromotion(db, { ...row, ...newer, step: 'live', version: '1.3.0' });
+  expect(retryPromotion(db, gameId, '12', now)).toBe(true);
+  const gm = fakeGm({ code: 0, buildId: 'build_1' });
+  const run = createPromotions(world.deps, { plays: nobody, github: github().github, gm, now: () => Date.parse(now) });
+  for (let pass = 0; pass < 2; pass++) await run();
+  expect(promotion(world)).toMatchObject({ step: 'live', version: '1.3.0' });
+  expect(gm.mock.calls.map(([args]) => args[0])).toEqual(['promote']);
 });
