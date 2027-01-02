@@ -151,6 +151,30 @@ it('says why the checks refused a change, and takes it once that is put right', 
   expect(await run('change', 'submit', '--title', 'Key')).toMatchObject({ code: 0, err: [] });
 });
 
+it('puts work on somebody else’s game into the maker’s own copy', async () => {
+  const { open, state } = await studio();
+  const { root, run, write } = await open('harbour');
+  const other = await open('harbour');
+  write('src/main.js', 'two\n');
+  write('src/new.js', 'new\n');
+  const refuse = (copy: object | null) => {
+    state.raw['POST /api/v1/games/g_harbour/changes'] = (response) => {
+      response.writeHead(409, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: 'own_copy_first', details: { copy } }));
+    };
+  };
+  refuse(null);
+  expect((await run('change', 'submit', '--title', 'Jump')).text).toMatch(/make a copy in the app/u);
+  refuse({ id: 'g_copy', slug: 'harbour-fork', title: 'Harbour (fork)' });
+  const refused = await run('change', 'submit', '--title', 'Jump');
+  expect(refused).toMatchObject({ code: 1, text: expect.stringMatching(/gm game open harbour-fork/u) });
+  const [, patch] = /git apply --3way (\S+)/u.exec(refused.text)!;
+  git(other.root, 'apply', '--3way', patch!);
+  expect([other.read('src/main.js'), other.read('src/new.js')]).toEqual(['two\n', 'new\n']);
+  /* Nothing of it is gone or changed where it was made. */
+  expect(git(root, 'status', '--porcelain').split('\n')).toHaveLength(2);
+});
+
 it('keeps the work when the sign-in ended, and goes on after the next one', async () => {
   const { open, state, token, home, agent } = await studio();
   const { root, run, write, read } = await open('harbour');

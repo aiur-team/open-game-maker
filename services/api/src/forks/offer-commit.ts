@@ -26,6 +26,9 @@ export const notInGit: OfferCommit = { offeredCommit: null, broughtAt: null, con
 
 const ownRepository = ({ githubRepo, githubPath }: GameRow) => githubRepo !== null && githubPath === ROOT_GAME_PATH;
 
+/** Whether offers to this game can be commits: it has a repository of its own. */
+export const takesCommits = (game: GameRow): boolean => offersAsCommits.on && ownRepository(game);
+
 /**
  * Whether git can hold what this copy offers: both have a repository of their own, and the copy's holds what its maker
  * saved. In one that everyone can read, unreleased work stays in the studio.

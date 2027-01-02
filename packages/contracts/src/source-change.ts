@@ -49,6 +49,14 @@ export const SubmitChangeOp = z.strictObject({
 export const MainMovedSchema = z.strictObject({ head: CommitId, changed: z.array(z.string()) });
 /** The `error` of a 409: open the source again, put the change on it and hand it in with the new base. */
 export const MAIN_MOVED = 'main_moved';
+/**
+ * The `error` of a 409 for who may edit a game and doesn't own it: the change goes into their own copy, and from there to
+ * the original as an offer. `details` name that copy, or none when they have yet to make one.
+ */
+export const OWN_COPY_FIRST = 'own_copy_first';
+export const OwnCopyFirstSchema = z.strictObject({
+  copy: z.strictObject({ id: z.string(), slug: z.string(), title: z.string() }).nullable(),
+});
 /** The `error` of a 422 whose `details` are the reasons of the checks. */
 export const CHANGE_REFUSED = 'change_refused';
 
@@ -101,6 +109,7 @@ export type SourceChangeResponse = z.infer<typeof SourceChangeResponseSchema>;
 export type SourceChangeState = z.infer<typeof SourceChangeStateSchema>;
 export type SourceManifest = z.infer<typeof SourceManifestSchema>;
 export type SourceOriginals = z.infer<typeof SourceOriginals>;
+export type OwnCopyFirst = z.infer<typeof OwnCopyFirstSchema>;
 export type MainMoved = z.infer<typeof MainMovedSchema>;
 
 // Paths under `/api/v1`.

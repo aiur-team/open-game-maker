@@ -120,6 +120,17 @@ export function differences(ctx: GmContext, copy: Copy): Difference[] {
   return found;
 }
 
+/** The same as one patch, in a file beside the copy's own state, for the folder of another game. Call it after `differences`. */
+export function patchOf(ctx: GmContext, copy: Copy): string {
+  const git = gitIn(ctx, copy.root, { GIT_INDEX_FILE: join(copy.gitDir, 'ogm-index') });
+  const path = join(copy.gitDir, 'ogm-work.patch');
+  writeFileSync(
+    path,
+    git.bytes(['diff', '--cached', '--binary', '--full-index', '--no-ext-diff', '--no-textconv', copy.source]),
+  );
+  return path;
+}
+
 /** The contents of git objects, in the order asked for. */
 export function contentsOf({ git }: Copy, shas: string[]): Buffer[] {
   if (shas.length === 0) return [];

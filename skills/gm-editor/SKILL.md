@@ -37,6 +37,8 @@ gm change status                                    # its checks; exits 1 when i
 - **Main moved**, because somebody else's change came first: run `gm game open` in the folder. It puts your work on the
   new main. Where both changed a file it marks both versions; put them together, `git add` the file, test, submit again.
 - **Refused or a check failed:** put right what it names and submit again. It replaces your change while that is open.
+- **Goes into your own copy**, because the game is somebody else's: run the two commands it prints. They open the copy and put
+  your work there. Submit it there; the person offers it to the original on the copy's Forks page.
 - Files it lists as staying at the studio are in the game but not on your machine. Do not make replacements for them.
 - `.github/` cannot be changed from outside. Never try to go round a refusal; tell the person its reason.
 
