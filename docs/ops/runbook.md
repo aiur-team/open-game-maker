@@ -1354,11 +1354,21 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    1.6 Mbps down); it is an emulation, not a physical-phone benchmark. Service workers are blocked to prevent writes
    outside the QA save guard, so the repeat load does not measure service-worker caching. It records cold and repeat loads of the games
    list and Blobs' first frame, then samples animation-frame intervals on the list and in Blobs Endless. A Blobs load is
-   timed from the game frame's navigation to its first playable frame, so the shell's own load is not in it. A Blobs cold
-   load above 8 seconds or repeat load above 2 seconds fails the hook. The report is
-   `~/.local/state/ogm/qa/phone-performance/latest.json`, with the deploy log in `phone-performance-e2e/<sha>.log`.
-   A failed or missing measurement is not a pass. For each budget miss, file a separate performance issue with the
-   deploy SHA, the measured value, budget and report; investigate an unavailable measurement before drawing conclusions.
+   timed from the game frame's navigation to its first playable frame, so the shell's own load is not in it.
+
+   **Red means slower than the version players have** (#5052). The same run measures that version too, on the same
+   machine: `ogm-web-preview` keeps its build, and the preview serves it to a browser with the cookie
+   `ogm-preview-build=<commit>`. A load or the frame time fails when it is more than a quarter slower, and at least
+   500 ms (frame time: 12 ms), in two rounds. Exit 1 names each number beside the one players have. Exit 2 is no verdict:
+   a reading is missing, or the preview keeps no build of the version players have. That is so until the first
+   release after this check was installed.
+
+   The report also names a Blobs load above 8 seconds, or a second load above 2 seconds, as `overLimit`. No verdict hangs
+   on it: this machine's speed is not a phone's. Not covered: the editor and other screens, a cost that only shows
+   without a graphics card, and the API, which both versions share here.
+
+   The report is `~/.local/state/ogm/qa/phone-performance/latest.json`, with the deploy log in
+   `phone-performance-e2e/<sha>.log`. For each failure, file a performance issue with the two commits and numbers.
 
    The hook also runs `gm qa new-game-e2e --preflight` when game templates, the game repository template, games API routes,
    or commit service change. `ops/bin/ogm-host-setup.sh` installs and enables `ogm-qa-new-game.timer` for a daily

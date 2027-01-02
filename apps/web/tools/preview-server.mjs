@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Internal app preview (#1660): serve the staged app with its _headers, and keep API, auth, blobs and web-shell
 // checks on the preview origin. Binds 127.0.0.1 only; `ogm-ingress.sh` puts a tailnet-only `tailscale serve` in front.
-import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { dirname, extname, join, resolve, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { pathToFileURL, URL } from 'node:url';
 
+import { askedBuild, keptBuilds } from './preview-builds.mjs';
 import { previewRedirects } from './preview-redirects.mjs';
 import { HASHED_ASSET, TYPES, sendStatic } from './preview-static.mjs';
 
@@ -92,17 +93,7 @@ export function createPreviewServer({ dir, api }) {
   };
   const retainedAsset = (root, path) => {
     if (root === current || !HASHED_ASSET.test(path)) return undefined;
-    const releases = dirname(current);
-    let entries;
-    try {
-      entries = readdirSync(releases, { withFileTypes: true });
-    } catch {
-      return undefined;
-    }
-    for (const entry of entries) {
-      // Include the earlier manual preview directory names. Pending stages start with .pending.
-      if (!entry.isDirectory() || !/^(?:build\.[0-9a-f]{12}\.[\w]+|[0-9a-f]{12})$/u.test(entry.name)) continue;
-      const prior = join(releases, entry.name);
+    for (const prior of keptBuilds(current)) {
       if (prior === root) continue;
       const asset = staticFile(prior, path);
       if (asset) return asset;
@@ -112,9 +103,10 @@ export function createPreviewServer({ dir, api }) {
 
   return createServer((req, res) => {
     // The publisher swaps the current symlink. Use one release for routing, headers, and files in this response.
+    // A check can ask for another build that is still kept here, by its commit.
     let root;
     try {
-      root = realpathSync(current);
+      root = askedBuild(current, req.headers.cookie) ?? realpathSync(current);
     } catch {
       return res.writeHead(503, { 'cache-control': 'no-store' }).end('preview: no build available\n');
     }

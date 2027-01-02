@@ -16,6 +16,9 @@ type Browser = Awaited<ReturnType<typeof launch>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 const { chromium } = require('playwright') as { chromium: { launch(options: object): Promise<Browser> } };
 
+/** The preview serves the kept build that this cookie names (apps/web/tools/preview-builds.mjs). */
+export const BUILD_COOKIE = 'ogm-preview-build';
+
 function safeMessage(error: unknown, secret: string): string {
   const message = (error instanceof Error ? error.message : String(error)).replace(/https?:\/\/[^\s)]+/gu, '[URL]');
   return secret ? message.split(secret).join('[redacted]') : message;
@@ -125,6 +128,7 @@ async function runSurface(
   record: (metric: 'coldMs' | 'warmMs' | 'frameP95Ms', value: number) => void,
   screenshotPath: string | undefined,
   onTransfer: (transfer: QaTransfer) => void,
+  build: string | undefined,
 ) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -142,6 +146,7 @@ async function runSurface(
   let page: Page | undefined;
   try {
     await context.addCookies([{ ...cookie, url: app }]);
+    if (build) await context.addCookies([{ name: BUILD_COOKIE, value: build, url: app }]);
     await context.addInitScript(installFrameTrace);
     await context.addInitScript(forgetAway);
     page = await context.newPage();
@@ -212,6 +217,7 @@ export async function measurePhonePerformance(
   cookie: { name: string; value: string },
   onProgress: (measurements: PartialPhonePerformanceMeasurements) => void = () => {},
   screenshotDir?: string,
+  build?: string,
 ): Promise<PartialPhonePerformanceMeasurements> {
   const measurements: PartialPhonePerformanceMeasurements = { shell: {}, blobs: {} };
   let slot: Awaited<ReturnType<typeof acquireSlot>> | undefined;
@@ -246,6 +252,7 @@ export async function measurePhonePerformance(
           record(surface),
           screenshotDir ? join(screenshotDir, `${surface}-failure.png`) : undefined,
           (transfer) => (measurements[surface]!.transfer = transfer),
+          build,
         );
       } catch (error) {
         measurements[surface]!.error =

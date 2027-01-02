@@ -43,6 +43,20 @@ marker_sha() {
   printf '%s' "${BASH_REMATCH[1]}"
 }
 
+# What the public app serves. While it does not answer, the last answer counts, so its build is not removed.
+players_sha() {
+  local origin answer
+  origin=$(value web OGM_PUBLIC_APP_ORIGIN)
+  answer=$(mktemp "$state/.players.XXXXXX")
+  if [[ $origin == https://* ]] && curl --fail --silent --max-time 10 "${origin%/}/ogm-build.json" > "$answer" &&
+    marker_sha "$answer" > /dev/null; then
+    mv -f -- "$answer" "$state/.players"
+  else
+    rm -f -- "$answer"
+  fi
+  marker_sha "$state/.players"
+}
+
 has_build() {
   [[ -s $state/current/index.html && $(marker_sha "$state/current/ogm-build.json" 2> /dev/null || true) == "$1" ]]
 }
@@ -158,11 +172,19 @@ case "$1" in
     mv -T "$stage" "$state/$staged_name"
     stage=$state/$staged_name
     mv -Tf "$stage/current.new" "$state/current"
-    # Keep the live tree and two previous stages, including any from the old manual layout.
+    # Keep the live tree and two previous stages, including any from the old manual layout, and the version players have:
+    # the phone performance check compares with it (#5052).
+    players=$(players_sha || true)
     find "$state" -regextype posix-extended -mindepth 1 -maxdepth 1 -type d ! -name "$staged_name" \
       \( -name 'build.*' -o -regex '.*/[0-9a-f]{12}' \) -printf '%T@ %f\n' |
       sort -rn | tail -n +3 | cut -d' ' -f2- |
-      while IFS= read -r old; do rm -rf -- "$state/$old"; done
+      while IFS= read -r old; do
+        if [[ -n $players && $(marker_sha "$state/$old/ogm-build.json" 2> /dev/null || true) == "$players" ]]; then
+          players=
+          continue
+        fi
+        rm -rf -- "$state/$old"
+      done
     printf 'preview: current is %s\n' "$sha"
     # Every automatic preview deploy gets the MVP check (#3430), capped at 4 GB beside the games.
     if [[ $1 == ensure ]]; then

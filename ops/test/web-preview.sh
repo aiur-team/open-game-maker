@@ -148,4 +148,25 @@ assert_grep 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN' "$scratch/serve.err"
 fourth=$(git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -q --allow-empty -m fourth && git -C "$checkout" rev-parse HEAD)
 if "$preview" ensure "$checkout" "$fourth" 2> /dev/null; then fail 'a bad tunnel origin should stop the build'; fi
 assert_grep "$third" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+
+# The version players have stays, however many previews follow (#5052), also while the public app does not answer.
+cat > "$scratch/bin/curl" <<'SCRIPT'
+#!/usr/bin/env bash
+[[ ${!#} == https://app.example.test/ogm-build.json && -n ${PREVIEW_TEST_PLAYERS:-} ]] || exit 22
+printf '{"sha":"%s"}\n' "$PREVIEW_TEST_PLAYERS"
+SCRIPT
+chmod +x "$scratch/bin/curl"
+printf 'OGM_WEB_PREVIEW_PORT=3500\nOGM_WEB_PREVIEW_ORIGIN=https://preview.example.test:8444\nOGM_PUBLIC_APP_ORIGIN=https://app.example.test\n' \
+  > "$OGM_ENV_DIR/web.env"
+kept() { cat "$OGM_WEB_PREVIEW_DIR"/build.*/ogm-build.json | grep -c "$1" || true; }
+next_preview() {
+  git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm next --allow-empty
+  PREVIEW_TEST_PLAYERS=$1 "$preview" ensure "$checkout" "$(git -C "$checkout" rev-parse HEAD)"
+}
+for answer in "$third" "$third" '' ''; do next_preview "$answer"; done
+assert_eq 1 "$(kept "$third")" 'the version players have is kept'
+assert_eq 0 "$(kept "$second")" 'an older preview is not'
+assert_eq 4 "$(find "$OGM_WEB_PREVIEW_DIR" -maxdepth 1 -name 'build.*' | wc -l | tr -d ' ')" 'three previews and the version players have'
+next_preview "$(git -C "$checkout" rev-parse HEAD)"
+assert_eq 0 "$(kept "$third")" 'after a release the older version goes'
 printf 'web-preview: ok\n'
