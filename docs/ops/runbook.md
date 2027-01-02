@@ -1987,9 +1987,13 @@ Each cause is said at most once a day. Set `OGM_DISK_SAY` to the command that de
 `~/.config/ogm/env/disk-watch.env`, run `ops/bin/ogm-host-setup.sh`, then `systemctl --user enable --now
 ogm-disk-watch.timer`. Test: `ops/test/disk-watch.sh`.
 
-### Set the initial creator names
+### Set creator names
 
-After deploying the display-name migration, an operator can set the requested initial names. Stop the API first, take a database backup, and identify the target owner account ID and game IDs for RestoreBound and House of Loki from the production database. With `OGM_DATA_DIR` set to the API data directory, run `node services/api/dist/operator/set-creators.js <owner-user-id> <restorebound-game-id> <house-of-loki-game-id>` and retain its JSON output in the operator log. The command checks both game titles and applies all three updates in one transaction. Restart the API afterward. Other games owned by that account use its current display name unless they have an explicit override.
+`node services/api/dist/operator/set-creators.js` writes the display names in `OGM_CREATOR_NAMES` to the database. Put the
+setting in `api.env`, never in the repository:
+`{"accounts":{"<account id>":"<name>"},"games":{"<game id>":"<name>"}}`. A game without a name of its own shows its owner's.
+Stop the API, back up the database, run the command with `OGM_DATA_DIR` and the setting, and start the API again. It writes
+all names or, when an ID is unknown, none. Without the setting it changes nothing. Names written before stay as they are.
 
 ### Coordinate web and API releases
 
