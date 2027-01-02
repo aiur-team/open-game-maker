@@ -31,3 +31,28 @@ export function deviceRefusal(
   if (grant.buildId !== room.buildId || joinBuildId !== grant.buildId) return 'BUILD_MISMATCH';
   return undefined;
 }
+
+/** Whom a room has sent away for good: one grant, an account, or all grants of an account that are older than now. */
+export class Revocations {
+  private readonly jtis = new Set<string>();
+  private readonly users = new Set<string>();
+  private readonly invalidatedAtSec = new Map<string, number>();
+
+  revoke({ jti, userId }: { jti?: string; userId?: string }): void {
+    if (jti) this.jtis.add(jti);
+    if (userId) this.users.add(userId);
+  }
+
+  invalidate(userId: string): void {
+    this.invalidatedAtSec.set(userId, Math.floor(Date.now() / 1000));
+  }
+
+  covers(grant: RoomGrant): boolean {
+    return (
+      this.jtis.has(grant.jti) ||
+      this.users.has(grant.sub) ||
+      isDeviceRevoked(grant) ||
+      (grant.iat ?? 0) <= (this.invalidatedAtSec.get(grant.sub) ?? -1)
+    );
+  }
+}
