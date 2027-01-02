@@ -103,6 +103,8 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await installAuthRoutes(page, { signedIn: true });
   const requests = await installAdminRoutes(page);
 
+  await page.route('**/api/v1/energy/admin', (route) => json(route, energy));
+  await page.route('**/api/v1/admin/costs', (route) => json(route, costs));
   await page.goto('/settings/budget?test');
   const row = page.getByRole('button', { name: /^New games at once/ });
   await activate(row);
@@ -380,8 +382,6 @@ async function installAdminRoutes(
       requests.userResends.push('pending@example.com');
       return route.fulfill({ status: 204, body: '' });
     }
-    if (path === '/api/v1/energy/admin') return json(route, energy);
-    if (path === '/api/v1/admin/costs') return json(route, costs);
     if (path === '/api/v1/admin/settings' && request.method() === 'GET') {
       return json(route, currentSettings);
     }
