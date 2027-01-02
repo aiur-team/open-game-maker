@@ -3,19 +3,32 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { commandReached, NOTE, PICK_NOTE, reached, reviewE2e, type Report } from '../src/qa-review-e2e.js';
+import { legacyReviewSteps } from '../src/qa-review-legacy-steps.js';
 import { reviewOptionImageReady, reviewRoundMediaReady } from '../src/qa-review-media.js';
 import { gm, quietContext, tempDir } from './helpers.js';
 
-const openDeck = vi.hoisted(() => vi.fn(async () => {}));
+const openDeck = vi.hoisted(() =>
+  vi.fn<(page: unknown, origin: string, gameId: string) => Promise<void>>(async () => {}),
+);
+type SendCommand = {
+  sendCommand(send: unknown): Promise<void>;
+  page: { getByRole(role: string, options: { name: string }): unknown };
+};
+const cardSteps = vi.hoisted(() => vi.fn<(options: SendCommand) => Promise<void>>());
 const screenshotTimeouts = vi.hoisted(() => vi.fn());
 vi.mock('../src/qa-review-checks.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/qa-review-checks.js')>()),
   settleMedia: async () => {},
-  openReviewDeck: openDeck,
   openReviewItem: async () => {},
   mediaFailures: async () => [],
   swipeDeckFailures: async () => [],
   optionFailures: async () => [],
+}));
+// The cards have their own browser test; here the run opens them and sends the Command's answer.
+vi.mock('../src/qa-review-card-steps.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/qa-review-card-steps.js')>()),
+  openGameReviews: openDeck,
+  sharedReviewSteps: cardSteps,
 }));
 vi.mock('../src/qa-review-touch.js', () => ({ swipeReviewMedia: async () => {} }));
 
@@ -30,6 +43,7 @@ vi.mock('../src/qa-ticket-detail-e2e.js', () => ({ ticketDetailSteps: ticketStep
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  ticketSteps.mockClear();
   screenshotTimeouts.mockClear();
 });
 
@@ -60,6 +74,7 @@ it('captures the shared ticket step failure and its URL at each size', async () 
       injectRegression: false,
       breakMedia: false,
       stamp: 'test',
+      creatorOnly: true,
     });
     expect(results).toHaveLength(4);
     for (const result of results) {
@@ -110,8 +125,8 @@ it('requires daemon fixtures for a daemon run and sends its lease only to review
   const tickets = fetch.mock.calls.filter(
     ([url, init]) => String(url).endsWith('/ticket-fixtures') && init?.method === 'POST',
   );
-  expect(tickets.length).toBeGreaterThan(0);
-  expect(tickets.every(([, init]) => !('daemonLease' in JSON.parse(String(init?.body))))).toBe(true);
+  // The owner cannot open the QA tickets: only the creator's check seeds them (#3005).
+  expect(tickets).toEqual([]);
   ticketSteps.mockReset();
 });
 
@@ -264,7 +279,7 @@ it('rejects broken images and unloaded video or audio in the production readines
 });
 
 it.each(['image', 'video', 'audio', 'option'] as const)(
-  'fails the actual QA run when %s media does not load',
+  'fails the steps of the earlier review dialog when %s media does not load',
   async (broken) => {
     const image = { naturalWidth: broken === 'image' ? 0 : 100 };
     const video = { readyState: broken === 'video' ? 1 : 2 };
@@ -274,10 +289,6 @@ it.each(['image', 'video', 'audio', 'option'] as const)(
       querySelector: (selector: string) =>
         selector === '.build-review-dialog' ? deck : { naturalWidth: broken === 'option' ? 0 : 100 },
     });
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('{"gameId":"g_qa","decisionId":"qa_test","options":3}', { status: 200 })),
-    );
     const element = {
       click: async () => {},
       waitFor: async () => {},
@@ -304,41 +315,20 @@ it.each(['image', 'video', 'audio', 'option'] as const)(
         return this;
       },
     };
-    const context = {
-      ...quietContext,
-      close: async () => {},
-      newCDPSession: async () => ({ send: async () => {}, detach: async () => {} }),
-      newPage: async () => ({
-        url: () => 'https://app.example.test/all',
-        goto: async () => {},
-        close: async () => {},
-        screenshot: async () => {},
-        getByRole: () => element,
-        getByLabel: () => element,
-        locator: () => element,
-        context: () => context,
-        waitForFunction: async (check: () => boolean) => {
-          if (!check()) throw new Error('media did not load');
-        },
-      }),
-    };
-    const browser = { newContext: async () => context } as unknown as Parameters<typeof reviewE2e>[0];
-    const results = await reviewE2e(browser, {
-      origin: 'https://app.example.test',
-      api: 'http://127.0.0.1:4300',
-      internalToken: 'test',
-      cookie: { name: 'session', value: 'test' },
-      out: tempDir(),
-      injectRegression: false,
-      breakMedia: false,
-      stamp: 'test',
-    });
+    const page = {
+      getByRole: () => element,
+      getByLabel: () => element,
+      locator: () => element,
+      waitForFunction: async (check: () => boolean) => {
+        if (!check()) throw new Error('media did not load');
+      },
+    } as unknown as Parameters<typeof legacyReviewSteps>[0];
+    const quiet = async () => {};
+    const dialog = element as unknown as Parameters<typeof legacyReviewSteps>[1];
     const step = broken === 'option' ? 'wait for Command image' : 'load the round image, video and audio';
-    expect(results).toHaveLength(4);
-    for (const result of results) {
-      expect(result.ok).toBe(false);
-      expect(result.failure).toBe(`${step}: media did not load`);
-    }
+    await expect(legacyReviewSteps(page, dialog, quiet, quiet, 3, NOTE, PICK_NOTE)).rejects.toThrow(
+      `${step}: media did not load`,
+    );
   },
 );
 
@@ -372,6 +362,9 @@ async function runAnswerReceiptCase(
     answerResponse = new Promise((resolve) => (resolveAnswer = resolve));
   };
   resetAnswerResponse();
+  cardSteps.mockImplementation(({ page, sendCommand }) =>
+    sendCommand(page.getByRole('button', { name: 'Send review' })),
+  );
   const waitingRound: Report['round'] = { verdict: null, notes: null, dispatch: null };
 
   vi.stubGlobal(
@@ -386,21 +379,7 @@ async function runAnswerReceiptCase(
         reportReads += 1;
         let report: Report;
         if (delivery === 'late' && reportReads === 1) report = { round: waitingRound, received: [] };
-        else if (delivery === 'immediate' && reportReads === 1)
-          report = {
-            round: waitingRound,
-            received: [
-              {
-                kind: 'answer',
-                response: JSON.stringify({
-                  kind: 'question_answers',
-                  answers: [{ option_id: 'b', verdict: 'like' }],
-                  notes: PICK_NOTE,
-                }),
-              },
-            ],
-          };
-        else if (delivery === 'immediate' && reportReads === 2)
+        else if (delivery === 'immediate' && reportReads <= 2)
           report = {
             round: waitingRound,
             received: [
@@ -440,7 +419,7 @@ async function runAnswerReceiptCase(
 
   const makeLocator = (name = ''): FakeLocator => ({
     click: async () => {
-      if (name === 'Send choice') {
+      if (name === 'Send review') {
         if (!responseWaitRegistered) throw new Error('answer response waiter was not registered before the click');
         resolveAnswer(fakeAnswerResponse);
       }
@@ -550,7 +529,9 @@ describe('Command answer receipt timing', () => {
     const { results, responseOrdering, roundPollCounts } = await runAnswerReceiptCase('immediate');
     expect(results).toHaveLength(4);
     expect(results.every((result) => result.ok)).toBe(true);
-    expect(results.every((result) => result.stills.some((still) => still.includes('ticket-running')))).toBe(true);
+    // The QA game is in none of the owner's lists, so its reviews open by game id (#3005).
+    expect(openDeck).toHaveBeenLastCalledWith(expect.anything(), 'https://app.example.test', 'g_qa');
+    expect(ticketSteps).not.toHaveBeenCalled();
     expect(responseOrdering).toEqual([true, true, true, true]);
     expect(roundPollCounts).toEqual([1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3]);
     expect(screenshotTimeouts.mock.calls.length).toBeGreaterThan(0);

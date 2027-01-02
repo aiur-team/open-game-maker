@@ -117,8 +117,10 @@ export const command: GmCommand = {
     if (ctx.json) printJson(ctx, { ok, sha, out: relative(ctx.cwd, out) || '.', ...result });
     else {
       ctx.out(`web build ${sha}`);
-      for (const step of result.steps)
+      for (const step of result.steps) {
         ctx.out(`${step.name} ${step.ok ? `pass${step.detail ? `: ${step.detail}` : ''}` : `fail: ${step.failure}`}`);
+        if (step.voiceErrors) ctx.out(`  voice service errors: ${step.voiceErrors.join(', ') || 'none'}`);
+      }
       ctx.out(costLine(result.cost));
       ctx.out(`stills ${relative(ctx.cwd, out) || '.'}`);
       if (result.clip) ctx.out(`clip ${relative(ctx.cwd, result.clip)}`);
