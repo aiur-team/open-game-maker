@@ -114,7 +114,11 @@ function fakeWorld(seed: number, game: Game) {
       scramble(game.endFade);
     }
   };
-  return { w, rand, grid, state, hero, piece, scramble, advance };
+  const firstPiece = (landsAt: number) => {
+    Object.assign(piece, { id: 0, column: 2, turn: 0, row: 0 });
+    w.lands = landsAt;
+  };
+  return { w, rand, grid, state, hero, piece, scramble, advance, firstPiece };
 }
 
 type Press = (atLeast?: number, before?: () => Promise<void>) => Promise<boolean>;
@@ -174,7 +178,7 @@ function gridMoves({ w, piece, scramble }: ReturnType<typeof fakeWorld>, game: G
 /** Somebody who plays it: its controls answer or not. */
 export function fakePlayer(seed: number, game: Game) {
   const world = fakeWorld(seed, game);
-  const { w, rand, grid, state, piece, scramble, advance } = world;
+  const { w, rand, grid, state, piece, scramble, advance, firstPiece } = world;
   const wait = async (ms: number) => advance(clock + ms);
   const inPlay = async () => clock < w.roundEnd;
   const hold = async (atLeast = 0, before?: () => Promise<void>) => {
@@ -262,10 +266,7 @@ export function fakePlayer(seed: number, game: Game) {
       for (let draw = 0; draw < (game.shift ?? 0); draw += 1) rand();
       [w.rounds, w.pushes] = [w.rounds + 1, 0];
       w.roundEnd = clock + (game.laterRoundMs ?? game.roundMs);
-      if (game.landsAt) {
-        Object.assign(piece, { id: 0, column: 2, turn: 0, row: 0 });
-        w.lands = game.landsAt;
-      }
+      if (game.landsAt) firstPiece(game.landsAt);
       [w.cards, w.faded, state.hp] = [game.cards && rand() < 0.2 ? game.cards : 0, false, 100];
     },
     async goOn(there: () => Promise<boolean>) {
