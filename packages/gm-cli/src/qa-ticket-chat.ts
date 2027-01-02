@@ -116,12 +116,13 @@ export async function ticketChat(config: TicketChatConfig, fetcher: typeof fetch
     let version = 0;
     await step('reply', async () => {
       const page = await json<{ commands: { decision_id: string; version: number; ticket: string | null }[] }>(
-        '/api/v1/me/commands',
+        // By game id: the QA game is a test game, which no person's own list names (#3005).
+        `/api/v1/games/${encodeURIComponent(fixture.gameId)}/commands`,
       );
       const reply = page.commands.find((item) => item.decision_id === fixture.decisionId);
       if (!reply || reply.ticket !== fixture.ticket) throw new StepFailed("the worker's reply is not on the ticket");
       version = reply.version;
-      const media = JSON.stringify(reply).match(/"((?:https?:\/\/[^"]*)?\/api\/v1\/blobs\/sha256\/[^"]+)"/u)?.[1];
+      const media = JSON.stringify(reply).match(/"((?:https?:\/\/[^"]*|\/api\/v1)?\/blobs\/sha256\/[^"]+)"/u)?.[1];
       if (!media) throw new StepFailed("the worker's reply carries no media");
       const response = await call(sameApi(media));
       const type = response.headers.get('content-type') ?? '';

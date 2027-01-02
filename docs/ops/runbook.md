@@ -1260,15 +1260,17 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    the rules of every other game: visibility and the access list. Nobody else finds them, administrators' lists included.
 2. After obtaining a fresh instance-owner session with edit access to the QA game, run
    `gm qa review-e2e --sha <deployed sha>`, at 390×844, 844×390, 820×1180 and 1180×820: seeds a round (picture, clip,
-   sound) and a Command (A picture, B clip, C sound), verifies the image decodes and the video and audio load, swipes
-   the round right, undoes, swipes it left with a note, views B and C, picks B with a note, and checks that both
-   verdicts reached the QA game's aiur boundary and that the deck showed no error.
-   Before swiping and before picking it fails the size on what the creator would see broken: a picture with no pixels
+   sound) and a Command (A picture, B clip, C sound), opens every option of both on its card and in the viewer, sends
+   the round a note that asks for changes, gives the Command's B a thumbs up with a note, and checks that both
+   verdicts reached the QA game's aiur boundary and that the page showed no error.
+   It fails the size on what the creator would see broken: a picture with no pixels
    (`naturalWidth` 0), a clip that has not played a frame within 10 s or has an error (a looping clip drops to
-   `readyState` 1 for a moment at each loop, so `readyState` alone is not the test), a sound with no length, fewer options
-   than the Command carries or one inaccessible or without its media, and a round with no draggable card or no
-   "Looks good" and "Needs changes" controls; the failure names each element, and the still is saved first.
-   First, at each size, it seeds a running and a closed ticket on the QA game (each with a summary, a picture, a clip,
+   `readyState` 1 for a moment at each loop, so `readyState` alone is not the test), a sound with no length, media that is
+   covered or transparent, an option that is missing, or a viewer without its votes; the failure names each element.
+   It opens `/<game id>/review`, the QA game's own review page. The QA game is a test game, so no list names it, the
+   owner's included; whoever may review it still reads it by id. For the same reason the next part runs only with
+   `--creator-only`, as the QA maker, whose Activity does list the game.
+   First, at each size, that check seeds a running and a closed ticket on the QA game (each with a summary, a picture, a clip,
    a sound and a quoted verdict), opens the hammer, taps the running ticket and then the closed one under Completed,
    and fails the size when a detail lacks its summary, its three media or the quote, scrolls sideways, or has media
    that did not load; one still per ticket.
@@ -1285,7 +1287,7 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    [public app publisher](web-deploy.md) runs that hook with `--web` after uploading. Its
    `--creator-only` replacement checks ticket details at four sizes, reads the seeded review, loads and decodes its media, and confirms
    the non-owner Command feed is denied. It reports `qa-review-creator-e2e`; owner review and Command verdicts are
-   unchecked. The full `gm qa review-e2e` requires a freshly signed-in instance owner with edit access to the QA game and is not claimed by this check. The QA game is a test game, so the owner's lists no longer name it: the full owner checks cannot pass until they read it another way.
+   unchecked. The full `gm qa review-e2e` requires a freshly signed-in instance owner with edit access to the QA game and is not claimed by this check.
    It runs when the deploy changed the review deck (`apps/web/src/**review**`,
    `apps/web/src/features/{worker-builds,commands-inbox}/`, `apps/web/src/app/StudioMenu*`) or the review API
    (`services/api/src/{review-rounds,commands,previews,qa,worker-progress,blobs,blob-proxy}/`) and appends one line to the attention file when the run fails, which wakes the Executor. Its log is
@@ -1458,7 +1460,7 @@ has the component, crop, route, viewport and build SHA, and check that the bar c
 1. send: uploads a picture and posts it with words to the ticket's conversation.
 2. thread: the conversation shows the message as delivered, with the picture, which loads.
 3. delivered: the ticket's aiur boundary received the words and one image whose bytes match the one the thread shows.
-4. reply: the worker's reply on that ticket is a Command whose picture loads.
+4. reply: the worker's reply on that ticket, read by game id, is a Command whose picture loads.
 5. verdict: the creator's answer to that Command reaches the boundary.
 
 It makes no agent run and spends nothing: the QA game's aiur boundary records what a real daemon would receive (a real
