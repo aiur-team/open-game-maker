@@ -169,6 +169,7 @@
   "e2e/scenery-preview.spec.ts": 24,
   "e2e/scroll-edge-header.spec.ts": 37,
   "e2e/settings-flat-panes.spec.ts": 41,
+  "e2e/settings-light.spec.ts": 14,
   "e2e/settings-new-tasks.spec.ts": 5,
   "e2e/showcase.spec.ts": 5,
   "e2e/signed-in-gap.spec.ts": 39,

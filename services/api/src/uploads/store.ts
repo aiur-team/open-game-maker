@@ -26,6 +26,8 @@ export type UploadRecord = {
   state: 'storing' | 'checking' | 'ready' | 'refused';
   tries: number;
   triedAt?: string;
+  /** The last run stopped for a release's sake: no try, and the next run goes on to its end. */
+  gaveWay?: boolean;
   refusal?: { check: string; detail?: string };
 };
 

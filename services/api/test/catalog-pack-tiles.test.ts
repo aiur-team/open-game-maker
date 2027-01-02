@@ -13,10 +13,11 @@ import { asUser, installUsers, makeDeps } from './helpers.js';
 
 const LIBRARY = fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url));
 const PACK = 'kenney-mini-dungeon';
+const KNIGHT = fileURLToPath(new URL('../../../apps/site/public/factory/assets/px-knight.png', import.meta.url));
 const ORC = 'packs/kenney-mini-dungeon/cards/character-orc.card.json';
 
 /** The pack's tile in New Game after a fresh index build, with the given changes to its card. */
-async function packTile(change: (pack: Record<string, unknown>) => void, pictures: string[]) {
+async function packTile(change: (pack: Record<string, unknown>) => void, pictures: string[], drawn: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), 'pack-tile-'));
   cpSync(LIBRARY, root, { recursive: true });
   const path = join(root, 'packs', PACK, 'collection.card.json');
@@ -28,6 +29,10 @@ async function packTile(change: (pack: Record<string, unknown>) => void, picture
     await sharp({ create: { width: 64, height: 64, channels: 4, background: '#ab1823' } })
       .png()
       .toFile(join(root, file));
+  }
+  for (const file of drawn) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    cpSync(KNIGHT, join(root, file));
   }
   writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: PACK, title: 'Dungeon' }] }));
   const index = await buildIndex(root);
@@ -78,6 +83,22 @@ it('shows one of its assets when the pack has no picture of its own, and nothing
   } finally {
     drawn.done();
     empty.done();
+  }
+});
+
+it('takes a picture of an asset when the own one of the pack is almost one colour', async () => {
+  const thumb = (JSON.parse(readFileSync(join(LIBRARY, ORC), 'utf8')) as { previews: { thumb: string } }).previews
+    .thumb;
+  const icon = `packs/${PACK}/icon.png`;
+  const change = (pack: Record<string, unknown>) => void (pack.previews = { thumb: icon });
+  const better = await packTile(change, [icon], [thumb]);
+  const good = await packTile(change, [], [icon, thumb]);
+  const none = await packTile(change, [icon, thumb]);
+  try {
+    expect(better.url).toContain('character-orc');
+    expect([good.url, none.url]).toEqual([own, own]);
+  } finally {
+    for (const { done } of [better, good, none]) done();
   }
 });
 

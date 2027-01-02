@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ORC, preparedLibrary } from './assets-fixture.js';
+import { failedBuild, heldCandidate, reviewChange } from './publish-answers.js';
 import { gm, tempDir } from './helpers.js';
 import { isTestPath } from '../src/pr-review-check.js';
 import { ReviewSubmission } from '@ogm/contracts';
@@ -28,7 +29,7 @@ import { leftForPlayCheck, listingPlayCheck, type ListedGame } from './publish-g
 
 const TOKEN = 'internal-token-for-publish-tests';
 
-type Logged = { method: string; url: string; token: string; sha: string; body: Buffer };
+type Logged = { method: string; url: string; token: string; sha: string; heldBy?: unknown; body: Buffer };
 
 let server: Server;
 let api: string;
@@ -304,6 +305,7 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
         url: request.url ?? '',
         token: String(request.headers['x-ogm-internal'] ?? ''),
         sha: String(request.headers['x-gm-sha'] ?? ''),
+        heldBy: request.headers['x-gm-hold'],
         body: Buffer.concat(chunks),
       });
       const json = (status: number, body: string) => {
@@ -312,30 +314,14 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
       };
       if (request.headers['x-ogm-internal'] !== TOKEN) return json(401, '{"error":{"code":"unauthenticated"}}');
       if (request.method === 'GET' && request.url === '/internal/operator/release-checks?rejectedBuildId=build_held')
-        return json(
-          200,
-          JSON.stringify({
-            enabled: true,
-            artifactReleaseGate: true,
-            rejected: [],
-            live: [],
-            candidates: [{ gameId: 'g_blobs', slug: 'blobs', buildId: 'build_held', gitSha: remoteSha, designRev: 8 }],
-          }),
-        );
+        return json(200, heldCandidate(remoteSha));
       if (
         request.method === 'POST' &&
         request.url === '/internal/operator/games/g_blobs/builds/build_held/release-check'
       )
         return json(200, JSON.stringify({ ...releaseOutcome, buildId: 'build_held' }));
       if (request.method === 'GET' && request.url?.startsWith('/internal/operator/games/blobs/review-change/'))
-        return json(
-          200,
-          JSON.stringify({
-            changedPerNotes: changedPrs.has(request.url!.split('/').at(-1)!.split('?')[0]!),
-            ticket: '42',
-            roundId: 'fake-round',
-          }),
-        );
+        return json(200, reviewChange(changedPrs, request.url));
       if (request.method === 'GET' && request.url === '/internal/operator/games/blobs') {
         return json(200, JSON.stringify(operatorGame(gameRepoPath, checkout, fixturePublishedSha, listedGame)));
       }
@@ -344,16 +330,8 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
         request.url?.match(/^\/internal\/operator\/games\/blobs\/review-sha\/[0-9a-f]{40}$/)
       )
         return json(200, '{"recorded":false}');
-      if (request.method === 'GET' && request.url?.startsWith('/internal/operator/games/blobs/builds/')) {
-        return json(
-          200,
-          JSON.stringify({
-            state: 'failed',
-            buildId: null,
-            ...(failedReasons.length ? { failureReasons: failedReasons } : {}),
-          }),
-        );
-      }
+      if (request.method === 'GET' && request.url?.startsWith('/internal/operator/games/blobs/builds/'))
+        return json(200, failedBuild(failedReasons));
       if (request.method === 'POST' && request.url === '/internal/operator/games/blobs/builds') {
         if (dropUploads > 0) {
           dropUploads -= 1;
@@ -1778,6 +1756,27 @@ describe('gm publish release check', () => {
     expect(passing.out.join(' ')).toContain('published games/blobs');
     const verdict = requests.find((r) => r.url.endsWith('/release-check'))!;
     expect(JSON.parse(verdict.body.toString())).toEqual({ result: 'passed', designRev: 8 });
+  });
+
+  it('leaves a held build unreleased, and says where to play it and how to release it', async () => {
+    git(origin, 'switch', '-q', 'main');
+    git(checkout, 'fetch', '-q', 'origin', 'main:refs/remotes/origin/main');
+    gameCommit('a change to look at first (#1003)');
+    uploadAnswer = {
+      status: 201,
+      body: '{"state":"done","jobId":"j_hold","buildId":"build_held","publishResult":"pending"}',
+    };
+    releaseOutcome = { publishResult: 'pending' };
+    try {
+      const run = await publish(['blobs', '--hold', '--api', api]);
+      expect(run.code).toBe(0);
+      expect(run.out.join('\n')).toContain('gm build release build_held');
+      expect(run.out.join('\n')).not.toContain('published');
+    } finally {
+      releaseOutcome = { publishResult: 'published' };
+    }
+    const upload = requests.find((r) => r.method === 'POST' && r.url.endsWith('/games/blobs/builds'))!;
+    expect(upload.heldBy).toMatch(/./u);
   });
 
   it('reports a failed release even if the upload finishes after background QA rejects it', async () => {

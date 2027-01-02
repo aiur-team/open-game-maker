@@ -360,8 +360,11 @@ it('ends a case that takes too long, plays it once more with twice the time and 
   const results = await check('late', 'mortal-deaf', ['touch-tablet-chromium'], 45_000);
   expect(results.at(-1)).toMatchObject({
     verdict: 'inconclusive',
-    reason: expect.stringMatching(/not done after 90 s, while (?:trying|proving|starting|watching|looking)/u),
+    reason: expect.stringMatching(
+      /not done after 90 s, while (?:trying|proving|starting|watching|looking).*; [\d.]+ frames a second, .*rounds begun/u,
+    ),
   });
+  expect(existsSync(join(root, 'late-out', 'touch-tablet-chromium-late.png'))).toBe(true);
   /* 45 s of play and at most as much out of it, then 90 s of each. */
   expect(Date.now() - started).toBeLessThan(280_000);
 }, 400_000);

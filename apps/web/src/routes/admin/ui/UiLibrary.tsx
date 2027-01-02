@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { StudioPageHeader } from '../../../app/StudioChrome';
 import { Icon } from '../../../components/Icon';
 import { GlassOrb, GlassSegmented, GlassTag } from '../../../components/glass';
 import { FONT_SPECIMEN_STYLESHEET } from './canvas-catalogue';
@@ -29,56 +30,55 @@ export function UiLibrary() {
   }, []);
 
   return (
-    <div className="ui-library">
+    <div className="ui-library-page">
       <link rel="stylesheet" href={FONT_SPECIMEN_STYLESHEET} />
-      <header className="ui-library-head">
-        <GlassOrb aria-label="Back" onClick={() => navigate('/settings/tools')}>
-          <Icon name="arrowLeft" />
-        </GlassOrb>
-        <h1>UI library</h1>
-        <GlassSegmented
-          label="Backdrop"
-          value={backdrop}
-          onValueChange={(value) => setBackdrop(value as Backdrop)}
-          options={[
-            { value: 'colour', label: 'Colour' },
-            { value: 'dark', label: 'Dark' },
-            { value: 'light', label: 'Light' },
-          ]}
-        />
-        <GlassSegmented
-          label="Width"
-          value={width}
-          onValueChange={(value) => setWidth(value as Width)}
-          options={[
-            { value: 'phone', label: 'Phone' },
-            { value: 'desktop', label: 'Desktop' },
-          ]}
-        />
-      </header>
-      <nav aria-label="Collections" className="ui-library-nav">
-        {COLLECTIONS.map((collection) => (
-          <a key={collection.id} href={`#${collection.id}`}>
-            {collection.title}
-          </a>
-        ))}
-      </nav>
-      {COLLECTIONS.map((collection) => (
-        <section
-          key={collection.id}
-          id={collection.id}
-          className="ui-collection"
-          aria-labelledby={`${collection.id}-h`}
-        >
-          <h2 id={`${collection.id}-h`}>
-            <a href={`#${collection.id}`}>{collection.title}</a>
-          </h2>
-          <p className="ui-collection-rule">{collection.rule}</p>
-          {collection.entries.map((entry) => (
-            <EntryView key={entry.id} entry={entry} backdrop={backdrop} width={width} />
+      <StudioPageHeader bar="top" title="UI library" onBack={() => navigate('/settings/tools')} />
+      <div className="ui-library">
+        <header className="ui-library-head">
+          <GlassSegmented
+            label="Backdrop"
+            value={backdrop}
+            onValueChange={(value) => setBackdrop(value as Backdrop)}
+            options={[
+              { value: 'colour', label: 'Colour' },
+              { value: 'dark', label: 'Dark' },
+              { value: 'light', label: 'Light' },
+            ]}
+          />
+          <GlassSegmented
+            label="Width"
+            value={width}
+            onValueChange={(value) => setWidth(value as Width)}
+            options={[
+              { value: 'phone', label: 'Phone' },
+              { value: 'desktop', label: 'Desktop' },
+            ]}
+          />
+        </header>
+        <nav aria-label="Collections" className="ui-library-nav">
+          {COLLECTIONS.map((collection) => (
+            <a key={collection.id} href={`#${collection.id}`}>
+              {collection.title}
+            </a>
           ))}
-        </section>
-      ))}
+        </nav>
+        {COLLECTIONS.map((collection) => (
+          <section
+            key={collection.id}
+            id={collection.id}
+            className="ui-collection"
+            aria-labelledby={`${collection.id}-h`}
+          >
+            <h2 id={`${collection.id}-h`}>
+              <a href={`#${collection.id}`}>{collection.title}</a>
+            </h2>
+            <p className="ui-collection-rule">{collection.rule}</p>
+            {collection.entries.map((entry) => (
+              <EntryView key={entry.id} entry={entry} backdrop={backdrop} width={width} />
+            ))}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

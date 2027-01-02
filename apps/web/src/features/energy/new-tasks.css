@@ -18,6 +18,9 @@
 .new-tasks-size > i[data-on] {
   background: var(--ogm-role-create);
 }
+:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .new-tasks-size > i[data-on] {
+  background: var(--ogm-ink-ink);
+}
 .new-tasks-size > :nth-child(1) {
   height: 6px;
 }
