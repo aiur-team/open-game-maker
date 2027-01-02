@@ -1,6 +1,6 @@
 import { checkSpace } from '@gm/sdk/nav';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EditorCategory, SceneDoc } from '@ogm/contracts/browser';
 
@@ -149,12 +149,12 @@ it('strews the blocks of a game that has no art yet', async () => {
 });
 
 it('keeps what the game walks over in reach, and strews nothing on it', async () => {
-  /* A rug in the corner, of another category than the one that strews. */
-  const rug = { asset: CRATE, layer: 'objects', pose: { x: 0, y: 5 }, props: { item: 'rug' } };
-  stubMap({ ...room, objects: { ...room.objects, rug } });
-  const rugs = { id: 'rugs', label: 'Rugs', icon: 'map' };
-  const items = [{ id: 'rug', label: 'Rug', asset: CRATE, walk: true }];
-  const other = { ...rugs, subcategories: [{ ...rugs, kind: 'assets', items }] } as unknown as EditorCategory;
+  /* A mat in the corner, of another category than the one that strews. */
+  const mat = { asset: CRATE, layer: 'objects', pose: { x: 0, y: 5 }, props: { item: 'mat' } };
+  stubMap({ ...room, objects: { ...room.objects, mat } });
+  const mats = { id: 'mats', label: 'Mats', icon: 'map' };
+  const items = [{ id: 'mat', label: 'Mat', asset: CRATE, walk: true }];
+  const other = { ...mats, subcategories: [{ ...mats, kind: 'assets', items }] } as unknown as EditorCategory;
   let draw = 0;
   vi.spyOn(Math, 'random').mockImplementation(() => (draw++ * 0.618) % 1);
   await openScene({ categories: [category, other] });
@@ -163,11 +163,59 @@ it('keeps what the game walks over in reach, and strews nothing on it', async ()
   await letGo();
   for (let turn = 0; turn < 40; turn += 1) {
     const blocked = Object.values(present().objects).flatMap(({ pose: { x, y }, props }) =>
-      props?.item === 'floor' || props?.item === 'rug' ? [] : [{ x, y }],
+      props?.item === 'floor' || props?.item === 'mat' ? [] : [{ x, y }],
     );
-    expect(blocked).not.toContainEqual(rug.pose);
+    expect(blocked).not.toContainEqual(mat.pose);
     expect(checkSpace({ cells, blocked }).cutOff, `turn ${turn}`).toEqual([]);
     await act(async () => fireEvent.click(button('Reshuffle')));
   }
   expect(strewn().length).toBeGreaterThan(5);
+});
+
+describe('which pieces count as walked over', () => {
+  const at = (x: number, y: number, item?: string, asset = CRATE) => ({
+    asset,
+    layer: 'objects',
+    pose: { x, y },
+    ...(item ? { props: { item } } : {}),
+  });
+  const floorItem = { id: 'floor', asset: FLOOR };
+  const crate = { id: 'crate', asset: CRATE };
+  const tried = async (objects: SceneDoc['objects'], all: { id: string; asset?: string; walk?: boolean }[]) => {
+    await openScene({ categories: [category] });
+    const { pack } = useOpenMap.getState().map!;
+    const around = { pack, sprites: drawing().sprites, items: [crate], on: [floorItem], all };
+    return Array.from({ length: 60 }, (_, seed) =>
+      Object.values(strew({ ...present(), objects }, around, { amount: 100, seed }).objects),
+    );
+  };
+  const grid = (width: number, height: number) =>
+    Array.from({ length: width * height }, (_, n) => at(n % width, Math.floor(n / width), 'floor', FLOOR));
+  const named = (pieces: ReturnType<typeof at>[]) => Object.fromEntries(pieces.map((piece, n) => [`p${n}`, piece]));
+  const cutOff = (pieces: SceneDoc['objects'][string][], isSolid: (item: unknown, asset: string) => boolean) => {
+    const cellsOf = (some: typeof pieces) => some.map(({ pose: { x, y } }) => ({ x, y }));
+    const solid = pieces.filter(({ props, asset }) => isSolid(props?.item, asset));
+    return checkSpace({ cells: cellsOf(pieces.filter((piece) => !solid.includes(piece))), blocked: cellsOf(solid) })
+      .cutOff;
+  };
+
+  it.each(['mat', undefined])('a piece that may be a solid one is solid (%s)', async (name) => {
+    /* A wall of it with one way round. */
+    const wall = Array.from({ length: 6 }, (_, y) => at(3, y, name));
+    const all = [floorItem, crate, { id: 'mat', asset: CRATE }, { id: 'mat', asset: CRATE, walk: true }];
+    for (const pieces of await tried(named([...grid(7, 7), ...wall]), all))
+      expect(cutOff(pieces, (item) => item !== 'floor')).toEqual([]);
+  });
+
+  it('keeps one without floor under it in reach', async () => {
+    const pieces = [...grid(3, 3), at(1, 3, 'rug')];
+    for (const made of await tried(named(pieces), [floorItem, crate, { id: 'rug', walk: true }]))
+      expect(cutOff(made, (item) => item === 'crate')).toEqual([]);
+  });
+
+  it('strews on a floor that says so itself', async () => {
+    const floors = [{ ...floorItem, walk: true }, crate];
+    for (const pieces of await tried(named(grid(8, 6)), floors))
+      expect(pieces.filter(({ props }) => props?.scattered).length).toBeGreaterThan(5);
+  });
 });

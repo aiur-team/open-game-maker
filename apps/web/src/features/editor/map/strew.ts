@@ -6,7 +6,7 @@ import { canDraw, type MapPack, type Sprites } from './pack';
 
 /** How much is strewn, from 0 to 100, and which arrangement of it. */
 export type Strewn = { amount: number; seed: number };
-type Item = { id: string; asset?: string };
+type Item = { id: string; asset?: string; walk?: boolean };
 type Around = {
   pack: MapPack;
   sprites: Sprites;
@@ -16,8 +16,8 @@ type Around = {
   on: readonly Item[];
   /** Cells where the place is entered or left. */
   openings?: readonly Cell[];
-  /** Items the game walks over: they are floor to keep in reach, and nothing is strewn on them. */
-  walk?: readonly Item[];
+  /** Every item of the game. What it walks over stays in reach, and nothing is strewn on it. */
+  all?: readonly Item[];
 };
 
 const isStrewn = ({ props }: SceneObject) => props?.scattered !== undefined;
@@ -51,11 +51,18 @@ export function strew(doc: SceneDoc, around: Around, { amount, seed }: Strewn): 
   const objects = Object.fromEntries(kept);
   const floor = new Set(piecesOf(doc, around.on));
   const layer = around.pack.layerFor('');
-  const walked = new Set(piecesOf({ ...doc, objects }, around.walk ?? []));
+  /* Two categories can have an item of the same name or look. A piece that may be the solid one counts as solid. */
+  const all = around.all ?? [];
+  const solidItems = all.filter(({ walk }) => !walk);
+  const solid = new Set(piecesOf(doc, solidItems));
+  const walkItems = all.filter(({ walk }) => walk);
+  const walked = new Set(
+    piecesOf({ ...doc, objects }, walkItems).filter((piece) => !solid.has(piece) && !floor.has(piece)),
+  );
   const walkedCells = new Set([...walked].map(({ pose }) => cellKey(pose)));
   const placed = scatterOpen(
     {
-      cells: [...floor].map(({ pose: { x, y } }) => ({ x, y })),
+      cells: [...new Map([...floor, ...walked].map(({ pose: { x, y } }) => [`${x},${y}`, { x, y }])).values()],
       blocked: kept.flatMap(([, object]) =>
         floor.has(object) || walked.has(object) ? [] : [{ x: object.pose.x, y: object.pose.y }],
       ),

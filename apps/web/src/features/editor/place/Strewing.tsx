@@ -52,7 +52,7 @@ function Amount({
     items: (chip.items ?? []).filter(({ id }) => !on.includes(id)),
     on: editorItems(category).filter(({ id }) => on.includes(id)),
     openings: found?.openings,
-    walk: categories.flatMap(editorItems).filter(({ walk }) => walk),
+    all: categories.flatMap(editorItems),
   };
   const make = (now: SceneDoc, strewn: Strewn) => {
     const before = strewnOf(now);
