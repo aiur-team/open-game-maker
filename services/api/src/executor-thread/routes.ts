@@ -2,7 +2,7 @@ import { Readable } from 'node:stream';
 
 import { AiurHttpError, type AiurClient, type ExecutorThreadMessage } from '@ogm/aiur-client';
 import { and, eq } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@ogm/db';
@@ -12,7 +12,8 @@ import { HttpError } from '../app/errors.js';
 import { readBoundedBody } from '../app/read-body.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
-import { instanceOwner, owner } from '../commands/core.js';
+import { owner as coreOwner } from '../commands/core.js';
+import { requireInstanceOwner } from '../commands/owner.js';
 import { aiurOff } from '../app/aiur-switch.js';
 import type { Actor } from '@ogm/policy';
 
@@ -25,12 +26,18 @@ import { BLOB_HEX, MEDIA_TYPE, mediaKind, storedMedia } from './media.js';
 import { holdsMedia, listMessages, sendMessage, THREAD_INFO } from './ogm-thread.js';
 
 // The creator's conversation with the Executor (#854), on the core daemon's thread API (aiur-team/aiur#8034). Only the
-// instance owner reaches it, as with the core Commands: the Executor is the owner's operator, not any creator's.
+// instance owner reaches it, not every administrator: the Executor is the owner's operator.
 // The browser never calls aiur; attachments come back through this API by their opaque aiur id. While aiur is off the
 // thread is the app's own (ogm-thread.ts), on the same wire shape.
 export const prefix = '/api/v1';
 
 export const setup = (deps: AppDeps) => configureExecutorThread(deps);
+
+/** The core daemon, for the instance owner. */
+const owner = (c: Context<ApiBindings>) => {
+  requireInstanceOwner(c);
+  return coreOwner(c);
+};
 
 const PAGE_LIMIT = 100;
 // How long a send waits for its answer before returning, so the web's pull right after shows the reply.
@@ -151,13 +158,13 @@ async function ownMedia(deps: AppDeps, userId: string, id: string): Promise<Resp
 
 export default new Hono<ApiBindings>()
   .get('/me/executor/thread', async (c) => {
-    if (aiurOff(c.get('deps')) && instanceOwner(c)) return c.json(THREAD_INFO);
+    if (aiurOff(c.get('deps')) && requireInstanceOwner(c)) return c.json(THREAD_INFO);
     const { client } = owner(c);
     return c.json(await call(() => client.executorThread(AbortSignal.timeout(5000))));
   })
   .get('/me/executor/thread/messages', async (c) => {
     const off = aiurOff(c.get('deps'));
-    const owned = off ? instanceOwner(c) : undefined;
+    const owned = off ? requireInstanceOwner(c) : undefined;
     const raw = c.req.query('after') ?? '0';
     if (!/^[0-9]{1,15}$/u.test(raw)) throw new HttpError(400, 'invalid_request');
     if (owned) return c.json(listMessages(c.get('deps'), owned, Number(raw), PAGE_LIMIT));
@@ -172,7 +179,7 @@ export default new Hono<ApiBindings>()
   .post('/me/executor/thread/messages', async (c) => {
     const deps = c.get('deps');
     if (aiurOff(deps)) {
-      const userId = instanceOwner(c);
+      const userId = requireInstanceOwner(c);
       const body = await parseBody(c, SendBody);
       const message = await sendMessage(
         deps,
@@ -207,7 +214,7 @@ export default new Hono<ApiBindings>()
   .post('/me/executor/thread/uploads', async (c) => {
     const deps = c.get('deps');
     let client: AiurClient | null = null;
-    if (aiurOff(deps)) instanceOwner(c);
+    if (aiurOff(deps)) requireInstanceOwner(c);
     else client = owner(c).client;
     const type = (c.req.header('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
     if (!MEDIA_TYPE.test(type) || type === 'image/svg+xml') throw new HttpError(415, 'unsupported_media_type');
@@ -237,7 +244,7 @@ export default new Hono<ApiBindings>()
   })
   .get('/me/executor/thread/attachments/:attachmentId', async (c) => {
     const deps = c.get('deps');
-    if (aiurOff(deps)) return ownMedia(deps, instanceOwner(c), c.req.param('attachmentId'));
+    if (aiurOff(deps)) return ownMedia(deps, requireInstanceOwner(c), c.req.param('attachmentId'));
     const { client } = owner(c);
     const id = c.req.param('attachmentId');
     if (!ATTACHMENT_ID.test(id)) throw new HttpError(400, 'invalid_request');

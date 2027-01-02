@@ -342,7 +342,7 @@ function ReviewRowsDisplay({
 /** A read that was refused loads again on every poll, and what is on screen must stay there meanwhile. */
 const isFirstRead = (read: UseQueryResult) => read.isLoading && !read.isFetched;
 
-/** Only the instance's owner may read these lists (403 for every other maker): nothing to show, not a failed load. */
+/** Only the instance's owner and administrators may read these lists; a maker's 403 is nothing to show, not a failed load. */
 function noneUnlessOwner<T>(none: T) {
   return (error: unknown): T => {
     if (error instanceof ApiError && error.status === 403) return none;

@@ -46,6 +46,11 @@ function releaseCheck(ctx: Log, { api, coreRoot, gameId, buildId, env }: Build):
     });
     const pending = { publishResult: 'pending' };
     child.once('error', () => done(pending));
+    /* A browser the check left behind holds these pipes open after it, and 'close' waits for them (#4794). */
+    child.once('exit', () => {
+      const release = setTimeout(() => [child.stdout, child.stderr].forEach((pipe) => pipe.destroy()), 2_000);
+      child.once('close', () => clearTimeout(release));
+    });
     child.once('close', (code) => {
       try {
         const result = code === 0 ? JSON.parse(output) : null;
