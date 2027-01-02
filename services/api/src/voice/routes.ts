@@ -35,7 +35,7 @@ import { ticketChannel } from './ticket.js';
 import { bindExecutorCall, executorClient } from './executor.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { voiceActor } from './access.js';
-import { requireCommandOwner } from '../commands/owner.js';
+import { requireCommandOwner, requireInstanceOwner } from '../commands/owner.js';
 import { authorizeConversationVoice, rejectConversationCallback } from './game-conversation.js';
 import { noteVoiceFailure } from './refusals.js';
 
@@ -108,7 +108,7 @@ async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) 
   }
   const { db } = c.get('deps');
   if (target.creator_id !== principal.userId) throw new HttpError(403, 'not_target_creator');
-  // A ticket's Conversation (#2275): a core ticket is the instance owner's, a game's needs the right to edit the game;
+  // A ticket's Conversation (#2275): a core ticket is for who answers its Commands, a game's needs the right to edit the game;
   // either way the ticket must be one its Conversation can reach.
   if (target.kind === 'ticket') {
     if (target.game_id === 'core') requireCommandOwner(c);
@@ -120,11 +120,11 @@ async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) 
   }
   // Dictation just transcribes the owner's words. Live calls use the same thread backend as typed sends.
   if (target.kind === 'executor') {
-    requireCommandOwner(c);
+    requireInstanceOwner(c);
     if (!coreDictation && !aiurOff(c.get('deps'))) executorClient(c.get('deps'));
     return { principal, target, executor_point, executor_resume };
   }
-  // Core reviews have no game. This reserved edit target is accepted only for dictation and only for the instance owner.
+  // Core reviews have no game. This reserved edit target is accepted only for dictation and only for who answers Commands.
   if (coreDictation && target.kind === 'edit' && target.game_id === 'core' && !target.job_id) {
     requireCommandOwner(c);
     return { principal, target };

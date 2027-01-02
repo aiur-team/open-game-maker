@@ -17,14 +17,16 @@ let account: string | undefined;
 const own = new Set<string>();
 const keyOf = (scene: string) => `ogm.scene-draft.${account}/${scene}`;
 
-/** Tells when another account goes on in the same page. */
+const tells: (() => void)[] = [];
+window.addEventListener('ogm:access-state', (event) => {
+  const { userId } = (event as CustomEvent<{ userId: string }>).detail;
+  const other = account !== undefined && account !== userId;
+  account = userId;
+  if (other) for (const tell of tells) tell();
+});
+/** Tells when another account goes on in the same page. Every listener is told, not only the first. */
 export function onOtherAccount(tell: () => void): void {
-  window.addEventListener('ogm:access-state', (event) => {
-    const { userId } = (event as CustomEvent<{ userId: string }>).detail;
-    const other = account !== undefined && account !== userId;
-    account = userId;
-    if (other) tell();
-  });
+  tells.push(tell);
 }
 
 export function readDraft(scene: string, schemaVersion: number): SceneDraft | undefined {

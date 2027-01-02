@@ -1,0 +1,39 @@
+import { expect, test } from '@playwright/test';
+
+/* Phaser boots inside its constructor once the page is parsed, and waits for the page otherwise. */
+for (const order of ['after', 'before'] as const) {
+  test(`a game made ${order} the page is parsed draws only the frames of the SDK`, async ({ page }) => {
+    if (order === 'before')
+      await page.addInitScript(() => {
+        let parsed = false;
+        document.addEventListener('DOMContentLoaded', () => (parsed = true), true);
+        Object.defineProperty(document, 'readyState', { get: () => (parsed ? 'complete' : 'loading') });
+      });
+    await page.goto('/phaser/');
+    await page.waitForFunction(() => window.__loop);
+
+    const seen = await page.evaluate(async () => {
+      const loop = window.__loop;
+      /* Long enough for a loop of Phaser's own to draw. */
+      await new Promise((done) => setTimeout(done, 300));
+      const unasked = loop.deltas.length;
+      for (let frame = 0; frame < 5; frame += 1) {
+        loop.frame(1 / 60);
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+      return { bootedAtOnce: loop.bootedAtOnce, running: loop.running(), unasked, deltas: loop.deltas };
+    });
+
+    expect(seen.bootedAtOnce).toBe(order === 'after');
+    expect(seen).toMatchObject({ running: false, unasked: 0 });
+    expect(seen.deltas.map((delta) => Math.round(delta))).toEqual([17, 17, 17, 17, 17]);
+  });
+}
+
+test('a game that is closed cleans up, although no loop runs any more', async ({ page }) => {
+  await page.goto('/phaser/');
+  await page.waitForFunction(() => window.__loop);
+  await expect(page.locator('canvas')).toHaveCount(1);
+  await page.evaluate(() => window.__loop.dispose());
+  await expect(page.locator('canvas')).toHaveCount(0);
+});

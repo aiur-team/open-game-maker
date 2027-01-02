@@ -5,7 +5,7 @@ export type AppRole = 'player' | 'creator' | 'admin';
 export const APP_ROLES: readonly AppRole[] = ['player', 'creator', 'admin'];
 
 type PlatformRole = 'maintainer' | 'admin' | 'qa' | 'none';
-type Access = { capability: 'creator' | 'player'; platformRole?: PlatformRole };
+type Access = { capability: 'creator' | 'player'; platformRole?: PlatformRole; commandOwner?: boolean };
 
 const KEY = 'ogm.viewAs';
 const listeners = new Set<() => void>();
@@ -74,5 +74,6 @@ export function applyViewAs<T extends Access>(access: T, viewAs: AppRole | null)
     ...access,
     capability: viewAs === 'player' ? 'player' : access.capability,
     ...(access.platformRole === undefined ? {} : { platformRole: 'none' as const }),
+    ...(access.commandOwner === undefined ? {} : { commandOwner: false }),
   };
 }

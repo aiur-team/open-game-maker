@@ -31,7 +31,7 @@ export async function cardTicket(deps: AppDeps, ticket: string): Promise<WorkRef
 
 /**
  * One page of a card ticket's conversation while aiur is off (#3441): the creator's words the work runner delivered,
- * among the worker's own run history. The caller is the instance owner, who may read that history.
+ * among the worker's own run history. The caller may answer Commands, and so read that history.
  */
 export async function cardConversation(c: Context<ApiBindings>, ref: WorkRef) {
   const deps = c.get('deps');

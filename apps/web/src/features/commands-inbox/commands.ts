@@ -144,7 +144,7 @@ export function useCoreReviewCommands(creatorId: string | undefined, sessionId?:
   const query = useQuery({
     queryKey: [...creatorCommandsQueryKey, creatorId, 'core', sessionId],
     enabled: Boolean(creatorId),
-    // Only the instance owner has core Commands; anyone else is refused, which is an empty list, not a failed load.
+    // Only the instance owner and administrators have core Commands; anyone else is refused, which is an empty list, not a failed load.
     queryFn: () =>
       pollWithAccess(sessionId, '/me/core-commands', () => api<CorePage>('/me/core-commands')).catch(
         (error: unknown): CorePage => {

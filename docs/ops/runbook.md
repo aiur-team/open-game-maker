@@ -1210,8 +1210,8 @@ checks go on. Move it to the unit, or stop that broker by hand.
 
 ## Review cards without aiur
 
-With `OGM_REVIEW_CARDS_DIR` set in `api.env` to the host's `assets-local/review/pr-looks`, the instance owner's Tasks
-and Reviews screens list each `<round>/card.json` changed in the last 14 days (newest 40) whose `repo` and `ticket`
+With `OGM_REVIEW_CARDS_DIR` set in `api.env` to the host's `assets-local/review/pr-looks`, the Tasks and
+Reviews screens of the instance owner and the administrators list each `<round>/card.json` changed in the last 14 days (newest 40) whose `repo` and `ticket`
 are still open. The list leaves out a card the owner already answered or dismissed.
 The `repo` must be one this instance knows: the core repository, the instance's own, or a game's. A round with two or more media files shows one
 card per file, to like or dislike with a note. A round with one file asks its `options` (default Approve / Needs
@@ -1225,7 +1225,7 @@ passed, to go on with its own recommendation; a closed ticket hears nothing. Rew
 ## Check the review deck on prod
 
 `gm qa review-e2e` checks a review round and a three-option Command in the deployed app. Review decisions and
-Command answers require the configured instance owner; the dedicated QA maker cannot perform those owner-only steps. The current QA creator is its own account: a maker
+Command answers require the instance owner or an administrator; the dedicated QA maker cannot perform those owner-only steps. The current QA creator is its own account: a maker
 that owns one private game (`QA Review`), never a person's account. It is separate from the account used
 for play checks. The QA game has no repository and no aiur instance: its rounds and Commands are seeded on the host, and what
 the app sends to aiur for it is recorded on the host instead of starting an agent.

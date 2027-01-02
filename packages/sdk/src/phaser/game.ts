@@ -19,8 +19,9 @@ export interface PhaserGameHandle {
   info(): RenderInfo;
 }
 
+/** `isBooted` is too early: Phaser starts its own loop after it, once the textures are ready, which undoes a sleep. */
 function waitUntilReady(game: Phaser.Game): Promise<void> {
-  if (game.isBooted) return Promise.resolve();
+  if (game.isRunning) return Promise.resolve();
   return new Promise((resolve) => game.events.once(Phaser.Core.Events.READY, resolve));
 }
 

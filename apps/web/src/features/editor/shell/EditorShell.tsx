@@ -47,6 +47,7 @@ import { editorSlots, panelSlot, type EditorSlots } from './slots';
 import { standIns } from './stand-ins';
 import { ToolNav } from './ToolNav';
 import { TopBar } from './TopBar';
+import { usePlayAfterPlace } from '../scenes/scene-here';
 import '../../../components/glass/glass-editor-beside.css';
 
 type Group = Extract<EditorSubcategory, { kind: 'group' }>;
@@ -111,6 +112,7 @@ export function EditorShell({
   const catalogueOpen = useCatalogueOpen(({ open }) => open);
   const nav = useNavState(gameId, size);
   usePlayMark(sessionStore, bar.playing);
+  const play = usePlayAfterPlace(gameId, bar.onPlay);
   const controls = useMemo(() => manifestControls(manifest), [manifest]);
   const categories = (manifest.editorCategories ?? []).filter(({ id }) => editor.panelState?.[id]?.visible !== false);
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
@@ -161,7 +163,7 @@ export function EditorShell({
     dragging,
     setDragging,
     playing: bar.playing,
-    play: bar.onPlay,
+    play,
     edit: bar.onEdit,
     controls,
     editor,
@@ -232,7 +234,7 @@ export function EditorShell({
         >
           <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="ctop">
             <TopBar
-              bar={bar}
+              bar={{ ...bar, onPlay: play }}
               collapsed={nav.collapsed.categories ?? false}
               folded={nav.collapsed.panel ?? false}
               onCollapse={(collapsed) => nav.setCollapsed('categories', collapsed)}
