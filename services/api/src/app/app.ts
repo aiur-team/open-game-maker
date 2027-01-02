@@ -54,7 +54,9 @@ export function createApp(deps: AppDeps): Hono<ApiBindings> {
     c.set('deps', deps);
     // Kept here because the principal exchanges an agent's credential for its session (auth/principal.ts).
     const authorization = c.req.header('authorization') ?? '';
-    c.set('ask', async (path) => app.request(new URL(path, c.req.url), { headers: { authorization } }));
+    c.set('ask', async (path) =>
+      app.request(new URL(path, c.req.url), { headers: { authorization, 'x-request-id': requestId } }),
+    );
     await next();
     c.header('x-request-id', requestId);
     // An ended key is refused before any route runs, and an MCP client looks for this header (#4787).

@@ -150,7 +150,7 @@ export type ApiBindings = {
     deps: AppDeps;
     principal: Principal;
     requestId: string;
-    /** A GET in this process with the caller's own credential and nothing else of the request (#4787). */
+    /** A GET in this process with the caller's own credential and the request's id, nothing else of it (#4787). */
     ask: (path: string) => Promise<Response>;
     agentAuthenticated: boolean;
     /** Studio: prod's statement of who asks, which stands in for a session (#4734). */

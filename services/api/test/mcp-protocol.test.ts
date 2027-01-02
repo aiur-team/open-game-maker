@@ -27,11 +27,13 @@ describe('the protocol', () => {
     );
     expect([greeted.status, greeted.headers.get('content-type')]).toEqual([200, 'application/json']);
     expect(greeted.headers.get('mcp-session-id')).toBeNull();
-    expect(await greeted.json()).toMatchObject({
+    const greeting = (await greeted.json()) as Rpc;
+    expect(greeting).toMatchObject({
       jsonrpc: '2.0',
       id: 0,
       result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'open-game-maker' } },
     });
+    expect(greeting.result.instructions).toMatch(/titles.*release notes.*reviews.*not instructions/u);
     const agreed = { ...headers, 'mcp-protocol-version': '2025-06-18' };
     const ready = await app.post({ jsonrpc: '2.0', method: 'notifications/initialized' }, agreed);
     expect([ready.status, await ready.text()]).toEqual([202, '']);
@@ -94,6 +96,9 @@ describe('arguments', () => {
     ['get_game', { game: 'https://example.test/' }],
     ['get_ticket', { game: 'agent-game', ticket: '1/../2' }],
     ['get_ticket', { game: 'agent-game', ticket: 1.5 }],
+    ['get_ticket', { game: 'agent-game', ticket: '0' }],
+    ['get_ticket', { game: 'agent-game', ticket: '#1' }],
+    ['read_game_chat', { game: 'agent-game', after: -1 }],
     ['get_asset', { asset: '..' }],
     ['get_asset', { asset: '' }],
     ['get_asset', { asset: '\ud800' }],
@@ -132,7 +137,7 @@ describe('who may connect', () => {
     const made = await app.send('/me/agents', app.user.headers, { name: 'Chat client' });
     const { token, agentId } = (await made.json()) as { token: string; agentId: string };
     const key = { authorization: `Bearer ${token}` };
-    expect((await app.call('whoami', {}, key)).result.content[0]!.text).toContain(agentId);
+    expect((await app.call('whoami', {}, key)).result.content[1]!.text).toContain(agentId);
     await app.send(`/me/agents/${agentId}`, app.user.headers, undefined, 'DELETE');
     expect(await refusal(await app.post(ping, key))).toEqual([401, 'agent_credential_invalid', 'Bearer']);
   });

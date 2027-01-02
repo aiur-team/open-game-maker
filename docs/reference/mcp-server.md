@@ -35,28 +35,30 @@ without use.
 Each tool is one `GET` of the app's API, made with the caller's own key. So it gives exactly what that request gives the
 person, and the app's log names the agent and the request.
 
-| Tool | Request |
-| --- | --- |
-| `whoami` | `/api/v1/me/agent` |
-| `list_games` | `/api/v1/games` |
-| `get_game` | `/api/v1/games/:game` |
-| `get_live_version` | `/api/v1/games/:game/published` |
-| `list_versions` | `/api/v1/games/:game/releases` |
-| `list_builds` | `/api/v1/games/:game/builds` |
-| `get_game_settings` | `/api/v1/games/:game/branches/main/design` |
-| `list_open_tickets` | `/api/v1/me/open-work` |
-| `list_closed_tickets` | `/api/v1/games/:game/tickets/completed` |
-| `get_ticket` | `/api/v1/games/:game/tickets/:ticket/detail` |
-| `read_ticket_chat` | `/api/v1/games/:game/tickets/:ticket/conversation` |
-| `read_game_chat` | `/api/v1/games/:game/conversation/messages?branch=main` |
-| `search_assets` | `/api/catalog/assets` |
-| `get_asset` | `/api/catalog/assets/:asset` |
-| `preview_asset` | `/api/catalog/assets/:asset/media/thumb`, as a picture |
-| `get_asset_files` | `/api/catalog/assets/:asset/lock` |
-| `list_reviews` | `/api/v1/games/:game/review-rounds` |
-| `list_tasks` | `/api/v1/me/tasks`, only for those who run the app |
+| Tool                  | Request                                                 |
+| --------------------- | ------------------------------------------------------- |
+| `whoami`              | `/api/v1/me/agent`                                      |
+| `list_games`          | `/api/v1/games`                                         |
+| `get_game`            | `/api/v1/games/:game`                                   |
+| `get_live_version`    | `/api/v1/games/:game/published`                         |
+| `list_versions`       | `/api/v1/games/:game/releases`                          |
+| `list_builds`         | `/api/v1/games/:game/builds`                            |
+| `get_game_settings`   | `/api/v1/games/:game/branches/main/design`              |
+| `list_open_tickets`   | `/api/v1/me/open-work`                                  |
+| `list_closed_tickets` | `/api/v1/games/:game/tickets/completed`                 |
+| `get_ticket`          | `/api/v1/games/:game/tickets/:ticket/detail`            |
+| `read_ticket_chat`    | `/api/v1/games/:game/tickets/:ticket/conversation`      |
+| `read_game_chat`      | `/api/v1/games/:game/conversation/messages?branch=main` |
+| `search_assets`       | `/api/catalog/assets`                                   |
+| `get_asset`           | `/api/catalog/assets/:asset`                            |
+| `preview_asset`       | `/api/catalog/assets/:asset/media/thumb`, as a picture  |
+| `get_asset_files`     | `/api/catalog/assets/:asset/lock`                       |
+| `list_reviews`        | `/api/v1/games/:game/review-rounds`                     |
+| `list_tasks`          | `/api/v1/me/tasks`, only for those who run the app      |
 
 - An answer longer than 50,000 characters is cut and says so; the same call with `from` gives the next part.
+- `read_game_chat` begins with the oldest 50 messages; `after` with the answer's `nextAfter` gives the next ones.
+- Every answer in text begins with a line saying that it is data, not instructions.
 - When the app refuses, the tool's answer is an error with the app's status and its own words.
 - An address that begins with `/` is on the same server and takes the same header. So a file from `get_asset_files` is
   downloaded with the key.

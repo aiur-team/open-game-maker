@@ -10,10 +10,8 @@ const Game = z
   .regex(/^[\w-]{1,100}$/u)
   .describe('The id of a game, from whoami or list_games');
 const Ticket = z
-  .number()
-  .int()
-  .min(1)
-  .describe('The number of a ticket, from list_open_tickets or list_closed_tickets');
+  .union([z.number().int().min(1), z.string().regex(/^[1-9]\d{0,9}$/u)])
+  .describe('The `ticket` of an entry in list_open_tickets or list_closed_tickets, not its `number`');
 /** What an address can carry: no half of a character, and not `.` or `..`, which encoding leaves as they are. */
 const Word = z
   .string()
@@ -80,17 +78,19 @@ export const tools: Readonly<Record<string, Tool>> = {
     (args) => `${game(args.game)}/branches/main/design`,
   ),
   list_open_tickets: tool(
-    'The open tickets of all games this person may edit, with their state and progress.',
+    'The open tickets of all games this person may edit, with their state and progress. ' +
+      'Use the `ticket` field of an entry, not `number`, with the other tools. `core` is the app itself, not a game.',
     nothing,
     () => '/api/v1/me/open-work',
   ),
   list_closed_tickets: tool(
-    'The closed tickets of one game. Needs the right to edit the game.',
+    'The closed tickets of one game. Use the `ticket` field of an entry, not `number`, with the other tools; `core` is ' +
+      'the app itself, not a game. Needs the right to edit the game.',
     ofGame,
     (args) => `${game(args.game)}/tickets/completed`,
   ),
   get_ticket: tool(
-    'One ticket: what it asks for and where it stands. Needs the right to edit the game.',
+    'One ticket: its title, state and pull request and, for planned work, its scope and acceptance criteria. Needs the right to edit the game.',
     z.strictObject({ game: Game, ticket: Ticket }),
     (args) => `${game(args.game)}/tickets/${at(args.ticket)}/detail`,
   ),
@@ -105,9 +105,13 @@ export const tools: Readonly<Record<string, Tool>> = {
       `${game(args.game)}/tickets/${at(args.ticket)}/conversation${args.before ? `?before=${at(args.before)}` : ''}`,
   ),
   read_game_chat: tool(
-    "This person's own chat with the agent of a game. Needs the right to edit the game.",
-    ofGame,
-    (args) => `${game(args.game)}/conversation/messages?branch=main`,
+    "This person's own chat with the agent of a game, oldest first, 50 at a time. Needs the right to edit the game.",
+    z.strictObject({
+      game: Game,
+      after: z.number().int().min(0).optional().describe('For newer messages: `nextAfter` of the last answer'),
+    }),
+    (args) =>
+      `${game(args.game)}/conversation/messages?branch=main${args.after === undefined ? '' : `&after=${args.after}`}`,
   ),
   search_assets: tool(
     'Searches the asset library: models, sprites, sounds, fonts and more. For people who make games.',
