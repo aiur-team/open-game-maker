@@ -105,3 +105,14 @@ it('lights the last words shortly after faster speech finishes, and dims them ag
   tick();
   expect(unheard()).not.toBe('');
 });
+
+it('follows a reply read aloud by the browser, counted in characters', () => {
+  // speechProgress: the game's own chat reads replies aloud instead of playing their audio.
+  let speech: ReturnType<ReplyPlayback> = { played: 0, received: text.length };
+  const { rerender } = render(view([], () => speech));
+  rerender(view([reply], () => speech));
+  speech = { played: text.indexOf('now'), received: text.length };
+  tick();
+  expect(unheard()).toBe('now flickers.');
+  expect(screen.getByRole('log').querySelector('.ogm-voice-caret')).not.toBeNull();
+});
