@@ -38,6 +38,18 @@ it('says when the worker was last active while nobody has told its step lately',
   expect((await rows(get))[0]).not.toHaveProperty('activeAt');
 });
 
+it('counts a worker that went silent before anyone read its ticket, and asks only for Activity', async () => {
+  const { get, deps } = await setup(issues);
+  const launched = { launchedAt: '2026-12-18T23:00:00.000Z' };
+  createWorkEventLog(deps.db, () => new Date(AT)).record(ref, 'ticket.started', launched);
+  const asked: number[] = [];
+  deps.registry.workerActiveAt = async ({ issue }) => (asked.push(issue), '2026-12-18T23:20:00.000Z');
+  expect((await get('/workers')).body.workers[0]).not.toHaveProperty('activeAt');
+  expect(asked).toEqual([]);
+  expect((await rows(get))[0]).toMatchObject({ activeAt: '2026-12-18T23:20:00.000Z' });
+  expect(asked).toEqual([3]);
+});
+
 it('leaves out the log of an earlier run, and one it cannot read', async () => {
   const { get, deps } = await quiet();
   deps.registry.workerActiveAt = async () => '2026-12-18T23:59:00.000Z';

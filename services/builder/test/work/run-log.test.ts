@@ -1,4 +1,4 @@
-import { appendFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -176,7 +176,7 @@ it('says a worker is busy until the launcher closes its run, or the log went sil
   expect(await createWorkerBusy(join(dir, 'missing'))(ref)).toBe(false);
 });
 
-it('says when a worker last wrote to its run log, and nothing for a ticket without one (#5195)', async () => {
+it('says when a worker last wrote to the log of its open run, and nothing without one (#5195)', async () => {
   const dir = fixture();
   /* Its two runs, the newer one last active at AT_LAST; the other repository's ticket 12 was active later still. */
   const times = { 'run-20261218T100000Z': '2026-12-18T10:20:00.000Z', 'run-20261218T110000Z': AT_LAST };
@@ -187,6 +187,10 @@ it('says when a worker last wrote to its run log, and nothing for a ticket witho
     utimesSync(join(dir, name), at, at);
   }
   const activeAt = createWorkerActiveAt(dir);
+  // The launcher's table says that the newest run has ended, so nobody is at it.
+  expect(await activeAt(ref)).toBeUndefined();
+  const table = join(dir, 'core-12/runs.tsv');
+  writeFileSync(table, `${readFileSync(table, 'utf8').split('\n')[0]}\n`);
   expect(await activeAt(ref)).toBe(AT_LAST);
   expect(await activeAt({ repo: 'owner/game', issue: 999 })).toBeUndefined();
   expect(await createWorkerActiveAt(join(dir, 'missing'))(ref)).toBeUndefined();

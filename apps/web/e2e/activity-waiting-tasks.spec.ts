@@ -149,7 +149,7 @@ for (const view of ['list', 'kanban'] as const)
             const named = view === 'kanban' && (state === 'Working' || state === 'Waiting on you');
             await expect(task.locator('.ogm-glass-status')).toHaveText(named ? [] : [table && active ? active : state]);
             // A card says it beside its state (#5195). The board's cards have no place for it.
-            if (view === 'list' && active) await expect(task).toContainText(active);
+            if (active) await (view === 'list' ? expect(task) : expect(task).not).toContainText(active);
             await expect(task.locator('.ogm-work-card-percent, .activity-number')).toHaveText(percent);
             await expect(task.locator('.ogm-glass-progress')).toHaveAttribute('aria-valuenow', filled);
             const group = named ? 'named' : 'labelled';

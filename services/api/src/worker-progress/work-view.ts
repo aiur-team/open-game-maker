@@ -123,7 +123,7 @@ function reportedProgress(report: Report): WorkerProgress {
 
 /** Notes why a task being worked on has no number, so the hourly check can find the cause (#3934). */
 function noteMissing(deps: AppDeps, ref: WorkRef, state: string, unread: PromiseRejectedResult | undefined) {
-  const since = startedAt(deps.db, ref);
+  const since = startedAt(deps.db, ref)?.at;
   const failure = unread
     ? { step: 'read_checklist', error: sourceError(unread.reason) }
     : (state === 'in-progress' || state === 'rework') && since && Date.now() - Date.parse(since) >= ASK_AFTER_MS
@@ -180,16 +180,18 @@ export async function workRows(
   const started = rows.filter(({ state }) => state !== 'queued').map(({ ticket }) => ticket);
   const checklists = await settled(started, ({ ticket, updatedAt }) => workpad(ticket, repo, updatedAt));
   const activeAt = new Map<string, string>();
+  const readActiveAt = activity ? deps.registry.workerActiveAt : null;
   const silent = rows.filter(({ ticket, state }) => {
+    if (!readActiveAt || state !== 'in-progress') return false;
     const report = latestReport(deps.db, workRef(repo, ticket.ticket));
-    return state === 'in-progress' && (!report || isOld(report.at));
+    return !report || isOld(report.at);
   });
-  await settled(deps.registry.workerActiveAt ? silent : [], async ({ ticket: { ticket } }) => {
+  await settled(silent, async ({ ticket: { ticket } }) => {
     const ref = workRef(repo, ticket);
-    const at = await deps.registry.workerActiveAt!(ref);
+    const at = await readActiveAt!(ref);
     /* An older log is from a run before this one: an agent from outside writes none. */
-    const since = startedAt(deps.db, ref);
-    if (at && since && at >= since) activeAt.set(ticket, at);
+    const run = startedAt(deps.db, ref);
+    if (at && run && at >= (run.launchedAt ?? run.at)) activeAt.set(ticket, at);
   });
   const workers = rows.map(({ ticket, state, facts: { held, blocked, generation } }): WorkRow => {
     const index = started.indexOf(ticket);
