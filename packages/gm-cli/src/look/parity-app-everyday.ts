@@ -111,7 +111,7 @@ async function restGames(page: Page) {
   });
 }
 
-const gamePage = (title: string): AppFixture => ({
+export const gamePage = (title: string): AppFixture => ({
   ...gamesList,
   async arrive(page) {
     await page.getByRole('region', { name: `${title} spotlight` }).waitFor(timeout);

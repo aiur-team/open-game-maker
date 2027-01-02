@@ -15,6 +15,8 @@ function setup() {
     worldView: { x: 100, y: 50, contains: (x: number, y: number) => x >= 100 && x <= 420 && y >= 50 && y <= 230 },
     startFollow: vi.fn((target: { x: number; y: number }) => followed.push(target)),
     stopFollow: vi.fn(),
+    lerp: { x: 0.1, y: 0.1 },
+    setLerp: vi.fn(),
     setDeadzone: vi.fn(),
     setBounds: vi.fn(),
     setZoom: vi.fn(),

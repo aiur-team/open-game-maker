@@ -271,10 +271,14 @@ it("looks again when the host ran another publish of the game meanwhile, and rea
   deps.db.update(schema.games).set({ githubPath: '', githubRepo: 'demo' }).run();
   const { github } = fakeGitHub();
   const gm = fakeGm({ code: 75, buildId: 'x' });
-  const run = createPromotions(deps, { plays: nobody, github, gm, now: () => Date.parse(now) });
+  let clock = Date.parse(now);
+  const run = createPromotions(deps, { plays: nobody, github, gm, now: () => clock });
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
   for (let pass = 0; pass < 4; pass++) await run();
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'publishing' });
+  expect(gm).toHaveBeenCalledTimes(1);
+  clock += 5 * 60_000;
+  await run();
   expect(gm).toHaveBeenCalledTimes(2);
   const { owner: home, name } = deps.config.instanceRepo;
   expect(github.mock.calls.some(([, path]) => path === `/repos/${home}/${name}/issues/12`)).toBe(true);

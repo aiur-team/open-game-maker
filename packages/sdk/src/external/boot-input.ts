@@ -1,5 +1,7 @@
 import { MAX_PLAYERS, type ActionFrame } from '@ogm/contracts/input';
+import { POINTER_CONTROLS_CAPABILITY, TOUCH_CONTROLS_CAPABILITY } from '@ogm/contracts/input';
 import { createExternalInput } from './input.js';
+import { connectExternalPointer } from './pointer.js';
 import type { ExternalSession } from './boot-session.js';
 import { installKeyboardGuard } from './boot-keyboard-guard.js';
 import { wholeFramePresses } from '../input/whole-frame.js';
@@ -227,6 +229,28 @@ function startClock<D>(session: ExternalSession<D>, presses: Presses): () => voi
   if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(tick);
   return () => {
     if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+  };
+}
+
+/** Give the adapter each finger on the game, once the engine runs and if the host sends them. */
+export function connectTouches<D>(session: ExternalSession<D>): void {
+  const { runtime, adapter } = session;
+  const { receiveTouch } = adapter.input;
+  const has = (name: string) => runtime.host.capabilities.has(name);
+  if (!receiveTouch || !has(POINTER_CONTROLS_CAPABILITY) || !has(TOUCH_CONTROLS_CAPABILITY)) return;
+  const disconnect = connectExternalPointer(runtime, {
+    controls: () => undefined,
+    disableNativeReaders: () => undefined,
+    receive: () => undefined,
+    receiveTouch: (contact) => receiveTouch.call(adapter.input, contact),
+  });
+  const previousCleanup = session.cleanup;
+  session.cleanup = () => {
+    try {
+      disconnect();
+    } finally {
+      previousCleanup();
+    }
   };
 }
 

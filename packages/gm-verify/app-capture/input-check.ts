@@ -15,6 +15,7 @@ import {
   isPlay,
   leftTitle,
   planInputCheck,
+  planOn,
   STARTED_SHARE,
   type InputCase,
   type InputPlan,
@@ -417,7 +418,10 @@ async function playCase(
   const cut = cutOff(end, caseMs * longer, health);
   try {
     /* What still runs then ends with the browser. */
-    const reason = await Promise.race([playThrough(item, server, browser, plan, health, longer), cut.late]);
+    const reason = await Promise.race([
+      playThrough(item, server, browser, planOn(plan, item), health, longer),
+      cut.late,
+    ]);
     if (health.crashed || (await pageExceededMemory(browser))) throw new Error('the browser crashed');
     return { id: item.id, verdict: 'pass', reason: where + reason };
   } catch (error) {
