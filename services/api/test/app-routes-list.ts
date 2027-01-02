@@ -1,6 +1,6 @@
 /** What app-routes.test.ts allows. Files are those of apps/web/src. */
 
-/** Parts of the app that only makers and administrators use. They may ask the home server for anything. */
+/** Parts of the app that only makers and administrators use. They may ask the home server for anything, except in the files that homeOnly names. */
 export const makersAreas: Readonly<Record<string, string>> = {
   'components/asset-browser/': 'asset library',
   'features/aiur/': 'chat of a running task',
@@ -57,6 +57,19 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
       'POST /api/v1/games/*/tickets/*/conversation',
       'POST /api/v1/me/executor/thread/messages',
     ],
+  },
+  'features/commands-inbox/commands.ts': {
+    why: 'tasks that wait for an answer; a player who asks gets none and sees nothing',
+    asks: [
+      'GET /api/v1/games/*/commands',
+      'GET /api/v1/me/commands',
+      'GET /api/v1/me/core-commands',
+      'POST /api/v1/games/*/commands/*/answer',
+    ],
+  },
+  'routes/review/previews.ts': {
+    why: 'previews; a fault for players, who never see those they may play on production (#5307)',
+    asks: ['GET /api/v1/games/*/previews'],
   },
   'features/creator-analytics/api.ts': {
     why: 'the numbers of a game, for who made it',
@@ -204,6 +217,7 @@ export const unreadPaths: readonly string[] = [
   'features/scope-chat/admit.ts: request: api',
   'features/worker-builds/BuildTracker.tsx: `/api/v1/asset-updates/${encodeURIComponent(update.asset.noticeId)}/screenshot`',
   'features/worker-builds/MissingMedia.tsx: path',
+  'features/worker-builds/MissingMedia.tsx: retry: request',
   "lib/api/asset-pass.ts: '/api/v1/artifacts/asset-pass'",
   "lib/sound/music.ts: '/api/v1/artifacts/media/'",
   "routes/catalogue-detail/flag.ts: upload(request, '/me/executor/thread/uploads', input.image)",

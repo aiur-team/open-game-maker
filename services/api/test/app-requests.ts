@@ -55,11 +55,17 @@ class AppReader {
     this.checker = program.getTypeChecker();
     this.sources = program.getSourceFiles().filter(({ fileName }) => files.includes(fileName));
     this.collect();
+    this.lookAside();
+    this.follow();
+    /* Again, for the functions that became senders on the way. */
+    this.lookAside();
+  }
+
+  private lookAside(): void {
     for (const source of this.sources) {
       const file = relative(src, source.fileName);
       if (!SENDER_FILES.includes(file)) this.aside(source, file);
     }
-    this.follow();
   }
 
   /** Every call in the app, and the senders it starts from. */
@@ -92,7 +98,8 @@ class AppReader {
       node.arguments.slice(1).forEach((part) => this.aside(part, file));
       return;
     }
-    const sender = ts.isIdentifier(node) ? this.senders.get(this.symbolOf(node) as ts.Symbol) : undefined;
+    const ownName = (node.parent as ts.NamedDeclaration | undefined)?.name === node;
+    const sender = ts.isIdentifier(node) && !ownName ? this.senders.get(this.symbolOf(node) as ts.Symbol) : undefined;
     if (sender) {
       const { parent } = node;
       /* `request = api` as a default: whoever calls `request` sends. */
@@ -100,8 +107,11 @@ class AppReader {
       if (symbol) this.senders.set(symbol, sender);
       else this.unread.add(`${file}: ${parent.getText().split('\n')[0]}`);
     }
-    const text = ts.isTemplateExpression(node) ? node.head.text : ts.isStringLiteral(node) ? node.text : '';
-    if (/^\/(?:api|blobs)\//u.test(text)) this.unread.add(`${file}: ${node.getText().split('\n')[0]}`);
+    const texts = ts.isTemplateExpression(node)
+      ? [node.head.text, ...node.templateSpans.map(({ literal }) => literal.text)]
+      : [ts.isStringLiteralLike(node) ? node.text : ''];
+    if (texts.some((text) => /^\/(?:api|blobs)\//u.test(text)))
+      this.unread.add(`${file}: ${node.getText().split('\n')[0]}`);
     ts.forEachChild(node, (part) => this.aside(part, file));
   }
 
@@ -238,7 +248,9 @@ class AppReader {
     if (!declared) return [UNKNOWN];
     if (ts.isShorthandPropertyAssignment(declared)) return next(declared.name);
     if (ts.isPropertyAssignment(declared)) return next(declared.initializer);
-    if (ts.isVariableDeclaration(declared) && ts.isIdentifier(declared.name) && declared.initializer)
+    /* A `let` can hold something else by the time it is sent. */
+    const isConst = (ts.getCombinedNodeFlags(declared) & ts.NodeFlags.Const) !== 0;
+    if (isConst && ts.isVariableDeclaration(declared) && ts.isIdentifier(declared.name) && declared.initializer)
       return next(declared.initializer);
     if (callers && ts.isParameter(declared)) {
       const given = this.givenFor(declared).flatMap((part) => (part ? next(part, new Map()) : []));

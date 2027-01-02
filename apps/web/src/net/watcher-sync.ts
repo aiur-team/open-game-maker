@@ -27,7 +27,10 @@ export class WatcherSync {
   private fetchInFlight?: { generation: number; promise: Promise<void> };
   private gapTimer?: ReturnType<typeof setTimeout>;
   private generation = 0;
-  /** This player may not read the branch's revisions, or production doesn't have them (#3723), so nothing more is asked for until the next welcome. */
+  /**
+   * This player may not read the branch's revisions, or production doesn't have them (#3723), so nothing more is asked
+   * for until the next welcome.
+   */
   private refused = false;
 
   constructor(options: WatcherSyncOptions) {
@@ -129,7 +132,9 @@ export class WatcherSync {
       } catch (error) {
         // Not a fault, and no "Catching up…": somebody without edit access stays where they are.
         if ([403, 404].includes((error as { status?: number }).status ?? 0)) {
-          this.refused = generation === this.generation;
+          if (generation !== this.generation) return undefined;
+          this.refused = true;
+          this.caughtUp();
           return undefined;
         }
         // Three immediate attempts keep failure bounded; the next room resync can try again.
@@ -143,9 +148,14 @@ export class WatcherSync {
     this.currentDoc = snapshot.doc;
     this.currentRev = snapshot.rev;
     for (const rev of this.pending.keys()) if (rev <= snapshot.rev) this.pending.delete(rev);
-    if (this.store.getState().status === 'desynced') this.store.getState().connection('connected');
+    this.caughtUp();
     this.sendApply([], snapshot.doc, snapshot.rev);
     this.drain();
+  }
+
+  /** Nothing more is on its way, so "Catching up…" ends. */
+  private caughtUp(): void {
+    if (this.store.getState().status === 'desynced') this.store.getState().connection('connected');
   }
 
   private drain(): void {

@@ -61,7 +61,9 @@ function answers(routes: readonly Route[], { method, path }: AppRequest): string
 }
 
 const named = ({ file, method, path }: AppRequest) => `${file} ${method} ${path}`;
-const areaOf = (file: string) => Object.keys(makersAreas).find((area) => file.startsWith(area));
+/** A file named in homeOnly serves players too, also inside an area of makers. */
+const areaOf = (file: string) =>
+  file in homeOnly ? undefined : Object.keys(makersAreas).find((area) => file.startsWith(area));
 
 describe('what the app asks for', () => {
   let requests: AppRequest[];

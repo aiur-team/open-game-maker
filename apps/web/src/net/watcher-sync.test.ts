@@ -195,6 +195,20 @@ describe('WatcherSync, told only which revision was saved', () => {
     await sync.onWelcome(state(5));
     expect(fetchSnapshot).toHaveBeenCalledTimes(2);
   });
+
+  it('ends "Catching up…" when the design turns out not to be there', async () => {
+    const answers = [503, 503, 503, 404];
+    const fetchSnapshot = vi.fn(async (): Promise<DesignSnapshot> => {
+      throw Object.assign(new Error('no answer'), { status: answers.shift() });
+    });
+    const store = createRoomStore();
+    store.getState().connection('connected');
+    const sync = new WatcherSync({ bridge: { send: vi.fn() }, fetchSnapshot, store });
+    await sync.onWelcome(state(4));
+    expect(store.getState().status).toBe('desynced');
+    await sync.onResync(4);
+    expect(store.getState().status).toBe('connected');
+  });
 });
 
 function appliedRevisions(send: ReturnType<typeof vi.fn>): number[] {
