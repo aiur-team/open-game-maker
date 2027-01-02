@@ -23,14 +23,17 @@ type LogProps = {
   onNearTop?(): void;
 };
 
-/** A row that the reader sees, and how far below the log's top edge it stands. */
-type Place = { row: Element; top: number };
+/** A row that the reader sees, and where it stands in the log's content, which no scrolling changes. */
+type Place = { row: Element; at: number };
 const topOf = (row: Element, list: Element) => row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+const placeOf = (row: Element, list: Element) => topOf(row, list) + list.scrollTop;
 
 /** The rows in the view, from the top. */
 function placesIn(list: Element, rows: Element = list): Place[] {
   const places: Place[] = [];
   for (const row of rows.children) {
+    // The arrow to the latest message stands still whatever the lines do.
+    if (row.classList.contains('build-chat-latest')) continue;
     // A task's rows stand in a wrapper that has no box of its own.
     if (!row.getClientRects().length) {
       places.push(...placesIn(list, row));
@@ -38,7 +41,7 @@ function placesIn(list: Element, rows: Element = list): Place[] {
     }
     const top = topOf(row, list);
     if (top >= list.clientHeight) break;
-    if (top + row.clientHeight > 0) places.push({ row, top });
+    if (top + row.clientHeight > 0) places.push({ row, at: top + list.scrollTop });
   }
   return places;
 }
@@ -136,11 +139,14 @@ export function Conversation({
       setAway(false);
     }
     if (pinned.current) list.scrollTop = list.scrollHeight;
-    else if (firstKey !== last.current.first || last.current.places.some(({ row }) => !row.isConnected)) {
+    else {
       // The list's height also changes below the reader: a new line, or the one that says earlier messages are loading.
-      const { places, height } = last.current;
+      const { places, height, first } = last.current;
       const place = heldPlace(places);
-      list.scrollTop += place ? topOf(place.row, list) - place.top : list.scrollHeight - height;
+      const added = firstKey === first ? 0 : list.scrollHeight - height;
+      const moved = place ? placeOf(place.row, list) - place.at : added;
+      // Writing it would stop a smooth scroll, so only where something moved.
+      if (moved) list.scrollTop += moved;
     }
     last.current.first = firstKey;
     leftAt(list);
