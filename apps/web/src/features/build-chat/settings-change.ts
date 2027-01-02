@@ -98,9 +98,10 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
       if (first && isThingStep(first)) {
         const { things, history } = editor;
         const depth = history?.depth();
-        const did = things && depth !== undefined ? applyThings(things(), first) : undefined;
+        const did = things && depth !== undefined ? await applyThings(things(), first) : undefined;
         if (!did) return;
-        before.set(turn.id, depth!);
+        // Where nothing changed, Undo would take back something else.
+        if (did.ids.length) before.set(turn.id, depth!);
         accept({ ...turn, changed: [did] });
         return void report({ ...turn, changed: [did] });
       }

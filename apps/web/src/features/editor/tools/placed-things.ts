@@ -110,8 +110,8 @@ export type PlacedThings = {
   set(ids: readonly string[], change: Own): void;
   /** Copies things beside themselves, or beside another, as one step, and selects the copies. */
   copy(ids: readonly string[], how?: CopyHow): void;
-  /** Moves things to the nearest free spot beside another, as one step. */
-  moveBeside(ids: readonly string[], near: string): void;
+  /** Moves things to the nearest free spots beside another, as one step: all of them or none. Says whether it did. */
+  moveBeside(ids: readonly string[], near: string): Promise<boolean>;
   /** Shows a change in the running game before it is saved. */
   preview?(ids: readonly string[], change: Own): Pick<EditorIntent, 'doc' | 'patches'>;
 };
@@ -146,7 +146,7 @@ const NOTHING: PlacedThings = {
   put: () => {},
   set: () => {},
   copy: () => {},
-  moveBeside: () => {},
+  moveBeside: async () => false,
 };
 
 /** Everything of the kind that is selected, if that is one. */

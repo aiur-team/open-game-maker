@@ -169,10 +169,10 @@ export function sceneChanges(
       }, 'drop');
       if (refs.length < units.length * times) sayNoRoom();
     },
-    moveBeside(units, near) {
+    async moveBeside(units, near) {
       const [beside] = refsOf([near]);
       const isMoved =
-        beside &&
+        beside !== undefined &&
         change((now) => {
           const refs: TileRef[] = [];
           let next = now;
@@ -187,6 +187,7 @@ export function sceneChanges(
           return { doc: next, refs };
         }, 'drop');
       if (!isMoved) sayNoRoom('it');
+      return isMoved;
     },
   };
 }

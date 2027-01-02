@@ -192,7 +192,7 @@ it.each(ROOMS)('moves a thing of a room of %s beside another, as one step (#4482
   const [one] = room.sessionStore.getState().selection;
   await room.place('Floor', 3, 4);
   const [door] = room.sessionStore.getState().selection;
-  act(() => things.moveBeside([one!], door!));
+  await act(async () => expect(await things.moveBeside([one!], door!)).toBe(true));
   await settle();
   expect(room.game.pieces()).toEqual(['2,3', '3,4']);
   await room.key('z', true);

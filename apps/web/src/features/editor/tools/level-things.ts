@@ -142,10 +142,18 @@ const paletteCard = ({ editor }: EditorShell, prefab: string) =>
 const labelOf = (shell: EditorShell, prefab: string) =>
   cardLabel(shell, prefab) ?? paletteCard(shell, prefab)?.label ?? prefab;
 
+/** What a drag leaves as it is. As the v1 editor: in 2D and for a sprite on a painted backdrop the depth, else the height. */
+function keptAxis(shell: EditorShell, { prefab }: Entity): Axis {
+  const { manifest, session } = shell.editor;
+  const painted =
+    Boolean(session.doc.globals['scenery.backdrop']) && paletteCard(shell, prefab)?.tag === 'painted-sprite';
+  return manifest.dimension === '2d' || painted ? 2 : 1;
+}
+
 /** Where a thing stands once it was dragged by some page pixels from a page point, in the game's own space. */
 function dragged(shell: EditorShell, entity: Entity, at: PagePoint) {
   const { editor, snap } = shell;
-  const { compareRoot, frame, manifest, session } = editor;
+  const { compareRoot, frame, manifest } = editor;
   const start = entityPose(entity.props);
   const from = useCanvasView.getState().places.get(entity.id) ?? framePoint(compareRoot, at) ?? { x: 0.5, y: 0.5 };
   if (!manifest.capabilities?.includes('editor.project'))
@@ -156,10 +164,7 @@ function dragged(shell: EditorShell, entity: Entity, at: PagePoint) {
   const ask = async ({ x, y }: NormalizedPoint) =>
     x < 0 || x > 1 || y < 0 || y > 1 ? null : frame?.project(x, y, entity.prefab).catch(() => null);
   const origin = ask(from);
-  /* As the v1 editor: in 2D and for a sprite on a painted backdrop the picture's plane, else the ground. */
-  const painted =
-    Boolean(session.doc.globals['scenery.backdrop']) && paletteCard(shell, entity.prefab)?.tag === 'painted-sprite';
-  const kept = manifest.dimension === '2d' || painted ? 2 : 1;
+  const kept = keptAxis(shell, entity);
   return async (by: PagePoint): Promise<Pose | undefined> => {
     const [old, spot] = await Promise.all([origin, ask(movedPlace(compareRoot, from, by))]);
     if (!old || !spot) return undefined;
@@ -192,7 +197,7 @@ async function besideThem(
   shell: EditorShell,
   things: readonly Entity[],
   take: (sets: readonly (readonly Pose[])[]) => boolean,
-  { times = 1, near, noRoom = sayNoRoom }: { times?: number; near?: Entity; noRoom?: () => void } = {},
+  { times = 1, near }: { times?: number; near?: Entity } = {},
 ) {
   const { compareRoot, frame } = shell.editor;
   const { left = 0, top = 0, width = 0, height = 0 } = compareRoot?.getBoundingClientRect() ?? {};
@@ -230,10 +235,57 @@ async function besideThem(
   }
   /* Fewer than asked for: those there is room for, and say so. */
   if (sets.length) take(sets);
-  noRoom();
+  sayNoRoom();
 }
 
-const spotOf = ({ position }: Pose) => position;
+const spotOf = ({ props }: Entity) => entityPose(props).position;
+
+/** Moves each thing to the nearest spot beside another that the game takes for it, all of them or none. */
+async function moveThemBeside(shell: EditorShell, ids: readonly string[], near: string): Promise<boolean> {
+  const { editor, sessionStore, size } = shell;
+  const { compareRoot, frame } = editor;
+  const { entities } = designOf(shell);
+  const anchor = entities[near];
+  if (!anchor || !frame) return false;
+  const { left = 0, top = 0, width = 0, height = 0 } = compareRoot?.getBoundingClientRect() ?? {};
+  const drag = dragged(shell, anchor, { x: left + width / 2, y: top + height / 2 });
+  const standing = () =>
+    Object.values(designOf(shell).entities)
+      .filter(({ id }) => !ids.includes(id))
+      .map(spotOf);
+  const to = new Map<string, Position>();
+  let ways = around(size);
+  for (const id of ids) {
+    const { prefab, props } = entities[id]!;
+    const kept = keptAxis(shell, entities[id]!);
+    for (const by of ways) {
+      const beside = await drag(by);
+      if (!beside) continue;
+      const pose = { ...entityPose(props), position: [...beside.position] as Position };
+      /* Beside a lantern on a wall, a crate stays on the ground. */
+      pose.position[kept] = spotOf(entities[id]!)[kept];
+      if (isTaken([pose.position], [...to.values(), ...standing()])) continue;
+      if (!(await frame.validatePlacement(prefab, pose)).ok) continue;
+      to.set(id, pose.position);
+      ways = ways.filter((way) => way !== by);
+      break;
+    }
+  }
+  const doc = designOf(shell);
+  const isThere = ids.length > 0 && to.size === ids.length && ids.every((id) => doc.entities[id]);
+  if (!isThere || isTaken([...to.values()], standing())) {
+    sayNoRoom('it');
+    return false;
+  }
+  if (sessionStore.getState().readOnly) return false;
+  const label = `Moved ${labelOf(shell, doc.entities[ids[0]!]!.prefab)}`;
+  /* Only the place: a turn made in the meantime stays. */
+  const moved = chain(doc, ids, (now, id) =>
+    updateEntityPoseIntent(now, id, { ...entityPose(now.entities[id]!.props), position: to.get(id)! }, label),
+  );
+  void save(shell, moved, label);
+  return true;
+}
 
 /** What the properties do to the things of a level. */
 function levelChanges(
@@ -272,6 +324,7 @@ function levelChanges(
       const changed = chain(session.doc, ids, (now, id) => made(now, id, change, nameOf(id)));
       return { doc: changed.at(-1)?.doc ?? session.doc, patches: changed.flatMap(({ patches }) => patches) };
     },
+    moveBeside: async (ids, near) => ids.every(canHold) && moveThemBeside(shell, ids, near),
     copy(ids, { times, near } = {}) {
       const things = ids.flatMap((id) => designOf(shell).entities[id] ?? []);
       const label = `Copied ${things[0] && labelOf(shell, things[0].prefab)}`;
@@ -310,28 +363,6 @@ function levelChanges(
         },
         { times, near: anchor },
       );
-    },
-    moveBeside(all, near) {
-      const { entities } = designOf(shell);
-      const ids = all.filter(canHold);
-      const label = `Moved ${nameOf(ids[0] ?? '')}`;
-      const take = ([poses = []]: readonly (readonly Pose[])[]) => {
-        const doc = designOf(shell);
-        const others = Object.values(doc.entities).filter(({ id }) => !ids.includes(id));
-        if (
-          isTaken(
-            poses.map(spotOf),
-            others.map(({ props }) => spotOf(entityPose(props))),
-          )
-        )
-          return false;
-        const to = (id: string) => poses[ids.indexOf(id)]!;
-        const moved = chain(doc, ids, (now, id) => updateEntityPoseIntent(now, id, to(id), label));
-        if (moved.length && !sessionStore.getState().readOnly) void save(shell, moved, label);
-        return true;
-      };
-      const things = ids.map((id) => entities[id]!);
-      void besideThem(shell, things, take, { near: entities[near], noRoom: () => sayNoRoom('it') });
     },
   };
 }

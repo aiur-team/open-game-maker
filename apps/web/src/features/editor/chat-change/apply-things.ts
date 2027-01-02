@@ -34,7 +34,7 @@ const valueOf = (things: ThingsTools, id: string, field: string): unknown => {
  * Makes the step with one of the editor's own actions, so that it is one step for Undo, and says what it did. Nothing
  * when it cannot be sure which things are meant, or when it is a step this editor does not make yet.
  */
-export function applyThings(things: ThingsTools, step: OfferedThingStep): ChangedThings | undefined {
+export async function applyThings(things: ThingsTools, step: OfferedThingStep): Promise<ChangedThings | undefined> {
   const ids = whoOf(things, step);
   if (!ids) return undefined;
   const did = thingAction(step);
@@ -86,8 +86,8 @@ export function applyThings(things: ThingsTools, step: OfferedThingStep): Change
     if (!nearId || !things.thing(nearId) || ids.includes(nearId)) return undefined;
     const kept = ids.filter((id) => things.thing(id)?.thing.locked);
     const goes = ids.filter((id) => !kept.includes(id));
-    if (goes.length) things.moveBeside(goes, nearId);
-    return { did, ids: goes, ...(kept.length && { kept }) };
+    const isMoved = goes.length > 0 && (await things.moveBeside(goes, nearId));
+    return { did, ids: isMoved ? goes : [], ...(kept.length && { kept }) };
   }
   // ponytail: a new thing of a kind needs the editor's adding for each canvas; it comes with #5151's offered pieces.
   return undefined;
