@@ -109,5 +109,5 @@ export function useLoadingAudio({
     // Keep game effects audible while the editor soundtrack owns the music bus. A frame mounts muted in the editor.
     frameController.setEditorMusicMuted?.(editing || carried, loadSettings());
     return () => frameController.setEditorMusicMuted?.(false, loadSettings());
-  }, [carried, editing, frameController, mode]);
+  }, [carried, editing, frameController, mode, muted]);
 }
