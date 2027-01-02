@@ -27,9 +27,10 @@
   height: var(--ogm-orb-sm);
 }
 
-/* Above the browser's own bar, which is 72px high in Chromium and lower in Safari, so its menu stays free to press. */
+/* Above the browser's own bar, which is 72px high in Chromium, so its menu stays free to press. In a very
+   low picture the button stays inside it. */
 .ogm-trailer:has(video[controls]) .ogm-trailer-fs-trigger {
-  bottom: 80px;
+  bottom: clamp(10px, calc(100% - var(--ogm-orb-sm) - 2px), 80px);
 }
 
 /* The orb is 40px; a finger gets 44px. */

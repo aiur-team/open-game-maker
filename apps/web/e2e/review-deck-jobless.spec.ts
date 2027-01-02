@@ -110,6 +110,15 @@ test('shows a jobless Command’s still, clip and sample on their cards', async 
   expect(hit).toBe('Full screen');
   await (testInfo.project.use.hasTouch ? clip.tap({ position: { x: 40, y: 40 } }) : clip.hover());
   await capture(page, testInfo, 'jobless-clip');
+  /* On a small phone held sideways the picture is lower than the bar and the orb: the orb stays in it. */
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect(async () => {
+    const low = (await viewer.getByRole('button', { name: 'Full screen' }).boundingBox())!;
+    expect(low.y).toBeGreaterThanOrEqual((await clip.boundingBox())!.y);
+  }).toPass();
+  await capture(page, testInfo, 'jobless-clip-low');
+  await page.setViewportSize(size);
 
   await viewer.getByRole('button', { name: 'Next' }).click();
   const sample = page.getByRole('dialog', { name: 'Hum while resting' });
