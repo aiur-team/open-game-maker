@@ -21,17 +21,17 @@ export function setup(deps: AppDeps): void {
   const env = loadEnv('api', {
     OGM_INTAKE_GITHUB_TOKEN: { kind: 'secret', required: false },
     OGM_PUBLISH_COMMAND: { kind: 'path', required: false },
+    OGM_PLAY_CHECK_COMMAND: { kind: 'path', required: false },
     OGM_LAND_FIRST_BUILDS: { kind: 'bool', default: 'false' },
   });
   // Without the tracker token there is no merge path to drive (tests, hosts without GitHub).
   if (!env.OGM_INTAKE_GITHUB_TOKEN || started.has(deps)) return;
   started.add(deps);
-  const run = promotionsWithToken(
-    deps,
-    env.OGM_INTAKE_GITHUB_TOKEN,
-    env.OGM_PUBLISH_COMMAND || undefined,
-    env.OGM_LAND_FIRST_BUILDS,
-  );
+  const run = promotionsWithToken(deps, env.OGM_INTAKE_GITHUB_TOKEN, {
+    gm: env.OGM_PUBLISH_COMMAND || undefined,
+    plays: env.OGM_PLAY_CHECK_COMMAND || undefined,
+    firstBuilds: env.OGM_LAND_FIRST_BUILDS,
+  });
   const pass = () =>
     void run().catch((error: unknown) => deps.log({ event: 'promotion_error', error: (error as Error).name }));
   setInterval(pass, PASS_MS).unref();

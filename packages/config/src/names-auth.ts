@@ -23,6 +23,12 @@ export const OGM_AUTH_ENV_NAMES: readonly EnvName[] = [
     doc: 'shared API and games-host key for authenticated asset requests',
   },
   {
+    name: 'OGM_CREATOR_NAMES',
+    unit: 'api',
+    kind: 'string',
+    doc: 'display names that node services/api/dist/operator/set-creators.js writes, as JSON: {"accounts":{"id":"name"},"games":{"id":"name"}} (optional, #4904)',
+  },
+  {
     name: 'OGM_AGENT_TOKEN',
     unit: 'gm',
     // Not a `secret`: ogm-env-init makes up a value for those, and any value here stands in for the computer's sign-in.

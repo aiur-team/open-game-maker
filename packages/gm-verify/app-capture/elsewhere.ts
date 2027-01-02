@@ -1,9 +1,7 @@
 /** The browser a part is played in: on another computer where the host names one, else on this one. */
 import { chromium, webkit, type Browser } from 'playwright';
 
-/** A computer that is off, or on which somebody plays, does not answer; behind a tunnel the line is cut at once. */
-const CONNECT_MS = 15_000;
-const SILENT = /socket hang up|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|Timeout \d+ms/u;
+import { ELSEWHERE_CONNECT_MS, elsewhereDid } from '../src/browser-elsewhere';
 
 const ENGINES = {
   webkit: { engine: webkit, name: "Safari's engine" },
@@ -25,11 +23,9 @@ export async function openBrowser(
   if (!address) return { browser: await own(), where: '' };
   const { engine, name } = ENGINES[browser];
   try {
-    const remote = await engine.connect(address, { exposeNetwork: '<loopback>', timeout: CONNECT_MS });
+    const remote = await engine.connect(address, { exposeNetwork: '<loopback>', timeout: ELSEWHERE_CONNECT_MS });
     return { browser: remote, where: `${name} on another computer; ` };
   } catch (error) {
-    /* A wrong path or another version of Playwright stays wrong, so it must not look like a computer that is off. */
-    const did = SILENT.test(String(error)) ? 'did not answer' : 'refused';
-    return { browser: await own(), where: `${name} on this computer, as the other one ${did}; ` };
+    return { browser: await own(), where: `${name} on this computer, as the other one ${elsewhereDid(error)}; ` };
   }
 }
