@@ -277,3 +277,29 @@ it('keeps wire checksums identical on loopback with and without reading waiting 
   expect(withRead.checksums.length).toBeGreaterThan(0);
   expect(withRead).toEqual(without);
 });
+
+it('sends input that was asked for ahead of its own tick at once and when it gets there, not with every tick between', () => {
+  const sent: { type: string; payload: unknown }[] = [];
+  const seats = [makeSeat(0, 'Alice'), makeSeat(1, 'Bob')];
+  const { controller, game } = seatedController(
+    1,
+    seats,
+    () => 0,
+    (type, payload) => sent.push({ type, payload }),
+  );
+  sent.length = 0;
+  /* Seat 0 is ahead and waits for tick 3. A repeat with every tick until then overran the room's limit (#5325). */
+  controller.handleMessage('net.recovery.request', { epoch: 'epoch-1', scope: 'seat', tick: 3, seat: 1 }, 0);
+  for (const tick of [1, 2, 3]) {
+    deliverInput(controller, 0, tick);
+    controller.beforeStep(tick, []);
+    game.step(tick, []);
+    controller.afterStep(tick);
+  }
+  const resent = sent.filter(
+    ({ type, payload }) => type === 'net.inputs' && (payload as { firstTick: number }).firstTick === 3,
+  );
+  expect(resent).toHaveLength(2);
+  expect(sent.filter(({ type }) => type === 'net.recovery')).toMatchObject([{ payload: { tick: 3, seat: 1, to: 0 } }]);
+  controller.dispose();
+});
