@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
+import { gameFolder } from '../../capture-folders.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { catalogRoot } from '../../skills/catalog.js';
 import { pythonEnv } from '../../python-env.js';
@@ -108,7 +109,7 @@ export function createSpriteCheckCommand(runTools = runSpriteCheckTools): GmComm
         throw new UsageError('--rows and --cols must be positive integers', 'gm help sprite check');
       const root = catalogRoot(ctx.cwd, ctx.skillsDir);
       const sheet = resolve(ctx.cwd, args[0]!);
-      const output = resolve(ctx.cwd, String(flags.out));
+      const output = gameFolder(ctx.cwd, String(flags.out), 'sprite-qa');
       if (existsSync(output))
         throw new UsageError(`output directory already exists: ${output}`, 'choose a new --out directory');
       const overridePython = typeof flags.python === 'string';

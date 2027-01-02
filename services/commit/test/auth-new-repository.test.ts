@@ -34,47 +34,50 @@ function json(value: unknown, status = 200): Response {
   });
 }
 
+/** GitHub answers for the repositories each token was minted with. */
+async function appWith(repositories: string[]) {
+  const state = {
+    now: Date.parse('2026-12-22T00:00:00.000Z'),
+    mints: 0,
+    requests: [] as string[],
+    mintFails: false,
+  };
+  const reach = new Map<string, string[]>();
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+    const method = init?.method ?? 'GET';
+    if (url.pathname === '/orgs/alice/repos')
+      return new Headers(init?.headers).get('authorization')!.endsWith('token-1')
+        ? json({ message: 'Resource not accessible by integration' }, 403)
+        : json({ name: 'made' }, 201);
+    if (url.pathname === '/app/installations') return json([{ id: 1, account: { login: 'alice', type: 'User' } }]);
+    if (url.pathname === '/app/installations/1/access_tokens') {
+      if (state.mintFails) return json({ message: 'down' }, 500);
+      const token = `token-${(state.mints += 1)}`;
+      reach.set(token, [...repositories]);
+      const expires_at = new Date(state.now + 3600_000).toISOString();
+      return json({ token, expires_at, permissions: {}, repository_selection: 'selected' }, 201);
+    }
+    const token = new Headers(init?.headers).get('authorization')!.split(' ')[1]!;
+    state.requests.push(`${method} ${url.pathname} ${token}`);
+    const [, , , name, ...rest] = url.pathname.split('/');
+    if (name === 'public' && method === 'GET') return json({ name });
+    if (!reach.get(token)!.includes(name!))
+      return name === 'public'
+        ? json({ message: 'Resource not accessible by integration' }, 403)
+        : json({ message: 'Not Found' }, 404);
+    return rest[0] === 'contents' ? json({ message: 'Not Found' }, 404) : json({ name }, method === 'POST' ? 201 : 200);
+  };
+  const app = await createGitHubApp({
+    appId: '123',
+    privateKeyPath: await privateKeyFile(),
+    fetch: fetchImpl,
+    now: () => state.now,
+  });
+  return { app, state };
+}
+
 describe('a repository the owner added after the token was minted (#3876)', () => {
-  /** GitHub answers for the repositories each token was minted with. */
-  async function appWith(repositories: string[]) {
-    const state = {
-      now: Date.parse('2026-12-22T00:00:00.000Z'),
-      mints: 0,
-      requests: [] as string[],
-      mintFails: false,
-    };
-    const reach = new Map<string, string[]>();
-    const fetchImpl: typeof fetch = async (input, init) => {
-      const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-      const method = init?.method ?? 'GET';
-      if (url.pathname === '/app/installations') return json([{ id: 1, account: { login: 'alice', type: 'User' } }]);
-      if (url.pathname === '/app/installations/1/access_tokens') {
-        if (state.mintFails) return json({ message: 'down' }, 500);
-        const token = `token-${(state.mints += 1)}`;
-        reach.set(token, [...repositories]);
-        const expires_at = new Date(state.now + 3600_000).toISOString();
-        return json({ token, expires_at, permissions: {}, repository_selection: 'selected' }, 201);
-      }
-      const token = new Headers(init?.headers).get('authorization')!.split(' ')[1]!;
-      state.requests.push(`${method} ${url.pathname} ${token}`);
-      const [, , , name, ...rest] = url.pathname.split('/');
-      if (name === 'public' && method === 'GET') return json({ name });
-      if (!reach.get(token)!.includes(name!))
-        return name === 'public'
-          ? json({ message: 'Resource not accessible by integration' }, 403)
-          : json({ message: 'Not Found' }, 404);
-      return rest[0] === 'contents'
-        ? json({ message: 'Not Found' }, 404)
-        : json({ name }, method === 'POST' ? 201 : 200);
-    };
-    const app = await createGitHubApp({
-      appId: '123',
-      privateKeyPath: await privateKeyFile(),
-      fetch: fetchImpl,
-      now: () => state.now,
-    });
-    return { app, state };
-  }
   const read = 'GET /repos/{owner}/{repo}';
 
   it('is reached at once, also by a write and by later callers', async () => {
@@ -130,4 +133,14 @@ describe('a repository the owner added after the token was minted (#3876)', () =
     state.mintFails = true;
     await expect(request(read, { owner: 'alice', repo: 'new' })).rejects.toMatchObject({ status: 404 });
   });
+});
+
+it('is made with a right the owner gave the App after the token was minted (#5161)', async () => {
+  const { app, state } = await appWith([]);
+  const { request } = await app.forOwner('alice');
+  const create = () => request('POST /orgs/{org}/repos', { org: 'alice', name: 'made' });
+  await expect(create()).rejects.toMatchObject({ status: 403 });
+  state.now += 60_000;
+  await expect(create()).resolves.toMatchObject({ data: { name: 'made' } });
+  expect(state.mints).toBe(2);
 });

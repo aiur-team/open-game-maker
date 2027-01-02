@@ -69,7 +69,7 @@ describe('QA New Game cleanup', () => {
       app.request(path, { method: 'DELETE', headers, body: body(jobs, tickets, sessions) });
     expect((await app.request('/internal/qa/new-games')).status).toBe(401);
     expect(await (await app.request('/internal/qa/new-games', { headers })).json()).toEqual({
-      games: [{ id: game.id }],
+      games: [{ id: game.id, maker: 'maker' }],
       instanceRepo: 'instance/games',
       plannerChildrenParked: true,
     });

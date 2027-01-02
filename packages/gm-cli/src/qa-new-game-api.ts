@@ -56,8 +56,15 @@ export class NewGameQaApi {
     return this.get(`/internal/qa/new-games/${encodeURIComponent(gameId)}`);
   }
 
-  games(): Promise<{ games: { id: string }[]; instanceRepo: string; plannerChildrenParked?: boolean }> {
-    return this.get('/internal/qa/new-games');
+  /** The first test maker's games. What the second one makes meanwhile is no leftover of a run. */
+  async games(): Promise<{ games: { id: string }[]; instanceRepo: string; plannerChildrenParked?: boolean }> {
+    const inventory = await this.get<{
+      games: { id: string; maker?: string }[];
+      instanceRepo: string;
+      plannerChildrenParked?: boolean;
+    }>('/internal/qa/new-games');
+    if (!Array.isArray(inventory.games)) return inventory;
+    return { ...inventory, games: inventory.games.filter((game) => game?.maker !== 'maker-2') };
   }
 
   async cancelJob(jobId: string, cookie: { name: string; value: string }): Promise<void> {

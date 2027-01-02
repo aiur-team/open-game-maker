@@ -7,6 +7,7 @@ import { printJson } from '../../context.js';
 import { requireCatalogueDeployment } from '../../qa-catalogue-check.js';
 import {
   closeQaDraft,
+  endQaUnfinishedGame,
   latestTerminalJob,
   requireChatAvailable,
   requireQaChatIdentity,
@@ -114,6 +115,8 @@ const slowReply = (db: string) => ({
   stored: (question: string) => isQuestionStored(db, question),
 });
 
+const request: typeof fetch = (input, init) => fetch(input, { ...init, redirect: 'error' });
+
 export const command: GmCommand = {
   name: 'qa chat-e2e',
   summary: 'check a real preview chat reply, reload and absence of new work as the QA account',
@@ -192,7 +195,6 @@ export const command: GmCommand = {
       const publicOrigins = publicQaOrigins(env);
       if (isPublicAppOrigin(url.origin, publicOrigins)) throw new Error('a private preview is required');
       const origin = qaAppOrigin(env, configuredOrigin);
-      const request: typeof fetch = (input, init) => fetch(input, { ...init, redirect: 'error' });
       await requireCatalogueDeployment(origin, sha, request);
       const ownerId = qaChatGameOwner(db, gameId);
       await requireQaChatIdentity(origin, ownerId, qa, request);
@@ -203,6 +205,7 @@ export const command: GmCommand = {
         await requireCatalogueDeployment(origin, sha, request);
         // Other QA checks add and remove tasks, so the newest one is settled only while they are locked out.
         const target = await availableTarget(selected, origin, ownerId, qa, request);
+        if (target.surface === 'new-game') await endQaUnfinishedGame(origin, ownerId, qa, request);
         return withWebkit(ctx, (browser) =>
           chatE2e(browser, {
             origin,

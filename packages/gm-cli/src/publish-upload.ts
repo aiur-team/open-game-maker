@@ -65,6 +65,8 @@ export async function publishFromOutside(
     );
   if (flags.sha || flags.api || flags.keep || flags['expected-binding'])
     throw new UsageError('--sha, --api, --keep and --expected-binding are for the host of a studio', 'gm help publish');
+  if (flags.hold)
+    throw new UsageError('an upload with your sign-in is never released by itself', 'gm publish <slug> --build <id>');
   return publishUpload(ctx, slug, { build, checkout, look: flags['dry-run'] === true });
 }
 

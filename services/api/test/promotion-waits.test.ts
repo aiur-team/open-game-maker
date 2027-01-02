@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest';
 
 import type { GameRow } from '../src/games/games.js';
 import { playCheck, STILL_WAITS_MS, type PlayCheck } from '../src/review-rounds/nobody-plays.js';
-import { createPromotions, type GmRun } from '../src/review-rounds/promotion.js';
+import { createPromotions, type GitHubRequest, type GmRun } from '../src/review-rounds/promotion.js';
 import {
   addPromotion,
   enqueuePromotion,
@@ -144,4 +144,34 @@ it('ends a program that hangs together with what it started, and reads none of i
   });
   expect(await playCheck(program('head -c 3000000 /dev/zero; exit 75'), 20_000)(game)).toBe('somebody');
   expect(await playCheck(join(folder, 'missing'))(game)).toBe('unknown');
+});
+
+it('does not publish an edit that waited over a newer version that holds it', async () => {
+  const { deps } = setup();
+  seedRelease(deps, 'build_1', true);
+  const fake = fakeGitHub();
+  const live = { releaseState: 'released' as const, publishedReleaseId: 'rel_build_1' };
+  deps.db
+    .update(schema.builds)
+    .set({ gitSha: 'b'.repeat(40) })
+    .run();
+  const row = { gameId, ticket: '12', roundId: 'r', sha, createdAt: now, stepAt: now, mergeSha: 'a'.repeat(40) };
+  addPromotion(deps.db, { ...row, step: 'publishing', mergedAt: now });
+  let plays: 'somebody' | 'nobody' = 'somebody';
+  let clock = Date.parse(now);
+  const gm = fakeGm({ code: 0, buildId: 'build_1' });
+  const github: GitHubRequest = async (method, path, body) =>
+    path.includes(`/compare/${row.mergeSha}...`) ? { status: 'ahead' } : fake.github(method, path, body);
+  const run = createPromotions(deps, { github, gm, plays: async () => plays, now: () => clock });
+  await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'publishing', waitsFor: 'somebody' });
+  /* Somebody releases the edit merged after it by hand, and then the players leave. */
+  deps.db.update(schema.games).set(live).run();
+  plays = 'nobody';
+  for (let pass = 0; pass < 2; pass++) {
+    clock += 61_000;
+    await run();
+  }
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'live', version: '1.1.0' });
+  expect(gm.mock.calls.map(([args]) => args[0])).toEqual(['promote']);
 });

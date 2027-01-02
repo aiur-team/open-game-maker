@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { InputResult } from '@ogm/gm-verify';
@@ -8,7 +7,7 @@ import type { InputResult } from '@ogm/gm-verify';
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import { askInputCheck, inputExceptions, inputLines, waitForInputCheck } from '../../input-check-host.js';
-import { readEnvFile } from '../publish/index.js';
+import { studioHost } from '../../studio-host.js';
 import { rejectSymlinkDirectories, runChild } from '../capture/shell.js';
 import { niceCapture } from '../run/index.js';
 
@@ -93,11 +92,7 @@ async function onHost(ctx: GmContext, args: string[], flags: Record<string, unkn
   const { game, build, exceptions } = flags as { game?: string; build?: string; exceptions?: boolean };
   if (args.length || (exceptions ? game || build : !game || !build))
     throw new UsageError('use --game with --build, or --exceptions alone', 'gm help qa inputs');
-  const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
-  const env = readEnvFile(join(envDir, 'api.env'));
-  if (!env.OGM_INTERNAL_TOKEN || !env.OGM_API_PORT)
-    throw new UsageError(`${envDir}/api.env has no OGM_INTERNAL_TOKEN or OGM_API_PORT`, 'run it on the API host');
-  const host = { api: `http://127.0.0.1:${env.OGM_API_PORT}`, token: env.OGM_INTERNAL_TOKEN };
+  const host = studioHost(ctx);
   if (exceptions) {
     const answer = await inputExceptions(host);
     if (ctx.json) printJson(ctx, answer);

@@ -9,9 +9,9 @@ export function gateErrors(error: unknown): string[] {
   return reasons.length ? reasons.map((r) => (r.path ? `${r.path}: ${r.detail}` : r.detail)) : [error.code];
 }
 
-/** What a refused automatic release leaves behind: one that waits for its input check, none at all, or a failed one. */
+/** What a refused automatic release leaves behind: one that waits for its input check or is held, none at all, or a failed one. */
 export function refusedResult(error: unknown): 'pending' | 'skipped' | 'failed' {
   if (!(error instanceof ReleaseError)) return 'failed';
-  if (error.code === 'input_check_required') return 'pending';
+  if (['input_check_required', 'build_held'].includes(error.code)) return 'pending';
   return ['game_unpublished', 'job_not_active'].includes(error.code) ? 'skipped' : 'failed';
 }

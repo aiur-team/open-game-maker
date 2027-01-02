@@ -152,6 +152,18 @@ describe('production passes the work of makers on to the studio', () => {
   });
 });
 
+it('asks the studio first where production has an answer for players too', async () => {
+  sides = await bothSides();
+  const forks = `/api/v1/games/${MAKERS_GAME}/forks`;
+  const maker = await sides.ask(MAKER, forks);
+  expect(maker.status).toBe(200);
+  // Only the studio says why a game can't be copied.
+  expect(await maker.json()).toMatchObject({ forkRefusal: 'not_published' });
+  expect(sides.seen).toHaveLength(1);
+  await sides.ask(PLAYER, forks);
+  expect(sides.seen).toHaveLength(1);
+});
+
 const request = (method: string, target: string, headers: Record<string, string> = {}) =>
   sides.studio.app.request(target, { method, headers });
 const statement = (

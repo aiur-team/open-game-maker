@@ -43,6 +43,18 @@ async function readQaApi(
   });
 }
 
+/** The user id of the fixed QA maker; a session of any other account is refused. */
+export async function qaMakerId(origin: string, qa: QaSession, request: typeof fetch = fetch): Promise<string> {
+  const email = qa.OGM_QA_EMAIL?.trim().toLowerCase();
+  if (!email || !/^qa-health-maker@[^@\s]+$/u.test(email)) throw new Error('the fixed QA maker session is required');
+  const response = await readQaApi(origin, '/api/v1/me', qa, request, 'QA session');
+  if (!response.ok) throw new Error(`QA session returned HTTP ${response.status}`);
+  const identity = Identity.safeParse(await response.json().catch(() => undefined));
+  if (!identity.success || identity.data.user.email.toLowerCase() !== email)
+    throw new Error('the session does not match the QA game owner');
+  return identity.data.user.id;
+}
+
 /** The shared preview's fixed QA maker must own the test game and be the signed-in creator. */
 export async function requireQaChatIdentity(
   origin: string,
@@ -50,12 +62,7 @@ export async function requireQaChatIdentity(
   qa: QaSession,
   request: typeof fetch = fetch,
 ): Promise<void> {
-  const email = qa.OGM_QA_EMAIL?.trim().toLowerCase();
-  if (!email || !/^qa-health-maker@[^@\s]+$/u.test(email)) throw new Error('the fixed QA maker session is required');
-  const response = await readQaApi(origin, '/api/v1/me', qa, request, 'QA session');
-  if (!response.ok) throw new Error(`QA session returned HTTP ${response.status}`);
-  const identity = Identity.safeParse(await response.json().catch(() => undefined));
-  if (!identity.success || identity.data.user.id !== ownerId || identity.data.user.email.toLowerCase() !== email)
+  if ((await qaMakerId(origin, qa, request)) !== ownerId)
     throw new Error('the session does not match the QA game owner');
 }
 
@@ -119,6 +126,28 @@ export async function resolveOpenTask(
   if (job) return { surface: 'ticket', gameId: job.gameId, openJob: { id: job.id, title: job.plan.title } };
   if (jobId === 'latest') throw new CheckUnavailable('unchecked: the QA maker has no unfinished task to ask about');
   throw new Error('the task must be an unfinished job of the QA maker');
+}
+
+export const UNFINISHED_GAME = '/api/v1/new-game/unfinished';
+
+/** End the New Game an earlier check left unfinished, or this one meets the offer to continue it. */
+export async function endQaUnfinishedGame(
+  origin: string,
+  makerId: string,
+  qa: QaSession,
+  request: typeof fetch = fetch,
+): Promise<void> {
+  const response = await request(`${origin}${UNFINISHED_GAME}`, {
+    method: 'DELETE',
+    headers: {
+      cookie: `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}`,
+      // The API refuses it when the session is another account's.
+      'x-ogm-expected-user-id': makerId,
+    },
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`ending the unfinished New Game returned HTTP ${response.status}`);
 }
 
 /** Release the draft that New Game Talk opened for the check. */

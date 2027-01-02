@@ -91,6 +91,29 @@
       inset: 28px 0;
       background: var(--ogm-component-rim-sides);
     }
+    /* The editor's chat is a sheet over most of a phone: the same strips, and the sides in its own background. */
+    .ogm-glass-sheet.edit-workspace-chat:not(.library-composer, .ticket-chat) {
+      background: var(--ogm-component-rim-sides-between), var(--ogm-glass-fill-strong);
+    }
+    .ogm-glass-sheet.edit-workspace-chat:not(.library-composer, .ticket-chat)::before {
+      bottom: auto;
+      height: 28px;
+      border-radius: inherit;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      box-shadow: var(--ogm-component-rim-top);
+    }
+    .ogm-glass-sheet.edit-workspace-chat:not(.library-composer, .ticket-chat)::after {
+      position: absolute;
+      inset: auto 0 0;
+      height: 28px;
+      content: '';
+      border-radius: inherit;
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+      box-shadow: var(--ogm-component-rim-bottom);
+      pointer-events: none;
+    }
   }
 }
 /* A colored edge carries meaning and takes the glass edge's place. */

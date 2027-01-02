@@ -74,6 +74,7 @@ function serveChat(history: Response, job?: unknown) {
     if (url === `${origin}/api/v1/jobs?gameId=g_qa` || url === `${origin}/api/v1/jobs?state=active`)
       return Response.json({ jobs: [job] });
     if (url === `${origin}/api/v1/games/g_qa/conversation/messages?branch=branch-old&job=j_failed`) return history;
+    if (url === `${origin}/api/v1/new-game/unfinished`) return Response.json({});
     throw new Error('unexpected URL');
   });
   vi.stubGlobal('fetch', request);
@@ -161,9 +162,16 @@ it('cuts only a slow-reply check, at the public proxy limit', async () => {
 });
 
 it('audits New Game Talk by its maker while the New Game check is locked out', async () => {
-  serveChat(Response.json({ messages: [] }));
+  const request = serveChat(Response.json({ messages: [] }));
   const { ctx, runWith } = setup();
   expect(await runWith('new-game', {})).toBe(EXIT.ok);
+  expect(request).toHaveBeenCalledWith(
+    `${origin}/api/v1/new-game/unfinished`,
+    expect.objectContaining({
+      method: 'DELETE',
+      headers: { cookie: 'session=qa-secret', 'x-ogm-expected-user-id': 'qa-owner' },
+    }),
+  );
   expect(chatE2e.mock.calls[0]![1]).toMatchObject({ target: { surface: 'new-game' } });
   expect(talkWorkSnapshot).toHaveBeenCalledWith(join(ctx.cwd, 'qa.sqlite'), 'qa-owner');
   expect(chatWorkSnapshot).not.toHaveBeenCalled();

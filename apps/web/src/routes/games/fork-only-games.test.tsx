@@ -48,6 +48,7 @@ const fetcher = vi.fn<typeof fetch>(async (input) => {
   if (url.endsWith('/games')) return json({ games: [mine, soon] });
   if (url.endsWith('/forkable-games')) return forkable();
   if (url.endsWith('/forks')) return json(forks);
+  if (url.endsWith('/fork-check')) return json({ state: 'ready', refusal: null });
   if (url.endsWith('/fork')) return copied();
   if (url.includes('/jobs')) return json({ jobs: [] });
   if (url.endsWith('/commands')) return json({ commands: [] });
@@ -87,13 +88,15 @@ function open(spotlight?: string) {
 
 const tiles = () => [...document.querySelectorAll('[data-game-id]')].map((cell) => cell.getAttribute('data-game-id'));
 
+const forkButton = () => screen.findByText('Fork this game', { selector: 'button:enabled, button:enabled *' });
+
 it('lists fork-only games last, and forks one into the editor', async () => {
   open('theirs');
   const fork = await screen.findByRole('button', { name: 'Fork' });
   expect(tiles()).toEqual(['mine', 'soon', 'theirs']);
   for (const name of ['Play', 'Edit', 'Theirs settings']) expect(screen.queryByRole('button', { name })).toBeNull();
   fireEvent.click(fork);
-  fireEvent.click(await screen.findByRole('button', { name: 'Fork this game' }));
+  fireEvent.click(await forkButton());
   await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/g/copy?mode=edit'));
   const request = fetcher.mock.calls.find(([url]) => String(url).endsWith('/games/theirs/fork'))!;
   expect(JSON.parse(String(request[1]?.body))).toEqual({ releaseId: 'r1', visibility: 'private' });
@@ -118,7 +121,7 @@ it('shows the commit service’s own reason when it refuses the copy', async () 
   copied = () => json({ verdict: { allowed: false, reasons: [{ code: 'path', detail }] } }, 502);
   open('theirs');
   fireEvent.click(await screen.findByRole('button', { name: 'Fork' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Fork this game' }));
+  fireEvent.click(await forkButton());
   expect(await screen.findByRole('alert')).toHaveTextContent(detail);
 });
 

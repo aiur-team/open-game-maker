@@ -1,11 +1,8 @@
 /* The UI library catalogue page (/settings/tools/ui, core 2422). Page layout only; every control is a library component. */
 .ui-library {
-  position: relative;
-  z-index: 1;
   max-width: 1100px;
   margin: 0 auto;
-  /* Clears the app chrome's logo (top left) and menu orb (top right). */
-  padding: 96px 16px 96px;
+  padding: 4px max(16px, var(--safe-r)) 96px max(16px, var(--safe-l));
   color: var(--ogm-ink-ink);
   font: 500 calc(15px * var(--ogm-text-scale, 1))/1.45 var(--ogm-font-body);
 }
@@ -16,15 +13,12 @@
   gap: 12px;
   margin-bottom: 12px;
 }
-.ui-library-head h1 {
-  flex: 1;
-  margin: 0;
-  font: 700 calc(26px * var(--ogm-text-scale, 1))/1.1 var(--ogm-font-display);
-}
 .ui-library-nav {
   position: sticky;
-  top: 0;
-  z-index: 2;
+  /* Under the page's header, which stays too. */
+  top: calc(var(--studio-orb-top) + 52px);
+  /* Over the header (5), whose blur reaches further down once the page is scrolled. */
+  z-index: 6;
   display: flex;
   gap: 6px;
   overflow-x: auto;
@@ -47,7 +41,9 @@
   background: var(--ogm-component-row-fill);
 }
 .ui-collection {
-  scroll-margin-top: 56px;
+  position: relative;
+  z-index: 1;
+  scroll-margin-top: calc(var(--studio-orb-top) + 108px);
   padding-top: 20px;
 }
 .ui-collection > h2 {
@@ -64,7 +60,7 @@
   color: var(--ogm-ink-ink-2);
 }
 .ui-entry {
-  scroll-margin-top: 56px;
+  scroll-margin-top: calc(var(--studio-orb-top) + 108px);
   margin: 0 0 24px;
 }
 .ui-entry.is-deprecated,
@@ -109,8 +105,16 @@
   white-space: nowrap;
 }
 
+/* As on Settings (settings.css): the title makes up for Back's smaller width, and is in the middle. */
+@media (width >= 1280px) and (height > 600px) {
+  .ui-library-page > .studio-page-header.studio-page-header-top h1 {
+    margin-left: 4px;
+  }
+}
+
 /* Specimen backdrops (tokens.css --ui-specimen-*). */
 .ui-specimen {
+  position: relative;
   display: grid;
   gap: 14px;
   padding: 24px;

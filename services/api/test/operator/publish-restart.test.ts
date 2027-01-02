@@ -209,3 +209,11 @@ it('tells a stopping API when the running publish has finished', async () => {
   expect(game.job()?.state).toBe('done');
   expect((await answer).status).toBe(201);
 });
+
+it('makes no version of a build that is uploaded with a hold', async () => {
+  const game = await listedGame();
+  const answer = await game.publish({ headers: { 'x-gm-hold': 'kim' } });
+  expect([answer.status, await answer.json()]).toMatchObject([201, { state: 'done', publishResult: 'pending' }]);
+  expect(game.releases()).toEqual([]);
+  expect(game.builds()).toMatchObject([{ id: game.live(), status: 'tested' }]);
+});

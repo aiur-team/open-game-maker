@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { queryClient } from '../../app/query';
 import { api, sse } from '../api/client';
 import { whileVisible } from '../awake';
+import { showOriginalUpdate } from './original-update';
 import { ASSET_UPDATES_READ, pushToast, pushUpdate, setUpdateOwner } from './slice';
 
 // One SSE connection for the whole app, shared by every screen that shows the feed. EventSource reconnects by itself
@@ -16,9 +17,13 @@ const EVENTS = [
   'review.ready',
   'energy.reminder',
   'asset.update',
+  'upstream.update',
 ] as const;
-type NotificationKind = Exclude<(typeof EVENTS)[number], 'asset.update'>;
+/** Kinds that no screen listens to. */
+type OwnKind = 'asset.update' | 'upstream.update';
+type NotificationKind = Exclude<(typeof EVENTS)[number], OwnKind>;
 type NotificationListener = (kind: NotificationKind, event: MessageEvent<string>) => void;
+const UNREAD = ['review.reminder', 'review.ready', 'energy.reminder', 'asset.update', 'upstream.update'] as const;
 const MAX_FAILED_OPENS = 5;
 /* The polled lists a notification announces. Nothing that loads once, such as a running game's design or grant. */
 const ANNOUNCED = new Set<unknown>([
@@ -113,9 +118,7 @@ function open(): void {
     /* A reconnect replays what it missed from the last event id, so the unread lists are read once. */
     if (loaded) return;
     loaded = true;
-    for (const kind of ['review.reminder', 'review.ready', 'energy.reminder', 'asset.update'] as const) {
-      loadUnread(kind, es);
-    }
+    for (const kind of UNREAD) loadUnread(kind, es);
   };
   es.addEventListener('cursor', (event) => {
     if (source === es) lastEventId = (event as MessageEvent<string>).data;
@@ -126,6 +129,10 @@ function open(): void {
       const message = event as MessageEvent<string>;
       if (message.lastEventId) lastEventId = message.lastEventId;
       /* Builds and reviews are announced here, so screens update at once instead of at their next poll. */
+      if (name === 'upstream.update') {
+        showOriginalUpdate(updateText(message), message);
+        return;
+      }
       if (name !== 'asset.update' && name !== 'energy.reminder')
         /* A burst of replayed events shares the reads already in flight. */
         void queryClient.invalidateQueries(
@@ -162,10 +169,7 @@ function refreshAssetUpdates(): void {
   if (source) loadUnread('asset.update', source);
 }
 
-function loadUnread(
-  kind: 'review.reminder' | 'review.ready' | 'energy.reminder' | 'asset.update',
-  es: EventSource,
-): void {
+function loadUnread(kind: (typeof UNREAD)[number], es: EventSource): void {
   void api<Array<{ id: string; kind: string; title: string; body: string }>>(
     `/notifications?unread=1&kind=${kind}&limit=100`,
   )
@@ -175,6 +179,7 @@ function loadUnread(
         if (item.kind !== kind) continue;
         const event = new MessageEvent(kind, { data: JSON.stringify(item) });
         if (kind === 'asset.update') showAsset(event);
+        else if (kind === 'upstream.update') showOriginalUpdate(updateText(event), event);
         else showReview(event, kind);
       }
     })

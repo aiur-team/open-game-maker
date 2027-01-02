@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Octokit } from 'octokit';
 
-import { boundedGitHubFetch, createExternalUpdateChecker } from '../src/external-game-update.js';
+import { AppNotInstalledError } from '../src/auth/app.js';
+import {
+  boundedGitHubFetch,
+  createExternalUpdateChecker,
+  DAILY_CHECK_READS,
+  type UpdateCache,
+} from '../src/external-game-update.js';
 import { GitHubRequestError } from '../src/github-request.js';
 import { createCommitApp } from '../src/server.js';
 import type { GitHubApp, GitHubRequest } from '../src/types.js';
@@ -14,9 +20,23 @@ const forkHead = 'd'.repeat(40);
 const tree = 'e'.repeat(40);
 const blob = 'f'.repeat(40);
 
+const available = {
+  status: 'available',
+  visibility: 'public',
+  currentRevision: remotePin,
+  upstreamRevision: latest,
+  commits: 3,
+  latest: 'Add a boss',
+};
+
+const aheadBy3 = { status: 'ahead', ahead_by: 3, behind_by: 0 };
+
 type Options = {
+  /** GitHub answers 404 to anyone but those who may read it. */
   privateSource?: boolean;
-  notFound?: boolean;
+  /** What the App's installation on the original's owner reaches; without it the App is not installed there. */
+  installed?: 'thisRepository' | 'otherRepositories';
+  message?: string;
   sourceOwner?: string;
   targetId?: number;
   sourceId?: number;
@@ -25,7 +45,8 @@ type Options = {
   head?: string;
   targetHead?: string;
   targetPin?: string;
-  diverged?: boolean;
+  /** What GitHub answers when the newest commit is compared with the pin. */
+  compared?: object | 404;
   failOnce?: boolean;
 };
 
@@ -64,21 +85,26 @@ function fixture(options: Options = {}) {
       return { encoding: 'base64', content: recipe().toString('base64'), size: recipe().length };
     throw new Error(`unexpected GitHub request ${route}`);
   });
+  const original = (path: string) => {
+    if (path === '') return { id: options.sourceId ?? 123, private: options.privateSource ?? false };
+    if (path === '/commits?per_page=1')
+      return [{ sha: options.head ?? latest, commit: { message: options.message ?? 'Add a boss\n\nAnd its music' } }];
+    if (path.startsWith('/compare/'))
+      return (path.includes(`${remotePin}...${latest}`) && options.compared) || aheadBy3;
+    throw new Error(`unexpected GitHub path ${path}`);
+  };
   const fetcher = vi.fn(async (input: RequestInfo | URL) => {
-    const url = String(input);
     const base = `https://api.github.com/repos/${sourceOwner}/example`;
-    if (url === base) {
-      if (options.notFound) return new Response(null, { status: 404 });
-      return Response.json({ id: options.sourceId ?? 123, private: options.privateSource ?? false });
-    }
-    if (url === `${base}/commits?per_page=1`) return Response.json([{ sha: options.head ?? latest }]);
-    if (url.startsWith(`${base}/compare/`))
-      return Response.json(
-        options.diverged && url.includes(`${remotePin}...${latest}`)
-          ? { status: 'diverged', ahead_by: 1, behind_by: 1 }
-          : { status: 'ahead', ahead_by: 1, behind_by: 0 },
-      );
-    throw new Error(`unexpected GitHub URL ${url}`);
+    if (options.privateSource) return new Response(null, { status: 404 });
+    const answer = original(String(input).slice(base.length));
+    return answer === 404 ? new Response(null, { status: 404 }) : Response.json(answer);
+  });
+  const asInstalled = fakeRequest(({ route, parameters }) => {
+    if (options.installed !== 'thisRepository') throw new GitHubRequestError('github request failed', 404);
+    expect(parameters).toMatchObject({ owner: sourceOwner, repo: 'example' });
+    const answer = original(route.replace('GET /repos/{owner}/{repo}', ''));
+    if (answer === 404) throw new GitHubRequestError('github request failed', 404);
+    return answer;
   });
   vi.stubGlobal('fetch', fetcher);
   const context = contextWith(
@@ -86,7 +112,11 @@ function fixture(options: Options = {}) {
     {},
     { owner: 'alice', name: 'game', visibility: 'private', path: '', slug: 'game' },
   );
-  const forOwner = vi.fn<GitHubApp['forOwner']>(async () => ({ accountType: 'User', request }));
+  const forOwner = vi.fn<GitHubApp['forOwner']>(async (owner) => {
+    if (owner !== sourceOwner) return { accountType: 'User', request };
+    if (!options.installed) throw new AppNotInstalledError(owner);
+    return { accountType: 'User', request: asInstalled.request };
+  });
   const configured = { ...context, app: { ...context.app, forOwner } };
   const check = createExternalUpdateChecker(configured);
   const input = {
@@ -104,13 +134,13 @@ afterEach(() => vi.unstubAllGlobals());
 describe('external game remote update checks', () => {
   it('reads the recipe from the current remote tree and compares that pin with upstream', async () => {
     const { check, input, calls, fetcher } = fixture();
-    expect(await check(input)).toEqual({ status: 'available', currentRevision: remotePin, upstreamRevision: latest });
+    expect(await check(input)).toEqual(available);
     expect(calls).toContainEqual({
       route: 'GET /repos/{owner}/{repo}/git/trees/{tree_sha}',
       parameters: expect.objectContaining({ owner: 'alice', repo: 'game', tree_sha: tree }),
     });
     expect(fetcher).toHaveBeenCalledWith(
-      `https://api.github.com/repos/upstream/example/compare/${imported}...${remotePin}?per_page=1`,
+      `https://api.github.com/repos/upstream/example/compare/${imported}...${remotePin}?per_page=1&page=2`,
       expect.anything(),
     );
   });
@@ -134,12 +164,31 @@ describe('external game remote update checks', () => {
     expect(await changedSource.check(changedSource.input)).toEqual({ status: 'unknown' });
   });
 
-  it('distinguishes an up-to-date pin from divergent upstream history', async () => {
+  it('knows an up-to-date pin', async () => {
     const current = fixture({ head: remotePin });
-    expect(await current.check(current.input)).toEqual({ status: 'upToDate' });
-    const diverged = fixture({ diverged: true });
-    expect(await diverged.check(diverged.input)).toEqual({ status: 'unknown' });
+    expect(await current.check(current.input)).toEqual({ status: 'upToDate', visibility: 'public' });
   });
+
+  it.each([{ status: 'diverged', ahead_by: 1, behind_by: 1 }, { status: 'behind', ahead_by: 0, behind_by: 2 }, 404])(
+    'says that a history without the pinned revision was rewritten (%j)',
+    async (compared) => {
+      for (const access of [{}, { privateSource: true, installed: 'thisRepository' } as const]) {
+        const { check, input } = fixture({ ...access, compared: compared as object | 404 });
+        expect(await check(input)).toEqual({
+          status: 'rewritten',
+          visibility: access.installed ? 'private' : 'public',
+        });
+      }
+    },
+  );
+
+  it.each([{ status: 'identical' }, { status: 'ahead', ahead_by: 0, behind_by: 0 }, {}])(
+    'takes no other answer for a rewritten history (%j)',
+    async (compared) => {
+      const { check, input } = fixture({ compared });
+      expect(await check(input)).toEqual({ status: 'unknown' });
+    },
+  );
 
   it('retries after a failed request or a repaired recipe', async () => {
     const failed = fixture({ failOnce: true });
@@ -163,14 +212,31 @@ describe('external game update safety and access', () => {
     }
   });
 
-  it('does not grant access to a private upstream through the fork installation', async () => {
-    const { check, input, forOwner } = fixture({ privateSource: true });
-    expect(await check(input)).toEqual({ status: 'unknown' });
-    expect(forOwner).not.toHaveBeenCalledWith('upstream');
-    const missing = fixture({ notFound: true });
-    expect(await missing.check(missing.input)).toEqual({ status: 'unknown' });
-    const [, init] = missing.fetcher.mock.calls[0] as unknown as [string, RequestInit];
+  it('reads a private original only through the App installation of its own owner', async () => {
+    const reached = fixture({ privateSource: true, installed: 'thisRepository' });
+    expect(await reached.check(reached.input)).toEqual({ ...available, visibility: 'private' });
+    const [, init] = reached.fetcher.mock.calls[0] as unknown as [string, RequestInit];
     expect(new Headers(init.headers).has('authorization')).toBe(false);
+    expect(reached.fetcher).toHaveBeenCalledOnce();
+    const replaced = fixture({ privateSource: true, installed: 'thisRepository', sourceId: 999 });
+    expect(await replaced.check(replaced.input)).toEqual({ status: 'unknown' });
+  });
+
+  it('says that it cannot read a private original without access', async () => {
+    for (const installed of [undefined, 'otherRepositories'] as const) {
+      const { check, input, calls } = fixture({ privateSource: true, installed });
+      expect(await check(input)).toEqual({ status: 'unreadable' });
+      expect(calls.filter(({ parameters }) => parameters.owner === 'upstream')).toEqual([]);
+    }
+    const notTheirs = fixture({ privateSource: true, installed: 'thisRepository' });
+    expect(await notTheirs.check({ ...notTheirs.input, publicOnly: true })).toEqual({ status: 'unreadable' });
+    expect(notTheirs.forOwner).not.toHaveBeenCalledWith('upstream', expect.anything());
+  });
+
+  it('passes on only the first line of a commit message, without control characters', async () => {
+    const { check, input } = fixture({ message: `\u202eFix\u0007 ${'x'.repeat(200)}\nsecret` });
+    const { latest: line } = (await check(input)) as { latest: string };
+    expect(line).toBe(`Fix ${'x'.repeat(96)}`);
   });
 
   it('does not return a previous result after an upstream becomes private', async () => {
@@ -178,7 +244,9 @@ describe('external game update safety and access', () => {
     const { check, input } = fixture(options);
     expect(await check(input)).toMatchObject({ status: 'available' });
     options.privateSource = true;
-    expect(await check(input)).toEqual({ status: 'unknown' });
+    expect(await check(input)).toEqual({ status: 'unreadable' });
+    options.installed = 'thisRepository';
+    expect(await check(input)).toMatchObject({ status: 'available', visibility: 'private' });
   });
 
   it('checks the new recipe immediately when the remote main head changes', async () => {
@@ -187,7 +255,7 @@ describe('external game update safety and access', () => {
     expect(await check(input)).toMatchObject({ status: 'available', currentRevision: remotePin });
     options.targetHead = '1'.repeat(40);
     options.targetPin = latest;
-    expect(await check(input)).toEqual({ status: 'upToDate' });
+    expect(await check(input)).toEqual({ status: 'upToDate', visibility: 'public' });
   });
 });
 
@@ -270,6 +338,38 @@ describe('external game update limits', () => {
     await expect(check({ ...input, gameId: 'game-extra' })).rejects.toThrow('busy');
     release({ owner: 'alice', name: 'game', path: '', slug: 'game', visibility: 'private' });
     await Promise.all(running);
+  });
+});
+
+describe('external game daily check', () => {
+  it('gives the daily check a small budget of its own', async () => {
+    const { context, input, fetcher } = fixture();
+    const daily = createExternalUpdateChecker(context, undefined, DAILY_CHECK_READS);
+    const screen = createExternalUpdateChecker(context);
+    for (let index = 0; index < 3; index += 1) await daily({ ...input, gameId: `game-${index}` });
+    await expect(daily({ ...input, gameId: 'game-extra' })).rejects.toThrow('rate limited');
+    expect(fetcher).toHaveBeenCalledTimes(DAILY_CHECK_READS);
+    await expect(screen(input)).resolves.toMatchObject({ status: 'available' });
+  });
+
+  it('gives the screen what the daily check found', async () => {
+    const options: Options = { head: remotePin };
+    const { context, input } = fixture(options);
+    const cache: UpdateCache = new Map();
+    const daily = createExternalUpdateChecker(context, undefined, DAILY_CHECK_READS, cache);
+    const screen = createExternalUpdateChecker(context, undefined, undefined, cache);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      expect(await screen(input)).toMatchObject({ status: 'upToDate' });
+      options.head = latest;
+      clock.mockReturnValue(now + 900_001);
+      expect(await daily(input)).toMatchObject({ status: 'available' });
+      options.head = remotePin;
+      expect(await screen(input)).toMatchObject({ status: 'available' });
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
 
@@ -372,7 +472,7 @@ describe('external game internal service', () => {
         remoteAddress: () => remote,
       });
     const path = '/internal/external-games/g_00000000-0000-4000-8000-000000000000/update';
-    const { gameId: _gameId, ...body } = input;
+    const body = { ...input, gameId: undefined };
     const request = (authorization?: string) => ({
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) },
@@ -384,10 +484,10 @@ describe('external game internal service', () => {
     const oversized = { ...request(`Bearer ${token}`), body: JSON.stringify({ ...body, extra: 'x'.repeat(4096) }) };
     expect((await makeApp('127.0.0.1').request(path, oversized)).status).toBe(413);
     const response = await makeApp('127.0.0.1').request(path, request(`Bearer ${token}`));
-    expect(await response.json()).toEqual({
-      status: 'available',
-      currentRevision: remotePin,
-      upstreamRevision: latest,
-    });
+    expect(await response.json()).toEqual(available);
+    const daily = { ...request(`Bearer ${token}`), body: JSON.stringify({ ...body, daily: true, publicOnly: true }) };
+    expect(await (await makeApp('127.0.0.1').request(path, daily)).json()).toEqual(available);
+    const wrong = { ...request(`Bearer ${token}`), body: JSON.stringify({ ...body, daily: 'yes' }) };
+    expect((await makeApp('127.0.0.1').request(path, wrong)).status).toBe(400);
   });
 });
