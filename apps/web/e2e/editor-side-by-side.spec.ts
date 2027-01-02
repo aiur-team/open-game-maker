@@ -13,7 +13,6 @@ async function parts(page: Page) {
   const chat = page.locator('#edit-chat');
   return {
     chat,
-    field: chat.locator('aiur-composer textarea'),
     panel: page.getByRole('region', { name: 'Catalogue' }),
     game: page.locator('.game-stage'),
     tools: page.getByRole('navigation', { name: 'Tools' }),
@@ -48,7 +47,7 @@ for (const [width, height, panelWidth] of [
   test(`the chat and the catalogue are both open at ${width}x${height}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await openShell(page, 'Goblin Cellar');
-    const { field, panel, chat, game } = await parts(page);
+    const { panel, chat, game } = await parts(page);
     const whole = await box(game);
     await openConversation(page);
     await expect(chat.getByRole('button', { name: closesChat })).toBeVisible();
@@ -71,7 +70,7 @@ for (const [width, height, panelWidth] of [
 test('an asset goes into the message from the open catalogue', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openShell(page, 'Goblin Cellar');
-  const { field, panel, chat } = await parts(page);
+  const { panel, chat } = await parts(page);
   await openConversation(page);
   await panel.getByRole('button', { name: 'Goblin Scout' }).click();
   await panel.getByRole('button', { name: 'Attach to the chat' }).click();
@@ -82,7 +81,7 @@ test('an asset goes into the message from the open catalogue', async ({ page }) 
 test('every chip shows whole in the 300px panel', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openShell(page, 'Goblin Cellar');
-  const { field, panel } = await parts(page);
+  const { panel } = await parts(page);
   await openConversation(page);
   await expect(panel).toBeVisible();
   const row = panel.getByRole('group', { name: 'Subcategories' }).locator('.ab-facets');
@@ -97,7 +96,7 @@ test('every chip shows whole in the 300px panel', async ({ page }) => {
 test('one pixel below 1200 the chat still takes the panel’s place', async ({ page }) => {
   await page.setViewportSize({ width: 1199, height: 800 });
   await openShell(page, 'Goblin Cellar');
-  const { field, panel, chat, game } = await parts(page);
+  const { panel, chat, game } = await parts(page);
   const whole = await box(game);
   const before = await box(panel);
   await openConversation(page);
@@ -115,7 +114,7 @@ test('a game with a fixed, wide shape stands between the tools and the panel', a
   await openShell(page, 'Goblin Cellar', {
     manifest: { presentation: { orientation: 'landscape', fit: 'fixed', minLogical: { w: 640, h: 360 } } },
   });
-  const { field, panel, game, tools } = await parts(page);
+  const { panel, game, tools } = await parts(page);
   await openConversation(page);
   await expect(panel).toBeVisible();
   const [stage, catalogue, rail] = await Promise.all([game, panel, tools].map(box));
@@ -127,7 +126,7 @@ test('a game with a fixed, wide shape stands between the tools and the panel', a
 test('a task\u2019s own chat stands beside the catalogue too', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openShell(page, 'Goblin Cellar', { routes: () => task(page) });
-  const { field, chat } = await parts(page);
+  const { chat } = await parts(page);
   await openConversation(page);
   await expect(chat.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
   await expectInARow(page, 1280);
