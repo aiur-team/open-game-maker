@@ -106,6 +106,7 @@ it('keeps the number of tries over a restart, until somebody asks or the files c
     results: expect.arrayContaining([expect.objectContaining({ id: 'mouse', verdict: 'inconclusive' })]),
   });
   files(ids.build, 'b');
+  expect(inputCheckStatus(restarted, ids.build).state).toBe('waiting');
   expect(await turn(play, 9 * HOUR, restarted)).toBe(ids.build);
   for (let hour = 10; hour <= 12; hour += 1) await turn(play, hour * HOUR, restarted);
   expect(await turn(play, 20 * HOUR, restarted)).toBeUndefined();
@@ -165,6 +166,48 @@ it('gives up its place once it can not pass, when a release waits for another bu
   expect(proofOf(deps, 'check', ids.build)).toBeUndefined();
   expect(await turn(async () => passes(), HOUR)).toBe(ids.build2);
   expect(inputCheckStatus(deps, ids.build).results).toHaveLength(3);
+});
+
+it('lets a build that gave way rest from the end of its run, not from its start', async () => {
+  const { add, publishes, turn } = world();
+  add(ids.build2);
+  publishes(ids.build, 'pending');
+  const clock = vi.spyOn(Date, 'now');
+  const start = 1_800_000_000_000;
+  clock.mockReturnValue(start);
+  /* The newer one runs for twenty minutes. */
+  publishes(ids.build2, 'pending');
+  const first = await turn(async () => {
+    clock.mockReturnValue(start + 20 * 60_000);
+    return late('mouse');
+  }, start);
+  expect(await turn(async () => passes(), start + 21 * 60_000)).not.toBe(first);
+  clock.mockRestore();
+});
+
+it('starts no upload while a publish runs, and lets it give way to a release', async () => {
+  const { deps, publishes } = world();
+  deps.db.update(schema.builds).set({ jobId: null }).run();
+  const upload = vi.fn(async (giveWay: () => boolean) => String(giveWay()));
+  const turn = () => inputCheckTurn(deps, async () => {}, undefined, undefined, undefined, upload);
+  expect(await turn()).toBe('false');
+  publishes(null, 'pending', new Date().toISOString());
+  expect(await turn()).toBeUndefined();
+  const wanted = world();
+  wanted.deps.db.update(schema.builds).set({ jobId: null }).run();
+  const meanwhile = async (giveWay: () => boolean) => {
+    wanted.add(ids.build2);
+    wanted.publishes(ids.build2, 'pending');
+    return String(giveWay());
+  };
+  expect(await inputCheckTurn(wanted.deps, async () => {}, undefined, undefined, undefined, meanwhile)).toBe('true');
+});
+
+it('plays nothing first for a private game that was taken off the list', async () => {
+  const { deps, publishes, turn } = world();
+  publishes(ids.build, 'skipped_private');
+  deps.db.update(schema.games).set({ delistedAt: '2027-01-01' }).run();
+  expect(await turn(async () => passes())).toBeUndefined();
 });
 
 it('stops a run only when a part is lost and the place is wanted', async () => {

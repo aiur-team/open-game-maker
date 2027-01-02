@@ -41,15 +41,12 @@ export async function playAgain(
   }
 }
 
-/** Marks the parts that did not pass and are not played again: with one of them the build can't pass any more. */
+/** Marks the parts that did not pass, other than a failure still to be played again, which is no verdict yet. */
 export function markFinal(
   results: readonly InputResult[],
   unsure: ReadonlySet<string>,
-  replayed: ReadonlySet<string>,
 ): (InputResult & { final?: true })[] {
-  return results.map((result) => {
-    const { id, verdict } = result;
-    const final = !unsure.has(id) && (verdict === 'fail' || (verdict === 'inconclusive' && replayed.has(id)));
-    return final ? { ...result, final } : result;
-  });
+  return results.map((result) =>
+    result.verdict === 'pass' || unsure.has(result.id) ? result : { ...result, final: true },
+  );
 }

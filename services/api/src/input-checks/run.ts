@@ -12,15 +12,15 @@ import { holdOf } from '../releases/build-hold.js';
 import { ReleaseError } from '../releases/errors.js';
 import { uploadRecord } from '../uploads/store.js';
 import { proofOf, storeProof } from './gate.js';
-import { countTry, forgetTries, keepParts, partsPassed, triesNow, triesOf } from './kept.js';
-import { nextInputCheck } from './queue.js';
+import { countTry, forgetTries, keepParts, partsPassed, triesOf } from './kept.js';
+import { nextInputCheck, publishRuns } from './queue.js';
 import { buildFilesHash, type InputProof } from './record.js';
 
 type Results = NonNullable<InputProof['results']>;
 type PlayOptions = {
   /** The parts to play; without it all of them. */
   only?: readonly string[];
-  /** Whether a run that can't pass any more should stop, because another build waits for its place. */
+  /** Whether a run in which a part did not pass should stop, because another build waits for its place. */
   giveWay?: () => boolean;
 };
 /** Plays the files in `dist` and answers what it found. Tests put their own in its place. */
@@ -32,16 +32,16 @@ export type PlayInputs = (
   options?: PlayOptions,
 ) => Promise<Results>;
 
-/** As the runner writes it: `final` is a part that did not pass and is not played again. */
+/** As the runner writes it: `final` is a part that did not pass, other than a failure that is to be played again. */
 type Found = Results[number] & { final?: boolean };
-/** What a run that stopped early found. A failure that was still to be played again says nothing yet. */
+/** What a run found, also one that stopped early or crashed: a failure still to be played again says nothing yet. */
 export const foundSoFar = (results: readonly Found[]): Results =>
   results.map((result) =>
     result.verdict === 'fail' && !result.final ? { ...result, verdict: 'inconclusive' as const } : result,
   );
 
 const LOOK_MS = 5_000;
-/** Calls `stop` once the results in `file` hold a part that can't pass any more and the place is wanted. */
+/** Calls `stop` once the results in `file` hold a part that did not pass and the place is wanted. */
 export function watchRun(file: string, giveWay: () => boolean, stop: () => void, everyMs = LOOK_MS): () => void {
   const timer = setInterval(() => {
     void readFile(file, 'utf8')
@@ -59,6 +59,7 @@ export const picturesOf = (deps: AppDeps, buildId: string) => join(deps.config.g
 let playing: ChildProcess | undefined;
 /** APIs that are about to stop: a run that one cut off is no try. */
 const stopping = new WeakSet<AppDeps>();
+export const isStopping = (deps: AppDeps): boolean => stopping.has(deps);
 /** An API that stops takes its check along; the next one starts it again. */
 export const stopPlaying = (deps: AppDeps): void => {
   stopping.add(deps);
@@ -86,7 +87,6 @@ export const playInBrowsers: PlayInputs = async (deps, dist, out, alone = false,
   const slot = await acquireSlot();
   try {
     const file = join(out, INPUT_CHECK_RESULT);
-    let gaveWay = false;
     const runner = fileURLToPath(import.meta.resolve('@ogm/gm-verify/app-capture/input-check'));
     await new Promise<void>((resolve, reject) => {
       const args = [runner, out, JSON.stringify({ dist, software: false, sandbox: alone, only })];
@@ -98,12 +98,7 @@ export const playInBrowsers: PlayInputs = async (deps, dist, out, alone = false,
       playing = child;
       // Players and the API come first.
       if (child.pid) setPriority(child.pid, 10);
-      const unwatch =
-        giveWay &&
-        watchRun(file, giveWay, () => {
-          gaveWay = true;
-          child.kill();
-        });
+      const unwatch = giveWay && watchRun(file, giveWay, () => child.kill());
       child.once('error', reject);
       child.once('close', () => {
         unwatch?.();
@@ -111,8 +106,7 @@ export const playInBrowsers: PlayInputs = async (deps, dist, out, alone = false,
         resolve();
       });
     });
-    const found = JSON.parse(await readFile(file, 'utf8')) as Found[];
-    return gaveWay || stopping.has(deps) ? foundSoFar(found) : found;
+    return foundSoFar(JSON.parse(await readFile(file, 'utf8')) as Found[]);
   } finally {
     slot.release();
   }
@@ -176,6 +170,8 @@ type State = {
   held?: { since: number; told: boolean } | undefined;
   /** A turn is under way; `running` is the build it plays. */
   busy?: boolean;
+  /** Of the check, once a turn has read it. */
+  version?: number;
   running?: string;
   /** What a run without a result found, so that a person who looks knows which way of playing and which buttons. */
   open: Map<string, Results>;
@@ -210,7 +206,7 @@ export function inputCheckStatus(deps: AppDeps, buildId: string) {
       results: proof.results ?? [],
       errors: refused.get(buildId) ?? [],
     };
-  const tries = triesOf(deps, buildId);
+  const tries = triesOf(deps, buildId, stateOf(deps).version);
   const given = (tries?.times ?? 0) >= TRIES;
   const results = stateOf(deps).open.get(buildId) ?? tries?.results;
   const found = results ? { results } : {};
@@ -252,7 +248,7 @@ async function oneTurn(
   now = Date.now(),
   tooBusy: () => string | undefined = () => undefined,
   /** What to play when no build waits. */
-  otherwise: () => Promise<string | undefined> = async () => undefined,
+  otherwise: (giveWay: () => boolean) => Promise<string | undefined> = async () => undefined,
 ): Promise<string | undefined> {
   const state = stateOf(deps);
   for (const { gameId, buildId } of leftWaiting(deps))
@@ -260,10 +256,17 @@ async function oneTurn(
       deps.log({ event: 'waiting_release_error', gameId, buildId, reason: (error as Error).message }),
     );
   const { INPUT_CHECK_VERSION } = await import('@ogm/gm-verify');
-  const rests = (build: { gameId: string; buildId: string }) => {
-    const tries = triesNow(deps, build, INPUT_CHECK_VERSION);
-    return tries !== undefined && (tries.times >= TRIES || now - tries.at < AGAIN_MS);
+  state.version = INPUT_CHECK_VERSION;
+  const began = Date.now();
+  /* A run can take an hour: what it ends with is counted from its end. */
+  const clock = () => now + Date.now() - began;
+  const rests = ({ buildId }: { buildId: string }) => {
+    const tries = triesOf(deps, buildId, INPUT_CHECK_VERSION);
+    return tries !== undefined && (tries.times >= TRIES || clock() - tries.at < AGAIN_MS);
   };
+  /* Once a part did not pass, a run makes room for another build that a release waits for. */
+  const wantedBy = (own?: string) => () =>
+    nextInputCheck(deps, (one) => one.buildId === own || rests(one), clock())?.rank === 0;
   state.busyHost = tooBusy();
   if (state.busyHost) {
     const waits = [...state.asked][0] ?? nextInputCheck(deps, rests, now)?.buildId;
@@ -285,20 +288,18 @@ async function oneTurn(
       .get(first);
   const next = asked || nextInputCheck(deps, rests, now);
   if (first) state.asked.delete(first);
-  if (!next) return otherwise();
+  if (!next) return publishRuns(deps, now) ? undefined : otherwise(wantedBy());
   const { buildId } = next;
   state.running = buildId;
   try {
-    /* Once it can't pass, a run makes room for a build that a release waits for. */
-    const giveWay = () => nextInputCheck(deps, (one) => one.buildId === buildId || rests(one), Date.now())?.rank === 0;
-    const outcome = await runInputCheck(deps, next, play, giveWay);
+    const outcome = await runInputCheck(deps, next, play, wantedBy(buildId));
     if (outcome === 'inconclusive') throw new ReleaseError('input_check_inconclusive', 409);
     forgetTries(deps, buildId);
     /* Still "checking" until the release that waited is made, so that whoever asks gets both answers at once. */
     await done(next.gameId, buildId);
   } catch (error) {
     if (stopping.has(deps)) return buildId;
-    const times = countTry(deps, next, INPUT_CHECK_VERSION, now, state.open.get(buildId));
+    const times = countTry(deps, next, INPUT_CHECK_VERSION, clock(), state.open.get(buildId));
     if (times === TRIES)
       await noteAttention(
         deps,

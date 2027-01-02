@@ -5,7 +5,7 @@ import { proofOf } from './gate.js';
 const PUBLISH_MS = 30 * 60_000;
 
 /** Whether a game's build is on its way in now, so that its release is about to wait for a check. */
-function publishRuns(deps: AppDeps, now: number): boolean {
+export function publishRuns(deps: AppDeps, now: number): boolean {
   return deps.sqlite
     .prepare<[], { at: string }>(
       `SELECT p.created_at AS at FROM publish_checks p LEFT JOIN builds b ON b.id = p.build_id
@@ -30,8 +30,9 @@ export function nextInputCheck(
       `SELECT gameId, buildId, MIN(rank) AS rank FROM (
          SELECT p.game_id AS gameId, p.build_id AS buildId, 0 AS rank, b.created_at AS at FROM publish_checks p
            JOIN builds b ON b.id = p.build_id JOIN branches br ON br.id = b.branch_id
+           JOIN games g ON g.id = p.game_id
            WHERE b.status = 'tested' AND b.artifact = 'present'
-             AND (p.publish_result = 'pending' OR (p.publish_result = 'skipped_private' AND br.latest_build_id = b.id))
+             AND (p.publish_result = 'pending' OR (p.publish_result = 'skipped_private' AND g.delisted_at IS NULL AND br.latest_build_id = b.id))
          UNION ALL
          SELECT g.id, b.id, 1, b.created_at FROM games g JOIN branches br ON br.game_id = g.id AND br.name = 'main'
            JOIN builds b ON b.id = br.latest_build_id

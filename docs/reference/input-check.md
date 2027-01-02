@@ -177,8 +177,8 @@ each version that `gm promote` or the studio brings. There is no setting that tu
   over a restart of the API and starts anew with other files or another version of the check. Only the parts that have
   not passed yet are played again; the proof still needs all of them.
 - **The order:** first every build that a release waits for, a private game's too, then a game's newest build, last what
-  is playable without a pass. While a publish runs, only the first kind starts. A run that can't pass any more stops as
-  soon as a release waits for another build, and keeps what its parts found.
+  is playable without a pass. Uploads come after these. While a publish runs, only the first kind starts. When a release waits for another build,
+  a run stops as soon as one of its parts did not pass. What its parts found is kept.
 - **Browsers on another computer:** a host without a graphics card draws too slowly to play some games. With
   `OGM_INPUT_CHECK_WEBKIT=ws://127.0.0.1:9323/<secret path>` in `api.env`, every part is played in the browsers that
   `ops/webkit-server/serve.sh` serves there, through the SSH tunnel of `ogm-webkit-tunnel.service`: Safari's engine in a
