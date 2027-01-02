@@ -108,7 +108,7 @@
   top: 0;
 }
 /* chat.css .cwrap .orb.send */
-.editor-change .orb.send {
+.editor-change .rl-row .orb.send {
   background: var(--blue);
   box-shadow: 0 0 18px -2px var(--blue);
   color: var(--dark);
