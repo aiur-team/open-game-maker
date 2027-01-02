@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import { heldRound, latestPlayCheck, phonePass } from '../review-rounds/play-checks.js';
+import { holdOf } from './build-hold.js';
 import { checkedBy, endMovedSaves } from './checked-save.js';
 import { ReleaseError } from './errors.js';
 import { requireGameBranch, requireMainBuild } from './preview.js';
@@ -360,6 +361,7 @@ export async function applyReleaseCheck(
     if (automatic) updatePublishResult(deps, buildId, privateSkip ? 'skipped_private' : 'skipped');
     return { publishResult: 'skipped', buildId, ...(privateSkip ? { skipReason: 'private' } : {}) };
   }
+  if (holdOf(deps, buildId)) return { publishResult: 'pending', buildId };
   const paidApisAtPromotion = paidApisDuringGameplay(deps.db);
   try {
     const released = await publish(deps, runtime, {

@@ -1,0 +1,174 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { schema } from '@ogm/db';
+import { INPUT_CASE_IDS, type InputResult } from '@ogm/gm-verify';
+import { eq } from 'drizzle-orm';
+import { expect, it, vi } from 'vitest';
+
+import { testTempDir } from '../../../scripts/test/temp-directories.js';
+import { newestBuild, currentPublishedBuild } from '../src/artifacts/published.js';
+import { switchBranchBuild } from '../src/design/reapply.js';
+import { resolveBranch } from '../src/design/store.js';
+import { inputCheckTurn } from '../src/input-checks/run.js';
+import { settleWaitingRelease } from '../src/input-checks/waiting.js';
+import { setReleaseRuntime } from '../src/releases/routes.js';
+import { publish as release } from '../src/releases/service.js';
+import { manifest } from './builds/fixtures.js';
+import { INTERNAL_TOKEN, makeApp } from './helpers.js';
+import { designDoc, gravityControl, ids, insertBuild, publish, setup } from './release-fixtures.js';
+
+const passes = (): InputResult[] => INPUT_CASE_IDS.map((id) => ({ id, verdict: 'pass', reason: 'ok' }));
+const fails = (): InputResult[] => passes().map((one) => ({ ...one, verdict: 'fail' }));
+
+/** A listed game whose tested build waits for its input check, behind the real gate. */
+async function world() {
+  const { deps, runtime, source } = setup();
+  delete deps.inputChecks;
+  deps.config.inputCheckKeyFile = join(testTempDir('ogm-input-key-'), 'key.pem');
+  deps.db.update(schema.games).set({ visibility: 'listed', releaseState: 'released' }).run();
+  const add = (id: string) => {
+    insertBuild(deps, source, { id });
+    source.set(ids.game, id, designDoc(), { ...manifest(), controls: [gravityControl] });
+    const folder = join(deps.config.gamesRoot, ids.game, id, 'assets');
+    mkdirSync(folder);
+    const entries = [{ sha256: 'a'.repeat(64), url: 'index.html', sourcePath: 'index.html', bytes: 5 }];
+    writeFileSync(join(folder, 'cache-plan.json'), JSON.stringify({ entries }));
+  };
+  const wait = (buildId: string) =>
+    deps.db
+      .insert(schema.publishChecks)
+      .values({
+        ...{ id: `pc_${buildId}`, gameId: ids.game, gitSha: 'a'.repeat(40), buildId, surface: 'game' },
+        ...{ sizesJson: '[]', checksJson: '[]', result: 'passed', publishResult: 'pending', createdAt: 'x' },
+      })
+      .run();
+  add(ids.build);
+  wait(ids.build);
+  deps.db.update(schema.branches).set({ latestBuildId: ids.build }).run();
+  const { app } = await makeApp(deps);
+  setReleaseRuntime(deps, runtime);
+  const ask = async (path: string, by?: string) => {
+    const headers = { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' };
+    const init = by === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify({ by }) };
+    const answer = await app.request(`/internal/operator/builds/${path}`, init);
+    return { status: answer.status, body: (await answer.json()) as Record<string, unknown> };
+  };
+  return {
+    ...{ deps, runtime, source, app, add, wait, ask },
+    hold: () => ask(`${ids.build}/hold`, 'kim'),
+    release: () => ask(`${ids.build}/release`, 'kim'),
+    turn: (results = passes()) =>
+      inputCheckTurn(
+        deps,
+        (gameId, buildId) => settleWaitingRelease(deps, runtime, gameId, buildId),
+        async () => results,
+      ),
+    versions: () => deps.db.select().from(schema.releases).all().length,
+    result: () =>
+      deps.db.select().from(schema.publishChecks).where(eq(schema.publishChecks.buildId, ids.build)).get()!
+        .publishResult,
+    events: () => deps.lines.map(({ event, by }) => ({ event, by })),
+  };
+}
+
+it('makes no version of a held build that passes, and one as soon as it is released', async () => {
+  const at = await world();
+  expect(await at.hold()).toMatchObject({ status: 200, body: { held: { by: 'kim' } } });
+  expect(await at.turn()).toBe(ids.build);
+  await at.turn();
+  expect([at.versions(), at.result()]).toEqual([0, 'pending']);
+  /* The people who make the game play it, and its players don't. */
+  expect(newestBuild(at.deps, ids.game)).toBe(ids.build);
+
+  expect(await at.release()).toMatchObject({ status: 200, body: { publishResult: 'published' } });
+  expect(at.versions()).toBe(1);
+  expect(currentPublishedBuild(at.deps, ids.game)).toBe(ids.build);
+  expect(at.events()).toEqual(
+    expect.arrayContaining([
+      { event: 'build_held', by: 'kim' },
+      { event: 'build_hold_ended', by: 'kim' },
+    ]),
+  );
+  expect(await at.hold()).toMatchObject({ status: 409, body: { error: 'build_released' } });
+});
+
+it('goes on holding a build that has not passed, and ends one that failed', async () => {
+  const at = await world();
+  await at.hold();
+  expect(await at.release()).toMatchObject({ status: 409, body: { error: 'input_check_required' } });
+  await at.turn();
+  expect(at.versions()).toBe(0);
+
+  const other = await world();
+  await other.hold();
+  await other.turn(fails());
+  expect(other.result()).toBe('failed');
+  expect(await other.release()).toMatchObject({ status: 409, body: { error: 'build_not_held' } });
+});
+
+it('does not release a held build that a newer one replaced', async () => {
+  const at = await world();
+  await at.hold();
+  await at.turn();
+  at.add(ids.build2);
+  const main = resolveBranch(at.deps.sqlite, ids.game, 'main');
+  await switchBranchBuild(at.deps.sqlite, at.source, main, ids.build2, { actor: 'x', token: 0 });
+  expect(await at.release()).toMatchObject({ status: 409, body: { error: 'build_superseded' } });
+  expect([at.versions(), at.result()]).toEqual([0, 'skipped']);
+});
+
+it('holds a build while its version is being prepared, and is refused once it is written', async () => {
+  const at = await world();
+  const { execute } = at.runtime.commit;
+  let held: ReturnType<typeof at.hold> | undefined;
+  vi.spyOn(at.runtime.commit, 'execute').mockImplementationOnce((command) => {
+    held = at.hold();
+    return execute.call(at.runtime.commit, command);
+  });
+  await at.turn();
+  expect(at.versions()).toBe(1);
+  expect(await held).toMatchObject({ status: 409, body: { error: 'build_released' } });
+});
+
+it('gives a held build no version, whoever asks for one', async () => {
+  const at = await world();
+  await at.turn(passes());
+  const other = await world();
+  await other.hold();
+  await other.turn();
+  const input = { gameId: ids.game, buildId: ids.build, actor: ids.user };
+  await expect(release(other.deps, other.runtime, input)).rejects.toMatchObject({ code: 'build_held' });
+  expect([at.versions(), other.versions()]).toEqual([1, 0]);
+});
+
+it('makes one version when two ask for the same waiting build at once', async () => {
+  const at = await world();
+  await at.hold();
+  await at.turn();
+  const both = await Promise.all([at.release(), at.turn(), at.turn()]);
+  expect(both[0]).toMatchObject({ body: { publishResult: 'published' } });
+  expect([at.versions(), at.result()]).toEqual([1, 'published']);
+});
+
+it('ends the hold when somebody presses Publish', async () => {
+  const at = await world();
+  await at.hold();
+  await at.turn();
+  expect((await publish(at.app, ids.build)).status).toBe(201);
+  expect(at.versions()).toBe(1);
+});
+
+it('lists every build that waits, held or not', async () => {
+  const at = await world();
+  const waiting = { game: 'castle-game', buildId: ids.build, inputCheck: 'waiting', held: null };
+  expect((await at.ask('pending')).body).toMatchObject({ builds: [waiting] });
+  await at.hold();
+  await at.turn();
+  expect((await at.ask('pending')).body).toMatchObject({
+    builds: [{ ...waiting, inputCheck: 'passed', held: { by: 'kim' } }],
+  });
+  await at.release();
+  expect((await at.ask('pending')).body).toEqual({ builds: [] });
+  expect((await at.app.request('/internal/operator/builds/pending')).status).toBe(401);
+});

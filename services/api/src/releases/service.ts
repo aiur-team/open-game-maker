@@ -12,6 +12,7 @@ import type { BaseDocSource } from '../design/base-doc.js';
 import { readChain, stableId } from '../design/store.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import type { CommitClient } from './commit-client.js';
+import { requireNotHeld } from './build-hold.js';
 import { ReleaseError } from './errors.js';
 import {
   affectedSaves,
@@ -447,6 +448,7 @@ export async function publish(
   await requirePlayable(deps, build, input.mode);
   await uploadReleaseArtifact(deps, build);
   return withPublishLock(deps, input.gameId, async () => {
+    requireNotHeld(deps, build.id);
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
     const { prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId, input.changelog);

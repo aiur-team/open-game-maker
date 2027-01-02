@@ -8,6 +8,7 @@ import { buildDir } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
+import { holdOf } from '../releases/build-hold.js';
 import { ReleaseError } from '../releases/errors.js';
 import { uploadRecord } from '../uploads/store.js';
 import { proofOf, storeProof } from './gate.js';
@@ -193,7 +194,10 @@ function leftWaiting(deps: AppDeps): { gameId: string; buildId: string }[] {
        JOIN builds b ON b.id = p.build_id WHERE p.publish_result = 'pending'`,
     )
     .all()
-    .filter(({ buildId }) => proofOf(deps, 'check', buildId));
+    .filter(({ buildId }) => {
+      const proof = proofOf(deps, 'check', buildId);
+      return proof && !(proof.passed && holdOf(deps, buildId));
+    });
 }
 
 /** One build at a time. `done` goes on with whatever waited for it. */

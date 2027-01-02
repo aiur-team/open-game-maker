@@ -16,6 +16,7 @@ import { findGameBySlugOrId } from '../games/slug.js';
 import { reviewNumber } from '../reviews/numbers.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { gameResponse } from '../games/games.js';
+import { buildHoldRoutes } from './build-holds.js';
 import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
 import { rebindWithAccess } from './rebind-game.js';
@@ -42,6 +43,7 @@ import { issueGrant } from '../artifacts/grants.js';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { backfillReleases, inspectReleaseBackfill } from '../releases/backfill.js';
 import { applyReleaseCheck, releaseCheckInventory } from '../releases/release-check.js';
+import { holdPublish } from '../releases/build-hold.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { ReleaseError } from '../releases/errors.js';
 import { releaseDesign } from '../releases/service.js';
@@ -78,6 +80,7 @@ const routes = new Hono<ApiBindings>()
   .route('/game-imports', operatorGameImportRoutes)
   .route('/', changelogBackfillRoutes)
   .route('/', operatorReviewCloseRoutes)
+  .route('/', buildHoldRoutes)
   .get('/games/:ref/review-change/:pr', (c) => {
     requireOperator(c);
     const deps = c.get('deps');
@@ -481,6 +484,10 @@ const routes = new Hono<ApiBindings>()
       if (requestId && !/^j_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(requestId))
         return c.json({ error: { code: 'invalid_request_id' } }, 400);
       const binding = c.req.header('x-gm-expected-binding');
+      /* `gm publish --hold`: its version waits for somebody who has looked at it (#4868). */
+      const holder = c.req.header('x-gm-hold');
+      if (holder && !checkId) return c.json({ error: { code: 'checks_required' } }, 422);
+      if (holder) holdPublish(deps, checkId, holder.slice(0, 120));
       const result = await publishArchive(deps, game, gitSha, archive, requestId, checkId, binding);
       if (result.state === 'refused') {
         deps.log({ event: 'build_upload_refused', jobId: result.jobId, gameId: game.id, reason: result.reason });

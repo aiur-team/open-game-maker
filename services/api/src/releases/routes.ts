@@ -11,6 +11,7 @@ import { requirePrincipal } from '../app/principal.js';
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
+import { endHold } from './build-hold.js';
 import { FsBaseDocSource } from '../design/base-doc.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
 import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
@@ -271,6 +272,8 @@ const routes = new Hono<ApiBindings>()
     return releaseAction(c, async () => {
       const shown = { rev: body.rev, liveReleaseId };
       const rev = (await openUpload(deps, runtime(c), gameId, buildId, shown)) ?? body.rev;
+      /* Whoever presses Publish has decided about a held build (#4868). */
+      endHold(deps, { id: buildId, gameId }, principal.userId);
       try {
         const input = { gameId, buildId, actor: principal.userId, changelog, rev, expectedReleaseId: liveReleaseId };
         return await publish(deps, runtime(c), input);

@@ -15,6 +15,7 @@ export const ASK_AGAIN = new Set([
   'release_check_required',
   'release_policy_changed',
   'input_check_required',
+  'build_held',
 ]);
 
 type ReleaseCheck = 'pending' | 'passed' | 'failed';
