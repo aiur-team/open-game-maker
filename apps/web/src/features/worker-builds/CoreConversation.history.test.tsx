@@ -304,3 +304,16 @@ it('keeps the question, the choices and the answer when a choice cannot be playe
   fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
   expect(await screen.findByRole('button', { name: 'Send review' })).toBeEnabled();
 });
+
+// #5035: a core request named no game, so none of its choices could be played.
+it('plays the game that the choice names', async () => {
+  const [first, ...others] = core.options;
+  const slice = { ...first!, playable: { scenario: 'forest', seconds: 8, game: 'g_42' } };
+  installResponses([], [{ ...core, options: [slice, ...others] }]);
+  const { container } = show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Open A: First' }));
+  await waitFor(() => expect(document.querySelector('.review-deck-playable')).not.toBeNull());
+  expect(container).toBeVisible();
+  const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+  expect(asked).toContainEqual(expect.stringContaining('/games/g_42/'));
+});

@@ -3,13 +3,18 @@ import type { CommandReviewEntry, CreatorCommand, GameCommand } from '@ogm/contr
 export type CoreReviewCommand = GameCommand & { source: 'core'; daemon?: 'pc' };
 /** `taskRound` is the round this request belongs to; `review_number` only counts the requests of its game. */
 export type ReviewCommand = (CreatorCommand | CoreReviewCommand) & { taskRound?: number };
-export function hasReviewMedia(command: Pick<GameCommand, 'text_only' | 'options'>): boolean {
+type PlayedCommand = Pick<GameCommand, 'options'> & { source?: 'core'; game_id?: string };
+/** The game that a choice plays: a game's own request plays that game, a core request the one its choice names (#5035). */
+export function slicePlayedIn(command: PlayedCommand, { playable }: GameCommand['options'][number]) {
+  return playable && (command.source === 'core' ? playable.game : command.game_id);
+}
+export function hasReviewMedia(command: PlayedCommand & Pick<GameCommand, 'text_only'>): boolean {
   const shows = ({ media, audio, audioClips }: GameCommand['options'][number]) =>
     Boolean(media || audio || audioClips?.length);
-  /* A core request names no game, so its slices can't be played (#5035): then something else has to be there to judge. */
-  const plays = !('source' in command) || command.options.some(shows);
+  /* A choice that can't be played stays usable (#5035), unless there is nothing at all to judge. */
+  const judged = command.options.some((option) => shows(option) || slicePlayedIn(command, option) !== undefined);
   return Boolean(
-    command.text_only || command.options.every((option) => shows(option) || (plays && option.playable !== undefined)),
+    command.text_only || (judged && command.options.every((option) => shows(option) || option.playable !== undefined)),
   );
 }
 /** These options are the transport verdicts for the linked round, not its candidate media. */
