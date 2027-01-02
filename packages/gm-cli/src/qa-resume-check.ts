@@ -90,3 +90,26 @@ export function resumeFailures(samples: ResumeSample[]): string[] {
       : [],
   );
 }
+
+export const VIEWPORTS = [
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'tablet', width: 820, height: 1180 },
+];
+
+/** What a run leaves behind. The next one removes it first, so nobody takes an old result for a new one. */
+export const RESUME_RESULTS = [
+  'resume-check.json',
+  ...VIEWPORTS.flatMap(({ name }) => [`${name}-30000.png`, `${name}-300000.png`]),
+];
+
+/** The computer that was to draw the page is off, busy or refuses, so nothing can be said. */
+export class NoBrowserElsewhere extends Error {}
+
+/** WebKit on the computer at `elsewhere`, which gets the app's pages through this one, or else on this computer. */
+export async function openResumeBrowser(app: string, elsewhere?: string) {
+  const verify = await import('@ogm/gm-verify');
+  if (!elsewhere) return verify.launchWebkit();
+  return verify.connectWebkit(elsewhere, [new URL(app).hostname]).catch((error: unknown) => {
+    throw error instanceof verify.BrowserElsewhereError ? new NoBrowserElsewhere(error.message) : error;
+  });
+}
