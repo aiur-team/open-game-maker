@@ -7,7 +7,7 @@ import type { Runtime } from '../core/runtime.js';
 function setup(build: Runtime<unknown, unknown>['build'] = 'draft') {
   const restart = vi.fn();
   const game = {
-    loop: { sleep: vi.fn(), wake: vi.fn() },
+    loop: { sleep: vi.fn(), wake: vi.fn(), step: vi.fn() },
     scene: {
       pause: vi.fn(),
       resume: vi.fn(),

@@ -27,6 +27,8 @@ export function bindLifecycle<D, S>(_runtime: Runtime<D, S>, game: Phaser.Game, 
       if (disposed) return;
       disposed = true;
       game.destroy(true);
+      // Phaser cleans up in its next step, and no loop runs any more. Not now: a scene may have asked for this.
+      queueMicrotask(() => game.loop.step(0));
     },
     restartScene(data?: unknown) {
       if (disposed) return;
