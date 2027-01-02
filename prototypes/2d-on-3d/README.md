@@ -5,8 +5,7 @@ parts of the 3D starter (three.js) instead, seen straight from the side, so that
 facts (its-everdred/open-game-maker#5218). No existing game was changed.
 
 **Recommendation: keep the 2D starter as the default for now.** In the editor the two work the same. What 2D games lack
-there comes from our own editor and settings, not from the engine, so changing the engine would not bring it. The 3D foundation downloads
-less and starts sooner, but our tools for moving characters drawn as pictures and for tile maps work with Phaser only.
+there comes from our own editor and settings, not from the engine, so changing the engine would not bring it. The 3D foundation downloads less and starts sooner, but our tools for moving characters drawn as pictures and for tile maps work with Phaser only.
 
 **What the agent says to a maker:** "Your game is seen flat, from the side, and you can still add light and effects later; if you might want to turn
 the camera around one day, tell me now, and I'll build it in 3D from the start."
