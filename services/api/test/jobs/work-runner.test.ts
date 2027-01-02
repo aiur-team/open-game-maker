@@ -257,7 +257,8 @@ describe('work runner cancel edge cases', () => {
   });
 
   it('keeps a ticket that merged before the cancel arrived, and leaves the job to the poller', async () => {
-    const { deps, runner, job } = setup('running', [142, 143]);
+    const { deps, runner, job, set } = setup('running', [142, 143]);
+    set(142, { state: 'closed', outcome: 'delivered', pr: { number: 50, merged: true } });
     runner.cancel.mockImplementationOnce(async (ref: WorkRef, _reason: string, key: string) => ({
       ...receiptFor(ref, key),
       applied: false,
@@ -266,6 +267,7 @@ describe('work runner cancel edge cases', () => {
 
     const response = await post(app(deps), 'cancel');
     expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: 'job_merged' });
     const tickets = deps.db.select().from(schema.jobTickets).all();
     expect(tickets.map((t) => [t.issueNumber, t.terminalState])).toEqual([
       [142, null],
