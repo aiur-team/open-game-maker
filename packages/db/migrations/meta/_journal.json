@@ -876,6 +876,13 @@
       "when": 1798871557524,
       "tag": "20270102063237_chat_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "6",
+      "when": 1798886566084,
+      "tag": "20270102104246_release_scene_pools",
+      "breakpoints": true
     }
   ]
 }

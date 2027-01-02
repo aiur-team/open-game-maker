@@ -1,5 +1,7 @@
 import { requireShown } from './checked-save.js';
 import { releaseResponse } from './release-response.js';
+import { insertRelease, releaseScenes, type ReleaseInput } from './release-scenes.js';
+import { releaseSlug, releaseTag } from './release-tag.js';
 import { forgetUnreleasedSaves, savedAs, savedSource } from './saved-source.js';
 export { listReleases, published } from './release-response.js';
 import type { Build, ChangeNote, Release } from '@ogm/contracts';
@@ -11,6 +13,7 @@ import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readChain, stableId } from '../design/store.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
+import { releasePool } from '../scenes/release-pool.js';
 import type { CommitClient } from './commit-client.js';
 import { requireNotHeld } from './build-hold.js';
 import { ReleaseError } from './errors.js';
@@ -83,12 +86,6 @@ export function buildResponse(row: BuildRow): Build {
     artifact: row.artifact,
     createdAt: row.createdAt,
   };
-}
-
-// A release tag is the game's folder name plus the version: `<slug>/v<version>`. Rows written before slugs existed keep
-// their game id, which is still a valid ref segment.
-function releaseSlug(game: { slug: string | null; id: string }): string {
-  return game.slug ?? game.id;
 }
 
 function renderChangelog(changelog: Changelog): string {
@@ -288,7 +285,7 @@ function appendRelease(
     mode?: PublishMode;
     designRev?: number;
     activeJobId?: string;
-  } & ReleaseTagInput,
+  } & ReleaseInput,
 ): ReleaseRow {
   return deps.sqlite
     .transaction(() => {
@@ -363,7 +360,7 @@ function appendRelease(
         publishedBy: input.actor,
         publishedAt: runtime.now().toISOString(),
       };
-      deps.db.insert(schema.releases).values(row).run();
+      insertRelease(deps.db, row, input);
       if (current.release_state === 'released' && input.mode !== 'backfill')
         deps.db
           .insert(schema.gameHealthReleaseEvents)
@@ -440,6 +437,7 @@ export async function publish(deps: AppDeps, runtime: ReleaseRuntime, input: Pub
     const { prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId, input.changelog);
     const snapshot = await prepareSnapshot(deps, runtime, build, gated === true, input.rev);
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
+    const scenes = await releaseScenes(deps, runtime.source, build);
     const version = reserveReleaseVersion(deps, input.gameId, prepared.impact);
     const result = await runtime.commit.execute({
       kind: 'release',
@@ -463,6 +461,7 @@ export async function publish(deps: AppDeps, runtime: ReleaseRuntime, input: Pub
         kind: 'publish',
         changelog: prepared.changelog,
         noteIds: prepared.noteIds,
+        scenes,
         actor: input.actor,
         slug: releaseSlug(game),
         ...(input.requireListed ? { requireListed: true } : {}),
@@ -526,6 +525,7 @@ export async function rollback(
       kind: 'rollback',
       policy: game,
       restoresReleaseId: target.id,
+      scenes: releasePool(deps.db, target.id, build.id),
       changelog,
       actor: input.actor,
       slug: releaseSlug(game),

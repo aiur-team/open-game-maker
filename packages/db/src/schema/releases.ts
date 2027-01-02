@@ -107,6 +107,17 @@ export const releases = sqliteTable(
   ],
 );
 
+/**
+ * The scenes players get with a release, as `scene-pool.v1.json` has them (#3947). Only for a release whose scenes differ
+ * from the ones in its build's own file. Two releases can share a build and a snapshot, so it belongs to the release.
+ */
+export const releaseScenePools = sqliteTable('release_scene_pools', {
+  releaseId: text('release_id')
+    .primaryKey()
+    .references(() => releases.id, { onDelete: 'cascade' }),
+  poolJson: text('pool_json').notNull(),
+});
+
 export const changeNotes = sqliteTable(
   'change_notes',
   {

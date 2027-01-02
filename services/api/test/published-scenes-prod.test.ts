@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { blankScene, readSceneHead, writeScene } from '../src/scenes/store.js';
 import { asUser, installUsers, type TestUser } from './helpers.js';
 import { player, world } from './promotions-world.js';
-import { ids } from './release-fixtures.js';
+import { ids, publish } from './release-fixtures.js';
 
 // #3681: prod has no build folders and no drafts, and players still get the scenes a creator put in the game.
 
@@ -149,4 +149,27 @@ describe("a creator's scenes on prod", () => {
       expect((await game.app.request(`${at}/${path}`, { headers: asUser(stranger.userId) })).status).toBe(404);
     }
   });
+});
+
+it('gives the scenes of the release, also of two that share a build', async () => {
+  const game = await world();
+  const [packed, first, second] = [entry('hall', 1), entry('hall', 2), entry('hall', 3)];
+  pack(game, game.v1, [packed]);
+  /** Publishes v1's build once more, with these scenes as the release's own (`release-scenes.test.ts`). */
+  const release = async (scene: ScenePool['scenes'][number]) => {
+    const { id, version } = (await (await publish(game.studioApp, game.v1.buildId)).json()) as Record<string, string>;
+    const poolJson = JSON.stringify({ version: 1, scenes: [scene] });
+    game.studio.db.insert(schema.releaseScenePools).values({ releaseId: id!, poolJson }).run();
+    const promoted = { ...game.v1, version: version! };
+    expect((await game.promote(promoted)).status).toBe(201);
+    return promoted;
+  };
+  await release(first);
+  expect(await scenesOf(await list(game, game.v1))).toMatchObject([listed(first)]);
+  await release(second);
+  expect(await scenesOf(await list(game, game.v1))).toMatchObject([listed(second)]);
+  // A match that began on the release before still gets its own.
+  expect((await read(game, game.v1, listed(first))).status).toBe(200);
+  // Nobody here ever had the one in the build's file.
+  expect((await read(game, game.v1, listed(packed))).status).toBe(409);
 });

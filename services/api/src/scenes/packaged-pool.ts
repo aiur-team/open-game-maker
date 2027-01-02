@@ -2,11 +2,13 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { editorSubcategories, ScenePoolSchema, type GameManifest, type ScenePool } from '@ogm/contracts';
+import { buildDir } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
 import { PublishFailure } from '../builds/publish-failure.js';
 import { findGame } from '../games/games.js';
 import { sceneGameSlugs } from './identity.js';
+import { releasePool } from './release-pool.js';
 import { allSceneSettings, inOwnPool, mayPublish, sentFields } from './settings.js';
 import { readSceneHead, sceneIds } from './store.js';
 
@@ -21,6 +23,9 @@ export async function packagedPool(directory: string): Promise<string | undefine
     throw error;
   });
 }
+
+const hasPool = ({ editorCategories }: Pick<GameManifest, 'editorCategories'>) =>
+  (editorCategories ?? []).flatMap(editorSubcategories).some(({ kind }) => kind === 'scenes');
 
 /** The scenes a build brings itself: ones its repository approved, or a fork's from its original. */
 async function builtPool(path: string, owners: ReadonlySet<string>): Promise<ScenePool['scenes']> {
@@ -42,21 +47,11 @@ async function builtPool(path: string, owners: ReadonlySet<string>): Promise<Sce
 }
 
 /**
- * Puts the creator's scenes into a build of a game that declares a pool, before the build is hashed, uploaded and
- * sealed (#3020). The creator decides scene by scene. One the game accepted at exactly its current revision goes in.
+ * The pool with what the creator decided, scene by scene. One the game accepted at exactly its current revision goes in.
  * One that is out of the pool, deleted or refused stays out. One that still waits for the game's check changes nothing,
- * and neither does a scene that only the build's own pool holds.
+ * and neither does a scene that only `built` holds. Undefined when there was no pool and there is none now.
  */
-export async function packageScenePool(
-  deps: AppDeps,
-  gameId: string,
-  files: string,
-  manifest: Pick<GameManifest, 'editorCategories'>,
-): Promise<void> {
-  const categories = manifest.editorCategories ?? [];
-  if (!categories.flatMap(editorSubcategories).some(({ kind }) => kind === 'scenes')) return;
-  const path = join(files, SCENE_POOL_FILE);
-  const built = await builtPool(path, sceneGameSlugs(deps.db, findGame(deps.db, gameId)));
+function decidedPool(deps: AppDeps, gameId: string, built: ScenePool['scenes']): string | undefined {
   const pool = new Map(built.map((entry) => [entry.doc.scene, entry]));
   const settingsOf = allSceneSettings(deps.db, gameId);
   for (const scene of sceneIds(deps.db, gameId)) {
@@ -65,12 +60,52 @@ export async function packageScenePool(
     if (head && mayPublish(settings, head.rev)) pool.set(scene, { ...head, ...sentFields(settings.fields) });
     else if (!inOwnPool(settings)) pool.delete(scene);
   }
-  if (pool.size === 0 && built.length === 0) return;
+  if (pool.size === 0 && built.length === 0) return undefined;
   const content = JSON.stringify({ version: 1, scenes: [...pool.values()] } satisfies ScenePool);
   const bytes = Buffer.byteLength(content);
   if (pool.size > MAX_POOL_SCENES || bytes > MAX_POOL_BYTES) {
     const size = `${pool.size} scenes in ${(bytes / 1024 / 1024).toFixed(1)} MiB`;
     throw new PublishFailure(`scene_pool_too_large: ${size}, and a build holds ${MAX_POOL_SCENES} in 2 MiB`);
   }
-  await writeFile(path, content);
+  return content;
+}
+
+/** Puts the creator's scenes into a build of a game that declares a pool, before it is hashed and sealed (#3020). */
+export async function packageScenePool(
+  deps: AppDeps,
+  gameId: string,
+  files: string,
+  manifest: Pick<GameManifest, 'editorCategories'>,
+): Promise<void> {
+  if (!hasPool(manifest)) return;
+  const path = join(files, SCENE_POOL_FILE);
+  const built = await builtPool(path, sceneGameSlugs(deps.db, findGame(deps.db, gameId)));
+  const content = decidedPool(deps, gameId, built);
+  if (content !== undefined) await writeFile(path, content);
+}
+
+/**
+ * The scenes a release of this build takes along (#3947): what players last had of the build, with what the creator
+ * finished or took out since. Undefined when that is what the build's own file holds. A build whose manifest can't be
+ * read is still released, with the scenes players had.
+ */
+export async function poolForRelease(
+  deps: AppDeps,
+  gameId: string,
+  buildId: string,
+  manifest: Pick<GameManifest, 'editorCategories'> | undefined,
+): Promise<string | undefined> {
+  if (manifest && !hasPool(manifest)) return undefined;
+  const directory = buildDir(deps.config.gamesRoot, gameId, buildId);
+  const game = findGame(deps.db, gameId);
+  const live = game?.publishedReleaseId ? releasePool(deps.db, game.publishedReleaseId, buildId) : undefined;
+  if (!manifest) return live;
+  const before = live
+    ? ScenePoolSchema.parse(JSON.parse(live)).scenes
+    : await builtPool(join(directory, SCENE_POOL_FILE), sceneGameSlugs(deps.db, game));
+  const content = decidedPool(deps, gameId, before);
+  const packaged = await packagedPool(directory);
+  if (content === packaged) return undefined;
+  /* Nothing is left of the scenes that the build's own file still holds. */
+  return content ?? JSON.stringify({ version: 1, scenes: [] } satisfies ScenePool);
 }

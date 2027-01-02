@@ -17,6 +17,7 @@ import { filesHash, readStudioProof, SignedInputProof } from '../input-checks/re
 import { keepReplacedDesign } from '../published-design/kept.js';
 import { releaseDesign } from '../published-design/store.js';
 import { packagedPool } from '../scenes/packaged-pool.js';
+import { releasePool } from '../scenes/release-pool.js';
 import { cardOf } from './cards.js';
 
 /** One row of `table`, held to its own columns: a missing or wrong value is refused, an unknown column dropped. */
@@ -42,7 +43,7 @@ export const PromotionBundle = z.object({
   design: z.string().min(2),
   /** The build's CDN manifest, byte for byte. */
   manifest: z.string().min(2),
-  /** The build's `scene-pool.v1.json`, byte for byte: the creator's scenes that players get (#3681). */
+  /** The creator's scenes that players get with this release (#3681, #3947), as `scene-pool.v1.json` has them. */
   scenes: z.string().min(2).optional(),
   card: PublishedCard.optional(),
   /** The studio's signed word that people may play this build (#4531). */
@@ -77,7 +78,8 @@ export async function readBundle(
   ).catch(() => undefined);
   if (!plan) throw new HttpError(409, 'build_has_no_cache_plan');
   const manifest = manifestText((JSON.parse(plan) as { entries: PlanEntry[] }).entries);
-  const scenes = await packagedPool(buildDir(deps.config.gamesRoot, game.id, build.id));
+  const scenes =
+    releasePool(db, release.id, build.id) ?? (await packagedPool(buildDir(deps.config.gamesRoot, game.id, build.id)));
   const used = db
     .select()
     .from(branches)
