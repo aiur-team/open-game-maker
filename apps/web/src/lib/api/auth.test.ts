@@ -33,7 +33,7 @@ describe('auth client helpers', () => {
     vi.stubGlobal('fetch', fetch);
 
     await signOut('initial-session');
-    const [url, request] = fetch.mock.calls[0]!;
+    const [url, request] = fetch.mock.calls.at(-1)!;
     expect(new URL(String(url), window.location.origin).pathname).toBe('/auth/sign-out');
     expect(new Headers(request?.headers).get('x-ogm-expected-session-id')).toBe('initial-session');
   });

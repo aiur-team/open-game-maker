@@ -9,7 +9,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import { authorizedActivityGame, authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
-import { editorBuildUrl, longBuildLink, sliceUrl } from '../games/editor-url.js';
+import { longBuildLink } from '../games/editor-url.js';
 import { answerRound, getRound, latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
 import { bindReviewEpisode, markReviewAnswered, readReviewEpisode, roundDecisions } from './answer-guard.js';
 import { captureRoundTrack } from './capture-track.js';
@@ -18,7 +18,7 @@ import { requireReviewOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from './older-feedback.js';
 import { newestBuild } from '../artifacts/published.js';
 import missingMediaRoutes from './missing-media.js';
-import { checkedLinks } from './checked-links.js';
+import { roundPlayLinks } from './round-build.js';
 export const prefix = '/api/v1';
 const Answer = z
   .object({
@@ -167,42 +167,7 @@ export default new Hono<ApiBindings>()
             })),
         );
         const build = media.find((item) => item.kind === 'build');
-        const published = round.track === 'prototype-publish' ? build : undefined;
-        const live =
-          build?.ref === `live-${round.id}` && game.slug && /^[1-9]\d{0,15}$/u.test(round.ticket) ? build : undefined;
-        const liveUrl = live
-          ? new URL(
-              `/live/${encodeURIComponent(game.slug!)}/${encodeURIComponent(round.ticket)}`,
-              deps.config.appOrigin,
-            )
-          : undefined;
-        if (liveUrl && live?.scenario) liveUrl.searchParams.set('scenario', live.scenario);
-        const liveVersion = liveUrl
-          ? await deps.reviewLiveVersion?.(game, round.ticket).catch(() => undefined)
-          : undefined;
-        if (liveUrl && liveVersion) liveUrl.searchParams.set('generation', liveVersion);
-        const candidatePlay =
-          liveUrl?.href ??
-          (published ? editorBuildUrl(deps.config.appOrigin, game.id, published.ref, published.scenario) : null);
-        const candidateSlice = published?.scenario
-          ? sliceUrl(deps.config.appOrigin, game.id, published.ref, published.scenario)
-          : null;
-        const checkPlay =
-          candidatePlay && (!liveUrl || liveVersion)
-            ? deps.reviewPlayGate?.(candidatePlay, requirePrincipal(c, ['user']).userId)
-            : undefined;
-        const checkSlice = candidateSlice
-          ? deps.reviewPlayGate?.(candidateSlice, requirePrincipal(c, ['user']).userId)
-          : undefined;
-        let checkedPlay = checkPlay?.state === 'pass' ? candidatePlay : null;
-        if (checkedPlay && liveUrl) {
-          if (!checkPlay?.generation || checkPlay.generation !== liveVersion) checkedPlay = null;
-          else {
-            const pinned = new URL(checkedPlay);
-            pinned.searchParams.set('generation', checkPlay.generation);
-            checkedPlay = pinned.href;
-          }
-        }
+        const links = await roundPlayLinks(deps, game, round, build, requirePrincipal(c, ['user']).userId);
         return {
           id: round.id,
           ticket: round.ticket,
@@ -217,7 +182,7 @@ export default new Hono<ApiBindings>()
           ...roundDecisions(deps.db, round),
           clipStatus: round.clipStatus,
           sourceTickets: JSON.parse(round.sourceTickets) as string[],
-          ...checkedLinks({ candidatePlay, checkedPlay, checkPlay, candidateSlice, checkSlice }),
+          ...links,
           media: items,
           postedAt: round.postedAt,
           ...(historyTicket

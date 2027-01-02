@@ -50,16 +50,17 @@ it('mounts the checked build with every playable scenario parameter', async () =
 });
 
 it('mounts the exact preview through authenticated frame assets', async () => {
-  mocks.api.mockImplementation(async (path: string) =>
-    path.endsWith('/previews') ? { previews: [{ ticket: '42', buildId: 'preview-1' }] } : { rev: 0, doc: {} },
-  );
-  open('build=preview-1&preview=42');
+  mocks.api.mockResolvedValue({ rev: 0, doc: {} });
+  open('build=preview-1&preview=42&scenario=yard');
   const play = await screen.findByRole('button', { name: 'Play' });
   await waitFor(() => expect(play).toBeEnabled());
   fireEvent.click(play);
   await waitFor(() =>
     expect(mocks.mount).toHaveBeenCalledWith(
-      expect.objectContaining({ buildId: 'preview-1', preview: true, previewTicket: '42', authenticatedAssets: true }),
+      expect.objectContaining({
+        ...{ buildId: 'preview-1', preview: true, previewTicket: '42', authenticatedAssets: true },
+        params: { scenario: 'yard' },
+      }),
     ),
   );
 });

@@ -48,7 +48,8 @@ export function Users() {
       adminRequest(`/admin/users/${encodeURIComponent(user.email)}/invite`, { method: 'POST', json: {} }),
     onSuccess: (_, user) => setResent((emails) => [...emails, user.email]),
   });
-  if (users.isPending || !me.data || users.isError || me.isError) {
+  // A list that was read once stays, with an open sheet and its message, when reading it again fails.
+  if (!users.data || !me.data) {
     return users.isPending || me.isPending ? (
       <p className="admin-state">Loading users…</p>
     ) : (
@@ -59,6 +60,7 @@ export function Users() {
     <>
       <GlassUsers
         budget={budget.data}
+        budgetFailed={budget.isError && !budget.data}
         users={users.data.users}
         currentEmail={me.data.user.email.toLowerCase()}
         busy={add.isPending || save.isPending || remove.isPending || invite.isPending}
