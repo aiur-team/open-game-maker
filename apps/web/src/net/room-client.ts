@@ -17,6 +17,7 @@ import { api } from '../lib/api/client';
 import { untilAnswered } from './room-answer';
 import { useRoom, type RoomStoreApi } from './room-store';
 import { MatchPause } from './match-pause';
+import { RoomPing } from './room-ping';
 import { epochOf, roomStateV1From, serverMessageV1 } from './room-state-v1';
 
 type Signal<Listener extends (...args: never[]) => unknown> = {
@@ -69,7 +70,7 @@ export class RoomClient {
   private readonly transport: ClientTransport;
   private readonly fetchGrant: (roomId: string) => Promise<RoomGrant>;
   private readonly now: () => number;
-  private readonly pingInterval: (phase?: Phase) => number;
+  private readonly ping: RoomPing;
   private readonly listeners = new Set<ServerMessageListener>();
   private readonly netListeners = new Set<(message: NetServerMessage) => void>();
   private readonly receivedMessages: ServerMessage[] = [];
@@ -78,10 +79,8 @@ export class RoomClient {
   private credentials?: JoinRoom;
   private roomCleanup: Array<() => void> = [];
   private grantTimer?: ReturnType<typeof setTimeout>;
-  private pingTimer?: ReturnType<typeof setTimeout>;
   private readonly pause: MatchPause;
   private bestPingRtt?: number;
-  private pingPhaseUnsubscribe?: () => void;
   private refreshInFlight?: { operationId: number; promise: Promise<void> };
   private consentedLeave = false;
   private reconnectingOperationId?: number;
@@ -95,8 +94,10 @@ export class RoomClient {
       options.clientFactory?.(options.roomsUrl) ?? (new ColyseusClient(options.roomsUrl) as unknown as ClientTransport);
     this.fetchGrant = options.fetchGrant ?? fetchRoomGrant;
     this.now = options.now ?? Date.now;
-    this.pingInterval = options.pingIntervalMs ?? defaultPingInterval;
     this.store.getState().bind(this);
+    this.ping = new RoomPing(this.store, options.pingIntervalMs ?? defaultPingInterval, () =>
+      this.send({ t: 'ping', c: this.now() }),
+    );
     this.pause = new MatchPause(this.store, this.now, (message) => this.send(message));
   }
 
@@ -191,6 +192,7 @@ export class RoomClient {
     if (!this.isCurrent(operationId)) return;
     this.detachRoom();
     this.room = room;
+    this.ping.heard();
     this.pause.connected();
     this.welcomed = connected && this.store.getState().you !== undefined;
     if (room.reconnection !== undefined) room.reconnection.enabled = false;
@@ -241,6 +243,7 @@ export class RoomClient {
   }
 
   private receive(type: string, payload: unknown): void {
+    this.ping.heard();
     const candidate =
       payload !== null && typeof payload === 'object'
         ? { t: type, ...(payload as Record<string, unknown>) }
@@ -277,7 +280,7 @@ export class RoomClient {
       case 'welcome':
         this.welcomed = true;
         this.store.getState().welcome(message.you, message.state, epoch);
-        this.startPing();
+        this.ping.start();
         break;
       case 'pong':
         {
@@ -377,37 +380,11 @@ export class RoomClient {
     }
   }
 
-  private startPing(): void {
-    if (this.pingTimer !== undefined) return;
-    this.send({ t: 'ping', c: this.now() });
-    this.schedulePing();
-    this.pingPhaseUnsubscribe = this.store.subscribe((next, previous) => {
-      if (next.phase !== previous.phase) this.schedulePing();
-    });
-  }
-
-  /**
-   * A chained timeout rather than an interval, so the cadence follows the phase: the transport estimator needs samples
-   * at 1 Hz while a match runs, and the room's own `ping` bucket (10/s) is far above four seats at that rate.
-   */
-  private schedulePing(): void {
-    if (this.pingTimer !== undefined) clearTimeout(this.pingTimer);
-    const delay = this.pingInterval(this.store.getState().phase);
-    this.pingTimer = setTimeout(() => {
-      this.pingTimer = undefined;
-      this.send({ t: 'ping', c: this.now() });
-      this.schedulePing();
-    }, delay);
-  }
-
   private clearTimers(): void {
     this.pause.cancel();
     if (this.grantTimer !== undefined) clearTimeout(this.grantTimer);
-    if (this.pingTimer !== undefined) clearTimeout(this.pingTimer);
     this.grantTimer = undefined;
-    this.pingTimer = undefined;
-    this.pingPhaseUnsubscribe?.();
-    this.pingPhaseUnsubscribe = undefined;
+    this.ping.stop();
   }
 
   private warnOnce(type: RoomClientMessage['t']): void {

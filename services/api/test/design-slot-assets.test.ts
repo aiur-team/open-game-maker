@@ -64,10 +64,8 @@ describe('slot asset locker', () => {
     await createSlotAssetLocker({ assetsRoot: root, commit: () => client, log })('g_1', [TRACK, hero]);
     expect(log).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'design.slot_asset_refused' }));
     const entries = (client.execute.mock.calls[0]![0] as Extract<CommitOp, { kind: 'lock_slot_assets' }>).entries;
-    expect(entries.map(({ id, phase }) => [id, phase])).toEqual([
-      [TRACK, SLOT_MUSIC_PHASE],
-      [hero, undefined],
-    ]);
+    const locked = [[TRACK, SLOT_MUSIC_PHASE], [hero]];
+    expect(entries.map(({ id, phase }) => (phase ? [id, phase] : [id]))).toEqual(locked);
   });
 
   it('logs a refusal and keeps asking until the commit service accepts', async () => {
@@ -82,17 +80,18 @@ describe('slot asset locker', () => {
     expect(await lock('g_1', [TRACK])).toBe('refused');
     expect(client.execute).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ event: 'design.slot_assets_refused' }));
-    client.execute.mockResolvedValueOnce({
-      ok: false,
-      verdict: { allowed: false, reasons: [{ code: 'denylist', detail: 'gate error: Error' }] },
-    });
-    expect(await lock('g_1', [TRACK])).toBe('unavailable');
-    for (const detail of ['main moved during slot asset lock', 'blocklist unavailable', 'github rate limited']) {
-      client.execute.mockResolvedValueOnce({
-        ok: false,
-        verdict: { allowed: false, reasons: [{ code: 'denylist', detail }] },
-      });
-      expect(await lock('g_1', [TRACK])).toBe('unavailable');
+    for (const [detail, answer] of [
+      ['main moved during slot asset lock', 'unavailable'],
+      ['blocklist unavailable', 'unavailable'],
+      ['github rate limited', 'unavailable'],
+      ['host asset library verification is unavailable', 'unavailable'],
+      ['gate error: Error', 'unavailable'],
+      ['asset inventory mismatch with the host library', 'pack-not-set-up'],
+      ['asset inventory does not cover kenney-music-loops and could not be refreshed', 'pack-not-set-up'],
+    ] as const) {
+      const verdict = { allowed: false as const, reasons: [{ code: 'rights' as const, detail }] };
+      client.execute.mockResolvedValueOnce({ ok: false, verdict });
+      expect(await lock('g_1', [TRACK])).toBe(answer);
     }
     client.execute.mockRejectedValueOnce(new Error('connection lost'));
     expect(await lock('g_1', [TRACK])).toBe('unavailable');

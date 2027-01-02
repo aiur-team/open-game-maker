@@ -9,6 +9,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { prodReportKey, recordProdReport, reportForStudio } from '../reports/from-prod.js';
 import { IntakeItem, PAGE, storeFromProd, takenByStudio, waitingForStudio } from '../prod-intake/store.js';
+import { HandedOver, takeNotices } from '../notify/handover.js';
 import { findReport } from '../reports/store.js';
 import { notePull } from './age.js';
 import { applyIdentitySnapshot, parseSnapshot, readIdentitySnapshot, snapshotCursor } from './snapshot.js';
@@ -100,6 +101,10 @@ export default new Hono<ApiBindings>()
       if (items.length < PAGE) break;
     }
     return c.json({ added });
+  })
+  .post('/notices', async (c) => {
+    requireStudio(c);
+    return c.json({ done: await takeNotices(c.get('deps'), (await parseBody(c, HandedOver)).notices) });
   })
   .get('/reports', (c) => {
     requireStudio(c);

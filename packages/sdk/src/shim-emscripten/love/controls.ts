@@ -6,7 +6,9 @@ type ControlsRequest = Parameters<Controls['set']>[0];
 
 /** The host's pointer or touch surface covers the frame. Yield it while the in-frame text field needs trusted taps. */
 export function trackLoveControls(sets: ControlSets, changed: () => void = () => {}) {
-  const covers = (layout: string) => Boolean(sets[layout]?.pointer || sets[layout]?.touchEvents);
+  /* The host may draw the `landscape` set instead, and only it knows how the phone is held. */
+  const covers = (layout: string) =>
+    [sets[layout], sets[sets[layout]?.landscape ?? '']].some((set) => set?.pointer || set?.touchEvents);
   let requested: ControlsRequest = { layout: 'gameplay' };
   let textActive = false;
   let yielded = false;

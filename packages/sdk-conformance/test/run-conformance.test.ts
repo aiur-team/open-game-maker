@@ -53,6 +53,33 @@ describe('runConformance', () => {
     }
   });
 
+  it('refuses a published build of another game before it starts a browser', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'gm-sdk-other-game-'));
+    for (const id of ['mine', 'other']) {
+      mkdirSync(join(root, id));
+      writeFileSync(join(root, id, 'index.html'), '<!doctype html>');
+      const manifest = { ...MANIFEST, id, capabilities: ['external-game'] };
+      writeFileSync(join(root, id, 'manifest.json'), JSON.stringify(manifest));
+    }
+    vi.mocked(launch).mockRejectedValueOnce(new Error('browser launch must not run'));
+    try {
+      const report = await runConformance({
+        gameDir: join(root, 'mine'),
+        publishedDir: join(root, 'other'),
+        outDir: join(root, 'out'),
+        runtimeDir: root,
+      });
+      expect(report.checks[0]).toMatchObject({
+        id: 'C0',
+        status: 'fail',
+        detail: expect.stringContaining('--published holds the game other, not mine'),
+      });
+      expect(launch).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(launch).mockReset();
+    }
+  });
+
   it('reports a game that cannot load as C0 with every check unchecked, and drops a stale save', async () => {
     const gameDir = mkdtempSync(join(tmpdir(), 'gm-sdk-empty-'));
     const outDir = mkdtempSync(join(tmpdir(), 'gm-sdk-out-'));

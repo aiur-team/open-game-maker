@@ -17,7 +17,15 @@
     },
     {
       "name": "adaptive music",
-      "words": ["music follows the action", "layers", "soundtrack", "intensity music"],
+      "words": [
+        "music follows the action",
+        "layers",
+        "soundtrack",
+        "intensity music",
+        "music that changes",
+        "boss music",
+        "crowd music"
+      ],
       "skill": "gm-audio",
       "page": "references/music.md",
       "heading": "Vertical layering"
@@ -237,6 +245,13 @@
       "skill": "gm-game-feel",
       "page": "references/controls-feel.md",
       "heading": "Jump arc"
+    },
+    {
+      "name": "living water",
+      "words": ["reflection", "reflect the trees", "ripples", "lake", "river", "puddles"],
+      "skill": "gm-pixel-art",
+      "page": "references/living-water.md",
+      "heading": "Water in the game"
     },
     {
       "name": "locks and gates",

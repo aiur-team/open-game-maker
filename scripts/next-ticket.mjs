@@ -4,7 +4,11 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const REPOS = { core: 'aiur-team/open-game-maker', games: 'its-everdred/open-games' };
+/** A cloud session may know a repository only by its old name. */
+const REPOS = {
+  core: ['aiur-team/open-game-maker', 'its-everdred/open-game-maker'],
+  games: ['its-everdred/open-games'],
+};
 const PLACES = { cloud: 'a cloud agent', pc: 'the machine for browsers and renders', nuc: 'the studio machine' };
 
 /** What the plan section of a ticket says. */
@@ -57,24 +61,51 @@ export function holder(comments, now = Date.now()) {
   return since.find((c) => c.startsWith('Claimed by '))?.slice(11).split('\n')[0].trim();
 }
 
-const gh = (...args) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
-/** Every page, one JSON value a line (`--slurp` is missing in older gh versions). */
-const all = (jq, ...args) => gh('--paginate', ...args, '-q', `${jq}|tojson`).split('\n').filter(Boolean).map((line) => JSON.parse(line));
+const gh = (...args) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: 'pipe' });
 
-function read(repo) {
-  const [owner, name] = REPOS[repo].split('/');
-  const query = `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){issues(states:OPEN,first:50,after:$endCursor){
-    pageInfo{hasNextPage endCursor} nodes{number title url body labels(first:40){nodes{name}}
-    blockedBy(first:30){nodes{state}} blocking(first:30){nodes{state}}}}}}`;
-  const open = (links) => links.nodes.filter((n) => n.state === 'OPEN').length;
-  return all('.data.repository.issues.nodes[]', 'graphql', '-f', `query=${query}`)
-    .map((i) => ({
-      repo, number: i.number, title: i.title, url: i.url, plan: readPlan(i.body ?? ''),
-      labels: i.labels.nodes.map((l) => l.name), openBlockers: open(i.blockedBy), unblocks: open(i.blocking),
+/** GitHub says 403 for too many requests too, and that is no answer about access. */
+const isRefused = ({ stderr = '' }) => /HTTP (403|404)/.test(stderr) && !/rate limit/i.test(stderr);
+
+/** The name this machine may read the repository by, or none. Any other failure is thrown: it says nothing about access. */
+function nameOf(repo, api) {
+  return REPOS[repo].find((name) => {
+    try {
+      return api(`repos/${name}`, '--silent') !== undefined;
+    } catch (error) {
+      if (isRefused(error)) return false;
+      throw error;
+    }
+  });
+}
+
+/** The open tickets of a repository, over REST: cloud sessions have no GraphQL, and `--paginate` can stop early there. */
+function read(repo, name, api) {
+  const size = 100;
+  const issues = [];
+  for (let page = 1; issues.length === (page - 1) * size; page += 1) {
+    const query = `state=open&sort=created&direction=asc&per_page=${size}&page=${page}`;
+    issues.push(...JSON.parse(api(`repos/${name}/issues?${query}`)));
+  }
+  return issues
+    .filter((issue) => !issue.pull_request)
+    .map(({ number, title, html_url: url, body, labels, issue_dependencies_summary: links }) => ({
+      repo, name, number, title, url,
+      plan: readPlan(body ?? ''),
+      labels: labels.map((label) => label.name),
+      openBlockers: links.blocked_by,
+      unblocks: links.blocking,
     }));
 }
 
-const path = (t) => `repos/${REPOS[t.repo]}/issues/${t.number}`;
+/** The tickets of every repository this machine may read, and those it may not. Without the app's own there is no list. */
+export function readAll(api = gh) {
+  const names = Object.keys(REPOS).map((repo) => [repo, nameOf(repo, api)]);
+  const closed = names.filter(([, name]) => !name).map(([repo]) => repo);
+  if (closed.includes('core')) throw new Error(`no access to ${REPOS.core[0]}`);
+  return { closed, tickets: names.filter(([, name]) => name).flatMap(([repo, name]) => read(repo, name, api)) };
+}
+
+const path = (t) => `repos/${t.name}/issues/${t.number}`;
 const swap = (t, from, to) => {
   gh(`${path(t)}/labels`, '-f', `labels[]=${to}`);
   try { gh('-X', 'DELETE', `${path(t)}/labels/${from}`); } catch { /* it was not there */ }
@@ -83,8 +114,9 @@ const say = (t, body) => gh(`${path(t)}/comments`, '-f', `body=${body}`);
 
 function claim(t, name) {
   say(t, `Claimed by ${name}`);
-  const comments = all('.[]|{body,at:.created_at}', `${path(t)}/comments?per_page=100`);
-  if (holder(comments) !== name) return false;
+  const since = new Date(Date.now() - 10 * 60_000).toISOString();
+  const comments = JSON.parse(gh(`${path(t)}/comments?per_page=100&since=${since}`));
+  if (holder(comments.map(({ body, created_at: at }) => ({ body, at }))) !== name) return false;
   swap(t, 'agent:queued', 'agent:in-progress');
   return true;
 }
@@ -93,10 +125,14 @@ function main(argv) {
   const option = (name) => (argv.includes(`--${name}`) ? argv[argv.indexOf(`--${name}`) + 1] : undefined);
   if (option('release')) {
     const [repo, number] = option('release').split('#');
-    say({ repo, number }, `Released by ${option('claim') ?? 'its agent'}`);
-    return swap({ repo, number }, 'agent:in-progress', 'agent:queued');
+    const ticket = { number, name: nameOf(repo, gh) };
+    if (!ticket.name) throw new Error(`no access to ${REPOS[repo][0]}`);
+    say(ticket, `Released by ${option('claim') ?? 'its agent'}`);
+    return swap(ticket, 'agent:in-progress', 'agent:queued');
   }
-  const list = free(Object.keys(REPOS).flatMap(read), { roles: option('role')?.split(','), place: option('on') });
+  const { tickets, closed } = readAll();
+  for (const repo of closed) console.log(`No access to ${REPOS[repo][0]}: its tickets are not in this list.`);
+  const list = free(tickets, { roles: option('role')?.split(','), place: option('on') });
   const name = option('claim');
   const mine = name && list.find((t) => claim(t, name));
   if (name && !mine) return console.log('No free ticket for this choice.');
@@ -105,4 +141,11 @@ function main(argv) {
   if (!mine) console.log(`${list.length} free`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main(process.argv.slice(2));
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (error) {
+    console.error(`GitHub did not answer as needed, so this says nothing about free tickets: ${error.stderr || error.message}`);
+    process.exitCode = 1;
+  }
+}

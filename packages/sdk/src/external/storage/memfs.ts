@@ -5,10 +5,15 @@ export interface ExternalMemfs {
   isDir(mode: number): boolean;
   mkdir(path: string): unknown;
   rmdir(path: string): unknown;
+  /** Only a declared folder needs it. */
+  readdir?(path: string): string[];
   readFile(path: string): Uint8Array;
   writeFile(path: string, bytes: Uint8Array): void;
   unlink(path: string): void;
 }
+
+/** Every file in the save folder, whatever its name, except the paths in `exclude`. */
+export type MemfsFolder = { readonly exclude: readonly string[] };
 
 const unsafeComponent = /[<>:"\\|?*]/u;
 
@@ -59,15 +64,48 @@ function inspect(fs: ExternalMemfs, path: string) {
   return file;
 }
 
-export function createMemfsStorage(root: string, paths: readonly string[], limit: number) {
-  type Files = ReadonlyMap<string, Uint8Array>;
+function isExcluded(folder: MemfsFolder, file: string): boolean {
+  return folder.exclude.some((path) => file === path || file.startsWith(`${path}/`));
+}
+
+function folderFiles(fs: ExternalMemfs, root: string, folder: MemfsFolder): string[] {
+  if (!fs.readdir) throw new Error('A declared MEMFS save folder needs the readdir of its filesystem');
+  for (const path of [...parentDirectories(root), root]) {
+    const directory = lstat(fs, path);
+    if (!directory) return [];
+    if (!fs.isDir(directory.mode)) throw new Error('Imported save folder is not a regular directory');
+  }
+  const files: string[] = [];
+  const pending = [''];
+  for (let parent = pending.pop(); parent !== undefined; parent = pending.pop()) {
+    for (const name of fs.readdir(`${root}/${parent}`.replace(/\/$/u, ''))) {
+      const file = `${parent}${name}`;
+      if (name === '.' || name === '..' || isExcluded(folder, file)) continue;
+      const { mode } = fs.lstat(`${root}/${file}`);
+      if (fs.isDir(mode)) pending.push(`${file}/`);
+      else if (fs.isFile(mode) && isPortableRelativeFile(file)) files.push(file);
+      else throw new Error(`Imported save folder holds a file that cannot be saved: ${file}`);
+    }
+  }
+  return files.sort();
+}
+
+type Files = ReadonlyMap<string, Uint8Array>;
+
+/** The declared files, or what the folder holds now and `files` adds to it. */
+function savePaths(fs: ExternalMemfs, root: string, declared: readonly string[] | MemfsFolder, files?: Files) {
+  if (!('exclude' in declared)) return declared;
+  return [...new Set([...folderFiles(fs, root, declared), ...(files?.keys() ?? [])])].sort();
+}
+
+export function createMemfsStorage(root: string, declared: readonly string[] | MemfsFolder, limit: number) {
   let attached: ExternalMemfs | undefined;
   let pending: Files | undefined;
 
   function entries(fs: ExternalMemfs) {
     const snapshots = new Map<string, Uint8Array>();
     let total = 0;
-    for (const file of paths) {
+    for (const file of savePaths(fs, root, declared)) {
       const path = `${root}/${file}`;
       const stat = inspect(fs, path);
       if (!stat) continue;
@@ -83,7 +121,7 @@ export function createMemfsStorage(root: string, paths: readonly string[], limit
   }
 
   function write(fs: ExternalMemfs, files: Files, touched: string[], created: string[]) {
-    for (const file of paths) {
+    for (const file of savePaths(fs, root, declared, files)) {
       const path = `${root}/${file}`;
       const existing = inspect(fs, path);
       const bytes = files.get(file);
@@ -108,13 +146,15 @@ export function createMemfsStorage(root: string, paths: readonly string[], limit
     const touched: string[] = [];
     const created: string[] = [];
     function rollback() {
-      for (const file of touched.reverse()) {
-        const path = `${root}/${file}`;
-        const bytes = prior.get(file);
-        if (bytes) fs.writeFile(path, bytes);
-        else if (inspect(fs, path)) fs.unlink(path);
+      for (const file of touched) {
+        if (!prior.has(file) && inspect(fs, `${root}/${file}`)) fs.unlink(`${root}/${file}`);
       }
+      // A new folder may have the name of an old file, so it goes before that file comes back.
       for (const directory of created.reverse()) fs.rmdir(directory);
+      for (const file of touched) {
+        const bytes = prior.get(file);
+        if (bytes) fs.writeFile(`${root}/${file}`, bytes);
+      }
     }
     try {
       write(fs, files, touched, created);
@@ -132,6 +172,8 @@ export function createMemfsStorage(root: string, paths: readonly string[], limit
   }
 
   return {
+    accepts: (file: string) =>
+      'exclude' in declared ? isPortableRelativeFile(file) && !isExcluded(declared, file) : declared.includes(file),
     attach(fs: ExternalMemfs) {
       if (attached) throw new Error('Imported save filesystem is already attached');
       if (pending) replace(fs, pending);

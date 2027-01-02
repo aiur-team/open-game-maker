@@ -7,6 +7,7 @@ export type System = Awaited<ReturnType<typeof startBrowserSystem>>;
 
 export async function forwardSystemApi(page: Page, baseURL: string, system: System) {
   const origin = new URL(baseURL);
+  const isWebKit = page.context().browser()?.browserType().name() === 'webkit';
   // Forward browser requests to the local API; no auth or API response is stubbed.
   await page.route(/\/(auth|api)\//, async (route) => {
     const incoming = new URL(route.request().url());
@@ -16,14 +17,25 @@ export async function forwardSystemApi(page: Page, baseURL: string, system: Syst
     // A live event stream must not be buffered by route.fetch.
     if (
       incoming.pathname === '/api/v1/notifications/stream' ||
-      (route.request().method() === 'GET' && incoming.pathname === '/auth/get-session') ||
+      // WebKit takes a request sent on to another port for one to another site and keeps the answer from the page, so
+      // there an answer that ends goes through route.fetch. Its live streams stay cut off.
       (route.request().method() === 'GET' &&
-        (/\/jobs\/[^/]+\/chat$/.test(incoming.pathname) || /\/transactions$/.test(incoming.pathname)))
+        ((incoming.pathname === '/auth/get-session' && !isWebKit) ||
+          /\/jobs\/[^/]+\/chat$/.test(incoming.pathname) ||
+          (/\/transactions$/.test(incoming.pathname) && !(isWebKit && incoming.searchParams.get('format') === 'json'))))
     ) {
       return route.continue({ url: target.href });
     }
     try {
-      await route.fulfill({ response: await route.fetch({ url: target.href, maxRedirects: 0, maxRetries: 2 }) });
+      const response = await route.fetch({ url: target.href, maxRedirects: 0, maxRetries: 2 });
+      const next = response.headers().location;
+      // Nor does WebKit follow a redirect it is handed, such as the sign-in link's. The cookies are set by then.
+      if (isWebKit && next && route.request().isNavigationRequest())
+        await route.fulfill({
+          contentType: 'text/html',
+          body: `<script>location.replace(${JSON.stringify(next)})</script>`,
+        });
+      else await route.fulfill({ response });
     } catch {
       // Let the browser observe a failed request, including navigation-cancelled background reads.
       if (!page.isClosed()) await route.abort('failed').catch(() => undefined);

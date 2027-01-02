@@ -6,6 +6,9 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 
 import type { LogLine } from '../app/types.js';
 import { listJobs } from '../jobs/repo.js';
+import { keepChosenPicture } from '../tasks/task-picture.js';
+
+export { withPictures } from '../tasks/task-picture.js';
 
 type CommandReviewRow = typeof schema.commandReviews.$inferSelect;
 
@@ -43,6 +46,7 @@ export function recordReview(db: Db, input: RecordReviewInput): CommandReviewEnt
     .orderBy(desc(schema.commandReviews.at), desc(sql`rowid`))
     .get();
   if (existing !== undefined && sameReview(existing, optionId, likes, dislikes, notes)) return toEntry(existing);
+  const at = input.at ?? new Date().toISOString();
 
   const row: CommandReviewRow = {
     id: reviewId(),
@@ -57,9 +61,10 @@ export function recordReview(db: Db, input: RecordReviewInput): CommandReviewEnt
     likes: JSON.stringify(likes),
     dislikes: JSON.stringify(dislikes),
     notes,
-    at: input.at ?? new Date().toISOString(),
+    at,
   };
   db.insert(schema.commandReviews).values(row).run();
+  keepChosenPicture(db, { ...input, at });
   return toEntry(row);
 }
 

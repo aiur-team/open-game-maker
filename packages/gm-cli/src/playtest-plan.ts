@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 
 import { gameManifestSchema } from '@ogm/contracts';
 import { overlayDirectory } from '@ogm/contracts/overlay-layout';
-import { botControls, botKeys, controlNames, type BotControls, type BotKey } from '@ogm/gm-verify';
+import { botControls, botKeys, controlNames, type BotPlan } from '@ogm/gm-verify';
 import { z } from 'zod';
 
 export type PlaytestMode = { id: string; taps: string[] };
@@ -20,6 +20,7 @@ const sourceManifestSchema = z.looseObject({
         .record(
           z.string(),
           z.looseObject({
+            landscape: z.string().optional(),
             stick: z.string().optional(),
             secondStick: z.string().optional(),
             secondStickTap: z.string().optional(),
@@ -47,10 +48,8 @@ export function playtestGame(cwd: string, named: string): string {
 export function readPlaytestPlan(
   game: string,
   choice: { all: boolean; mode?: string },
-): {
+): BotPlan & {
   modes: PlaytestMode[];
-  keys: BotKey[];
-  controls?: BotControls;
   board: boolean | 'optional';
   notes: string[];
 } {
@@ -74,9 +73,13 @@ export function readPlaytestPlan(
   } else if (!choice.all) modes = modes.slice(0, 1);
   const keys = botKeys(manifest.controlBindings);
   const controls = keys.length ? undefined : botControls(manifest.inputs);
+  const turns = !keys.length && Object.values(manifest.inputs?.controls ?? {}).some((set) => set.landscape);
+  const sideways = turns ? (botControls(manifest.inputs, true) ?? null) : undefined;
   if (controls)
     notes.push(`no controlBindings: the bot plays the on-screen controls (${controlNames(controls).join(', ')})`);
-  else if (!keys.length) notes.push('no controlBindings: the bot taps the board instead of pressing keys');
-  const board = manifest.playArea === false ? false : controls ? ('optional' as const) : true;
-  return { modes, keys, ...(controls ? { controls } : {}), board, notes };
+  if (sideways) notes.push(`on a sideways screen the bot plays ${controlNames(sideways).join(', ')}`);
+  if (!controls && !sideways && !keys.length)
+    notes.push('no controlBindings: the bot taps the board instead of pressing keys');
+  const board = manifest.playArea === false ? false : controls || sideways ? ('optional' as const) : true;
+  return { modes, keys, ...(controls ? { controls } : {}), ...(turns ? { sideways } : {}), board, notes };
 }

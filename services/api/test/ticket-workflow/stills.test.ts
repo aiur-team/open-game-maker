@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createStillReader } from '@ogm/builder';
 import type { WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -89,7 +90,12 @@ async function setup() {
   });
   deps.registry.trackerTicket = async () => null;
   const reader = createStillReader(dir);
-  const runner = { stills: vi.fn(reader.stills), stillImage: vi.fn(reader.stillImage) };
+  const facts = { state: 'in_progress', blocked: false, held: false, pr: null };
+  const runner = {
+    read: vi.fn(async () => facts),
+    stills: vi.fn(reader.stills),
+    stillImage: vi.fn(reader.stillImage),
+  };
   deps.registry.workRunner = runner as unknown as WorkRunner;
   const { app } = await makeApp(deps);
 
@@ -108,8 +114,10 @@ async function setup() {
   const as = (user: string) => ({ headers: { ...asUser(user), cookie: 'session=test' } });
   const stills = (user: string, ticket = '12', game = forest, query = '') =>
     app.request(`/api/v1/games/${game}/tickets/${ticket}/stills${query}`, as(user));
+  const thumbnail = async (user: string) =>
+    app.request(`/api/v1/games/${forest}/tickets/12/detail?taskThumbnail=1`, as(user));
   const blob = (user: string, blobId: string) => app.request(`/blobs/sha256/${blobId.slice(7)}`, as(user));
-  return { deps, dir, runner, save, stills, blob };
+  return { deps, dir, runner, save, stills, blob, thumbnail };
 }
 
 it('lists a ticket’s stills newest first with the worker’s capture time and lane', async () => {
@@ -178,4 +186,31 @@ it('tells no stills from stills that could not be read', async () => {
   // A runner that keeps no stills answers an empty feed, not an error.
   deps.registry.workRunner = {} as WorkRunner;
   expect(await (await stills(owner)).json()).toEqual({ stills: [], pending: 0 });
+});
+
+it('shows a list the newest still of a task its own workers build, and its copy alone', async () => {
+  const { save, thumbnail, blob, runner } = await setup();
+  expect(await (await thumbnail(owner)).json()).toMatchObject({ running: true, media: [], mediaPending: 0 });
+  await save('12', 'road', '2026-12-21T08:00:00Z', 'Road layout');
+  await save('12', 'trees', '2026-12-21T09:00:00Z', 'Tree clusters', 90);
+  const response = await thumbnail(owner);
+  expect(response.status, await response.clone().text()).toBe(200);
+  const { media } = (await response.json()) as { media: { id: string; blobId: string; from?: string }[] };
+  expect(media.map(({ id, from }) => [id, from])).toEqual([['core-12.trees', undefined]]);
+  expect(runner.stillImage).toHaveBeenCalledTimes(1);
+  expect((await blob(owner, media[0]!.blobId)).status).toBe(200);
+  expect((await blob(outsider, media[0]!.blobId)).status).toBe(404);
+  /* A read that failed is asked for again, and costs the task nothing but its picture. */
+  runner.stills.mockRejectedValueOnce(new Error('disk'));
+  expect(await (await thumbnail(owner)).json()).toMatchObject({ media: [], mediaFailed: true });
+  expect((await thumbnail(outsider)).status).toBeGreaterThanOrEqual(403);
+});
+
+it('looks for the stills of a game in its own repository where its tickets are filed', async () => {
+  const { deps, save, thumbnail, runner } = await setup();
+  deps.config.instanceRepo = { owner: 'fixture', name: 'shared' };
+  deps.db.update(schema.games).set({ githubRepo: 'forest', githubPath: '' }).where(eq(schema.games.id, forest)).run();
+  await save('12', 'road', '2026-12-21T08:00:00Z', 'Road layout');
+  expect(await (await thumbnail(owner)).json()).toMatchObject({ media: [{ id: 'core-12.road' }] });
+  expect(runner.stills).toHaveBeenCalledWith({ repo: 'fixture/shared', issue: 12 });
 });

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,8 +9,9 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { registerWorkspace } from '../../src/build-chat/outbox-relay.js';
-import { listSince, parseCommand } from '../../src/build-chat/store.js';
+import { insertChatRow, listSince, parseCommand } from '../../src/build-chat/store.js';
 import { handle as handleCommand } from '../../src/job-commands/outbox.js';
+import { decidedPictures } from '../../src/tasks/task-picture.js';
 import { insertJob } from '../budget/fixture.js';
 import { as, chatJob, jobTable, JOB_ID, makeChatApp, makeChatDeps, users } from '../build-chat/setup.js';
 import { makeApp } from '../helpers.js';
@@ -225,4 +227,22 @@ describe("what reaches the asking agent's workspace", () => {
     expect(listSince(nothingToShow.deps.sqlite, JOB_ID, 0).some(({ kind }) => kind === 'command')).toBe(false);
     expect(nothingToShow.inbox()).toMatchObject({ status: 'refused', reason: expect.stringContaining('no kind') });
   });
+});
+
+it('keeps the picture of the chosen option for the task (issue 3758)', async () => {
+  const { deps, answer, stored } = await asked(true);
+  const pictures = ['wood', 'iron'].map((name) => {
+    const hash = `sha256:${createHash('sha256').update(name).digest('hex')}` as const;
+    const media = { hash, width: 8, height: 8 };
+    const { row } = insertChatRow(deps.sqlite, { jobId: JOB_ID, actor: 'agent', kind: 'image', media });
+    return { hash, id: row!.id };
+  });
+  const command = stored();
+  command.options.forEach((option, index) => (option.media_id = pictures[index]!.id));
+  deps.sqlite
+    .prepare("UPDATE build_chat_messages SET command_json = ? WHERE kind = 'command'")
+    .run(JSON.stringify(command));
+  const review = { likes: ['iron'], dislikes: [] };
+  expect((await answer(`/jobs/${JOB_ID}/commands/${CP_ID}/answer`, { option_id: 'iron', review })).status).toBe(200);
+  expect(decidedPictures(deps.db, GAME_ID, '12')).toMatchObject([{ hash: pictures[1]!.hash, from: 'chosen' }]);
 });
