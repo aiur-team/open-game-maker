@@ -117,6 +117,6 @@ it('checks a finished folder that saves through its own save port', async () => 
   const foreign = await runConformance({ gameDir, previousDir: outDir, softwareGl: software });
   expect(foreign.checks.find((check) => check.id === 'C4')).toMatchObject({
     status: 'fail',
-    detail: expect.stringContaining('did not start from the previous save v3'),
+    detail: expect.stringContaining('did not accept the previous save v3'),
   });
 });

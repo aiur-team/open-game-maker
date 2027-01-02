@@ -12,10 +12,12 @@ export const c04Migrate: Check = {
     if (restartsToRestore(ctx)) {
       try {
         return await withSession(ctx, { save }, async () =>
-          pass(`a fresh start took the previous save v${save.saveSchemaVersion}; what it holds is not checked here`),
+          pass(
+            `a fresh start accepted the previous save v${save.saveSchemaVersion} without an error; what it holds is not checked here`,
+          ),
         );
       } catch (error) {
-        return fail(`the game did not start from the previous save v${save.saveSchemaVersion}: ${message(error)}`);
+        return fail(`the game did not accept the previous save v${save.saveSchemaVersion}: ${message(error)}`);
       }
     }
     return withSession(ctx, {}, async (session) => {

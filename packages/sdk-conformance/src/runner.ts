@@ -19,7 +19,7 @@ import { type Browser } from 'playwright';
 import { BUILD_KINDS, buildKinds, copyFinished, readBundle } from './build.js';
 import { SAFE_INSETS, STILL_VIEWPORTS } from './checks/c07-stills.js';
 import { message } from './checks/util.js';
-import { loadGame, loadPrevious, loadSaveFixture, writeRunRecord } from './game-source.js';
+import { loadGame, loadPrevious, loadSaveFixture, requireSameGame, writeRunRecord } from './game-source.js';
 import { HOST_HTML } from './host-page/api.js';
 import { conformanceReportSchema, type ConformanceReport } from './report.js';
 import { bootFailedResults, runChecks } from './runner-checks.js';
@@ -91,7 +91,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
     const game = await loadGame(gameDir, join(outDir, '.host'));
     manifestId = game.manifest.id;
     await writeRunRecord(outDir, game);
-    if (publishedDir && !game.finished) throw new Error('--published needs a finished folder as the game');
+    if (publishedDir) await requireSameGame(game, publishedDir);
     const saveFixture = await loadSaveFixture(gameDir);
 
     const browser: Browser = options.browser === 'webkit' ? await launchWebkit() : await launch(!!options.softwareGl);

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { copyFile, cp, mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import type { BuildKind } from './types.js';
@@ -67,7 +67,8 @@ export async function copyFinished(
   for (const kind of BUILD_KINDS) {
     const dir = join(outDir, `build-${kind}`);
     await rm(dir, { force: true, recursive: true });
-    await cp(kind === 'published' ? publishedDir : gameDir, dir, { recursive: true });
+    // A linked folder would be copied as a link, and the check would then write into the real one.
+    await cp(await realpath(kind === 'published' ? publishedDir : gameDir), dir, { recursive: true });
     await placeIndex(dir, kind);
     dirs[kind] = dir;
   }

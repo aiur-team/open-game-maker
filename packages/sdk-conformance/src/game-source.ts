@@ -88,6 +88,15 @@ export async function loadGame(gameDir: string, workDir: string): Promise<GameSo
   };
 }
 
+/** `--published` must hold the same game as the finished folder that is checked. */
+export async function requireSameGame(game: GameSource, publishedDir: string): Promise<void> {
+  if (!game.finished) throw new Error('--published needs a finished folder as the game');
+  const published = await readJsonIfPresent<{ id?: unknown }>(join(publishedDir, 'manifest.json'));
+  if (!published) throw new Error('--published needs a folder with a manifest.json');
+  if (published.id !== game.manifest.id)
+    throw new Error(`--published holds the game ${String(published.id)}, not ${game.manifest.id}`);
+}
+
 /** Records this run so its out dir can be the next run's `--previous`. */
 export async function writeRunRecord(outDir: string, game: GameSource): Promise<void> {
   await writeFile(

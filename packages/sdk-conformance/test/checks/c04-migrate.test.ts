@@ -32,7 +32,7 @@ describe('C4 previous-save-migrates', () => {
     expect((await c04Migrate.run(fakeContext({ manifest }, { saveFixture }))).status).toBe('pass');
     expect(await c04Migrate.run(fakeContext({ manifest, refusesStartSave: true }, { saveFixture }))).toMatchObject({
       status: 'fail',
-      detail: expect.stringContaining('did not start from the previous save v1'),
+      detail: expect.stringContaining('did not accept the previous save v1'),
     });
   });
 
