@@ -1,0 +1,42 @@
+{
+  "approval": null,
+  "note": "Proposed, not approved. It goes away when the chat opens.",
+  "code": [
+    "prototype.html",
+    "answer-sideways.html",
+    "answer-desktop.html"
+  ],
+  "pages": [
+    {
+      "name": "answer-upright",
+      "shows": "The folded chat with an answer nobody has read",
+      "code": "prototype.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "answer-sideways",
+      "shows": "The folded chat with an answer nobody has read",
+      "code": "answer-sideways.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "answer-desktop",
+      "shows": "The folded chat with an answer nobody has read",
+      "code": "answer-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    }
+  ],
+  "title": "An answer waits in the folded chat",
+  "ticket": 3895,
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/3895"
+  },
+  "date": "2027-01-02",
+  "version": "4645e2ccb752"
+}
