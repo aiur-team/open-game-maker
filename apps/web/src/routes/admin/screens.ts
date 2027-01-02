@@ -3,7 +3,6 @@ export { AdminGate } from './AdminGate';
 export { AdminImport } from './AdminImport';
 export { AdminMail } from './AdminMail';
 export { Intake } from './Intake';
-export { Invites } from './Invites';
 export { Users } from './Users';
 export { BuildDetail } from './builds/BuildDetail';
 export { BuildsList } from './builds/BuildsList';

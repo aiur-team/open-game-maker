@@ -16,7 +16,6 @@ export function ToolsTab() {
         <Group title="Games">
           <Tool page="import" icon="download" label="Import a game" />
           <Tool page="builds" icon="activity" label="Build history" />
-          <Tool page="invites" icon="person" label="Game invites" />
         </Group>
         <Group title="Assets">
           <Tool page="intake" icon="assets" label="Asset intake" />

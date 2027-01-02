@@ -2,36 +2,17 @@ import { AdminError } from './AdminError';
 import { useEffect, useId, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 
-import { formatUnits } from '../../features/build-chat/units';
 import { adminKeys, adminRequest, invalidateAdmin, useAdminBudget, useAdminSettings } from './api';
+import { formatEditableUnits, parseUnits } from './money';
 import { ConfirmDialog } from './ConfirmDialog';
-import { UserBudgetSettings } from './UserBudgetSettings';
-import type { AdminBudget, AdminBudgetAccount, AdminSettings } from './types';
+import { GameplaySetting } from './GameplaySetting';
+import type { AdminSettings } from './types';
 import { GlassButton, GlassField, GlassInput, GlassMenuItem, GlassPane, GlassSelect } from '../../components/glass';
 import { useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { CostIcon, PATHS } from './costs/icons';
 import { ProviderCosts } from './costs/ProviderCosts';
 import { useAdminCosts } from './costs/useCosts';
 import './costs/costs.css';
-
-export function parseUnits(text: string, microUsdPerUnit: number): number | null {
-  const value = text.trim();
-  const match = /^(\d+)(?:\.(\d+))?$/.exec(value);
-  if (!match || value.length > 64 || !Number.isSafeInteger(microUsdPerUnit) || microUsdPerUnit <= 0) return null;
-
-  const fractional = match[2] ?? '';
-  const scale = 10n ** BigInt(fractional.length);
-  const units = BigInt(match[1]!) * scale + BigInt(fractional || '0');
-  const scaledMicroUsd = units * BigInt(microUsdPerUnit);
-  if (scaledMicroUsd % scale !== 0n) return null;
-
-  const microUsd = scaledMicroUsd / scale;
-  return microUsd <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(microUsd) : null;
-}
-
-export function formatEditableUnits(microUsd: number, microUsdPerUnit: number): string {
-  return String(microUsd / microUsdPerUnit);
-}
 
 export function parseSlot(value: string): number | null {
   if (value.trim() === '') return null;
@@ -90,8 +71,11 @@ export function Budgets() {
           {allowances}
         </>
       )}
-      <UserBudgetSettings />
-      <AccountAllowances budget={budget.data} settings={settings.data} />
+      <GameplaySetting />
+      <p>
+        In use: {budget.data.inUse.new_game} creation · {budget.data.inUse.edit} edit · Resets{' '}
+        {new Date(budget.data.resetsAt).toLocaleString()}
+      </p>
     </section>
   );
 }
@@ -218,115 +202,5 @@ function BuildAllowances({ settings }: { settings: AdminSettings }) {
         </ConfirmDialog>
       ) : null}
     </>
-  );
-}
-
-/** What each account may use a day, and how much of it is left. */
-function AccountAllowances({ settings, budget }: { settings: AdminSettings; budget: AdminBudget }) {
-  const saveAllowance = useMutation({
-    mutationFn: ({ userId, dailyMicroUsd }: { userId: string; dailyMicroUsd: number }) =>
-      adminRequest(`/admin/allowances/${encodeURIComponent(userId)}`, { method: 'PUT', json: { dailyMicroUsd } }),
-    onSuccess: () => invalidateAdmin(adminKeys.settings(), adminKeys.budget()),
-  });
-  return (
-    <>
-      <p>
-        In use: {budget.inUse.new_game} creation · {budget.inUse.edit} edit · Resets{' '}
-        {new Date(budget.resetsAt).toLocaleString()}
-      </p>
-      <GlassPane surface="card" className="admin-table-wrap">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th scope="col">Account</th>
-              <th scope="col">Daily allowance</th>
-              <th scope="col">Remaining today</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {budget.accounts.map((member) => (
-              <BudgetMemberRow
-                key={member.userId}
-                busy={saveAllowance.isPending}
-                error={saveAllowance.isError}
-                member={member}
-                settings={settings}
-                onPrepare={() => saveAllowance.reset()}
-                onSave={(dailyMicroUsd) => saveAllowance.mutateAsync({ userId: member.userId, dailyMicroUsd })}
-              />
-            ))}
-          </tbody>
-        </table>
-      </GlassPane>
-    </>
-  );
-}
-
-function BudgetMemberRow({
-  busy,
-  error,
-  member,
-  settings,
-  onSave,
-  onPrepare,
-}: {
-  busy: boolean;
-  error: boolean;
-  member: AdminBudgetAccount;
-  settings: AdminSettings;
-  onSave(value: number): Promise<unknown>;
-  onPrepare(): void;
-}) {
-  const [value, setValue] = useState(formatEditableUnits(member.dailyMicroUsd, settings.microUsdPerUnit));
-  const [confirm, setConfirm] = useState(false);
-  const parsed = parseUnits(value, settings.microUsdPerUnit);
-  return (
-    <tr>
-      <td data-label="Account">{member.email}</td>
-      <td data-label="Daily allowance">
-        <GlassInput
-          aria-label={`Daily allowance for ${member.email}`}
-          inputMode="decimal"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-        />
-      </td>
-      <td data-label="Remaining today">
-        {formatUnits(member.remainingMicroUsd, settings.unitLabel, settings.microUsdPerUnit)}
-      </td>
-      <td data-label="Actions">
-        <GlassButton
-          size="sm"
-          disabled={parsed === null || busy}
-          onClick={() => {
-            onPrepare();
-            setConfirm(true);
-          }}
-        >
-          Save
-        </GlassButton>
-        {confirm && parsed !== null ? (
-          <ConfirmDialog
-            busy={busy}
-            error={error ? 'Change could not be saved. Try again.' : undefined}
-            title="Save allowance?"
-            onCancel={() => setConfirm(false)}
-            onConfirm={async () => {
-              try {
-                await onSave(parsed);
-                setConfirm(false);
-              } catch {
-                // The dialog stays open and renders the mutation error supplied by the parent.
-              }
-            }}
-          >
-            <p>
-              {member.email}: {value} {settings.unitLabel}
-            </p>
-          </ConfirmDialog>
-        ) : null}
-      </td>
-    </tr>
   );
 }

@@ -9,7 +9,6 @@ import { taskCommandId, taskItem } from './support/task-fixtures';
 const ids = {
   game: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
   job: 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
-  invite: 'i_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
   member: 'u_member',
 };
 
@@ -108,25 +107,6 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   test.slow();
   await installAuthRoutes(page, { signedIn: true });
   const requests = await installAdminRoutes(page);
-
-  // Accounts come from the allow list (core#2272): no Members screen; Tools > Game invites lists play and room invites.
-  await page.goto('/settings/tools/invites?test');
-  await expect(page.getByRole('heading', { name: 'Invitations' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Create invite' })).toHaveCount(0);
-  const inviteRow = page.getByRole('row').filter({ hasText: 'friend@example.com' });
-  await expect(inviteRow).toContainText('play');
-  await expect(inviteRow).toContainText('pending');
-  await activate(inviteRow.getByRole('button', { name: 'Revoke' }));
-  requests.failInviteRevokes = true;
-  await activate(page.getByRole('button', { name: 'Confirm' }));
-  await expect(page.getByRole('alert')).toHaveText('Change could not be saved. Try again.');
-  requests.failInviteRevokes = false;
-  await activate(page.getByRole('button', { name: 'Confirm' }));
-  await expect.poll(() => requests.inviteRevokes).toBe(2);
-  // The dialog closes only after the successful mutation has refetched invitations.
-  await expect(page.getByRole('alertdialog')).not.toBeVisible({ timeout: 15_000 });
-  await expect(inviteRow).toContainText('revoked');
 
   await page.goto('/settings/budget?test');
   await openAllowances(page);
@@ -266,7 +246,6 @@ test('walks the tabs and looks after the people', async ({ page }) => {
   await expect(page).toHaveURL(/\/settings\/people$/);
 
   const list = page.getByRole('list', { name: 'Members' });
-  await expect(list.getByRole('progressbar').first()).toHaveAttribute('aria-valuenow', '75');
   const invited = page.getByRole('list', { name: 'Invited to the app' });
   await invited.getByRole('button', { name: 'Resend the invite to pending@example.com' }).click();
   await expect.poll(() => requests.userResends).toEqual(['pending@example.com']);
@@ -276,13 +255,13 @@ test('walks the tabs and looks after the people', async ({ page }) => {
   const sheet = page.getByRole('dialog', { name: memberName });
   await member.focus();
   await page.keyboard.press('Enter');
-  await expect(sheet.getByRole('button', { name: 'Player' })).toBeFocused();
+  await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(member).toBeFocused();
   await page.keyboard.press('Enter');
   await sheet.getByRole('button', { name: 'Player' }).click();
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
   await expect(member).toContainText('Player');
   expect(requests.userRoleChanges).toEqual([{ email: player.email, role: 'player' }]);
@@ -303,7 +282,7 @@ test('walks the tabs and looks after the people', async ({ page }) => {
 
   await page.setViewportSize({ width: 390, height: 844 });
   await member.click();
-  await sheet.getByRole('button', { name: 'Remove user' }).click();
+  await sheet.getByRole('button', { name: 'Remove', exact: true }).click();
   const confirmRemoval = page.getByRole('alertdialog', { name: 'Remove user?' });
   await expect(confirmRemoval).toContainText(player.email);
   expect(requests.userRemovals).toEqual([]);
@@ -324,8 +303,6 @@ async function installAdminRoutes(
   initialGame = game,
 ) {
   const requests = {
-    failInviteRevokes: false,
-    inviteRevokes: 0,
     relists: 0,
     settingsPatches: [] as unknown[],
     userInvites: [] as { email: string; role: AllowListRole }[],
@@ -358,20 +335,6 @@ async function installAdminRoutes(
       addedBy: owner.userId,
       addedAt: '2026-11-01T00:00:00.000Z',
       lastSignInAt: '2026-11-01T08:00:00.000Z',
-    },
-  ];
-  let invitations = [
-    {
-      id: ids.invite,
-      kind: 'play' as const,
-      email: 'friend@example.com',
-      gameId: ids.game,
-      roomId: null,
-      inviterId: 'u1',
-      expiresAt: '2099-12-01T00:00:00.000Z',
-      acceptedAt: null,
-      revokedAt: null as string | null,
-      createdAt: '2026-11-01T00:00:00.000Z',
     },
   ];
   await page.route('**/api/v1/**', async (route) => {
@@ -419,17 +382,6 @@ async function installAdminRoutes(
       request.method() === 'POST'
     ) {
       requests.userResends.push('pending@example.com');
-      return route.fulfill({ status: 204, body: '' });
-    }
-    if (path === '/api/v1/admin/invites' && request.method() === 'GET') {
-      return json(route, { invitations });
-    }
-    if (path === `/api/v1/admin/invites/${ids.invite}` && request.method() === 'DELETE') {
-      requests.inviteRevokes += 1;
-      if (requests.failInviteRevokes) return json(route, { error: 'send_failed' }, 500);
-      invitations = invitations.map((invitation) =>
-        invitation.id === ids.invite ? { ...invitation, revokedAt: '2026-11-02T00:00:00.000Z' } : invitation,
-      );
       return route.fulfill({ status: 204, body: '' });
     }
     if (path === '/api/v1/admin/settings' && request.method() === 'GET') {

@@ -18,7 +18,6 @@ const AdminMail = lazyScreen(adminScreens, 'AdminMail');
 const BuildDetail = lazyScreen(adminScreens, 'BuildDetail');
 const BuildsList = lazyScreen(adminScreens, 'BuildsList');
 const Intake = lazyScreen(adminScreens, 'Intake');
-const Invites = lazyScreen(adminScreens, 'Invites');
 const Users = lazyScreen(adminScreens, 'Users');
 const UiLibrary = lazyScreen(() => import('../admin/ui/UiLibrary'), 'UiLibrary');
 
@@ -40,7 +39,6 @@ export const route: ScreenRoute = {
         { path: 'builds', element: <BuildsList /> },
         { path: 'builds/:jobId', element: <BuildDetail /> },
         { path: 'intake', element: <Intake /> },
-        { path: 'invites', element: <Invites /> },
         { path: 'import', element: <AdminImport /> },
         { path: 'mail', element: <AdminMail /> },
         { path: 'mail/:messageId', element: <AdminMail /> },
@@ -49,6 +47,7 @@ export const route: ScreenRoute = {
     },
     /* Addresses from before the tabs. */
     { path: 'devices', element: <Moved to="/settings/account" /> },
+    { path: 'tools/invites', element: <Moved to="/settings/people" /> },
     { path: 'energy', element: <Moved to="/settings/budget" query={{ for: 'me' }} /> },
   ],
   chrome: 'app',

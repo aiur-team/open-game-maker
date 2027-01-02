@@ -10,6 +10,7 @@ import {
   layoutFromDesign,
   playingControls,
   savedDesign,
+  seatDesign,
 } from './design-layout';
 import { addPreset, canBecome, canBecomeDpad, editControl, EMPTY_DESIGN, type Design } from './design-model';
 
@@ -55,7 +56,7 @@ function sampleDesign(): Design {
 
 it('saves the controls that have an action as a set the host reads, pinned where they were placed', () => {
   const design = sampleDesign();
-  const layout = layoutFromDesign(design, CUSTOM, inputs);
+  const layout = layoutFromDesign(design, CUSTOM, inputs, 'portrait');
   expect(readControllerLayout(layout)).toEqual(layout);
   expect(playingControls(design, inputs).buttons.map((control) => control.action)).toEqual(['block']);
   expect(layout.set).toEqual({
@@ -73,17 +74,64 @@ it('saves the controls that have an action as a set the host reads, pinned where
     /* 120% of the designer's 56px button, against the host's 64px first slot. */
     'button:block': { x: 0.25, y: 0.3, size: 1.05, icon: 'none' },
   });
-  expect(layout.landscape).toEqual(layout.portrait);
+  expect(layout.landscape).toEqual({});
+});
+
+it('keeps a move in the screen shape it was made in: the other shape keeps its places, size and icon follow', () => {
+  const previous = layoutFromDesign(sampleDesign(), CUSTOM, inputs, 'landscape');
+  const moved = editControl(sampleDesign(), sampleDesign().controls[2]!.id, { x: 0.4, y: 0.6, icon: 'heart' });
+  const layout = layoutFromDesign(moved, CUSTOM, inputs, 'portrait', previous);
+  expect(layout.portrait!['button:block']).toMatchObject({ x: 0.4, y: 0.6, icon: 'heart' });
+  expect(layout.landscape!['button:block']).toEqual({ x: 0.25, y: 0.3, size: 1.05, icon: 'heart' });
+  expect(layout.landscape!['stick:aim']).toEqual(previous.landscape!['stick:aim']);
+  /* A shape never edited keeps the host's own places. */
+  expect(layoutFromDesign(moved, CUSTOM, inputs, 'portrait').landscape).toEqual({});
+});
+
+it('keeps a control in its other-shape place when its action changes', () => {
+  const previous = layoutFromDesign(sampleDesign(), CUSTOM, inputs, 'landscape');
+  const block = sampleDesign().controls[2]!;
+  const layout = layoutFromDesign(
+    editControl(sampleDesign(), block.id, { action: 'heal' }),
+    CUSTOM,
+    inputs,
+    'portrait',
+    previous,
+  );
+  expect(layout.landscape!['button:heal']).toMatchObject({ x: 0.25, y: 0.3 });
+});
+
+it("seats a saved design on this shape's places: its own floating area only, a set's blank members moved with it", () => {
+  let design = addPreset(EMPTY_DESIGN, 'diamond', 0.5, 0.5, phone);
+  const [lead] = design.controls;
+  design = editControl(design, lead!.id, { action: 'block' });
+  design = addPreset(design, 'single', 0.8, 0.7, phone);
+  design = editControl(design, design.controls[4]!.id, {
+    type: 'stick',
+    action: 'aim',
+    float: true,
+    zone: { x: 0.5, y: 0.5, width: 0.5, height: 0.5 },
+  });
+  const layout = layoutFromDesign(design, CUSTOM, inputs, 'portrait');
+  layout.landscape = {
+    'button:block': { ...layout.portrait!['button:block']!, x: lead!.x + 0.1, y: lead!.y },
+    'stick:aim': { x: 0.3, y: 0.3, size: 1, icon: 'none' },
+  };
+  const seated = seatDesign(design, layout, inputs, { width: 844, height: 390 });
+  expect(seated.controls[1]!.x).toBeCloseTo(design.controls[1]!.x + 0.1);
+  expect(seated.groups[0]!.x).toBeCloseTo(design.groups[0]!.x + 0.1);
+  expect(seated.controls[4]).toMatchObject({ x: 0.3, y: 0.3, float: true });
+  expect(seated.controls[4]!.zone).toBeUndefined();
 });
 
 it('opens a saved layout as it was left, controls without an action included', () => {
   const design = sampleDesign();
-  expect(savedDesign(layoutFromDesign(design, 'g-other', inputs))).toEqual({ design, source: 'g-other' });
+  expect(savedDesign(layoutFromDesign(design, 'g-other', inputs, 'portrait'))).toEqual({ design, source: 'g-other' });
   expect(savedDesign({ version: 1 })).toBeUndefined();
 });
 
 it('saves an empty Custom design as a set with no controls', () => {
-  const layout = layoutFromDesign(EMPTY_DESIGN, CUSTOM, inputs);
+  const layout = layoutFromDesign(EMPTY_DESIGN, CUSTOM, inputs, 'portrait');
   expect(layout.set).toEqual({ layout: 'tap', buttons: [] });
   expect(readControllerLayout(layout)).toEqual(layout);
 });
@@ -132,7 +180,7 @@ it('plays back: the host draws a saved button where it was placed, blank, and it
     coarsePointer: () => true,
   });
   overlay.setOnScreenControls('show');
-  overlay.setControllerLayout(layoutFromDesign(sampleDesign(), CUSTOM, inputs));
+  overlay.setControllerLayout(layoutFromDesign(sampleDesign(), CUSTOM, inputs, 'portrait'));
   const block = layer.querySelector<HTMLElement>('[data-action="block"]')!;
   expect([block.style.left, block.style.top, block.style.getPropertyPriority('left')]).toEqual([
     '25%',
@@ -174,7 +222,7 @@ it("keeps a game's D-pad through the designer, at its own size, and never beside
   const drawn = { type: 'stick' as const, action: 'move', dpad: true, x: 96, y: 700, width: 144 };
   const design = designFromDrawn([drawn], phone, true);
   expect(design.controls[0]!.size).toBe(100);
-  const layout = layoutFromDesign(design, 'custom', dpad);
+  const layout = layoutFromDesign(design, 'custom', dpad, 'portrait');
   expect(layout.set).toEqual({ layout: 'dpad', stick: 'move', buttons: [] });
   expect(readControllerLayout(JSON.parse(JSON.stringify(layout)))).toEqual(layout);
   expect(canBecomeDpad(design, 'c1')).toBe(true);
