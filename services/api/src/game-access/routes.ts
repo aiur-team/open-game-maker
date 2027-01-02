@@ -15,7 +15,7 @@ import { qaEmails } from '../auth/qa-accounts.js';
 import { findVisibleGame } from '../games/games.js';
 import { hasOwnerRights } from '../games/review-admin.js';
 import { memberGames } from '../games/member-games.js';
-import { invitedAddresses } from '../invites/invites.js';
+import { invitedAddresses, withdrawInvitations } from '../invites/invites.js';
 import { invalidateGameRoomAccess } from '../rooms/rooms.js';
 
 export const prefix = '/api/v1/games';
@@ -83,6 +83,15 @@ const routes = new Hono<ApiBindings>()
       // They join the list above once they open the email.
       invited: invitedAddresses(db, game.id).filter((email) => !listed.has(email)),
     });
+  })
+  // Whoever sent it: the game's owner decides who may still open one (#5123).
+  .delete('/:gameId/invited/:email', (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const game = findVisibleGame(deps.db, c.req.param('gameId'), actorFromPrincipal(principal));
+    if (!hasOwnerRights(deps, game, principal)) throw new HttpError(403, 'not_owner');
+    if (!withdrawInvitations(deps.db, game.id, c.req.param('email'))) throw new HttpError(404, 'invite_not_found');
+    return c.body(null, 204);
   })
   .put('/:gameId/access/:email', async (c) => {
     const principal = requirePrincipal(c, ['user']);

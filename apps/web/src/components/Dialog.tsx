@@ -64,7 +64,8 @@ export function Dialog({
     const invoker = invokerRef.current?.isConnected
       ? invokerRef.current
       : (document.activeElement as HTMLElement | null);
-    (focusableIn(dialog)[0] ?? dialog)?.focus();
+    // A field with `autoFocus` has the focus already.
+    if (!dialog?.contains(document.activeElement)) (focusableIn(dialog)[0] ?? dialog)?.focus();
     return () => {
       if (returnFocusRef.current) returnFocusRef.current(invoker);
       else invoker?.focus();

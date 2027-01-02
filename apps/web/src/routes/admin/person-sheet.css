@@ -1,0 +1,31 @@
+/* One person and the invite (the PeoplePerson and PeopleInvite boards). */
+.people-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.person-avatar {
+  width: 52px;
+  height: 52px;
+  font-size: calc(22px * var(--ogm-text-scale, 1));
+}
+.person-games {
+  min-width: 28px;
+  text-align: center;
+  font: 700 calc(18px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+}
+.person-daily {
+  flex-wrap: wrap;
+}
+.person-daily > .ogm-glass-input {
+  width: 104px;
+  height: 44px;
+  text-align: end;
+}
+.person-daily > :is(.ogm-glass-progress, small) {
+  flex: 1 0 100%;
+}
+.person-daily > small {
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
+}
