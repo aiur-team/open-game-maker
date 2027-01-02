@@ -34,7 +34,11 @@ export function SlotBrowser({
   const approved = allowlist.data && browserAllowed(allowlist.data);
   // A track the catalogue no longer has, or the game did not approve, is not offered, so it stays in the slot.
   const current = ids.flatMap((id) => tracks.found?.find((item) => item.id === id && isAllowed(approved, item)) ?? []);
-  const packs = [...new Set(current.map(({ packId }) => packId))];
+  // What the browser started with: it keeps its own selection from then on.
+  const [start, setStart] = useState<readonly AssetBrowserItem[]>();
+  if (!start && !tracks.loading && !(ids.length > 0 && allowlist.isLoading)) setStart(current);
+  const offered = start?.map(({ id }) => id) ?? [];
+  const packs = [...new Set(start?.map(({ packId }) => packId))];
 
   const [selected, setSelected] = useState<string>();
   const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
@@ -48,8 +52,11 @@ export function SlotBrowser({
     }
     const value = withPicks(
       slot,
-      items.map(({ id }) => (animated ? { id, clip } : { id })),
-      current.map(({ id }) => id),
+      // A track taken out on its card while the browser was open does not come back.
+      items
+        .filter(({ id }) => !offered.includes(id) || ids.includes(id))
+        .map(({ id }) => (animated ? { id, clip } : { id })),
+      offered,
     );
     if (value === undefined) return `Already in ${control.label}`;
     onPick(items, value);
@@ -58,9 +65,9 @@ export function SlotBrowser({
     <EditorAssetBrowser
       {...sheet}
       label={label}
-      loading={tracks.loading || allowlist.isLoading}
+      loading={!start}
       initialPath={animated ? [] : ['audio', assetKind]}
-      initialSelection={current}
+      initialSelection={start}
       initialPacks={packs.length === 1 && packs[0] ? [packs[0]] : undefined}
       editorKind={assetKind}
       editorRig={rigId}
