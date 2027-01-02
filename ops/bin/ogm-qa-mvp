@@ -19,7 +19,8 @@
 # have no check yet (create-edit-play, first playable) or are checked by hand (the chat of an
 # unfinished task) as unchecked. Each writes logs/<item>.log; the report is
 # $OGM_QA_ROOT/mvp/<sha12>/report.md. A failing item comments on its open "MVP preview check fails: <item>" issue, or
-# files one (needs-triage, agent:parked). qa-hook.env may set OGM_QA_MVP_CHAT_TICKET, the QA ticket for ticket chat.
+# files one (needs-triage, agent:parked); a passing item comments "passed" there and leaves it open. Results that reach
+# no issue are named in the report and the inbox. qa-hook.env may set OGM_QA_MVP_CHAT_TICKET, the QA ticket for ticket chat.
 # After the items the report lists every skipped check with its reason.
 # One report per SHA; a superseded run records skipped.log so it can still be replayed if the SHA is served again.
 #
@@ -310,27 +311,54 @@ line=$(awk -F'\t' '{ printf "%s%s %s", (NR > 1 ? ", " : ""), $1, $2 }' "$rows")
 [[ -z $attention ]] || printf '%s MVP preview %s: %s; report %s\n' "$(date -u +%FT%TZ)" "$short" "$line" \
   "${report/#$HOME/\~}" >> "$attention"
 
-# File or update one issue per failing item, in the checkout's repository.
-while IFS=$'\t' read -r item result detail; do
-  # The deployment hook already reports its failures to the Executor's attention file.
-  [[ $result == fail && $item != post-deploy ]] || continue
-  title="MVP preview check fails: $item"
-  body=$(printf 'Preview `%s` failed `%s` (#3430).\n\n%s\n\nReport: `%s`; log: `%s`.\n' "$sha" "$item" \
-    "${detail:-no output}" "${report/#$HOME/\~}" "${logs/#$HOME/\~}/$item.log")
-  # A failed lookup is not "no issue": skip rather than file a duplicate.
-  found=$(cd "$repo" && $gh_cmd issue list --state open --search "\"$title\" in:title" --json number,title \
-    --jq ".[] | select(.title == \"$title\") | .number" 2>> "$logs/issues.log") || {
-    printf 'ogm-qa-mvp: could not look up the issue for %s\n' "$item" >&2
-    continue
-  }
-  number=${found%%$'\n'*}
+# One open issue per failing item, in the checkout's repository. List the open issues over REST and compare whole titles:
+# after the repository was renamed, `gh issue list --search` found nothing and exited 0, so every run filed a duplicate
+# (#5233). The list endpoint follows a rename and has no indexing delay. The oldest issue wins.
+issue_prefix='MVP preview check fails: '
+unreported=()
+lookup=ok
+open_issues=$(cd "$repo" && $gh_cmd api --paginate \
+  'repos/{owner}/{repo}/issues?state=open&sort=created&direction=asc&per_page=100' \
+  --jq ".[] | select(.pull_request == null and (.title | startswith(\"$issue_prefix\"))) | \"\\(.number)\\t\\(.title)\"" \
+  2>> "$logs/issues.log") || lookup=failed
+
+report_item() {
+  local item=$1 result=$2 detail=$3 title=$issue_prefix$1 number body
+  # A failed lookup is not "no issue": name the result below rather than file a duplicate.
+  if [[ $lookup == failed ]]; then
+    [[ $result == pass ]] || unreported+=("$item $result (could not look up the issue)")
+    return
+  fi
+  number=$(awk -F'\t' -v title="$title" '$2 == title { print $1; exit }' <<< "$open_issues")
+  if [[ $result == pass ]]; then
+    [[ -n $number ]] || return 0
+    body=$(printf 'Preview `%s` passed `%s` (#3430).\n' "$sha" "$item")
+  else
+    body=$(printf 'Preview `%s` failed `%s` (#3430).\n\n%s\n\nReport: `%s`; log: `%s`.\n' "$sha" "$item" \
+      "${detail:-no output}" "${report/#$HOME/\~}" "${logs/#$HOME/\~}/$item.log")
+  fi
   if [[ -n $number ]]; then
     (cd "$repo" && $gh_cmd issue comment "$number" --body "$body") > /dev/null 2>> "$logs/issues.log" ||
-      printf 'ogm-qa-mvp: could not comment on #%s for %s\n' "$number" "$item" >&2
+      unreported+=("$item $result (could not comment on #$number)")
   else
     (cd "$repo" && $gh_cmd issue create --title "$title" --label needs-triage --label agent:parked --body "$body") \
-      > /dev/null 2>> "$logs/issues.log" || printf 'ogm-qa-mvp: could not file an issue for %s\n' "$item" >&2
+      > /dev/null 2>> "$logs/issues.log" || unreported+=("$item $result (could not file an issue)")
   fi
+}
+
+while IFS=$'\t' read -r item result detail; do
+  # The deployment hook already reports its failures to the Executor's attention file.
+  [[ $result == fail || $result == pass ]] && [[ $item != post-deploy ]] || continue
+  report_item "$item" "$result" "$detail"
 done < "$rows"
+
+if ((${#unreported[@]})); then
+  missed=$(printf '%s, ' "${unreported[@]}")
+  missed="Results on no issue: ${missed%, }"
+  printf 'ogm-qa-mvp: %s\n' "$missed" >&2
+  printf '\n%s\n' "$missed" >> "$report"
+  [[ -z $attention ]] || printf '%s MVP preview %s: %s; report %s\n' "$(date -u +%FT%TZ)" "$short" "$missed" \
+    "${report/#$HOME/\~}" >> "$attention"
+fi
 
 ! awk -F'\t' '$2 != "pass" && $2 != "skipped" { bad = 1 } END { exit !bad }' "$rows"

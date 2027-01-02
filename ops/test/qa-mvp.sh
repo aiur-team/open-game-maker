@@ -74,11 +74,43 @@ if [[ -n ${OGM_TEST_CHANGE_DURING_HOOK:-} ]]; then
     printf "%s\n" "$OGM_TEST_CHANGE_DURING_HOOK" > "$OGM_TEST_SERVED_FILE"
 fi
 exit 1'
-fake "$scratch/gh" '
-printf "gh %s\n" "$*" >> "$OGM_TEST_CALLS"
-[[ "$1 $2" == "issue list" && $* == *new-game* ]] && printf "77\n"
-[[ "$1 $2" == "issue list" && -n ${OGM_TEST_GH_DOWN:-} ]] && exit 1
-exit 0'
+# GitHub after a repository rename: the search behind `issue list` finds nothing and exits 0; the REST list still works.
+# issues.json holds the open issues; comments and new issues change it.
+cat > "$scratch/gh" <<'GH'
+#!/usr/bin/env bash
+printf 'gh %s\n' "$*" >> "$OGM_TEST_CALLS"
+issues=$OGM_TEST_ISSUES
+change() { jq "$@" "$issues" > "$issues.new" && mv "$issues.new" "$issues"; }
+case "$1 $2" in
+  'issue list') exit 0 ;;
+  'api --paginate')
+    [[ $3 == 'repos/{owner}/{repo}/issues?state=open&'* && $4 == --jq ]] || exit 64
+    jq -r "$5" "$issues"
+    # A later page that fails: what came before it is not the whole list.
+    [[ -z ${OGM_TEST_GH_DOWN:-} ]] || exit 1 ;;
+  'issue comment')
+    [[ -z ${OGM_TEST_GH_READONLY:-} ]] || exit 1
+    change --argjson n "$3" --arg body "$5" 'map(if .number == $n then .said += [$body] else . end)' ;;
+  'issue create')
+    [[ -z ${OGM_TEST_GH_READONLY:-} ]] || exit 1
+    change --arg title "$4" '. + [{number: (map(.number) | max + 1), title: $title, said: []}]' ;;
+  *) exit 64 ;;
+esac
+GH
+chmod +x "$scratch/gh"
+export OGM_TEST_ISSUES=$scratch/issues.json
+# Near misses: a longer title, a pull request with the same title, and a second copy of one ticket.
+cat > "$OGM_TEST_ISSUES" <<'JSON'
+[{"number":70,"title":"MVP preview check fails: new-game and more","said":[]},
+ {"number":71,"title":"MVP preview check fails: new-game","pull_request":{},"said":[]},
+ {"number":77,"title":"MVP preview check fails: new-game","said":[]},
+ {"number":78,"title":"MVP preview check fails: new-game","said":[]},
+ {"number":79,"title":"MVP preview check fails: voice-webkit","said":[]},
+ {"number":80,"title":"MVP preview check fails: blobs","said":[]}]
+JSON
+# said <number>: how many comments an issue has. titled <item>: how many issues carry exactly its title.
+said() { jq --argjson n "$1" '.[] | select(.number == $n) | .said | length' "$OGM_TEST_ISSUES"; }
+titled() { jq --arg t "MVP preview check fails: $1" 'map(select(.title == $t and .pull_request == null)) | length' "$OGM_TEST_ISSUES"; }
 fake "$scratch/path/curl" '
 if [[ ${!#} == https://players.example.test/* ]]; then
   [[ -n ${OGM_TEST_LIVE:-} ]] || exit 22
@@ -129,12 +161,16 @@ assert_grep "MVP preview ${sha:0:12}: session pass, catalogue unchecked, blobs u
 assert_grep 'post-deploy fail' "$OGM_QA_ATTENTION"
 assert_grep 'hook ' <(grep -E '^(gm |health |hook )' "$OGM_TEST_CALLS" | tail -n 1)
 
-# Failures file or update their issue; passes and unchecked items do not.
+# A failure comments on its open issue, or files one when none is open. A pass comments on an open issue only, and
+# an unchecked item says nothing.
 assert_grep 'gh issue create --title MVP preview check fails: goblin-cellar --label needs-triage --label agent:parked' \
   "$OGM_TEST_CALLS"
 assert_grep 'gh issue comment 77' "$OGM_TEST_CALLS"
 assert_not_grep 'gh issue create --title MVP preview check fails: new-game' "$OGM_TEST_CALLS"
-assert_eq 2 "$(grep -c '^gh issue list' "$OGM_TEST_CALLS")" 'only failures look for an issue'
+assert_eq '1 0 0 1 0' "$(said 77) $(said 70) $(said 78) $(said 79) $(said 80)" 'comments go to the oldest issue with exactly that title'
+assert_grep "gh issue comment 79 --body Preview \`$sha\` passed \`voice-webkit\`" "$OGM_TEST_CALLS"
+assert_not_grep 'gh issue close' "$OGM_TEST_CALLS"
+assert_eq '1 0' "$(titled goblin-cellar) $(titled session)" 'a failure files one issue; a pass files none'
 if grep '^gh issue' "$OGM_TEST_CALLS" | grep -q 'host.tailnet.test'; then fail 'the host name reached a public issue'; fi
 assert_grep '<preview>/api/v1/me;  frame wss://<host>:8443/x;  dns <host>' "$report"
 
@@ -155,6 +191,10 @@ for line in 'exit=0 qa-phone-performance' 'exit=1 qa-paid-apis' 'exit=0 qa-app-r
   assert_grep "$line" "$second_report"
 done
 assert_not_grep '- skip' "$second_report"
+# The same checks fail again: still one issue each, with one more comment.
+assert_eq '2 1' "$(said 77) $(titled goblin-cellar)" 'a second failing run comments on the open issue'
+assert_eq 1 "$(jq '.[] | select(.title == "MVP preview check fails: goblin-cellar") | .said | length' "$OGM_TEST_ISSUES")" \
+  'the second failure comments on the issue the first one filed'
 assert_grep '; 1 checks skipped, listed in the report; report ' "$OGM_QA_ATTENTION"
 
 # Players have A. Preview B changes a path and its hook completes; preview C changes nothing more. C still gets B's checks.
@@ -229,7 +269,15 @@ third=$(printf 'd%.0s' {1..40})
 : > "$OGM_TEST_CALLS"
 OGM_PREVIEW_ONLY=0 OGM_TEST_GH_DOWN=1 OGM_TEST_SERVED=$third "$mvp" "$third" --repo "$checkout" > /dev/null 2> "$scratch/gh-down.err" || :
 assert_not_grep 'gh issue create' "$OGM_TEST_CALLS"
-assert_grep 'could not look up the issue for goblin-cellar' "$scratch/gh-down.err"
+assert_not_grep 'gh issue comment' "$OGM_TEST_CALLS"
+lost='Results on no issue: goblin-cellar fail (could not look up the issue), new-game fail (could not look up the issue)'
+for file in "$scratch/gh-down.err" "$OGM_QA_ROOT/mvp/${third:0:12}/report.md" "$OGM_QA_ATTENTION"; do assert_grep "$lost" "$file"; done
+# A refused comment is named too, and is no reason to file a new issue.
+rm -- "$OGM_QA_ROOT/mvp/${third:0:12}/report.md"
+: > "$OGM_TEST_CALLS"
+OGM_PREVIEW_ONLY=0 OGM_TEST_GH_READONLY=1 OGM_TEST_SERVED=$third "$mvp" "$third" --repo "$checkout" > /dev/null 2>&1 || :
+assert_grep 'new-game fail (could not comment on #77)' "$OGM_QA_ROOT/mvp/${third:0:12}/report.md"
+assert_not_grep 'gh issue create' "$OGM_TEST_CALLS"
 
 # A disabled answerer must be reported as unchecked without filing a reply failure.
 fourth=$(printf 'e%.0s' {1..40})

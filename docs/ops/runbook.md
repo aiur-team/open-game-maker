@@ -944,7 +944,9 @@ The hourly game health and catalogue audit timers are independent of this run.
 
 It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs beside it, stills under
 `assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing MVP item
-comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`.
+comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`;
+a passing item comments "passed" on its open issue and leaves it open. When GitHub refuses, no issue is filed blindly:
+the report and the attention file name the results that reached no issue.
 Supplemental hook failures use the existing hook attention messages and are included in the report. Runs
 take turns; a run whose SHA the preview has already replaced records a skip. A preview-only run checks everything that
 changed since the version players have: the older of the public app's `/ogm-build.json` and the last Railway deploy. When
