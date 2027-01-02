@@ -1,5 +1,5 @@
 {
- "revision": "2027-01-02.0328",
+ "revision": "2027-01-02.0345",
  "tickets": [
   {
    "id": "core/5232",
@@ -16,15 +16,6 @@
    "roles": {
     "explicit": [
      "qa"
-    ]
-   }
-  },
-  {
-   "id": "core/5150",
-   "kind": "editor",
-   "roles": {
-    "explicit": [
-     "design"
     ]
    }
   },
@@ -665,6 +656,16 @@
    "roles": {
     "explicit": [
      "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/5261",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "service",
+     "app"
     ]
    }
   },
@@ -1490,6 +1491,16 @@
    }
   },
   {
+   "id": "core/5260",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "qa",
+     "multiplayer"
+    ]
+   }
+  },
+  {
    "id": "core/3647",
    "kind": "sharing",
    "roles": {
@@ -1900,11 +1911,6 @@
   }
  ],
  "edges": [
-  {
-   "kind": "depends_on",
-   "from": "core/5151",
-   "to": "core/5150"
-  },
   {
    "kind": "depends_on",
    "from": "core/1124",
@@ -2827,13 +2833,13 @@
   },
   {
    "kind": "serializes_with",
-   "from": "core/5123",
-   "to": "core/5226"
+   "from": "core/5079",
+   "to": "core/5260"
   },
   {
-   "kind": "gates",
-   "from": "core/5150",
-   "to": "gate-creator-decides"
+   "kind": "serializes_with",
+   "from": "core/5123",
+   "to": "core/5226"
   },
   {
    "kind": "gates",
@@ -2874,11 +2880,6 @@
    "kind": "gates",
    "from": "core/1504",
    "to": "gate-its-child-tickets-close-first"
-  },
-  {
-   "kind": "gates",
-   "from": "core/5181",
-   "to": "gate-creator-decides"
   },
   {
    "kind": "gates",

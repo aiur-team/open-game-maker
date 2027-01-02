@@ -1,13 +1,12 @@
 {
  "queue": "ogm",
  "project": "open-game-maker",
- "revision": "2027-01-02.0328",
- "taken": "2027-01-02 03:28:28 UTC",
+ "revision": "2027-01-02.0345",
+ "taken": "2027-01-02 03:45:36 UTC",
  "mode": "planning",
  "order": [
   "core/5232",
   "core/4433",
-  "core/5150",
   "core/3402",
   "core/4467",
   "core/3440",
@@ -75,6 +74,7 @@
   "core/4977",
   "core/5033",
   "core/5181",
+  "core/5261",
   "core/2488",
   "core/3258",
   "core/3313",
@@ -161,6 +161,7 @@
   "core/5079",
   "core/5214",
   "core/5231",
+  "core/5260",
   "core/3647",
   "core/3692",
   "core/4189",
@@ -206,7 +207,6 @@
  "priorities": {
   "core/5232": 1,
   "core/4433": 1,
-  "core/5150": 1,
   "core/3402": 1,
   "core/4467": 1,
   "core/3440": 1,
@@ -274,6 +274,7 @@
   "core/4977": 2,
   "core/5033": 2,
   "core/5181": 2,
+  "core/5261": 2,
   "core/2488": 2,
   "core/3258": 2,
   "core/3313": 2,
@@ -360,6 +361,7 @@
   "core/5079": 3,
   "core/5214": 3,
   "core/5231": 3,
+  "core/5260": 3,
   "core/3647": 3,
   "core/3692": 3,
   "core/4189": 3,
@@ -403,18 +405,14 @@
   "core/4447": 4
  },
  "holds": [
-  "core/5150",
   "core/5225",
   "core/5227",
-  "core/5151",
   "core/5224",
-  "core/5228",
   "core/4438",
   "core/3464",
   "core/3476",
   "core/1429",
   "core/1504",
-  "core/5181",
   "core/3258",
   "core/4992",
   "core/5226",
@@ -440,13 +438,13 @@
    "core/3695",
    "core/5211",
    "core/5213",
+   "core/5151",
    "core/3653",
    "core/3803",
    "core/4566",
    "core/4885",
    "core/5205",
    "core/5207",
-   "core/4482",
    "core/4844",
    "core/5195",
    "core/5217",
@@ -458,6 +456,7 @@
    "core/5067",
    "core/5123",
    "core/5135",
+   "core/4461",
    "core/4896",
    "core/1476",
    "core/3454",
@@ -472,6 +471,7 @@
    "core/4475",
    "core/4794",
    "core/5033",
+   "core/5261",
    "core/2488",
    "core/3357",
    "core/4335",
@@ -517,9 +517,9 @@
    "core/4583",
    "core/4830",
    "core/4963",
-   "core/5074",
    "core/5214",
    "core/5231",
+   "core/5260",
    "core/3647",
    "core/4189",
    "core/4852",
@@ -544,7 +544,9 @@
   [
    "core/5174",
    "core/1124",
+   "core/4482",
    "core/5031",
+   "core/5228",
    "core/3256",
    "core/4470",
    "core/4047",
@@ -554,6 +556,7 @@
    "core/4690",
    "core/4815",
    "core/4977",
+   "core/5181",
    "core/3313",
    "core/3682",
    "core/3723",
@@ -586,7 +589,6 @@
    "core/4186"
   ],
   [
-   "core/4461",
    "core/4468",
    "core/3895",
    "core/3649",
@@ -594,6 +596,7 @@
    "core/4861",
    "core/4868",
    "core/4970",
+   "core/5074",
    "core/3633",
    "core/3769",
    "core/4585"
@@ -1239,14 +1242,15 @@
    "core/5233"
   ],
   [
+   "core/5079",
+   "core/5260"
+  ],
+  [
    "core/5123",
    "core/5226"
   ]
  ],
  "dependencies": {
-  "core/5151": [
-   "core/5150"
-  ],
   "core/5174": [
    "a games ticket"
   ],
@@ -1372,23 +1376,6 @@
    "size": 2,
    "where": "nuc",
    "holds": []
-  },
-  "core/5150": {
-   "title": "Drawing: pieces into the room",
-   "scope": "editor",
-   "outcome": "The creator has approved how pieces get into the room.",
-   "files": [
-    "prototypes/ui/editor-pieces/prototype.html",
-    "prototypes/ui/editor-pieces/design.json"
-   ],
-   "roles": [
-    "design"
-   ],
-   "size": 2,
-   "where": "pc",
-   "holds": [
-    "creator decides"
-   ]
   },
   "core/3402": {
    "title": "Controller layouts: a maker's layout for the game, each screen shape and each scheme by itself",
@@ -2339,7 +2326,7 @@
    "holds": []
   },
   "core/3895": {
-   "title": "Chat in the editor doesn't show what happened to your tasks",
+   "title": "Chat in the editor: it doesn't show what happened to your tasks",
    "scope": "voice-chat",
    "outcome": "With the chat folded, a maker sees that an answer or a finished task is waiting.",
    "files": [
@@ -2518,9 +2505,22 @@
    ],
    "size": 1,
    "where": "cloud",
-   "holds": [
-    "creator decides"
-   ]
+   "holds": []
+  },
+  "core/5261": {
+   "title": "Game settings: count only the people who can play or edit",
+   "scope": "settings",
+   "outcome": "A maker reads how many people can really open the game.",
+   "files": [
+    "services/api/src/games/access.ts"
+   ],
+   "roles": [
+    "service",
+    "app"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
   },
   "core/2488": {
    "title": "Game screenshots always show the latest UI: recapture on publish, flag stale ones",
@@ -3914,6 +3914,22 @@
    "roles": [
     "app",
     "service"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5260": {
+   "title": "Online Blobs check: make the attack after a reconnect certain",
+   "scope": "reliability",
+   "outcome": "The online check reports a fault only when players would have one.",
+   "files": [
+    "ops/bin/blobs-online-match.ts",
+    "ops/bin/blobs-online-play.ts"
+   ],
+   "roles": [
+    "qa",
+    "multiplayer"
    ],
    "size": 2,
    "where": "cloud",

@@ -1,6 +1,6 @@
 # Build order, 2027-01-02
 
-197 open tickets of this repository, in order. This is Open Game Maker's own queue: Aiur's tickets are in Aiur's queue and never here. Games have their own tickets in a private repository; a line says so where one is needed first.
+198 open tickets of this repository, in order. This is Open Game Maker's own queue: Aiur's tickets are in Aiur's queue and never here. Games have their own tickets in a private repository; a line says so where one is needed first.
 
 ## Take a ticket
 
@@ -22,7 +22,7 @@ Ask the creator only what nobody else can decide, as a card on the review page, 
 
 ## Waves
 
-Tickets in one wave don't wait for each other and don't change the same files: wave 1: 111, wave 2: 42, wave 3: 11, wave 4: 5, wave 5: 3, wave 6: 2. 23 wait for a decision, a release or a ticket that waits.
+Tickets in one wave don't wait for each other and don't change the same files: wave 1: 113, wave 2: 45, wave 3: 11, wave 4: 5, wave 5: 3, wave 6: 2. 19 wait for a decision, a release or a ticket that waits.
 
 ## New Game
 
@@ -38,7 +38,7 @@ From an idea to a game its maker can open.
 | #5195 First playable: the worker reports each step, and Activity shows it instead of 0% for 40 minutes | A maker sees in Activity that the first playable is being worked on, and at which step. | 1 | 1 | 2 | app, service | - |
 | #3256 The creator's first New Game run: prove the whole flow on the preview, then hand it over | The creator makes a first game with + New Game on the preview and gets a playable first build in the edit page, with progress and a notification. | 1 | 2 | 3 | qa | #3440 |
 | #5135 New Game: continue an unfinished new game on another device | A maker starts a new game on the phone and finishes it on the computer. | 1 | 1 | 3 | app, service, ui | - |
-| #5181 New Game Look: nothing shows which pack was chosen | A maker sees which pack is chosen. | 2 | held | 1 | ui | creator decides |
+| #5181 New Game Look: nothing shows which pack was chosen | A maker sees which pack is chosen. | 2 | 2 | 1 | ui | - |
 | #3313 Creator-edit fast path: first live preview within 5 min of dispatch (warm workspace, light hooks, incremental build) | A maker sees the first picture of a requested change within five minutes. | 2 | 2 | 2 | service, tooling | a games ticket |
 | #5212 Offer a fresh logo when a game gets a new name | After a rename a maker gets a fresh logo with one tap, or keeps the old one. | 2 | 2 | 2 | ui, service | #5232 |
 
@@ -48,15 +48,14 @@ Change a game by chat, by hand and with assets.
 
 | Ticket | A person can then | Priority | Wave | Size | Roles | Waits for |
 | --- | --- | --- | --- | --- | --- | --- |
-| #5150 Drawing: pieces into the room | The creator has approved how pieces get into the room. | 1 | held | 2 | design | creator decides |
 | #3402 Controller layouts: a maker's layout for the game, each screen shape and each scheme by itself | A maker moves buttons for every player, without changing other screen shapes or schemes. | 1 | 1 | 3 | ui, controls, app | - |
 | #4446 Arena: enemies in waves | A maker gives a placed enemy a wave number. | 1 | 1 | 2 | combat, ui | - |
 | #5215 Editor: adding a track opens the catalogue where the current tracks are, with them selected | A maker sees the tracks in use and swaps them in one step. | 1 | 1 | 2 | ui, audio, app | - |
 | #5230 Editor: Play says "The game could not load" although the game answered in time | Play in the editor opens the game also on a slow phone, and no placed piece is lost. | 1 | 1 | 2 | app, qa | - |
 | #3695 The Hand tool moves the game's own camera | A maker reaches and edits a part of the level outside the screen, sharp at any zoom. | 1 | 1 | 3 | gameplay | - |
-| #5151 Pieces the chat suggests, or you pick, go into the room | A maker puts suggested or picked pieces into the room in one step. | 1 | held | 4 | app, ui | #5150 |
+| #5151 Pieces the chat suggests, or you pick, go into the room | A maker puts suggested or picked pieces into the room in one step. | 1 | 1 | 4 | app, ui | - |
 | #5174 Editor: turn handle, search icon, stacked covers, the game's top bar below the editor's | A maker sees a real game's hearts free of the editor's bars while editing. | 1 | 2 | 1 | ui, qa | a games ticket |
-| #5228 Walk the editor as a maker, on a test maker's own copies of Goblin Cellar and Blobs | The whole editor is proven on a maker's own copies, before the creator tries it. | 1 | held | 2 | qa | #3402, #5151, #5215, #5230, a games ticket |
+| #5228 Walk the editor as a maker, on a test maker's own copies of Goblin Cellar and Blobs | The whole editor is proven on a maker's own copies, before the creator tries it. | 1 | 2 | 2 | qa | #3402, #5151, #5215, #5230, a games ticket |
 | #3947 A release takes the creator's finished map scenes along | A maker presses Publish and players get the rooms they drew. | 1 | 1 | 3 | service | - |
 | #4470 Walk the editor of every released game | A maker can change, play and undo something in every released game, with the faults known. | 1 | 2 | 3 | qa | a games ticket |
 | #4964 A song from a pack the game hasn't used is refused | A maker picks any allowed song and it plays. | 1 | 1 | 3 | service, app | - |
@@ -90,6 +89,7 @@ One place for account, agents, people and budget.
 | #5123 Settings and admin: one place with one set of tabs | Every setting is found in one place, as a player, a maker and an admin. | 1 | 1 | 3 | ui, app, service | - |
 | #1429 Epic: Minerals and Gas | An admin sees and limits what each person uses. | 2 | held | 1 | service | #1414 (parked), its child tickets close first |
 | #3721 Admin: see every provider's cost (Netlify, Cloudflare, Railway and the rest), with limits and an emergency stop | An admin sees what every provider costs. | 2 | 1 | 1 | service | - |
+| #5261 Game settings: count only the people who can play or edit | A maker reads how many people can really open the game. | 2 | 1 | 1 | service, app | - |
 | #4861 What players see equals its approved design: play and edit menus, game settings and access, downloads, controls | The play and edit menus, settings, access and downloads look as approved. | 2 | 3 | 2 | ui, app | - |
 | #4915 Commands, inbox and task list: equal rights for every administrator | A second administrator answers requests like the first. | 2 | 1 | 3 | service | - |
 | #5226 Settings: tie the drawings to the pages and check that nothing was lost | Nothing from the old settings pages was lost, and the drawings guard the new ones. | 2 | held | 3 | ui, qa | #5225, #5227 |
@@ -140,12 +140,12 @@ Talk to the agent by typing or speaking.
 | #4467 Point at things in the running game from its chat | A maker points at a thing in the running game and says what to change. | 1 | 1 | 1 | qa | - |
 | #4566 The editor's chat answers fast and changes only what was asked | A maker asks for a change and sees it within 2.5 seconds, and nothing else changes. | 1 | 1 | 1 | qa | - |
 | #5207 Live voice lights the whole reply before it is read aloud | A person sees which words are being read aloud. | 1 | 1 | 1 | audio, app | - |
-| #4482 The game's chat places, moves, copies, removes and colours things | A maker says "put two more by the door" and sees it, with one Undo. | 1 | 1 | 2 | app | - |
+| #4482 The game's chat places, moves, copies, removes and colours things | A maker says "put two more by the door" and sees it, with one Undo. | 1 | 2 | 2 | app | - |
 | #5031 The game's own chat: the Out of Minerals sheet, and dim words not spoken yet in a call | Somebody who is out of minerals in a game's chat sees what to do. | 1 | 2 | 2 | ui, app | - |
-| #4461 The game's chat shows which setting or thing it means | "Where do I change that?" gets a button that opens the setting or rings the thing. | 1 | 3 | 4 | ui, app | - |
+| #4461 The game's chat shows which setting or thing it means | "Where do I change that?" gets a button that opens the setting or rings the thing. | 1 | 1 | 4 | ui, app | - |
 | #3464 Preview check fails: voice-chromium (Talk live control not reachable) | The voice check in Chromium starts Talk live, holds a two-way turn and passes on each preview deploy. | 2 | held | 2 | qa | creator decides |
 | #3476 Preview check fails: voice-webkit (Talk live control and End not reachable) | The voice check in WebKit holds a two-way turn, ends it and passes on each preview deploy. | 2 | held | 2 | qa | #3464 |
-| #3895 Chat in the editor doesn't show what happened to your tasks | With the chat folded, a maker sees that an answer or a finished task is waiting. | 2 | 3 | 1 | ui | - |
+| #3895 Chat in the editor: it doesn't show what happened to your tasks | With the chat folded, a maker sees that an answer or a finished task is waiting. | 2 | 3 | 1 | ui | - |
 | #4231 MVP preview check: the game chat gets an agent reply | The creator can trust that a message in a game's chat gets a visible agent reply on every preview. | 2 | 2 | 1 | qa | - |
 | #3258 Voice works end to end for the creator: dictation and two-way talk on the preview and a phone | The creator dictates a line and holds one two-way voice turn on a phone, confirmed on a review card. | 2 | held | 2 | qa | #3464, #3476 |
 | #4268 MVP preview check: a slow agent reply still shows in the editor chat thread | The creator sees an agent reply appear in the editor chat thread even when it arrives late. | 2 | 3 | 2 | qa, ui | - |
@@ -220,8 +220,9 @@ Online play, saves and releases hold up.
 | #340 Device proof: second load of a game is fast on a tablet and an Android phone | Anyone can see measured cold and warm load times and bytes for one real game on a tablet and an Android phone against the content-hash cache. | 3 | 1 | 2 | qa | - |
 | #3779 Host: the list of files that may not be redistributed is not set | A game is never made public with files we may not pass on. | 3 | 1 | 2 | service | - |
 | #3830 A game from Cloudflare stops loading files if Cloudflare fails after a newer version came out | A running game goes on when the delivery network fails after an update. | 3 | 1 | 2 | service | - |
-| #5074 Editor chat paints slower in Safari's engine | The chat opens as quickly on an iPhone as before. | 3 | 1 | 2 | app | - |
+| #5074 Editor chat paints slower in Safari's engine | The chat opens as quickly on an iPhone as before. | 3 | 3 | 2 | app | - |
 | #5231 A reload can lose up to 30 seconds of a run | A reload gives back the run as it was. | 3 | 1 | 2 | app, service | - |
+| #5260 Online Blobs check: make the attack after a reconnect certain | The online check reports a fault only when players would have one. | 3 | 1 | 2 | qa, multiplayer | - |
 | #3456 Catalogue previews on the CDN behind a signed token | The catalogue opens when the studio is off or slow. | 3 | 2 | 4 | service, app | #3454 |
 | #4132 App: deploy every merge by itself, with a short check, an automatic way back, and tests on the PC (NUC as fallback) | A merged repair reaches players within 20 minutes, and a bad version goes back by itself. | 3 | 1 | 5 | tooling, service | - |
 | #4406 App music: the fade can be cut short | Music ends softly when the app is hidden. | 4 | 1 | 1 | audio, qa | - |
