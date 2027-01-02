@@ -1,4 +1,4 @@
-import { ROOT_GAME_PATH, isEditorSave, type OfferedSave } from '@ogm/contracts';
+import { ROOT_GAME_PATH, clashesInGit, isEditorSave, type OfferedSave } from '@ogm/contracts';
 
 import { mainHead } from '../boundary/inputs.js';
 import { refused } from '../result.js';
@@ -30,11 +30,11 @@ async function savesOf({ entries, offered }: MergedFiles): Promise<OfferedSave[]
   );
 }
 
-/** The studio commits the scenes, presets and fights that its owner chose. An asset is taken if Main still has what they saw. */
+/** The studio commits the scenes, presets and fights that its owner chose. An asset or code is taken if Main still has what they saw. */
 const keptOnMain =
   (take: ExtractCommitOp<'land_offer'>['take'] = []): Keep =>
-  ({ kind, id, seen }) =>
-    kind !== 'asset' || !take.some((each) => each.id === id && each.seen === seen);
+  (clash) =>
+    !clashesInGit(clash) || !take.some(({ id, seen }) => id === clash.id && seen === clash.seen);
 
 const running = new Map<string, Promise<unknown>>();
 
@@ -83,7 +83,7 @@ async function land(op: ExtractCommitOp<'land_offer'>, context: OperationContext
         ...{ owner: repository.owner, repo: repository.name },
         ...{ ref: 'heads/main', sha: taken.sha, force: false },
       });
-      const stayed = taken.merged.saved.filter((clash) => clash.kind === 'asset' && keptOnMain(op.take)(clash));
+      const stayed = taken.merged.saved.filter((clash) => clashesInGit(clash) && keptOnMain(op.take)(clash));
       return {
         ...{ ok: true, sha: taken.sha },
         ...(stayed.length ? { landing: { saved: stayed, saves: [], rebuild: false } } : {}),

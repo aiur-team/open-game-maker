@@ -5,6 +5,7 @@ import { and, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { forkGitShaFor } from '../branches/fork-sha.js';
+import { landedOffers } from '../branches/merged-versions.js';
 import { getBranch } from '../branches/service.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { snapshotAt } from '../design/snapshot.js';
@@ -29,17 +30,20 @@ const ownRepository = ({ githubRepo, githubPath }: GameRow) => githubRepo !== nu
 /** Whether offers to this game can be commits: it has a repository of its own. */
 export const takesCommits = (game: GameRow): boolean => offersAsCommits.on && ownRepository(game);
 
+/** Whether git can bring something of one game into the other. */
+export const betweenRepositories = (copy: GameRow, original: GameRow): boolean =>
+  offersAsCommits.on &&
+  ownRepository(copy) &&
+  ownRepository(original) &&
+  `${copy.githubOwner}/${copy.githubRepo}`.toLowerCase() !==
+    `${original.githubOwner}/${original.githubRepo}`.toLowerCase();
+
 /**
  * Whether git can hold what this copy offers: both have a repository of their own, and the copy's holds what its maker
  * saved. In one that everyone can read, unreleased work stays in the studio.
  */
 export const offersInGit = (copy: GameRow, original: GameRow): boolean =>
-  offersAsCommits.on &&
-  ownRepository(copy) &&
-  ownRepository(original) &&
-  `${copy.githubOwner}/${copy.githubRepo}`.toLowerCase() !==
-    `${original.githubOwner}/${original.githubRepo}`.toLowerCase() &&
-  (copy.repoVisibility === 'private' || copy.unreleasedInGit);
+  betweenRepositories(copy, original) && (copy.repoVisibility === 'private' || copy.unreleasedInGit);
 
 /** Whether an offer of this copy's Main holds its code. Only git knows whether the two share a commit; unsure is no. */
 export async function codeTravels(
@@ -69,7 +73,10 @@ export const becomesPublic = (copy: GameRow, original: GameRow): boolean =>
 async function commitSaves(deps: AppDeps, { commit }: ReleaseRuntime, copy: GameRow, branch: Branch) {
   const options = { commit, tell: async () => false };
   await editorCommitter(deps, options)(copy.id);
-  const waits = deps.db.select().from(uncommittedSaves).where(eq(uncommittedSaves.gameId, copy.id)).get();
+  const waits =
+    deps.db.select().from(uncommittedSaves).where(eq(uncommittedSaves.gameId, copy.id)).get() ??
+    /* What it took over and merged is in Main here, and its code not yet in git. */
+    (branch.name === 'main' ? landedOffers(deps.sqlite, copy.id).find((landed) => landed.waits) : undefined);
   if (branch.name !== 'main') await versionCommitter(deps, options)(branch.id);
   const version = deps.db.select().from(branches).where(eq(branches.id, branch.id)).get()!;
   if (waits || (branch.name !== 'main' && version.gitRev < version.headRev))
@@ -77,28 +84,35 @@ async function commitSaves(deps: AppDeps, { commit }: ReleaseRuntime, copy: Game
   return version.gitSha;
 }
 
+/** What the two games gave each other so far, the newest first: offers that were taken, and releases taken over. */
+export function exchanged(deps: AppDeps, copy: GameRow, original: GameRow) {
+  const between = (source: GameRow, target: GameRow) =>
+    deps.db
+      .select({ sha: forkOffers.offeredCommit })
+      .from(forkOffers)
+      .where(
+        and(
+          ...[eq(forkOffers.sourceGameId, source.id), eq(forkOffers.targetGameId, target.id)],
+          ...[eq(forkOffers.status, 'taken'), isNotNull(forkOffers.offeredCommit)],
+        ),
+      )
+      .orderBy(desc(forkOffers.decidedAt), desc(forkOffers.id))
+      .limit(20)
+      .all()
+      .map(({ sha }) => sha!);
+  const [taken, takeovers] = [between(copy, original), between(original, copy)];
+  return { ...(taken.length ? { taken } : {}), ...(takeovers.length ? { takeovers } : {}) };
+}
+
 /** What a copy offers now, as the commit service is asked for it. */
 async function offeredState(deps: AppDeps, runtime: ReleaseRuntime, copy: GameRow, original: GameRow, branch: Branch) {
   const from = await commitSaves(deps, runtime, copy, branch);
   const { doc } = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, branch.id, branch.headRev);
   const design = JSON.stringify(doc);
-  const taken = deps.db
-    .select({ sha: forkOffers.offeredCommit })
-    .from(forkOffers)
-    .where(
-      and(
-        ...[eq(forkOffers.sourceGameId, copy.id), eq(forkOffers.targetGameId, original.id)],
-        ...[eq(forkOffers.status, 'taken'), isNotNull(forkOffers.offeredCommit)],
-      ),
-    )
-    .orderBy(desc(forkOffers.decidedAt), desc(forkOffers.id))
-    .limit(20)
-    .all()
-    .map(({ sha }) => sha!);
   return {
     ...{ gameId: original.id, copyId: copy.id, design },
     ...(from === null ? {} : { from }),
-    ...(taken.length ? { taken } : {}),
+    ...exchanged(deps, copy, original),
   };
 }
 
@@ -122,7 +136,7 @@ export async function readOffer(
   throw new ForkError('offer_not_committed', 409);
 }
 
-async function dropUnsent(
+export async function dropUnsent(
   deps: AppDeps,
   { commit }: ReleaseRuntime,
   { offerId, copy, original }: Pick<Offered, 'offerId' | 'copy' | 'original'>,
@@ -150,7 +164,7 @@ export async function orDropped<T>(
 
 type Offered = { offerId: string; copy: GameRow; original: GameRow; branch: Branch; sourceBuildId: string };
 
-const isEmpty = ({ values, saved, assets, code }: OfferContents) =>
+export const isEmpty = ({ values, saved, assets, code }: OfferContents) =>
   values === 0 && saved.length === 0 && !assets && code.count === 0;
 
 /** Refuses an offer that its owner couldn't take: its maker hears it before sending, and can put it right. */

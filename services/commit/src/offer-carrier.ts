@@ -27,6 +27,14 @@ type Bring = {
   to(moved: Moved): Promise<string | undefined>;
 };
 
+type Carry = {
+  identity: GitHubIdentity;
+  message: string;
+  /** Commits that the repository it goes to has. */
+  parents: string[];
+  to: Bring['to'];
+};
+
 export type OfferCarrier = {
   /** The last commit that the original's `main` and a commit of the copy share; undefined when there is none. */
   ancestor(copy: Place & { sha: string }, original: Place): Promise<Ancestor | undefined>;
@@ -38,6 +46,11 @@ export type OfferCarrier = {
    * the commit that the original gets.
    */
   bring(copy: Place & { sha: string }, original: Place, how: Bring): Promise<Moved>;
+  /**
+   * Writes one commit of the studio with the files of a commit in `from`, on top of commits of `into`, and brings only
+   * that one there (#4996). What never travels stays as its first parent has it. The same always becomes the same commit.
+   */
+  carry(from: Place & { sha: string }, into: Place, how: Carry): Promise<Moved>;
   drop(original: Place, branch: string): Promise<void>;
 };
 
@@ -52,12 +65,9 @@ const FORKED_FROM = /^Forked-From: ([A-Za-z0-9_-]+)@([0-9a-f]{40})$/mu;
 export const ontoLine = (parents: string[]) => `\nOnto: ${parents.join(' ')}`;
 const ONTO = /\nOnto: ([0-9a-f]{40}(?: [0-9a-f]{40})*)$/u;
 
-/** The same offer on top of the commits its message names. The same commit always becomes the same one. */
-async function movedOnto(directory: string, sha: string): Promise<string> {
+/** The files of `sha`, with what never travels as `parent` has it: one tree. */
+async function treeOnto(directory: string, sha: string, parent: string): Promise<string> {
   const run = (...args: string[]) => git(directory, '', args);
-  const raw = await run('cat-file', 'commit', sha);
-  const parents = ONTO.exec(raw)?.[1]?.split(' ');
-  if (!parents) return sha;
   const stays = async (commit: string) =>
     (await run('ls-tree', '-r', '-z', commit)).split('\0').flatMap((line) => {
       const [about, path = ''] = line.split('\t');
@@ -74,15 +84,29 @@ async function movedOnto(directory: string, sha: string): Promise<string> {
     (paths) => ['--force-remove', '--', ...paths],
   );
   await inParts(
-    (await stays(parents[0]!)).map(({ entry }) => entry),
+    (await stays(parent)).map(({ entry }) => entry),
     (entries) => ['--add', ...entries.flatMap((entry) => ['--cacheinfo', entry])],
   );
+  return run('write-tree');
+}
+
+type Written = { tree: string; parents: string[]; people: string[]; message: string };
+async function writeCommit(directory: string, { tree, parents, people, message }: Written): Promise<string> {
+  const lines = [`tree ${tree}`, ...parents.map((parent) => `parent ${parent}`), ...people];
+  const file = join(directory, 'moved-commit');
+  await writeFile(file, `${lines.join('\n')}\n\n${message}`);
+  return git(directory, '', ['hash-object', '-t', 'commit', '-w', file]);
+}
+
+/** The same offer on top of the commits its message names. The same commit always becomes the same one. */
+async function movedOnto(directory: string, sha: string): Promise<string> {
+  const raw = await git(directory, '', ['cat-file', 'commit', sha]);
+  const parents = ONTO.exec(raw)?.[1]?.split(' ');
+  if (!parents) return sha;
+  const tree = await treeOnto(directory, sha, parents[0]!);
   const [head, ...message] = raw.replace(ONTO, '').split('\n\n');
   const people = head!.split('\n').filter((line) => /^(?:author|committer) /u.test(line));
-  const lines = [`tree ${await run('write-tree')}`, ...parents.map((parent) => `parent ${parent}`), ...people];
-  const file = join(directory, 'moved-commit');
-  await writeFile(file, `${lines.join('\n')}\n\n${message.join('\n\n')}`);
-  return run('hash-object', '-t', 'commit', '-w', file);
+  return writeCommit(directory, { tree, parents, people, message: message.join('\n\n') });
 }
 
 async function changesBetween(directory: string, before: string, after: string): Promise<FileChange[]> {
@@ -155,6 +179,21 @@ export function offerCarrier(options: GitAccess): OfferCarrier {
         const branch = await to(moved);
         const pushed = (name: string) => ['push', '--quiet', url(original), `+${sha}:${offerRef(name)}`];
         if (branch) await git(directory, await options.token(original.owner), pushed(branch));
+        return moved;
+      }),
+    carry: (from, into, { identity, message, parents, to }) =>
+      inRepository(async (directory) => {
+        await git(directory, await options.token(into.owner), [...fetch, url(into), ...parents]);
+        await git(directory, await options.token(from.owner), [...fetch, url(from), from.sha]);
+        const start = parents[0]!;
+        const at = await git(directory, '', ['log', '-1', '--format=%ct', from.sha]);
+        const people = ['author', 'committer'].map((who) => `${who} ${identity.name} <${identity.email}> ${at} +0000`);
+        const tree = await treeOnto(directory, from.sha, start);
+        const sha = await writeCommit(directory, { tree, parents, people, message });
+        const moved = { sha, start, changes: await changesBetween(directory, start, sha) };
+        const branch = await to(moved);
+        const pushed = ['push', '--quiet', url(into), `+${sha}:${offerRef(branch ?? '')}`];
+        if (branch) await git(directory, await options.token(into.owner), pushed);
         return moved;
       }),
     drop: (original, branch) =>

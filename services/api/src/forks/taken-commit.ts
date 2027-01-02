@@ -3,6 +3,7 @@ import {
   OfferContents,
   type BoundaryVerdict,
   type CommitResult,
+  type DesignDoc,
   type MergePlan,
 } from '@ogm/contracts';
 import type { schema } from '@ogm/db';
@@ -15,11 +16,15 @@ import { offerBranch } from '../editor-commits/offers.js';
 import { reasonOf } from '../editor-commits/retry.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { ForkError } from './fork-source.js';
+import { sceneryKnown } from './scenery-known.js';
 
 type Offer = Pick<
   typeof schema.forkOffers.$inferSelect,
   'id' | 'targetGameId' | 'sourceGameId' | 'sourceBranchId' | 'toRev' | 'offeredCommit' | 'sourceBuildId' | 'contents'
->;
+> & {
+  /** Only for a takeover: the design that was released, which its version may have gone on from since. */
+  design?: DesignDoc;
+};
 
 /** Why a commit can't be merged into the original, for the one who asked: whose code clashes, or what it may not hold. */
 export function mergeRefusal(result: Extract<CommitResult, { ok: false }>): ForkError {
@@ -52,8 +57,13 @@ export async function planCommittedOffer(
       deps.log({ event: 'offer_take_failed', gameId, copyId: sourceGameId, reason: reasonOf(result) });
     throw refusal;
   }
-  const { design, saved } = result.comparison!;
-  const base = DesignDocSchema.parse(JSON.parse(design));
+  const { design, others = [], own = [], saved } = result.comparison!;
+  const parsed = (docs: string[]) => docs.map((doc) => DesignDocSchema.parse(JSON.parse(doc)));
+  const known = { last: parsed([design, ...others]), own: parsed(own) };
+  const { source } = getDesignRuntime(deps);
+  const sides = offer.design
+    ? { copyId: gameId, originalId: sourceGameId, release: { branchId: sourceBranchId, rev: toRev } }
+    : { copyId: sourceGameId, originalId: gameId };
   const input = {
     gameId,
     targetBranchId,
@@ -62,11 +72,13 @@ export async function planCommittedOffer(
     toRev,
     sourceBuildId,
     offeredCommit,
-    base,
+    known,
+    scenery: await sceneryKnown(deps.sqlite, source, sides),
     saved,
+    ...(offer.design ? { end: offer.design } : {}),
   };
   try {
-    return await prepareTakenPlan(deps.sqlite, getDesignRuntime(deps).source, input, runtime.now());
+    return await prepareTakenPlan(deps.sqlite, source, input, runtime.now());
   } catch (error) {
     if (error instanceof UnsafeOfferDelta) throw new ForkError('offer_merge_unavailable', 409);
     throw error;
