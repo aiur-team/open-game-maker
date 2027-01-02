@@ -30,6 +30,14 @@ for (const size of [
       chat.getByRole('group', { name: 'Conversation' }).getByRole('button', { name, exact: true });
     await expect(tab('Chat')).toHaveAttribute('aria-pressed', 'true');
     await page.screenshot({ path: info.outputPath('chat.png') });
+    /* Sideways the switch stands in the head, beside the game's name and not on it. */
+    const name = await chat
+      .locator('.chat-head .tt > *')
+      .evaluateAll((lines) =>
+        lines.map((line) => line.getBoundingClientRect()).map(({ right, bottom }) => ({ right, bottom })),
+      );
+    const bar = (await chat.getByRole('group', { name: 'Conversation' }).boundingBox())!;
+    for (const line of name) expect(line.right <= bar.x || line.bottom <= bar.y).toBe(true);
 
     await tab('Tasks').click();
     const mine = chat.getByRole('region', { name: 'From this chat' });

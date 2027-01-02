@@ -25,3 +25,18 @@
   color: var(--ogm-ink-muted);
   font: 600 calc(14px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
+/* On a phone held sideways the Chat / Tasks switch stands in the head, as in a task's own window: the messages need the
+   height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .edit-workspace-chat:not(.ticket-chat):has(.ticket-chat-tabs) > .chat-head > .tt {
+    padding-right: 190px;
+  }
+  .edit-workspace-chat:not(.ticket-chat) .ticket-chat-tabs {
+    position: absolute;
+    top: 6px;
+    right: 62px;
+    width: 190px;
+    margin: 0;
+    z-index: 3;
+  }
+}
