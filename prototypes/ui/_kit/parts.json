@@ -1,5 +1,13 @@
 [
   {
+    "id": "glass-edge",
+    "name": "Glass edge (component.rim)",
+    "collection": "buttons",
+    "components": [],
+    "import": "import { GlassOrb, GlassButton, GlassPane, GlassSheet } from '../components/glass';",
+    "rule": "The one edge of every glass part, 1px wide: light at the top and bottom, dark thin sides. Flat parts never get it. Target on a circle, from its top to its bottom: 0% +.78, 2% +.59, 7% +.36, 15% +.14, 25% -.06, 50% -.22, 75% -.06, 85% +.13, 93% +.28, 98% +.39, 100% +.53."
+  },
+  {
     "id": "glass-button",
     "name": "GlassButton",
     "collection": "buttons",
@@ -7,17 +15,18 @@
       "GlassButton"
     ],
     "import": "import { GlassButton } from '../components/glass';",
-    "rule": "A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim=\"tone\" for the tone’s border and elevation, material=\"canvas\" for the UX canvas’s plain .btn on a screen ported from a canvas board, and labelStyle=\"body\" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid)."
+    "rule": "A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim=\"tone\" for the tone’s border and elevation, material=\"canvas\" for the UX canvas’s plain .btn on a screen ported from a canvas board, labelStyle=\"display\" with it for the canvas’s a.btn, edge=\"cut\" with it for the canvas’s .gb edge, and labelStyle=\"body\" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid)."
   },
   {
     "id": "glass-play-button",
     "name": "GlassPlayButton",
     "collection": "buttons",
     "components": [
-      "GlassPlayButton"
+      "GlassPlayButton",
+      "GlassPlayIcon"
     ],
     "import": "import { GlassPlayButton } from '../components/glass';",
-    "rule": "Starts a game or playable build with a filled triangle. A wide pill has room for the word: ▶ Play (or its label, such as Resume); a circle shows the triangle alone with the accessible name Play. A wide fill pill takes the rest of its row and drops the word only when it cannot fit. Use to or href for navigation."
+    "rule": "Starts a game or playable build with a filled triangle. Pill or circle, it shows the triangle alone, never the word Play or Resume: the word is the accessible name (the label prop sets it). A wide fill pill takes the rest of its row. Use to or href for navigation."
   },
   {
     "id": "glass-orb",
@@ -36,8 +45,38 @@
     "components": [
       "GlassEditButton"
     ],
-    "import": "import { GlassEditButton } from '../components/glass';",
-    "rule": "Every Edit action: the yellow create-tone circle with the edit pencil and the accessible name Edit. Never colour an Edit control on a screen."
+    "import": "import { GlassEditButton, GlassRequestButton } from '../components/glass';",
+    "rule": "Every Edit action: the yellow create-tone circle with the edit pencil and the accessible name Edit; `wide` is the filled yellow pill beside Play on the opened game. Never colour an Edit control on a screen."
+  },
+  {
+    "id": "request-button",
+    "name": "GlassRequestButton",
+    "collection": "buttons",
+    "components": [
+      "GlassRequestButton"
+    ],
+    "import": "import { GlassRequestButton } from '../components/glass';",
+    "rule": "Requests that wait for the viewer: the orange pill with the warning triangle, without a number, over a drifting light, still with reduced motion. It opens the list that answers them; label names what waits."
+  },
+  {
+    "id": "waiting-dot",
+    "name": "GlassWaitingDot",
+    "collection": "buttons",
+    "components": [
+      "GlassWaitingDot"
+    ],
+    "import": "import { GlassWaitingDot } from '../components/glass';",
+    "rule": "Something inside was not looked at yet: the Menu button’s orange mark at its smallest, without a number. label says what waits, for screen readers; it goes away once the thing was opened."
+  },
+  {
+    "id": "handoff-card",
+    "name": "GlassHandoffCard",
+    "collection": "buttons",
+    "components": [
+      "GlassHandoffCard"
+    ],
+    "import": "import { GlassHandoffCard } from '../components/glass';",
+    "rule": "A request that became its own task, in the editor’s chat and in the list that opens under the Menu button for a moment. lookKey gives it the colours of its row in the task list. Lists of tasks use GlassWorkCard."
   },
   {
     "id": "glass-board-button",
@@ -69,7 +108,7 @@
       "LookTile"
     ],
     "import": "import { GlassOption, LookTile } from '../components/glass';",
-    "rule": "A pick among a few named options with an icon. Use the device material for tall handheld choices; New Game Look art tiles use LookTile inside a .cat scope."
+    "rule": "A pick among a few named options with an icon. Use the device material for tall handheld choices and the picture material, with a detail, for one side of a merge; New Game Look art tiles use LookTile inside a .cat scope."
   },
   {
     "id": "glass-choice",
@@ -99,7 +138,7 @@
       "GlassPane"
     ],
     "import": "import { GlassPane } from '../components/glass';",
-    "rule": "Cards, groups and floating panels. Use the card surface for content, strong for floating panels, tint for a state, and material=\"canvas\" for the UX canvas’s flat card on a screen ported from a canvas board."
+    "rule": "Cards, groups and floating panels. Use the card surface for content, strong for floating panels, tint for a state, and material=\"canvas\" for the UX canvas’s flat card on a screen ported from a canvas board. edge=\"cut\" is the canvas’s .gb edge, light above and below and dark at the sides."
   },
   {
     "id": "glass-work-card",
@@ -109,7 +148,7 @@
       "GlassWorkCard"
     ],
     "import": "import { GlassWorkCard } from '../components/glass';",
-    "rule": "Show a screenshot or a stable ticket gradient in a work card, timeline title or table preview."
+    "rule": "Show a screenshot or a stable task gradient in a work card, timeline title or table preview."
   },
   {
     "id": "glass-menu-card",
@@ -186,7 +225,7 @@
       "GlassTaskRows"
     ],
     "import": "import { GlassTaskSection, GlassTaskRows } from '../components/glass';",
-    "rule": "One list of requests or tasks: rows share one card, attention puts the orange glow on requests that wait on the creator, and finished rows open in line behind the button. Wrap it in .task-screen."
+    "rule": "One list of requests or tasks: rows share one card, attention puts the orange frame and glow on requests that wait on the creator, a row’s group names its game in a list of every game’s, and finished rows open in line behind the button. Wrap it in .task-screen."
   },
   {
     "id": "glass-review-parts",
@@ -222,6 +261,16 @@
     "rule": "The desktop header of a task’s window, the card with where the task stands, and its GitHub links. Wrap them in .ogm-board."
   },
   {
+    "id": "glass-trailer",
+    "name": "GlassTrailer",
+    "collection": "cards",
+    "components": [
+      "GlassTrailer"
+    ],
+    "import": "import { GlassTrailer } from '../components/glass';",
+    "rule": "One trailer player across the games list, game page, versions and review cards, with a full-screen layer that continues the same video element."
+  },
+  {
     "id": "glass-dialog",
     "name": "GlassDialog",
     "collection": "modals",
@@ -229,7 +278,7 @@
       "GlassDialog"
     ],
     "import": "import { GlassDialog } from '../components/glass';",
-    "rule": "Modal with focus trap and focus return. Use placement=\"fullscreen\" for a full-screen view. Never build a modal on components/Dialog directly."
+    "rule": "Modal with focus trap and focus return. Use placement=\"fullscreen\" for a full-screen view, and variant=\"page\" for a page of its own copied from a canvas board. Never build a modal on components/Dialog directly."
   },
   {
     "id": "glass-sheet",
@@ -278,6 +327,27 @@
     "rule": "One-line text, with its label."
   },
   {
+    "id": "glass-curve",
+    "name": "GlassCurve",
+    "collection": "forms",
+    "components": [
+      "GlassCurve",
+      "curvePoint"
+    ],
+    "import": "import { GlassCurve, curvePoint } from '../components/glass';",
+    "rule": "One number for each level, lap or wave, in a GlassDevControl with `wide`. A tap picks a point, a drag up or down changes it."
+  },
+  {
+    "id": "glass-columns",
+    "name": "GlassColumns",
+    "collection": "forms",
+    "components": [
+      "GlassColumns"
+    ],
+    "import": "import { GlassColumns } from '../components/glass';",
+    "rule": "Which column of a table to show: a bar for up to four, chips for more."
+  },
+  {
     "id": "glass-board-controls",
     "name": "GlassBoardButton + GlassBoardInput",
     "collection": "forms",
@@ -297,7 +367,7 @@
       "GlassInput"
     ],
     "import": "import { GlassField, GlassInput } from '../components/glass';",
-    "rule": "A borderless field with a dark fill for use inside a glass card."
+    "rule": "A borderless field for use inside a glass card."
   },
   {
     "id": "glass-textarea",
@@ -315,7 +385,7 @@
     "collection": "forms",
     "components": [],
     "import": "import { mountTextEntry } from '@gm/host';",
-    "rule": "Host-owned entry for initials, names and codes with a controller, keyboard or touch."
+    "rule": "Host-owned entry for initials, names and codes: one field, with letters below it only for a controller."
   },
   {
     "id": "glass-note-field",
@@ -345,7 +415,7 @@
       "GlassSegmented"
     ],
     "import": "import { GlassSegmented } from '../components/glass';",
-    "rule": "Two to four choices. Use rim=\"glass\" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns. Use touch-icons for 44px icon targets."
+    "rule": "Two to four choices. Use rim=\"glass\" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns. Use touch-icons for 44px icon targets. material=\"canvas\" is the plain edge of a board without the glass rim."
   },
   {
     "id": "glass-switch",
@@ -355,7 +425,7 @@
       "GlassSwitch"
     ],
     "import": "import { GlassSwitch } from '../components/glass';",
-    "rule": "A setting that applies at once."
+    "rule": "A setting that applies at once. material=\"canvas\" is the darker switch of a board without the glass rim."
   },
   {
     "id": "glass-checkbox",
@@ -375,7 +445,7 @@
       "GlassSlider"
     ],
     "import": "import { GlassSlider } from '../components/glass';",
-    "rule": "A range input with an optional value and reset action for changed settings."
+    "rule": "A range input with an optional value and reset action for changed settings. material=\"canvas\" is the thin track and flat knob of the Settings text size; give it a 12 px gap on both sides."
   },
   {
     "id": "glass-range",
@@ -416,6 +486,26 @@
     ],
     "import": "import { GlassLoadingRows } from '../components/glass';",
     "rule": "Preserve the shape of a list while its content is loading."
+  },
+  {
+    "id": "glass-spinner",
+    "name": "GlassSpinner",
+    "collection": "progress",
+    "components": [
+      "GlassSpinner"
+    ],
+    "import": "import { GlassSpinner } from '../components/glass';",
+    "rule": "A picture or video is loading and its length is unknown; the picture stays in place under it."
+  },
+  {
+    "id": "glass-cost-bar",
+    "name": "GlassCostBar",
+    "collection": "progress",
+    "components": [
+      "GlassCostBar"
+    ],
+    "import": "import { GlassCostBar } from '../components/glass';",
+    "rule": "Spent, forecast and limit in one bar. The line marks the limit once the forecast passes it."
   },
   {
     "id": "menu-progress-orb",
@@ -486,17 +576,38 @@
       "GlassResourceMeter"
     ],
     "import": "import { GlassResourceChip, GlassResourceMeter } from '../components/glass';",
-    "rule": "Minerals and Gas only."
+    "rule": "Minerals and Gas only. The chip shows the two as one figure."
   },
   {
     "id": "pinned-navigation",
     "name": "GlassPinnedNav",
     "collection": "navigation",
     "components": [
-      "GlassPinnedNav"
+      "GlassPinnedNav",
+      "GlassPinnedFoot"
     ],
-    "import": "import { GlassPinnedNav, GlassOrb } from '../components/glass';",
-    "rule": "Pin navigation over scrolling content. Its soft, transparent edge and empty space never intercept taps. Add ogm-pinned-nav-column when the header is held to a centred column: the edge still spans the window."
+    "import": "import { GlassPinnedNav, GlassPinnedFoot, GlassOrb } from '../components/glass';",
+    "rule": "Pin navigation over scrolling content. Its soft, transparent edge and empty space never intercept taps. Add ogm-pinned-nav-column when the header is held to a centred column: the edge still spans the window. GlassPinnedFoot is the same band at the bottom of a list that goes on, with a button that shows more of it. material=\"canvas\" is for a page whose board has no glass rim: the app’s Menu orb takes the canvas’s plain edge too."
+  },
+  {
+    "id": "glass-page-tabs",
+    "name": "GlassTabs",
+    "collection": "navigation",
+    "components": [
+      "GlassTabs"
+    ],
+    "import": "import { GlassTabs } from '../components/glass';",
+    "rule": "The pages of one place, each with its own address (Settings). A strip under the title on a phone, a rail on the left on everything wider. Sections inside one page switch with GlassSegmented."
+  },
+  {
+    "id": "glass-grip",
+    "name": "GlassGrip",
+    "collection": "navigation",
+    "components": [
+      "GlassGrip"
+    ],
+    "import": "import { GlassGrip } from '../components/glass';",
+    "rule": "The handle of a row in a short list whose order is a setting. Drag it, or press it and use the arrow keys or the D-pad; press again to put the row down. The row carries data-grip-row."
   },
   {
     "id": "glass-row",
@@ -510,14 +621,16 @@
   },
   {
     "id": "glass-user-list",
-    "name": "GlassUserList + GlassUserRow",
+    "name": "GlassUserList + GlassUserRow + GlassUserChevron + userInitial",
     "collection": "navigation",
     "components": [
       "GlassUserList",
-      "GlassUserRow"
+      "GlassUserRow",
+      "GlassUserChevron",
+      "userInitial"
     ],
-    "import": "import { GlassUserList, GlassUserRow } from '../components/glass';",
-    "rule": "Users, members and invitations use divided glass lists with role-coloured avatars."
+    "import": "import { GlassUserList, GlassUserRow, GlassUserChevron, userInitial } from '../components/glass';",
+    "rule": "Users, members and invitations use divided glass lists with role-coloured avatars. material=\"canvas\" is the plain hairline card, for a page whose board has no glass rim. arrow={false} leaves out the arrow where the board has none."
   },
   {
     "id": "glass-tabs",
@@ -621,40 +734,38 @@
       "GlassAssetBrowser"
     ],
     "import": "import { GlassAssetBrowser } from '../components/glass';",
-    "rule": "Breadcrumbs, separate filter and sort, visual cards, audio albums, one select all per album or filtered view, and selection actions. New Game adds featured picks and draft totals that open the list of ratings."
+    "rule": "Breadcrumbs, separate filter and sort, visual cards, audio albums, a corner button that reviews, bulk selection across categories, and selection actions. New Game adds featured picks and draft totals that open the list of ratings."
   },
   {
-    "id": "asset-tile",
-    "name": "AssetTile, CatalogueChip, LicenceBadge, UsedInBadge",
+    "id": "asset-browser-slot",
+    "name": "GlassAssetBrowser · slot",
+    "collection": "assets",
+    "components": [],
+    "import": "import { GlassAssetBrowser } from '../components/glass';",
+    "rule": "Fill a slot of the game. The check names the slot, and an animation plays its clips in the review window."
+  },
+  {
+    "id": "asset-badges",
+    "name": "CatalogueChip, LicenceBadge, UsedInBadge",
     "collection": "assets",
     "components": [
-      "AssetTile",
       "CatalogueChip",
       "LicenceBadge",
       "UsedInBadge"
     ],
-    "import": "import { AssetTile, CatalogueChip, LicenceBadge, UsedInBadge } from '../components/glass';",
-    "rule": "A pack or asset in a grid, with its licence and where it is used."
+    "import": "import { CatalogueChip, LicenceBadge, UsedInBadge } from '../components/glass';",
+    "rule": "A filter chip, and the badges for an asset’s licence and where it is used."
   },
   {
-    "id": "catalogue-scope-tile",
-    "name": "CatalogueScopeTile",
+    "id": "catalogue-scope",
+    "name": "CatalogueScopeTiles, CatalogueScopePacks",
     "collection": "assets",
     "components": [
-      "CatalogueScopeTile"
+      "CatalogueScopeTiles",
+      "CatalogueScopePacks"
     ],
-    "import": "import { CatalogueScopeTile } from '../components/glass';",
-    "rule": "Choose an artist or style with an artwork card. The check includes it, the minus excludes it, and the empty square clears the choice."
-  },
-  {
-    "id": "audio-asset-tile",
-    "name": "AudioAssetTile",
-    "collection": "assets",
-    "components": [
-      "AudioAssetTile"
-    ],
-    "import": "import { AudioAssetTile } from '../components/glass';",
-    "rule": "A cached waveform and playback progress in an audio asset grid."
+    "import": "import { CatalogueScopeTiles, CatalogueScopePacks } from '../components/glass';",
+    "rule": "Choose what a game may use: artists and styles as artwork cards, packs and their parts as rows. A tap includes, the next one excludes, and the third clears the choice."
   },
   {
     "id": "catalogue-tools",
@@ -669,24 +780,6 @@
     "rule": "Search, icons and the asset detail page. Pass clearLabel to offer a Clear action when the search contains text."
   },
   {
-    "id": "editor-picker-animation",
-    "name": "EditorPicker · animation",
-    "collection": "assets",
-    "components": [
-      "EditorPicker"
-    ],
-    "import": "import { EditorPicker } from '../components/glass';",
-    "rule": "Compare and swap compatible clips in an animation slot."
-  },
-  {
-    "id": "editor-picker-music",
-    "name": "EditorPicker · music",
-    "collection": "assets",
-    "components": [],
-    "import": "import { EditorPicker } from '../components/glass';",
-    "rule": "Preview and swap tracks in a music slot."
-  },
-  {
     "id": "glass-editor-album",
     "name": "GlassEditorAlbum + GlassEditorTrack",
     "collection": "assets",
@@ -698,64 +791,25 @@
     "rule": "Only in the editor’s panel: a list such as the pool of scenes or a place’s music. Put albums in an .ab-albums."
   },
   {
-    "id": "glass-want-buttons",
-    "name": "GlassWantButtons",
-    "collection": "new-game",
+    "id": "glass-editor-plan",
+    "name": "GlassEditorPlan",
+    "collection": "assets",
     "components": [
-      "GlassWantButtons"
+      "GlassEditorPlan",
+      "planColour"
     ],
-    "import": "import { GlassWantButtons } from '../components/glass';",
-    "rule": "Capture which set, pack or asset to include or avoid."
+    "import": "import { GlassEditorPlan } from '../components/glass';",
+    "rule": "Only in the editor’s panel: a plan drawn from rows of cells, the creator’s own parts in colour."
   },
   {
-    "id": "glass-adjust-tile",
-    "name": "GlassAdjustTile",
-    "collection": "new-game",
+    "id": "glass-editor-shapes",
+    "name": "GlassEditorShapes",
+    "collection": "assets",
     "components": [
-      "GlassAdjustTile"
+      "GlassEditorShapes"
     ],
-    "import": "import { GlassAdjustTile } from '../components/glass';",
-    "rule": "Open a set, pack or asset and record whether it belongs in the game."
-  },
-  {
-    "id": "glass-drill-tally",
-    "name": "GlassDrillTally",
-    "collection": "new-game",
-    "components": [
-      "GlassDrillTally"
-    ],
-    "import": "import { GlassDrillTally } from '../components/glass';",
-    "rule": "Count the wanted and unwanted picks while drilling into a collection."
-  },
-  {
-    "id": "glass-adjust-pack-row",
-    "name": "GlassAdjustPackRow",
-    "collection": "new-game",
-    "components": [
-      "GlassAdjustPackRow"
-    ],
-    "import": "import { GlassAdjustPackRow } from '../components/glass';",
-    "rule": "Open a pack from a desktop detail pane and record a preference for that pack."
-  },
-  {
-    "id": "glass-asset-count",
-    "name": "GlassAssetCount",
-    "collection": "new-game",
-    "components": [
-      "GlassAssetCount"
-    ],
-    "import": "import { GlassAssetCount } from '../components/glass';",
-    "rule": "Show the total wanted assets of one type on the Summary screen."
-  },
-  {
-    "id": "glass-pick-capacity",
-    "name": "GlassPickCapacity",
-    "collection": "new-game",
-    "components": [
-      "GlassPickCapacity"
-    ],
-    "import": "import { GlassPickCapacity } from '../components/glass';",
-    "rule": "Show how many choices the reader can pick."
+    "import": "import { GlassEditorShapes } from '../components/glass';",
+    "rule": "Only in the editor’s panel: what something new can start from, drawn from rows of cells. No pictures."
   },
   {
     "id": "glass-step-dots",
@@ -768,14 +822,14 @@
     "rule": "Show the current and completed steps in a sequence."
   },
   {
-    "id": "glass-summary-row",
-    "name": "GlassSummaryRow",
+    "id": "glass-pick-capacity",
+    "name": "GlassPickCapacity",
     "collection": "new-game",
     "components": [
-      "GlassSummaryRow"
+      "GlassPickCapacity"
     ],
-    "import": "import { GlassSummaryRow } from '../components/glass';",
-    "rule": "Summarize one asset choice and reopen it for editing."
+    "import": "import { GlassPickCapacity } from '../components/glass';",
+    "rule": "Show how many choices the reader can pick."
   },
   {
     "id": "glass-font-preview",
@@ -786,16 +840,6 @@
     ],
     "import": "import { GlassFontPreview } from '../components/glass';",
     "rule": "Preview the title and game text together over cover art."
-  },
-  {
-    "id": "glass-font-tile",
-    "name": "GlassFontTile",
-    "collection": "new-game",
-    "components": [
-      "GlassFontTile"
-    ],
-    "import": "import { GlassFontTile } from '../components/glass';",
-    "rule": "Compare font samples and choose a face."
   },
   {
     "id": "glass-font-styles",
@@ -838,6 +882,16 @@
     ],
     "import": "import { GlassLogoLoading, GlassWorkingLine } from '../components/glass';",
     "rule": "Hold an image's place while it generates; the working line is the agent's chat reply meanwhile."
+  },
+  {
+    "id": "glass-logo-offer",
+    "name": "GlassLogoOffer",
+    "collection": "new-game",
+    "components": [
+      "GlassLogoOffer"
+    ],
+    "import": "import { GlassLogoOffer } from '../components/glass';",
+    "rule": "On a renamed game's picture: make a logo with the new name, then take the old or the new one."
   },
   {
     "id": "fonts-board",
