@@ -96,7 +96,8 @@ it('plays the arena with something in it, and Edit resets it to what was placed'
   const layout = [expect.objectContaining({ enemy: 'slime', position: [3, 0, 8], data: { hp: 3 } })];
   await waitFor(() => expect(host.controller.editorArena).toHaveBeenLastCalledWith({ phase: 'edit', layout }));
   await press('Play');
-  expect(host.controller.editorArena.mock.calls).toEqual([[{ phase: 'play', layout }]]);
+  // Play starts once the room's save has settled.
+  await waitFor(() => expect(host.controller.editorArena.mock.calls).toEqual([[{ phase: 'play', layout }]]));
   await press('Edit');
   expect(host.controller.editorArena.mock.calls).toEqual([[{ phase: 'reset', layout }]]);
 });
