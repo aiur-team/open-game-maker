@@ -227,17 +227,14 @@ export function arenaThings(shell: EditorShell): PlacedThings {
         rotationY: turned(entry.rotationY, by, manifest),
       });
       /* The game shows it turning; the layout changes once, when it is let go. */
-      const show = (by: number) =>
-        void frame?.editorArena?.({
-          phase: 'edit',
-          layout: (arena?.layout ?? []).map((entry) => (entry.id === id ? go(entry, by) : entry)),
-        });
+      const show = (by: number) => arena?.preview((entry) => (by && entry.id === id ? go(entry, by) : entry));
       return {
         to(degrees) {
           clockwise = degrees;
           show(degrees);
         },
-        drop: () => void change([id], (entry) => go(entry, clockwise)),
+        /* Back where it was is no step. */
+        drop: () => void (Math.round(clockwise) % 360 ? change([id], (entry) => go(entry, clockwise)) : show(0)),
         cancel: () => show(0),
       };
     },

@@ -578,7 +578,16 @@ describe('before/after split', () => {
 it('closes the active arena when collapsed, hidden by the game, or made read-only', () => {
   const close = vi.fn();
   const call = vi.fn();
-  const calls = { open: call, select: call, disarm: call, edit: call, watch: call, remove: call, update: call };
+  const calls = {
+    open: call,
+    select: call,
+    disarm: call,
+    edit: call,
+    preview: call,
+    watch: call,
+    remove: call,
+    update: call,
+  };
   const fights = { play: call, test: call, reset: call, clear: call, again: call, leave: call, stop: call };
   const arena = {
     ...{ ...calls, ...fights, played: call, place: call },

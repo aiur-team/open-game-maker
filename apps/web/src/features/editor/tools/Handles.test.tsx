@@ -92,6 +92,44 @@ it.each([
   expect(editor.arena().layout[0]!.rotationY).toBe(shown);
 });
 
+it('leaves no step without a turn, and brings nothing back that went away in the meantime', async () => {
+  const editor = await openTools({
+    placed: { one: [0.5, 0.5] },
+    manifest: { gizmos: { brute: ['rotateYaw'] } } as never,
+  });
+  act(() => editor.session().setSelection(['one']));
+  const before = editor.arena().layout;
+  const finger = pointer(editor.button('Rotate'));
+  finger.down(200, 399);
+  finger.move(200, 360);
+  finger.up(200, 360);
+  await settle();
+  expect(editor.arena().layout).toBe(before);
+
+  const handle = editor.button('Rotate');
+  fireEvent.click(handle, { detail: 0 });
+  await keys(handle, 'ArrowRight');
+  await act(async () => editor.arena().remove('one'));
+  await settle();
+  expect(screen.queryByRole('button', { name: 'Rotate' })).toBeNull();
+  expect(editor.game.editorArena.mock.lastCall![0].layout).toEqual([]);
+});
+
+it('tells a game that plays nothing of a turn that ends then', async () => {
+  const editor = await openTools({
+    placed: { one: [0.5, 0.5] },
+    manifest: { gizmos: { brute: ['rotateYaw'] } } as never,
+  });
+  act(() => editor.session().setSelection(['one']));
+  const handle = editor.button('Rotate');
+  fireEvent.click(handle, { detail: 0 });
+  await keys(handle, 'ArrowRight');
+  await act(async () => editor.arena().play());
+  editor.play(true);
+  await settle();
+  expect(editor.game.editorArena.mock.lastCall![0].phase).toBe('play');
+});
+
 /* A controller takes the same way: its A button clicks the focused handle (detail 0) and its D-pad sends arrows. */
 it('turns by keys on the handle of the ring, and Escape takes the turn back', async () => {
   const editor = await openTools({
