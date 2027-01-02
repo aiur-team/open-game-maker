@@ -222,11 +222,23 @@ export function arenaThings(shell: EditorShell): PlacedThings {
     },
     turn(id) {
       let clockwise = 0;
+      const go = (entry: ArenaPlacement, by: number) => ({
+        ...entry,
+        rotationY: turned(entry.rotationY, by, manifest),
+      });
+      /* The game shows it turning; the layout changes once, when it is let go. */
+      const show = (by: number) =>
+        void frame?.editorArena?.({
+          phase: 'edit',
+          layout: (arena?.layout ?? []).map((entry) => (entry.id === id ? go(entry, by) : entry)),
+        });
       return {
-        to: (degrees) => void (clockwise = degrees),
-        drop: () =>
-          void change([id], (entry) => ({ ...entry, rotationY: turned(entry.rotationY, clockwise, manifest) })),
-        cancel: () => {},
+        to(degrees) {
+          clockwise = degrees;
+          show(degrees);
+        },
+        drop: () => void change([id], (entry) => go(entry, clockwise)),
+        cancel: () => show(0),
       };
     },
     shift: (ids) => shift(shell, ids, change),
