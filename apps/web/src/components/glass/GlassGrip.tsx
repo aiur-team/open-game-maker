@@ -75,9 +75,10 @@ export function GlassGrip({
         dropped.current = false;
         setDragged(true);
       }}
-      onClick={() => {
-        // The click that ends a drag is no press.
-        if (!dropped.current) setHeld(!held);
+      onClick={(event) => {
+        // The click that ends a drag is no press. It may never come, when the row was put in anew: a key or a
+        // controller, whose clicks have no count, always presses.
+        if (!dropped.current || event.detail === 0) setHeld(!held);
         dropped.current = false;
       }}
       onBlur={() => {
