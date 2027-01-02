@@ -22,7 +22,7 @@ export function createLiveEditBridge(options: LiveEditBridgeOptions) {
     });
     const result = gameToHostSchema.safeParse(await request(message));
     if (!result.success || result.data.t !== 'scene.applied') return unconfirmed('live scene edit was not confirmed');
-    if (!result.data.payload.ok) throw new Error('live scene edit was rejected');
+    if (!result.data.payload.ok) throw new Error(result.data.payload.error ?? 'live scene edit was rejected');
   });
   let mode: 'play' | 'edit' = 'play';
   let switching = false;
