@@ -446,3 +446,15 @@ it.each([
   expect(await response.json()).toMatchObject({ error: 'job_merged' });
   expect(job()).toMatchObject({ state: 'running' });
 });
+
+// A failed Stop must not count as one later, when its PR closes for another reason (#3682).
+it('forgets a stop that failed', async () => {
+  const { deps, runner } = setup('running', [142]);
+  runner.cancel.mockRejectedValue(new Error('github down'));
+  deps.registry.workRunner = runner;
+  expect((await post(app(deps), 'cancel')).status).toBe(503);
+  expect(deps.db.select().from(schema.jobTickets).get()).toMatchObject({
+    terminalState: null,
+    cancelRequestedAt: null,
+  });
+});

@@ -102,17 +102,18 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
       : liveTickets(deps, current);
     let closedFirst = false;
     /* First, because its PRs close before its ticket does, and a promotion that runs then asks for no repair. */
-    if (!halfFiled)
-      deps.db
-        .update(schema.jobTickets)
-        .set({ cancelRequestedAt: new Date().toISOString() })
-        .where(and(eq(schema.jobTickets.jobId, jobId), isNull(schema.jobTickets.terminalState)))
-        .run();
+    const noteAsked = (cancelRequestedAt: string | null) => {
+      if (halfFiled) return;
+      const live = and(eq(schema.jobTickets.jobId, jobId), isNull(schema.jobTickets.terminalState));
+      deps.db.update(schema.jobTickets).set({ cancelRequestedAt }).where(live).run();
+    };
+    noteAsked(new Date().toISOString());
     for (const ref of tickets) {
       let applied: boolean;
       try {
         ({ applied } = await runner.cancel(ref, CANCEL_REASON, `cancel-${jobId}`));
       } catch (error) {
+        noteAsked(null);
         unconfirmed(deps, jobId, error);
       }
       // A ticket that closed on its own (merged, say) keeps its real outcome; the poller records it.
@@ -132,6 +133,7 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
         )
         .run();
     }
+    noteAsked(null);
     // The poller never reads a half-filed job, so this is the only end it can get.
     // The poller notes a merged ticket before the game serves it, and the job runs on until then.
     if (!halfFiled && (closedFirst || !tickets.length))
