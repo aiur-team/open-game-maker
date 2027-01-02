@@ -101,7 +101,7 @@
 .editor-change .rl.you {
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--blue) 55%, transparent),
-    0 18px 44px rgba(0, 0, 0, 0.4);
+    0 18px 44px color-mix(in srgb, black 40%, transparent);
 }
 /* These cards start on a whole pixel. */
 .editor-change .rl:not(:has(.rl-stage)) .rl-hd b {
