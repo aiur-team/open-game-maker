@@ -6,7 +6,7 @@ import { schema, type Db } from '@ogm/db';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { verifiedManifest } from '../promotions/manifest.js';
-import { goesToProduction } from '../promotions/players.js';
+import { playersVersion } from '../promotions/players.js';
 import { listReleases } from '../releases/release-response.js';
 import { gmBin } from '../releases/rights.js';
 import { createReviewGitHubRequest } from './github.js';
@@ -113,17 +113,24 @@ const liveBuild = ({ deps }: PromotionContext, { publishedReleaseId }: GameRow) 
     .where(eq(schema.releases.id, publishedReleaseId ?? ''))
     .get()?.buildId ?? '';
 
+/** While players.ts holds the game's live version, this edit's or a newer one's: what keeps it waiting. */
+function heldForPlayers(ctx: PromotionContext, game: GameRow): Partial<Promotion> | undefined {
+  if (playersVersion(ctx.deps, game.id)?.state !== 'saving') return undefined;
+  const held = approvedEdit(ctx.deps.db, game.id, liveBuild(ctx, game));
+  if (!held?.waitsFor) return undefined;
+  const { waitsFor, waitsSince, saidWaiting } = held;
+  return { waitsFor, waitsSince, ...(saidWaiting && { saidWaiting }) };
+}
+
 async function promote(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion> | null> {
-  // While players.ts holds the game's live version, this edit's or a newer one's, this one waits as well.
-  const held = goesToProduction(ctx.deps, game.id) && approvedEdit(ctx.deps.db, game.id, liveBuild(ctx, game));
-  if (held && held.waitsFor) {
-    const { waitsFor, waitsSince, saidWaiting } = held;
-    return { waitsFor, waitsSince, ...(saidWaiting && { saidWaiting }) };
-  }
+  const held = heldForPlayers(ctx, game);
+  if (held) return held;
   // Without `--version`: a newer version may be live by now, and naming this one would take players back (#4519).
   // `--ticket` makes gm promote record the clock's `promoted` stage on the studio.
   const args = ['promote', game.slug!, '--ticket', row.ticket, '--json'];
   if ((await ctx.gm(args, PROMOTE_TIMEOUT_MS)).code === 0) return { step: 'live' };
+  const heldNow = heldForPlayers(ctx, game);
+  if (heldNow) return heldNow;
   if (ctx.now() - Date.parse(row.stepAt) > PROMOTE_RETRY_MS) throw new StepFailure('promote_failed');
   return null;
 }

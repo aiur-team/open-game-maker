@@ -2,7 +2,7 @@ import { schema } from '@ogm/db';
 import { expect, it, vi } from 'vitest';
 
 import { STILL_WAITS_MS, type PlayCheck } from '../src/review-rounds/nobody-plays.js';
-import { createPromotions } from '../src/review-rounds/promotion.js';
+import { createPromotions, type GmRun } from '../src/review-rounds/promotion.js';
 import {
   addPromotion,
   enqueuePromotion,
@@ -78,6 +78,23 @@ it.each(['this edit', 'a newer one'])('waits with its promotion while production
   clock += 61_000;
   await run();
   expect(shown()).toEqual({ step: 'live' });
+});
+
+it('goes on waiting, and files no repair, when somebody plays just as production is to get the version', async () => {
+  const { deps } = setup();
+  Object.assign(deps.config, { identitySource: 'prod', prodApiUrl: 'https://prod.test', promotionToken: 'x' });
+  seedRelease(deps, 'build_1', true);
+  deps.db.update(schema.games).set({ releaseState: 'released', publishedReleaseId: 'rel_build_1' }).run();
+  const row = { gameId, ticket: '12', roundId: 'r', sha, createdAt: now, stepAt: now, mergeSha: 'm'.repeat(40) };
+  addPromotion(deps.db, { ...row, step: 'promoting' });
+  const gm = vi.fn<GmRun>(async () => {
+    writePromotion(deps.db, { ...row, step: 'promoting', waitsFor: 'somebody', waitsSince: now });
+    return { code: 1, stdout: '' };
+  });
+  const clock = Date.parse(now) + 60 * 60_000;
+  await createPromotions(deps, { github: fakeGitHub().github, gm, now: () => clock })();
+  expect(gm).toHaveBeenCalledOnce();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'promoting', waitsFor: 'somebody' });
 });
 
 it('publishes waiting edits of one game in the order they were merged', async () => {
