@@ -95,6 +95,21 @@ describe('gm qa playtest plan', () => {
     );
   });
 
+  it('plans the sideways sizes apart only for a game with other controls there', () => {
+    const read = (landscape?: string, low: object = { buttons: [{ action: 'block' }] }) => {
+      const gameplay = { stick: 'move', buttons: [{ action: 'attack' }], ...(landscape ? { landscape } : {}) };
+      const actions = { move: 'stick', attack: 'button', block: 'button' };
+      return readPlaytestPlan(game({ modes: MODES, inputs: { actions, controls: { gameplay, low } } }), { all: true });
+    };
+    const upright = { stick: 'move', buttons: ['attack'] };
+    const plan = read('low');
+    expect(plan).toMatchObject({ controls: upright, sideways: { buttons: ['block'] }, board: 'optional' });
+    expect(plan.notes.join()).toContain('on a sideways screen the bot plays block');
+    expect(read('low', { buttons: [] }).sideways).toBeNull();
+    expect(read()).toMatchObject({ controls: upright });
+    expect(read()).not.toHaveProperty('sideways');
+  });
+
   it('keeps the board required for a game that binds keys', () => {
     const plan = readPlaytestPlan(game({ modes: MODES, controlBindings: { Space: 'hardDrop' } }), { all: true });
     expect(plan.board).toBe(true);

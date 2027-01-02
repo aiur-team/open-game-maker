@@ -14,13 +14,13 @@ import { feelSummary, pacingSummary, type FeelSample } from '../src/probe-trace'
 import {
   addOnce,
   botMoves,
+  controlsAt,
   comparePlaytestBaseline,
   PLAYTEST_BASELINE_SEED,
   judgeSample,
   PLAYTEST_RESULT,
   PLAYTEST_SIZES,
-  type BotControls,
-  type BotKey,
+  type BotPlan,
   type PlaytestRun,
 } from '../src/qa/playtest';
 
@@ -31,14 +31,11 @@ import { botHand } from './playtest-controls';
 import { inspectPlaytest } from './playtest-dom';
 import { captureStill, ScreenshotTimeout } from './still';
 
-type Plan = {
+type Plan = BotPlan & {
   game: ShellOptions['game'];
   modes: { id: string; taps: string[] }[];
   seconds: number;
   seed: number;
-  keys: BotKey[];
-  /** A game with no key bindings: the on-screen stick and buttons it declares, which the bot touches instead. */
-  controls?: BotControls;
   /**
    * False for a game whose manifest sets `playArea: false`: it has no board to count or overlap. `'optional'` for a
    * game played through its on-screen controls: a board is checked only when the game marks one.
@@ -177,9 +174,9 @@ async function playOne(
       clipStartS = Math.max(0, (Date.now() - shell.recordingStartedAt) / 1000);
       const inputsMs: number[] = [];
       if (plan.probe === 'feel') await frame.evaluate(startFeelSampler);
-      const moves = botMoves(plan.keys, seed, Math.max(1, Math.round((plan.seconds * 1000) / MOVE_MS)), plan.controls);
+      const hand = botHand(page, frame, controlsAt(plan, width, height));
+      const moves = botMoves(plan.keys, seed, Math.max(1, Math.round((plan.seconds * 1000) / MOVE_MS)), hand.controls);
       const playUntil = Date.now() + plan.seconds * 1000;
-      const hand = botHand(page, frame, plan.controls);
       for (const [index, move] of moves.entries()) {
         if (plan.probe === 'feel') inputsMs.push(await frame.evaluate(() => performance.now()));
         /* A stick push holds for the move's whole slot; anything else waits it out after. */
