@@ -278,9 +278,9 @@ describe('the layout the maker gives every player', () => {
 
   it('shows it to a player without a layout, and the game’s own again once the maker takes it back', () => {
     const view = mount();
-    view.overlay.applyDesign(design({ 'host.controller': maker }));
+    view.overlay.placement.forGame('design.apply', design({ 'host.controller': maker }));
     expect(block(view)).toMatchObject({ left: '25%', top: '10%', scale: '1.5', important: 'important' });
-    view.overlay.applyDesign(design({ 'host.controller': null }));
+    view.overlay.placement.forGame('design.apply', design({ 'host.controller': null }));
     expect(block(view).important).toBe('');
   });
 
@@ -288,7 +288,7 @@ describe('the layout the maker gives every player', () => {
     const [upright, sideways] = [mount('portrait'), mount('landscape')];
     for (const { overlay } of [upright, sideways]) {
       overlay.setControllerLayout(own);
-      overlay.applyDesign(design({ 'host.controller': maker }));
+      overlay.placement.forGame('design.apply', design({ 'host.controller': maker }));
     }
     expect(block(upright)).toMatchObject({ left: '50%', top: '50%', scale: '0.8' });
     /* The maker's place, in the size the player chose. */
@@ -297,14 +297,14 @@ describe('the layout the maker gives every player', () => {
 
   it('turns it round for a player with the buttons on the left', () => {
     const view = mount();
-    view.overlay.applyDesign(design({ 'host.controller': maker }));
+    view.overlay.placement.forGame('design.apply', design({ 'host.controller': maker }));
     view.overlay.setTouchSide('left');
     expect(block(view).left).toBe('75%');
   });
 
   it('never gives it to the game', () => {
     const { overlay } = mount();
-    const sent = overlay.applyDesign(design({ 'host.controller': maker, 'hero.hearts': 5 }));
+    const sent = overlay.placement.forGame('design.apply', design({ 'host.controller': maker, 'hero.hearts': 5 }));
     expect(sent.doc).toEqual({ schemaVersion: 1, globals: { 'hero.hearts': 5 }, entities: {} });
     expect(sent.patches.map(({ path }) => path[1])).toEqual(['hero.hearts']);
   });

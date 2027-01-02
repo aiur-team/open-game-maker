@@ -6,6 +6,7 @@ import type { EditorRing, HeldAnswer, HeldEnd, HeldMove } from '@ogm/contracts/g
 import { editorTools, type EditorTools } from './editor-tools.js';
 import { createLiveEditTransport, type LiveEditBridgeOptions } from './live-edit-transport.js';
 import { createLiveSceneQueue } from './live-scene-queue.js';
+import type { ControllerPlacement } from './overlay-placement.js';
 
 type SceneStanding = Extract<GameToHost, { t: 'editor.scene.standing' }>['payload'];
 type DesignUpdate = Extract<HostToGame, { t: 'design.apply' }>['payload'];
@@ -116,7 +117,7 @@ export function liveEditFrameControls(
   bridge: HostBridge,
   changed: () => void,
   setMode: (mode: 'play' | 'edit') => void,
-  forGame = (design: DesignUpdate): DesignUpdate => design,
+  placement?: Pick<ControllerPlacement, 'forGame'>,
 ): LiveEditFrame & Pick<HostBridge, 'loadScene'> {
   const tools = editorTools(bridge, changed);
   return {
@@ -149,7 +150,7 @@ export function liveEditFrameControls(
     },
     applyLiveDesign: (payload) => {
       changed();
-      return bridge.liveEdit.applyDesign(forGame(payload));
+      return bridge.liveEdit.applyDesign(placement?.forGame('design.apply', payload) ?? payload);
     },
   };
 }

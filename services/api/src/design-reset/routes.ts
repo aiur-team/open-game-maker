@@ -1,15 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import {
-  controlDeclSchema,
-  StableIdSchema,
-  withHostControls,
-  type EditorCommand,
-  type Entity,
-  type Patch,
-  type OverrideKey,
-} from '@ogm/contracts';
+import { StableIdSchema, type EditorCommand, type Entity, type Patch, type OverrideKey } from '@ogm/contracts';
 import { apply, canonical, fold, makeTransaction, reduce, validatePatches } from '@ogm/design-log';
 import { authorizedGame } from '../games/authorize.js';
 import { requirePrincipal } from '../app/principal.js';
@@ -17,6 +9,7 @@ import { parseBody } from '../app/validate.js';
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings } from '../app/types.js';
 import { checkCommands } from '../design/check-commands.js';
+import { declaredControls } from '../design/declared-controls.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { effectiveTransactions } from '../design/reapply.js';
 import { snapshotAt } from '../design/snapshot.js';
@@ -119,9 +112,7 @@ const routes = new Hono<ApiBindings>()
       runtime.source.manifest(game.id, branch.latestBuildId),
     ]);
     if (head.rev !== body.baseRev || head.buildId !== branch.latestBuildId) return c.json({ headRev: head.rev }, 409);
-    const parsedControls = z.array(controlDeclSchema).safeParse((manifest as Record<string, unknown>).controls ?? []);
-    if (!parsedControls.success) throw new HttpError(422, 'build_manifest_invalid');
-    const controls = withHostControls(parsedControls.data);
+    const controls = declaredControls(manifest, 'build_manifest_invalid');
     const allIds = new Set<string>();
     for (const group of body.groups) {
       const count = controls.find((control) => control.id === group.controlId);

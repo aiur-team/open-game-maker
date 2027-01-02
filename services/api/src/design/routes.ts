@@ -5,13 +5,11 @@ import { z } from 'zod';
 
 import { loadEnv } from '@ogm/config';
 import {
-  controlDeclSchema,
   OverrideKeySchema,
   OverrideEntrySchema,
   EntityOverrideSchema,
   StableIdSchema,
   TransactionSchema,
-  withHostControls,
   type ControlDecl,
   type DesignDoc,
   type Principal,
@@ -29,6 +27,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { HttpCommitClient } from '../releases/commit-client.js';
 import { checkTransaction } from './check-commands.js';
+import { declaredControls } from './declared-controls.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
@@ -330,9 +329,7 @@ async function validateTransaction(
   }
   const { doc } = await snapshotAt(deps.sqlite, runtime.source, branch.id, branch.headRev);
   const manifest = await runtime.source.manifest(branch.gameId, branch.latestBuildId);
-  const controlsResult = z.array(controlDeclSchema).safeParse((manifest as Record<string, unknown>).controls ?? []);
-  if (!controlsResult.success) throw new HttpError(422, 'invalid_transaction', undefined, controlsResult.error.issues);
-  const controls = withHostControls(controlsResult.data);
+  const controls = declaredControls(manifest, 'invalid_transaction');
   checkTransaction(controls, doc, body);
   return { controls, doc };
 }

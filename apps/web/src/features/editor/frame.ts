@@ -801,8 +801,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       sendSettings();
     },
     setEditorMusicMuted: (muted, defaults) => {
-      /* The editor shows the layout every player gets, not the one this maker plays with. Play hands over its own again. */
-      currentSettings = { ...(currentSettings ?? defaults), controllerLayout: undefined };
+      currentSettings = { ...(currentSettings ?? defaults), controllerLayout: undefined }; // shows what players get
       editorMusicMuted = muted;
       sendSettings();
     },

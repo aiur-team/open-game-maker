@@ -393,9 +393,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   let arenaChanged = false;
   const sendTracked = <T extends HostType>(type: T, payload: HostPayload<T>) => {
     if (type === 'lifecycle.pause') overlay.setPointerPaused(true);
-    const isDesign = type === 'design.apply';
-    const sent = isDesign ? overlay.applyDesign(payload as HostPayload<'design.apply'>) : payload;
-    const id = bridge.sendTracked<HostType>(type, sent);
+    const id = bridge.sendTracked<HostType>(type, overlay.placement.forGame(type, payload));
     if (type === 'lifecycle.resume') overlay.setPointerPaused(false);
     if (id !== undefined && type === 'editor.arena') {
       arenaChanged = true;
@@ -610,12 +608,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     replayInput: sendInputFrame,
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
-    ...liveEditFrameControls(
-      bridge,
-      () => recorder?.markNonReplayable(),
-      setFrameMode,
-      (design) => overlay.applyDesign(design),
-    ),
+    ...liveEditFrameControls(bridge, () => recorder?.markNonReplayable(), setFrameMode, overlay.placement),
     on: bridge.on.bind(bridge) as GameFrame['on'],
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;

@@ -1,6 +1,7 @@
 import type { ControllerLayout, ControlKey, ControlPlace, ScreenArea } from '@ogm/contracts/controller';
-import { layerControllerLayouts } from '@ogm/contracts/controller-default';
+import { layerControllerLayouts, makerLayoutOf } from '@ogm/contracts/controller-default';
 import type { GameManifest } from '@ogm/contracts/game';
+import { withoutHostValues } from '@ogm/contracts/host-controls';
 import { TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
 import { addStickIcon } from './overlay-style.js';
@@ -137,7 +138,7 @@ export class ControllerPlacement {
     private readonly layer: HTMLElement,
     private game: Inputs,
     /** Draws `game` again, releasing held input first; the overlay passes its own `setInputs`. */
-    redraw: (game: Inputs) => void,
+    private readonly redraw: (game: Inputs) => void,
     /** The overlay's dark ink, for an icon drawn on a stick's light nub. */
     private readonly ink: string,
   ) {
@@ -150,24 +151,28 @@ export class ControllerPlacement {
     return withLayoutSet(game, this.layout);
   }
 
-  /** Take a new layout or side; true when the overlay must draw again from `inputs(game)`, else it is re-pinned now. */
-  set(change: Partial<Layers>): boolean {
+  /** Take a new layout or side: the overlay draws again when it must, else the places are pinned now. */
+  set(change: Partial<Layers>): void {
     this.layers = { ...this.layers, ...change };
     const { own, maker, side } = this.layers;
     const layout = layerControllerLayouts(own, maker, side);
     const redraw = needsRedraw(this.layout, layout);
     this.layout = layout;
-    if (!redraw) this.place();
-    return redraw;
+    if (redraw) this.redraw(this.game);
+    else this.place();
+  }
+
+  /** What the host sends the game: a design goes without the layout its maker saved in it, which applies here. */
+  forGame<T>(type: string, payload: T): T {
+    if (type !== 'design.apply') return payload;
+    const design = payload as T & Parameters<typeof withoutHostValues>[0];
+    this.set({ maker: makerLayoutOf(design.doc) });
+    return withoutHostValues(design);
   }
 
   /** What the maker of the game gives every player, as made for the right hand. */
   get makerLayout(): ControllerLayout | undefined {
     return this.layers.maker;
-  }
-
-  get gameInputs(): Inputs {
-    return this.game;
   }
 
   place(): void {

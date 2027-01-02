@@ -8,7 +8,7 @@ type Modality = GameFrame['overlay']['modality'];
 export type FrameControlSource = {
   iframe?: HTMLIFrameElement;
   overlay?: Pick<GameFrame['overlay'], 'focusPointer'> &
-    Partial<Pick<GameFrame['overlay'], 'makerLayout' | 'modality' | 'setLayout'>>;
+    Partial<Pick<GameFrame['overlay'], 'modality' | 'placement' | 'setLayout'>>;
   inputProfile?: GameFrame['inputProfile'];
   track?: GameFrame['track'];
   drawsHeld?: GameFrame['drawsHeld'];
@@ -103,7 +103,7 @@ export function frameControls(frame: FrameControlSource, switched = () => Promis
     checkScene: frame.checkScene,
     rollPool: frame.rollPool,
     sceneTrail: frame.sceneTrail,
-    makerLayout: () => frame.overlay?.makerLayout,
+    makerLayout: () => frame.overlay?.placement?.makerLayout,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }
