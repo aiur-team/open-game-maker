@@ -39,7 +39,9 @@ so all three reach every mechanic and every screen's way forward:
 - Switch sets with `host.controls?.set({ layout: 'gameplay' })` or another declared set name; use `none` on a title that only waits for a tap and on loading screens. For a contextual action (talk near a person), keep the layout and let one `use` button do what the moment asks for. Button values remain held state; derive tap edges in the game.
 - Use `stick` or `button` for anything a player must reach: `axis` actions get no touch or gamepad default.
 - Keyboard: the default map binds WASD and arrows to `move`, Space to `jump`, and E or Enter to `use`. Give every
-  other action a key: pass `{ keyboard: { KeyF: 'fire' } }` as the second argument to `defaultInputMapping`.
+  other action a key in the manifest's `controlBindings` (`KeyF: 'fire'`). In the app that list replaces the default
+  map, so it names every key the game uses, and the game reads the same list:
+  `defaultInputMapping(manifest.view, { keyboard: manifest.controlBindings })`, as the starter templates do.
 - The default gamepad map assigns the left and right sticks and uses the button positions `south`, `west`, `east`, `north`, `l1`, `r1` in declaration order. The left stick action also reads the D-pad unless the game gives the D-pad its own action. Leave Start to the host. Start and a handheld's dedicated Menu open host pause. Select acts as host Back when the game enables Back and leaves Select unbound. A declared set gives a controller only its own buttons. Name any other button action a controller player needs there in `padButtons: ['newGame', 'yes']`: it gets no on-screen button and takes the controller's free buttons in that order. Use it when players on a phone touch the game's own button instead, as in an imported game. A menu's confirm and back stay in `buttons`.
 - The overlay shows only on a coarse pointer and hides for 2 s after keyboard or gamepad input.
 
