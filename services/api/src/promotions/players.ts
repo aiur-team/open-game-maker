@@ -195,11 +195,13 @@ async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, game
   if (!had && !cleared(deps, buildId)) throw new NotPromoted('unchecked', 'input_check_required');
   // Another version went live, or the game went private, while this one was being prepared.
   const moved = () => releaseForPlayers(deps, gameId)?.id !== release.id;
+  // Production's own list: a save on a build that still waits is a second version of it here, and nobody has it there.
+  const servedBefore = history.some((row) => here.find(({ version }) => version === row.version)?.buildId === buildId);
   const send = async (manifestSha: string) => {
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get()!;
     const bundle = await readBundle(deps, source, game, release.version);
     // An approved edit waits until nobody plays (#5324). This looks again in a minute.
-    if (!had && (await holdForPlayers(deps, game, buildId))) {
+    if (!servedBefore && (await holdForPlayers(deps, game, buildId))) {
       // Whatever kept it back before is over; now it waits for the players alone.
       state.status = { state: 'saving', ...(version && { version }) };
       return false;

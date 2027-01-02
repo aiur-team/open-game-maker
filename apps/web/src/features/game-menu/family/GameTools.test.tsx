@@ -257,6 +257,7 @@ it('builds every tool from the UI library', async () => {
 
 it('groups game access by owner, users and invites while keeping the access controls', async () => {
   const { fetcher } = renderCog();
+  expect(await screen.findByText('2 people')).toBeVisible(); // Not who it is hidden from (#5261).
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
   const members = await screen.findByRole('list', { name: 'Users' });
   const maker = within(members).getByRole('group', { name: 'Ari access' });
@@ -326,11 +327,6 @@ it('keeps the invitation address and lets the owner retry after a sending error'
   fetcher.mockResolvedValueOnce(new Response(null, { status: 201 }));
   fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
   expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
-});
-
-it('counts who can play or edit the game and nobody it is hidden from (#5261)', async () => {
-  renderCog();
-  expect(await screen.findByText('2 people')).toBeVisible();
 });
 
 // An admin may release another creator's coming-soon game but not manage its people.

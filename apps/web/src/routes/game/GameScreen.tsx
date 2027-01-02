@@ -38,6 +38,7 @@ import {
 import { manifestControls } from '../../features/editor/manifest-controls';
 import { GameEditor, usesEditorShell, type EditorBar, type GameEditorProps } from '../../features/editor/GameEditor';
 import { HintStrip } from '../../features/editor/HintStrip';
+import { usePlayAfterSave } from '../../features/editor/play-after-save';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayControls } from '../../features/editor/ReplayViewer';
 import { defaultsOf } from '../../features/editor/defaults-of';
@@ -1535,6 +1536,7 @@ export function GameScreen({
       void requestMode('play');
     else setEditorPlaying(true);
   }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection, usesShell]);
+  const playFromMenu = usePlayAfterSave(gameId, playFromEditor);
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && hasOwnerRights(game.data, session.user?.id));
   const filesBugAsOwner = (ownsGame || canEdit) && room.snapshot?.role !== 'peer' && jobBranch === 'main';
@@ -1789,23 +1791,17 @@ export function GameScreen({
         : [],
     [askChange.ask, askChange.disabled, askChange.reason, canCreate],
   );
+  const playDisabled = room.snapshot?.role === 'peer' || openingScene || arena.pending > 0 || arena.recoveryRequired;
+  const playAction = useMemo(
+    () => ({ id: 'play', label: 'Play', icon: 'play', disabled: playDisabled, onSelect: playFromMenu }),
+    [playDisabled, playFromMenu],
+  );
   const playMenuControls = useMemo(
     () =>
       mode === 'play' || frameState.manifest?.capabilities.includes('scenery')
         ? {
             actions: [
-              ...(mode === 'edit'
-                ? [
-                    {
-                      id: 'play',
-                      label: 'Play',
-                      icon: 'play',
-                      disabled:
-                        room.snapshot?.role === 'peer' || openingScene || arena.pending > 0 || arena.recoveryRequired,
-                      onSelect: playFromEditor,
-                    },
-                  ]
-                : []),
+              ...(mode === 'edit' ? [playAction] : []),
               {
                 id: 'games',
                 label: mode === 'play' ? 'Leave game' : 'Games',
@@ -1836,13 +1832,7 @@ export function GameScreen({
           }
         : {
             actions: [
-              {
-                id: 'play',
-                label: 'Play',
-                icon: 'play',
-                disabled: room.snapshot?.role === 'peer' || openingScene || arena.pending > 0 || arena.recoveryRequired,
-                onSelect: playFromEditor,
-              },
+              playAction,
               { id: 'games', label: 'Games', icon: 'games', onSelect: (): void => void leaveRoom() },
               ...preferenceAction,
               ...snapshotAction,
@@ -1855,8 +1845,6 @@ export function GameScreen({
     [
       askChangeActions,
       askChange.ask,
-      arena.pending,
-      arena.recoveryRequired,
       canCreate,
       canEdit,
       bugControls,
@@ -1868,8 +1856,7 @@ export function GameScreen({
       inMatch,
       leaveRoom,
       mode,
-      openingScene,
-      playFromEditor,
+      playAction,
       requestMode,
       room.snapshot?.role,
       preferenceAction,
@@ -2408,7 +2395,9 @@ export function GameScreen({
         style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }}
         inert={!isGameRoute}
       >
-        {mode === 'edit' && !noEditor && !(editorShell && editorChrome) ? <EditPlayBar {...editorBar} /> : null}
+        {mode === 'edit' && !noEditor && !(editorShell && editorChrome) ? (
+          <EditPlayBar {...editorBar} onPlay={playFromMenu} />
+        ) : null}
         <GameEditWorkspace
           editing={mode === 'edit'}
           chatDisabledReason={askChange.reason}
