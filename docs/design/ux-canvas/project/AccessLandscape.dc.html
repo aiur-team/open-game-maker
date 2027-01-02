@@ -35,6 +35,7 @@
 .btn.blue,.g a.btn.blue{color:#1d1b16;background:#74c8ed}
 .seg button[aria-pressed="true"]{background:#74c8ed;color:#1d1b16}
 .chev{color:#c4beb0}
+.inv{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 14px;border:1px solid transparent;border-radius:18px;background:var(--card-fill);color:var(--ink);font:600 16px/1 var(--display);text-align:left}
 /* no grey sheen on any card (creator 2026-12-18, approved 2026-12-20, #3385) */</style>
 </helmet>
 <div class="g" style="width:844px;height:390px">
@@ -55,6 +56,7 @@
 <div class="u"><span class="ua player">P</span><div class="grow"><div class="t">[Player]</div><div class="s">Player</div></div><div class="sg" role="group" aria-label="[Player] access"><button type="button" aria-pressed="false">Hide</button><button type="button" aria-pressed="true">Play</button><button type="button" aria-pressed="false" disabled>Edit</button></div></div>
 <div class="u"><span class="ua player">T</span><div class="grow"><div class="t">[Tester]</div><div class="s">Player</div></div><div class="sg" role="group" aria-label="[Tester] access"><button type="button" aria-pressed="true">Hide</button><button type="button" aria-pressed="false">Play</button><button type="button" aria-pressed="false" disabled>Edit</button></div></div>
 </div>
+<button type="button" class="inv">Invite by email</button>
 </div>
 </div>
 </x-dc>
