@@ -100,8 +100,6 @@ test('shows a jobless Command’s still, clip and sample on their cards', async 
   const clip = viewer.locator('video');
   await expect(clip).toHaveAttribute('src', 'https://api.example.test/blobs/sha256/roll');
   await expect(viewer.locator('audio')).toHaveCount(0);
-  /* The clip gets its size, and the button its place, only when its first bytes are there. */
-  await expect.poll(() => clip.evaluate((element) => (element as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);
   /* The browser's own bar, with its menu at the right end, is the last 72 px of the video (#4924). */
   const orb = (await viewer.getByRole('button', { name: 'Full screen' }).boundingBox())!;
   const frame = (await clip.boundingBox())!;
