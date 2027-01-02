@@ -16,7 +16,7 @@ import {
 } from '@ogm/contracts';
 import { RateTable, validateDesignTx, validateInputFrame, verifyGrant, zeroPrivatePresence } from '@ogm/room-protocol';
 
-import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from './device-grant.js';
+import { deviceRefusal, heldByDevice, markDeviceRevoked, Revocations } from './device-grant.js';
 import { clientGrant, rejection, sendDesign } from './room-errors.js';
 import { canStart, matchNews, mintEpoch, resumeAt, resumed, startPayload, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
@@ -89,9 +89,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private timings!: RoomTimings;
   private readonly rates = new RateTable();
   private readonly violations = new Violations();
-  private readonly revokedJtis = new Set<string>();
-  private readonly revokedUsers = new Set<string>();
-  private readonly invalidatedUsers = new Map<string, number>();
+  private readonly revocations = new Revocations();
   private readonly forcedLeaves = new Map<string, ForcedLeave>();
   private readonly lastSeenRev = new Map<string, number>();
   private readonly readyUsers = new Set<string>();
@@ -148,7 +146,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       rejection({ code: 'GRANT_INVALID' }, 401);
     }
     if (options.data.protocol !== this.state.protocol) rejection({ code: 'PROTOCOL_MISMATCH' }, 409);
-    if (this.isRevoked(grant)) rejection({ code: 'GRANT_REVOKED' }, 403);
+    if (this.revocations.covers(grant)) rejection({ code: 'GRANT_REVOKED' }, 403);
     if (this.ending) rejection({ code: 'ROOM_ENDED' }, 410);
     const refused = deviceRefusal(grant, options.data.buildId, {
       buildId: this.state.pin.buildId,
@@ -224,7 +222,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   onJoin(client: Client, _options: unknown, auth?: RoomGrant): void {
     const grant = auth ?? clientGrant(client);
-    if (this.isRevoked(grant)) rejection({ code: 'GRANT_REVOKED' }, 403);
+    if (this.revocations.covers(grant)) rejection({ code: 'GRANT_REVOKED' }, 403);
     client.auth = grant;
     this.cancelIdleTimer();
     if (this.isV2) return this.joinSeat(client, grant);
@@ -274,7 +272,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   onReconnect(client: Client): void {
     if (this.isV2) return;
     const grant = clientGrant(client);
-    if (this.isRevoked(grant)) return this.sendOut(client);
+    if (this.revocations.covers(grant)) return this.sendOut(client);
     const member = this.state.members.get(grant.sub);
     if (member !== undefined) member.connected = true;
     this.cancelIdleTimer();
@@ -318,8 +316,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   revoke(input: { jti?: string; userId?: string }): void {
-    if (input.jti) this.revokedJtis.add(input.jti);
-    if (input.userId) this.revokedUsers.add(input.userId);
+    this.revocations.revoke(input);
     for (const client of [...this.clients]) {
       const grant = clientGrant(client);
       if ((input.jti && grant.jti === input.jti) || (input.userId && grant.sub === input.userId)) this.sendOut(client);
@@ -333,7 +330,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   invalidateUser(userId: string): void {
-    this.invalidatedUsers.set(userId, Math.floor(Date.now() / 1000));
+    this.revocations.invalidate(userId);
     for (const client of [...this.clients]) if (clientGrant(client).sub === userId) this.sendOut(client);
   }
 
@@ -1072,6 +1069,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (this.state.epoch === '') return;
     this.played.release();
     this.clearMatchPause();
+    // Nobody has played yet, so whoever left meanwhile may come back, as after a match (#4008).
+    for (const seat of this.state.seats)
+      if (seat.forfeited && this.kept.expects(seat.userId)) freeSeat(seat, teamOf(seat.seat, this.teamsPolicy));
+    syncMembersFromSeats(this.state);
     this.backToLobby();
     this.broadcast('net.start.cancel', { reason });
   }
@@ -1263,15 +1264,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     /* D-N3-13: `pausedForHost` stays an editing-phase rule; a v2 match pauses through its own mechanism. */
     if (this.isV2 && this.state.phase === 'playing') return;
     this.setPhase('pausedForHost');
-  }
-
-  private isRevoked(grant: RoomGrant): boolean {
-    return (
-      this.revokedJtis.has(grant.jti) ||
-      this.revokedUsers.has(grant.sub) ||
-      isDeviceRevoked(grant) ||
-      (grant.iat ?? 0) <= (this.invalidatedUsers.get(grant.sub) ?? -1)
-    );
   }
 
   private hasConnectedSession(userId: string): boolean {

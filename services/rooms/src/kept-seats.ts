@@ -42,6 +42,11 @@ export class KeptSeats {
     return this.places.delete(userId);
   }
 
+  /** Whether this account lost a seat here and may come back. Nobody who was sent out may. */
+  expects(userId: string): boolean {
+    return this.places.has(userId);
+  }
+
   get expectsSomebody(): boolean {
     return [...this.places.values()].some(({ left }) => !left);
   }
