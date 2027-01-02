@@ -86,13 +86,13 @@ async function json(file: string): Promise<unknown> {
   }
 }
 
-/** An upload becomes visible only after its complete immutable build is on disk. */
+/** An upload becomes visible only after its complete immutable build is on disk. `files` is its archive, or writes it. */
 export async function createPreview(
   deps: AppDeps,
   gameId: string,
   ticket: string,
   sha: string,
-  archive: Buffer,
+  files: Buffer | ((target: string) => Promise<unknown>),
   branchId = 'main',
 ) {
   checkKey(deps, gameId, ticket);
@@ -163,7 +163,7 @@ export async function createPreview(
     let installed = false;
     try {
       await mkdir(temporary, { recursive: true });
-      await untarGz(archive, temporary);
+      await (typeof files === 'function' ? files(temporary) : untarGz(files, temporary));
       const index = await readFile(join(temporary, 'index.html'), 'utf8').catch(() => null);
       if (index === null || index.includes('="/assets/')) throw new BadArchive('index_invalid');
       const manifest = builtGameManifestSchema.safeParse(await json(join(temporary, 'manifest.json')));

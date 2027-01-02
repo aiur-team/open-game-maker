@@ -1,16 +1,20 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { and, desc, eq, like } from 'drizzle-orm';
 import { readGit } from '@ogm/config/checkout-git';
 import { liveGeneration } from '@ogm/games-host/live-files';
 import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
+import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import { currentLiveVersion } from '../previews/live.js';
+import { liveManifest } from '../previews/live-manifest.js';
 import { grantedLiveWorkspace, liveWorkspaceReady } from '../previews/live-workspace.js';
+import { createPreview } from '../previews/store.js';
 import { createGmRunner, gmBin } from '../releases/rights.js';
+import { keepRoundBuild } from '../review-rounds/round-build.js';
 import { latestRoundForTicket, postRound } from '../review-rounds/store.js';
 import { PREFIX, readRecord, writeRecord } from './creator-edit.js';
 
@@ -73,6 +77,23 @@ export function createCreatorEditRounds(deps: AppDeps, options: { capture?: Stil
   };
 }
 
+/** Keeps the generation as a preview build, which stays when the worker's folder goes (#5272). */
+async function keepGeneration(
+  deps: AppDeps,
+  gameId: string,
+  ticket: string,
+  sha: string,
+  live: string,
+  version: string,
+) {
+  const copy = (target: string) =>
+    liveManifest(live, version, paidApisDuringGameplay(deps.db), async (path, contents) => {
+      await mkdir(dirname(join(target, path)), { recursive: true });
+      await writeFile(join(target, path), contents, { flag: 'wx', mode: 0o644 });
+    });
+  return (await createPreview(deps, gameId, ticket, sha, copy)).buildId;
+}
+
 async function raiseRound(deps: AppDeps, turnId: string, capture: StillCapture, home: string): Promise<boolean> {
   const record = readRecord(deps.db, turnId);
   if (record?.state !== 'filed') return false;
@@ -95,6 +116,10 @@ async function raiseRound(deps: AppDeps, turnId: string, capture: StillCapture, 
     // The live link alone still lets the creator play the change; the card goes up without a still.
     deps.log({ event: 'creator_edit_still_error', gameId: game.id, error: (error as Error).name });
   }
+  /* Without it the card plays the live link, for as long as the worker's folder is there. */
+  const kept = await keepGeneration(deps, game.id, record.ticket, sha, live, version).catch((error: unknown) => {
+    deps.log({ event: 'creator_edit_build_error', gameId: game.id, error: (error as Error).message });
+  });
   const id = randomUUID();
   const track = `creator-edit-${record.ticket}`;
   const category = 'art';
@@ -128,6 +153,7 @@ async function raiseRound(deps: AppDeps, turnId: string, capture: StillCapture, 
       ]),
       postedAt: new Date().toISOString(),
     });
+    if (kept) keepRoundBuild(tx, id, kept);
     // The review sync reads a live round's track from this snapshot when the workspace has none.
     tx.insert(schema.appMeta)
       .values({
