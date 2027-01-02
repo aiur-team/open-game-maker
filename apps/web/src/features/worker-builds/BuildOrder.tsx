@@ -8,6 +8,7 @@ import {
 import { GlassEmptyState, GlassOrb, GlassSelect } from '../../components/glass';
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
+import { useMoveStep } from './move-step';
 import { RankedBuildOrder } from './RankedBuildOrder';
 import { rankedOrder, useOrderPackage } from './ranked-order';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
@@ -39,6 +40,7 @@ export function BuildOrder({
   const live = presentation === 'activity';
   const build = useBuildOrder(gameId, creatorId, selected, { plan: true, live });
   const { available, feature, document: parsedOrder, loading } = build;
+  const move = useMoveStep(gameId, creatorId, feature);
   const ranked = rankedOrder(useOrderPackage(live), build.answer, gameId, build.grant);
   const error = build.error && !(ranked && build.unreadable);
   const [conversation, setConversation] = useState<ConversationTarget>();
@@ -131,6 +133,7 @@ export function BuildOrder({
           gameId={gameId}
           media={activityMedia}
           desktop={activityDesktop}
+          onMove={build.isOwnPlan && move}
           onOpen={openActivityTicket}
         />
       )}
@@ -140,6 +143,7 @@ export function BuildOrder({
           order={parsedOrder}
           media={activityMedia}
           desktop={activityDesktop}
+          onMove={build.isOwnPlan && move}
           onOpen={openActivityTicket}
         />
       )}

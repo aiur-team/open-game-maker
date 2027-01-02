@@ -3,7 +3,7 @@ import { readList } from '../../lib/api/read-list';
 import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
-const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
+export const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
 const featuresQuery = (gameId: string | undefined, creatorId: string | undefined) => ({
   queryKey: ['build-order-features', creatorId, gameId],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -13,7 +13,11 @@ const featuresQuery = (gameId: string | undefined, creatorId: string | undefined
   enabled: Boolean(creatorId && gameId),
   staleTime: 60_000,
 });
-const documentQuery = (gameId: string | undefined, creatorId: string | undefined, feature: string | undefined) => ({
+export const documentQuery = (
+  gameId: string | undefined,
+  creatorId: string | undefined,
+  feature: string | undefined,
+) => ({
   queryKey: ['build-order', creatorId, gameId, feature],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     readList<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal }),
@@ -65,6 +69,8 @@ export function useBuildOrder(
     unreadable: parsed?.ok === false && !features.isError && !order.isError,
     /* With no game picked the reads are switched off, which counts as pending too. */
     loading: plan ? waiting : Boolean(gameId) && waiting,
+    /* Only the plan that OGM keeps itself has an order of the maker's own (#4852). */
+    ...(off && feature !== undefined && feature === features.data?.plan && { isOwnPlan: true }),
     error: features.isError || order.isError || parsed?.ok === false,
     retry: () => {
       if (features.isError) void features.refetch();

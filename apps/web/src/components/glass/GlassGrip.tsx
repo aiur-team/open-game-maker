@@ -2,9 +2,32 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 import './glass-grip.css';
 
+const rowsBeside = (row: Element | null | undefined) =>
+  Array.from(row?.parentElement?.children ?? []).filter((each) => each.matches('[data-grip-row]'));
+
+/** The place under the pointer. Beside a single column its height alone says which. */
+function placeUnder(rows: Element[], { clientX, clientY }: PointerEvent): number {
+  const level = rows.filter((each) => {
+    const { top, bottom } = each.getBoundingClientRect();
+    return clientY >= top && clientY < bottom;
+  });
+  const under = level.find((each) => {
+    const { left, right } = each.getBoundingClientRect();
+    return clientX >= left && clientX < right;
+  });
+  return rows.indexOf((under ?? (level.length === 1 && columns(rows[0]) === 1 ? level[0] : undefined))!);
+}
+
+/** How many rows stand side by side. */
+function columns(row: Element | null | undefined): number {
+  const [first, ...rest] = rowsBeside(row).map((each) => each.getBoundingClientRect());
+  return 1 + rest.filter(({ top, left }) => top === first!.top && left !== first!.left).length;
+}
+
 /**
  * The handle that moves a row of a short list: drag it, or press it and then use the arrow keys, on a keyboard or a
- * controller. The row it moves is the closest `[data-grip-row]`, and its siblings are the other places.
+ * controller. The row it moves is the closest `[data-grip-row]`, and its siblings are the other places. They may also
+ * stand in columns.
  */
 export function GlassGrip({
   label,
@@ -36,12 +59,8 @@ export function GlassGrip({
   useEffect(() => {
     if (!dragged) return;
     const follow = (event: PointerEvent) => {
-      const row = button.current?.closest('[data-grip-row]');
-      const rows = Array.from(row?.parentElement?.children ?? []).filter((each) => each.matches('[data-grip-row]'));
-      const to = rows.findIndex((each) => {
-        const { top, bottom } = each.getBoundingClientRect();
-        return event.clientY >= top && event.clientY < bottom;
-      });
+      const rows = rowsBeside(button.current?.closest('[data-grip-row]'));
+      const to = placeUnder(rows, event);
       if (to !== index && to >= 0 && to < count) dropped.current = true;
       move(to);
     };
@@ -56,7 +75,12 @@ export function GlassGrip({
     };
   });
   const onKeyDown = (event: KeyboardEvent) => {
-    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+    const column = columns(button.current?.closest('[data-grip-row]'));
+    const step = {
+      ArrowUp: -column,
+      ArrowDown: column,
+      ...(column > 1 && { ArrowLeft: -1, ArrowRight: 1 }),
+    }[event.key];
     if (!held || (!step && event.key !== 'Escape')) return;
     // While it is held the arrows move the row, not the focus, and Escape puts it down instead of leaving the page.
     event.preventDefault();

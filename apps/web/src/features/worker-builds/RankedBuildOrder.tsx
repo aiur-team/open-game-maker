@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
 import { GlassStatus, GlassTag, GlassWorkCard, placeholderLooks } from '../../components/glass';
 import { BuildOrderTotals, buildStatus, cardState, gradientTone, type ActivityBuildMedia } from './ActivityBuildOrder';
+import { useArrange, type MoveStep } from './arrange-steps';
 import type { RankedRows } from './ranked-order';
 import './activity-build-order.css';
 
@@ -30,14 +31,17 @@ export function RankedBuildOrder({
   gameId,
   media,
   desktop,
+  onMove,
   onOpen,
 }: {
   order: RankedRows;
   gameId: string;
   media?: ActivityBuildMedia;
   desktop: boolean;
+  onMove?: MoveStep;
   onOpen(ticket: BuildOrderTicket): void;
 }) {
+  const arrange = useArrange(order.document.tickets, onMove);
   const steps = useRef(new Map<string, HTMLElement | null>());
   const goTo = (id: string) => {
     const step = steps.current.get(id);
@@ -57,8 +61,8 @@ export function RankedBuildOrder({
           <GlassTag>Old copy</GlassTag>
         </div>
       )}
-      <BuildOrderTotals progress={order.document.progress} />
-      <div className="activity-build-cards">
+      <BuildOrderTotals progress={order.document.progress}>{arrange.button}</BuildOrderTotals>
+      <div className="activity-build-cards" data-grips={arrange.grips}>
         {order.rows.map(({ ticket, closed, notes }, row) => {
           const work = cardState(ticket, live(ticket)?.worker);
           const { status, ...progress } = work;
@@ -68,26 +72,30 @@ export function RankedBuildOrder({
           const open = ticket.number == null ? undefined : () => onOpen(ticket);
           const more = notes.length - SHOWN;
           return (
-            <div
-              key={ticket.id}
-              className="activity-build-noted"
-              ref={(step) => void steps.current.set(ticket.id, step)}
-            >
-              <GlassWorkCard
-                image={live(ticket)?.image}
-                fallbackKey={key(ticket)}
-                fallbackLook={looks[row]}
-                variant="build-order-wave"
-                title={ticket.title}
-                {...progress}
-                gradientTone={desktop ? undefined : gradientTone(work)}
-                status={<GlassStatus tone={tone}>{label}</GlassStatus>}
-                onSelect={open}
-              />
-              {notes.slice(0, SHOWN).map(({ text, on }) => (
-                <Note key={on ?? text} text={text} href={on && `#step-${on}`} onGo={on ? () => goTo(on) : undefined} />
-              ))}
-              {more > 0 && <Note text={`and ${more} more`} href={`#step-${ticket.id}`} onGo={open} />}
+            <div key={ticket.id} className="activity-build-step" data-grip-row>
+              {arrange.grip(ticket)}
+              <div className="activity-build-noted" ref={(step) => void steps.current.set(ticket.id, step)}>
+                <GlassWorkCard
+                  image={live(ticket)?.image}
+                  fallbackKey={key(ticket)}
+                  fallbackLook={looks[row]}
+                  variant="build-order-wave"
+                  title={ticket.title}
+                  {...progress}
+                  gradientTone={desktop ? undefined : gradientTone(work)}
+                  status={<GlassStatus tone={tone}>{label}</GlassStatus>}
+                  onSelect={open}
+                />
+                {notes.slice(0, SHOWN).map(({ text, on }) => (
+                  <Note
+                    key={on ?? text}
+                    text={text}
+                    href={on && `#step-${on}`}
+                    onGo={on ? () => goTo(on) : undefined}
+                  />
+                ))}
+                {more > 0 && <Note text={`and ${more} more`} href={`#step-${ticket.id}`} onGo={open} />}
+              </div>
             </div>
           );
         })}

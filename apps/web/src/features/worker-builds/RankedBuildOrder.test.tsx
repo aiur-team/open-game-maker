@@ -109,8 +109,7 @@ it.each([
   expect(await markup(order)).toBe(today);
 });
 
-const titles = () =>
-  screen.getAllByRole('button').map((card) => card.querySelector('.ogm-work-card-title')?.textContent);
+const titles = () => [...document.querySelectorAll('.ogm-work-card-title')].map((title) => title.textContent);
 
 it.each([
   ['needs a later step', ['Step 10', 'Step 11'], ['Waits for Step 11']],
