@@ -35,3 +35,34 @@ it('refuses a pale shape on a pale ground, one shade, an empty picture and a fil
   expect(await showsArt(Buffer.from('no picture'))).toBe(false);
   expect(await showsArt({ identity: 'x', load: async () => sharp(site('px-knight.png')).toBuffer() })).toBe(true);
 });
+
+it('takes muted art, and an animation that begins with an empty frame', async () => {
+  const muted = await sharp(proto('town.png')).modulate({ saturation: 0.25 }).png().toBuffer();
+  expect(await showsArt(muted)).toBe(true);
+  const size = { width: 64, height: 64, channels: 4 as const };
+  const empty = await sharp({ create: { ...size, background: '#00000000' } })
+    .png()
+    .toBuffer();
+  const knight = await sharp(site('px-knight.png')).resize(64, 64, { fit: 'contain' }).png().toBuffer();
+  const animated = await sharp([empty, knight, knight], { join: { animated: true } })
+    .webp({ lossless: true })
+    .toBuffer();
+  expect((await sharp(animated).metadata()).pages).toBeGreaterThan(1);
+  expect(await showsArt(animated)).toBe(true);
+});
+
+it('looks at one picture at a time, and goes on after one that fails', async () => {
+  let [open, most] = [0, 0];
+  const slow = (fails: boolean) => ({
+    identity: 'x',
+    load: async () => {
+      most = Math.max(most, ++open);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      open -= 1;
+      if (fails) throw new Error('gone');
+      return sharp(site('px-knight.png')).toBuffer();
+    },
+  });
+  expect(await Promise.all([slow(false), slow(true), slow(false)].map(showsArt))).toEqual([true, false, true]);
+  expect(most).toBe(1);
+});
