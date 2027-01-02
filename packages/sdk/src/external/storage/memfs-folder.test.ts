@@ -47,6 +47,42 @@ it('makes the folder match a restored save and leaves excluded files alone', asy
   expect(() => fresh.lstat(`${root}/default.cfg`)).toThrow(/not exist/u);
 });
 
+it('puts a file back when a restore fails after a folder took its name', async () => {
+  const first = folder({ root, exclude: [] });
+  const played = makeMemfs();
+  first.attachMemfs(played);
+  played.mkdir(`${root}/slot`);
+  played.writeFile(`${root}/slot/1`, Uint8Array.of(1));
+  played.writeFile(`${root}/slot/2`, Uint8Array.of(2));
+  const save = await first.capture();
+
+  const second = folder({ root, exclude: [] });
+  const older = makeMemfs();
+  older.writeFile(`${root}/slot`, Uint8Array.of(7));
+  second.attachMemfs({
+    ...older,
+    writeFile(path, bytes) {
+      if (path.endsWith('/slot/2')) throw new Error('disk full');
+      older.writeFile(path, bytes);
+    },
+  });
+  await expect(second.restore(save)).rejects.toThrow('disk full');
+  expect(older.isFile(older.lstat(`${root}/slot`).mode)).toBe(true);
+  expect(older.readFile(`${root}/slot`)).toEqual(Uint8Array.of(7));
+});
+
+it('refuses a save with a file where a folder is now, and keeps the folder', async () => {
+  const files = [{ path: 'memfs/slot', bytes: Uint8Array.of(1) }];
+  const data = await packImportedSave({ saveSchemaVersion: 1, compatibility, files });
+  const storage = folder({ root, exclude: [] });
+  const fs = makeMemfs();
+  fs.mkdir(`${root}/slot`);
+  fs.writeFile(`${root}/slot/1`, Uint8Array.of(7));
+  storage.attachMemfs(fs);
+  await expect(storage.restore({ saveSchemaVersion: 1, data })).rejects.toThrow(/not a regular file/u);
+  expect(fs.readFile(`${root}/slot/1`)).toEqual(Uint8Array.of(7));
+});
+
 it('refuses a save that holds an excluded file', async () => {
   const files = [{ path: 'memfs/logs/today.txt', bytes: Uint8Array.of(1) }];
   const data = await packImportedSave({ saveSchemaVersion: 1, compatibility, files });

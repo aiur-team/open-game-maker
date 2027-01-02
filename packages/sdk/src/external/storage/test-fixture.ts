@@ -46,6 +46,7 @@ export function makeMemfs(): ExternalMemfs & { symlink(path: string): void } {
       return new Uint8Array(bytes);
     },
     writeFile(path, bytes) {
+      if (dirs.has(path)) throw new Error('Is a directory');
       files.set(path, new Uint8Array(bytes));
     },
     unlink(path) {

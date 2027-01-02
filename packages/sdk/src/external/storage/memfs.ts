@@ -146,13 +146,15 @@ export function createMemfsStorage(root: string, declared: readonly string[] | M
     const touched: string[] = [];
     const created: string[] = [];
     function rollback() {
-      for (const file of touched.reverse()) {
-        const path = `${root}/${file}`;
-        const bytes = prior.get(file);
-        if (bytes) fs.writeFile(path, bytes);
-        else if (inspect(fs, path)) fs.unlink(path);
+      for (const file of touched) {
+        if (!prior.has(file) && inspect(fs, `${root}/${file}`)) fs.unlink(`${root}/${file}`);
       }
+      // A new folder may have the name of an old file, so it goes before that file comes back.
       for (const directory of created.reverse()) fs.rmdir(directory);
+      for (const file of touched) {
+        const bytes = prior.get(file);
+        if (bytes) fs.writeFile(`${root}/${file}`, bytes);
+      }
     }
     try {
       write(fs, files, touched, created);
