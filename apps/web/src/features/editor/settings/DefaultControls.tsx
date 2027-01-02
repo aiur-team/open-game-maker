@@ -18,8 +18,8 @@ const PHONE: Frame = { width: 844, height: 390 };
  */
 export function DefaultControls(): ReactNode {
   const { editor, gameId, size } = useEditorShell();
-  const { manifest, session, onCommand } = editor;
-  const { id } = CONTROLLER_CONTROL;
+  const { manifest, session, onCommands } = editor;
+  const { id, label } = CONTROLLER_CONTROL;
   const viewport = useViewport();
   const stored = session.doc.globals[id];
   /* Saved, it comes back as another object with its keys in another order. The canvas starts again only on a real change. */
@@ -33,7 +33,7 @@ export function DefaultControls(): ReactNode {
     value: held.current,
     onChange: (layout) => {
       held.current = layout;
-      onCommand({ op: 'set', control: id, targets: 'global', value: layout ?? null });
+      onCommands(() => [{ op: 'set', control: id, targets: 'global', value: layout ?? null }], label);
     },
     frame,
   });
