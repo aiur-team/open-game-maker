@@ -1,7 +1,10 @@
+import { existsSync } from 'node:fs';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import { startBrowserSystem } from '../../../services/api/test/browser-system-harness';
 import { signIn } from './support/auth-system';
+import { launchArgs } from './support/gpu';
 import { startRequestLog, type LoggedRequest } from './support/request-log';
 import { writeSmallFilesGame } from './support/small-files-game';
 
@@ -49,46 +52,74 @@ async function openGame(page: Page, gameId: string, take: () => LoggedRequest[],
   return requests;
 }
 
-test('a game downloads each file once, small ones together, and next to nothing on later visits', async ({
-  browser,
-  browserName,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'one browser is enough');
-  test.setTimeout(300_000);
-  const game = writeSmallFilesGame();
-  const log = await startRequestLog('dist', builtGamesOrigin);
-  let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
-  const context = await browser.newContext({ baseURL: log.appOrigin, hasTouch: true, serviceWorkers: 'block' });
-  try {
-    system = await startBrowserSystem(log.appOrigin, game.directory, log.gamesOrigin);
-    log.upstream.api = system.origin;
-    const page = await context.newPage();
-    await signIn(page, system);
-    system.seedChat();
-    const { gameId, origin } = await system.seedEditor();
-    system.publishListed();
-    log.upstream.games = origin;
-    const open = () => openGame(page, gameId, log.take, game.loadedBytes);
+const appStores = (page: Page) => page.evaluate(() => caches.keys());
 
-    const first = await open();
-    const files = filesIn(first);
-    expect(askedTwice(files)).toEqual([]);
-    expect(files.filter((file) => file.startsWith('media/'))).toHaveLength(game.smallFiles);
-    expect(first.filter(({ path }) => path.includes('/media/')).length).toBeLessThanOrEqual(game.smallFiles / 3);
-    const script = first.find(({ path }) => path.endsWith('/assets/game.js'))!;
-    expect(script.bytes).toBeLessThan(game.scriptBytes / 3);
+// On disk and with the app's service worker, as on a player's device: an update of the app once emptied the store of the
+// games' files (#3356), and Playwright's WebKit forgets Cache Storage in a context that lives in memory only.
+for (const engine of ['chromium', 'webkit'] as const)
+  test(`${engine}: a game downloads each file once, small ones together, and next to nothing on later visits`, async ({
+    playwright,
+  }, testInfo) => {
+    const browser = playwright[engine];
+    // eslint-disable-next-line no-restricted-properties -- CI installs WebKit, so a missing one is a failure there.
+    const ci = Boolean(process.env.CI);
+    test.skip(testInfo.project.name !== 'desktop', 'one window size is enough');
+    test.skip(engine === 'webkit' && !ci && !existsSync(browser.executablePath()), 'WebKit is not installed');
+    test.setTimeout(300_000);
+    const game = writeSmallFilesGame();
+    const log = await startRequestLog('dist', builtGamesOrigin);
+    const launch = () =>
+      browser.launchPersistentContext(testInfo.outputPath('profile'), {
+        baseURL: log.appOrigin,
+        hasTouch: true,
+        args: engine === 'chromium' ? launchArgs() : [],
+      });
+    let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
+    let context = await launch();
+    try {
+      system = await startBrowserSystem(log.appOrigin, game.directory, log.gamesOrigin);
+      log.upstream.api = system.origin;
+      let page = await context.newPage();
+      await signIn(page, system);
+      system.seedChat();
+      const { gameId, origin } = await system.seedEditor();
+      system.publishListed();
+      log.upstream.games = origin;
+      const open = () => openGame(page, gameId, log.take, game.loadedBytes);
 
-    const second = await open();
-    expect(askedTwice(filesIn(second))).toEqual([]);
-    expect(total(second) / total(first), JSON.stringify(second, null, 1)).toBeLessThan(0.05);
+      const first = await open();
+      const files = filesIn(first);
+      expect(askedTwice(files)).toEqual([]);
+      expect(files.filter((file) => file.startsWith('media/'))).toHaveLength(game.smallFiles);
+      expect(first.filter(({ path }) => path.includes('/media/')).length).toBeLessThanOrEqual(game.smallFiles / 3);
+      const script = first.find(({ path }) => path.endsWith('/assets/game.js'))!;
+      expect(script.bytes).toBeLessThan(game.scriptBytes / 3);
 
-    await page.clock.setSystemTime(Date.now() + MONTH_MS);
-    const monthLater = await open();
-    expect(total(monthLater) / total(first), JSON.stringify(monthLater, null, 1)).toBeLessThan(0.05);
-  } finally {
-    await context.close();
-    await system?.close();
-    await log.close();
-    game.remove();
-  }
-});
+      const again = async (visit: string) => {
+        const requests = await open();
+        const share = total(requests) / total(first);
+        console.log(`${engine}, ${visit}: ${total(requests)} of ${total(first)} bytes, ${(share * 100).toFixed(1)} %`);
+        expect(askedTwice(filesIn(requests))).toEqual([]);
+        expect(share, `${visit}: ${JSON.stringify(requests, null, 1)}`).toBeLessThan(0.05);
+      };
+      await again('second visit');
+
+      await expect.poll(() => appStores(page)).toContain('ogm-first');
+      log.deploy('second');
+      await page.goto('/signin', { waitUntil: 'domcontentloaded' });
+      // The new service worker has cleared up after the old one.
+      await expect.poll(() => appStores(page)).not.toContain('ogm-first');
+      await again('after an update of the app');
+
+      await context.close();
+      context = await launch();
+      page = await context.newPage();
+      await page.clock.setSystemTime(Date.now() + MONTH_MS);
+      await again('a month later, in a new browser');
+    } finally {
+      await context.close();
+      await system?.close();
+      await log.close();
+      game.remove();
+    }
+  });
