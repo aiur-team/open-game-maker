@@ -48,7 +48,7 @@ async function openChat(step: object, labels = { a: 'Big imp', b: 'Small imp' },
   };
   for (let n = 0; n < earlier; n += 1) act();
   await queue;
-  const undo = vi.fn(act);
+  const undo = vi.fn(async (id: unknown) => (await settled()).id === id && (act(), true));
   const one = (id: string) => ({ id, label: labels[id as 'a'], kind: 'imp', thing: {}, data: {} }) as PlacedThing;
   const tools: ThingsTools = {
     all: () => ['a', 'b'],
@@ -124,7 +124,7 @@ it('takes back nothing else while another change is being saved', async () => {
   fireEvent.click(button);
   await waitFor(() => expect(button).not.toBeInTheDocument());
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(undo).not.toHaveBeenCalled();
+  expect(await undo.mock.results[0]!.value).toBe(false);
   expect(did()).toBe('Imp: ');
 });
 

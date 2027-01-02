@@ -21,7 +21,8 @@ export type ChangeHistory = {
   mark(): StepMark;
   /** The mark once every step made until now is in the line, and before any made from now on. */
   settled(): Promise<StepMark | undefined>;
-  undo(): void;
+  /** Takes back the step with this mark, if it is still the last one then. Says whether it did. */
+  undo(id: unknown): Promise<boolean>;
   subscribe(listener: () => void): () => void;
 };
 

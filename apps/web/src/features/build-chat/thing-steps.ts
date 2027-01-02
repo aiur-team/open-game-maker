@@ -3,6 +3,7 @@ import type { ChangeEditor, ChangeHistory } from '../editor/chat-change/apply';
 /** Which step of the editor each turn made for placed things: its Undo stays while that step is the last one (#5285). */
 export function thingSteps(open: () => ChangeEditor['history']) {
   const made = new Map<string, unknown>();
+  const undoing = new Set<string>();
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((listener) => listener());
   return {
@@ -18,17 +19,17 @@ export function thingSteps(open: () => ChangeEditor['history']) {
           tell();
         });
     },
-    canUndo: (turnId: string): boolean => made.has(turnId) && open()?.mark().id === made.get(turnId),
+    canUndo: (turnId: string): boolean =>
+      made.has(turnId) && !undoing.has(turnId) && open()?.mark().id === made.get(turnId),
     /** Whether it took the step back. A change that is still being saved comes first, and then it does not. */
     async undo(turnId: string): Promise<boolean> {
       const history = open();
-      const mine = made.get(turnId);
-      if (!history || !made.delete(turnId)) return false;
+      if (!history || !made.has(turnId) || undoing.has(turnId)) return false;
+      undoing.add(turnId);
       tell();
-      const last = await history.settled();
-      if (last?.id !== mine) return false;
-      history.undo();
-      return true;
+      const isBack = await history.undo(made.get(turnId)).finally(() => undoing.delete(turnId));
+      tell();
+      return isBack;
     },
     subscribe(history: ChangeHistory | undefined, listener: () => void): () => void {
       listeners.add(listener);
