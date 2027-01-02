@@ -5,6 +5,7 @@ import { GlassDevControl, GlassSegmented, GlassSlider } from '../../../component
 import { EditorFields, fieldDefaults } from '../fields/EditorFields';
 import { ButtonRow, PanelButton } from '../settings/ButtonRow';
 import { Action } from './Action';
+import { KindColour } from './LookRow';
 import { OneOrAll, useOneOrAll } from './OneOrAll';
 import { hasInput } from '../settings/control-inputs';
 import { listKeys } from '../settings/keys';
@@ -67,6 +68,7 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
       </div>
       <Fields key={`fields ${whom}`} things={things} thing={thing} among={among} disabled={disabled} />
       {entity ? <Settings key={`settings ${whom}`} ids={idsOf(among)} disabled={disabled} /> : null}
+      {isAll || oneOrAll.count < 2 ? <KindColour kind={thing.kind} disabled={disabled} /> : null}
       <Tags key={`tags ${whom}`} things={things} thing={thing} among={among} disabled={disabled} />
       {isAll ? null : (
         <>

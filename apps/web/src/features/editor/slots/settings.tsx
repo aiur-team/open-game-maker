@@ -44,6 +44,7 @@ export default function Settings({ category, grid }: { category: EditorCategory;
         {...(category.settings ?? { controls: [] })}
         grid={grid}
         isGridBelow={isArena}
+        hasColours={category.canvas !== undefined}
         designer={hasDefaultControls ? <DefaultControls /> : undefined}
       >
         {/* Their key gives the button the focus back when what it opened is closed. */}
