@@ -16,11 +16,16 @@ const lifecycle = [
   'if(Browser.mainLoop.func!=null)ogmControl("volumes")};',
   'var ogmQuit=false;Module["ogmPrepareDispose"]=function(){if(!ogmQuit){ogmQuit=true;ogmControl("quit")}};',
   'Module["ogmDispose"]=function(){Module["ogmPrepareDispose"]();Browser.mainLoop.pause();JSEvents.removeAllEventListeners()};',
-  // A message the game has not read yet keeps its line. A control still waiting, such as a pause, is left alone.
+  // A control still waiting, such as a pause, is left alone.
+  'function ogmTurn(value){if(ogmQuit||Browser.mainLoop.func==null||FS.analyzePath("/ogm-control").exists)return false;',
+  'ogmControl(value);return true}',
+  // A message the game has not read yet keeps its line. The game reads at once, also in a hidden tab. A paused game draws
+  // in the next animation frame: Safari's engine shows what is drawn outside one only with the next change (#4431).
+  'var ogmDrawing=0;',
   'Module["ogmSend"]=function(name,text){var path="/ogm-"+name;',
   'if(FS.analyzePath(path).exists)text=FS.readFile(path,{encoding:"utf8"})+"\\n"+text;',
   'FS.writeFile(path,text);',
-  'if(Browser.mainLoop.func!=null&&!FS.analyzePath("/ogm-control").exists)ogmControl("bridge")};',
+  'if(ogmTurn("bridge")&&!ogmDrawing)ogmDrawing=requestAnimationFrame(function(){ogmDrawing=0;ogmTurn("redraw")})};',
 ].join('');
 
 // Cache only GL_FRAMEBUFFER_COMPLETE (36053) per known attachment format combination; ask GLctx whenever anything is unknown.
