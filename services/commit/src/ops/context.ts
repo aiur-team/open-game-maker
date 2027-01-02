@@ -49,5 +49,7 @@ export type OperationContext = {
   /** Moves an offer between the repositories of a copy and its original (#4912). */
   offers?: OfferCarrier;
   builderBotLogin: string;
+  /** The host asset library, to refresh a game's inventory when a picked asset comes from a new pack (#4964). */
+  assetsRoot?: string | undefined;
   platformIssueRepo: { owner: string; name: string };
 };

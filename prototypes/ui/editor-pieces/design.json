@@ -4,10 +4,10 @@
   "route": "/g/:id?mode=edit",
   "source": {
     "url": "https://github.com/its-everdred/open-game-maker/issues/5150",
-    "note": "Round 3 with the changes that came with its approval. The pictures are from the running code, over the test game and its free pictures (apps/web/e2e/editor-catalogue.spec.ts and editor-message-pieces.spec.ts)."
+    "note": "Round 3 with the changes that came with its approval. The pictures are from the running code, over the test game and its free pictures (apps/web/e2e/editor-catalogue.spec.ts, editor-message-pieces.spec.ts and editor-turn-handle.spec.ts)."
   },
   "date": "2027-01-02",
-  "version": "e6f15be7d329",
+  "version": "288954c22441",
   "code": [
     "stills/catalogue-carried-1440x900.png",
     "stills/catalogue-carried-390x844.png",
@@ -22,6 +22,10 @@
     "stills/catalogue-placed-390x844.png",
     "stills/catalogue-placed-844x390.png",
     "stills/chat-and-catalogue-1440x900.png",
+    "stills/handle-left-390x844.png",
+    "stills/handle-left-844x390.png",
+    "stills/handle-right-390x844.png",
+    "stills/handle-right-844x390.png",
     "stills/message-all-1440x900.png",
     "stills/message-all-390x844.png",
     "stills/message-all-844x390.png",
@@ -136,10 +140,28 @@
       "sizes": [
         "1440x900"
       ]
+    },
+    {
+      "name": "handle-left",
+      "shows": "A finger drags the turn handle left: the piece turns left",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "handle-right",
+      "shows": "And right: the piece turns right",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
     }
   ],
   "approval": {
-    "version": "e6f15be7d329",
+    "version": "288954c22441",
     "date": "2027-01-02",
     "words": "Round 3 is approved, with these changes.",
     "url": "https://github.com/its-everdred/open-game-maker/issues/5150#issuecomment-8298036191"

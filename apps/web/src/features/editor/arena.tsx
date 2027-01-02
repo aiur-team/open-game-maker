@@ -5,6 +5,7 @@ import { setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
 import type { ArenaControls, ArenaListener, Enemy } from './arena-controls';
 import { keepLocked, tooLongForBridge } from './arena-layout';
+import { previewArena } from './arena-preview';
 import { usePadReset } from './arena-pad-reset';
 import { forget, type PendingOperation } from './arena-pending';
 import { normalizeFramePoint, stepCursor } from './canvas';
@@ -442,8 +443,7 @@ export function useArena(
       current.current.selected = undefined;
       setSelected(undefined);
     },
-    edit,
-    watch,
+    ...{ edit, watch, preview: (change) => void (isHeld() || previewArena(current.current, change)) },
     remove: (id) => void edit((layout) => layout.filter((entry) => entry.id !== id)),
     play(orRun) {
       const state = current.current;

@@ -80,6 +80,7 @@ async function main(): Promise<void> {
     operations: {
       app: github,
       gate: new RealBoundaryGate({ app: github, api, blocklist, ...evidence }),
+      assetsRoot: config.assetsRoot,
       repoMove: (gameId, repository) => readRepoMove(homedir(), gameId, repository),
       templates: withGameTemplates(new GameRepoTemplateSource(), new DefaultTemplateSource()),
       ownRepositories: {

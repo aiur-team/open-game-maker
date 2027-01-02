@@ -14,7 +14,10 @@ import type { LogLine } from '../app/types.js';
 import type { CommitClient } from '../releases/commit-client.js';
 
 /** Reports whether every selected catalogue asset was locked; never throws. */
-export type SlotAssetLocker = (gameId: string, ids: readonly string[]) => Promise<'locked' | 'refused' | 'unavailable'>;
+export type SlotAssetLocker = (
+  gameId: string,
+  ids: readonly string[],
+) => Promise<'locked' | 'refused' | 'pack-not-set-up' | 'unavailable'>;
 
 type AssetSlot = { control: ControlDecl; target: string };
 
@@ -163,10 +166,15 @@ export function createSlotAssetLocker(options: {
       const result = await options.commit().execute({ kind: 'lock_slot_assets', gameId, entries });
       if (!result.ok) {
         options.log({ event: 'design.slot_assets_refused', gameId, reasons: result.verdict.reasons });
+        // The game's inventory lacks the pack or is out of date, and the studio could not refresh it (#4964): its owner can.
+        if (result.verdict.reasons.some((reason) => reason.detail.startsWith('asset inventory '))) {
+          return 'pack-not-set-up';
+        }
         return result.verdict.reasons.some(
           (reason) =>
             reason.detail.startsWith('gate error:') ||
             reason.detail === 'blocklist unavailable' ||
+            reason.detail === 'host asset library verification is unavailable' ||
             reason.detail === 'github rate limited' ||
             reason.detail === 'main moved during slot asset lock',
         )

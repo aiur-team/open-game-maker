@@ -12,7 +12,7 @@ const OWN_TOUCH_MARGIN = 12;
 const SLIDE = 6;
 
 type Box = { left: number; top: number; right: number; bottom: number };
-type Finger = Pick<PointerEvent, 'pointerId' | 'pointerType' | 'clientX' | 'clientY'>;
+export type Finger = Pick<PointerEvent, 'pointerId' | 'pointerType' | 'clientX' | 'clientY'>;
 type Cluster = { box: Box; size: number; buttons: HTMLElement[] };
 
 const boxOf = (element: HTMLElement): Box => {
@@ -68,7 +68,9 @@ function clusters(buttons: HTMLElement[]): Cluster[] {
 export class ControlAreas {
   private areas: HTMLElement[] = [];
   private found: Cluster[] = [];
-  private readonly held = new Map<number, { control: HTMLElement; finger: Finger }>();
+  private readonly held = new Map<number, { control: HTMLElement; finger: Finger; at?: Finger }>();
+  /* What each finger came down on. The browser sends it that finger's touch events until it lifts, even out of the page. */
+  private readonly touched = new Map<number, HTMLElement>();
   private late = false;
   private sending = false;
   private fingers = 0;
@@ -148,6 +150,37 @@ export class ControlAreas {
     this.found = [];
   }
 
+  /** Where a finger on a control is now. */
+  finger(pointerId: number): Finger | undefined {
+    const held = this.held.get(pointerId);
+    return held && (held.at ?? held.finger);
+  }
+
+  /**
+   * The controls are about to be replaced. A phone can lose a finger whose element goes away under it, so what the
+   * given fingers came down on stays in the page, unseen and out of use, until they lift.
+   */
+  keepTouched(pointerIds: readonly number[]): void {
+    const kept = pointerIds.flatMap((pointerId) => this.touched.get(pointerId) ?? []);
+    for (const element of kept) {
+      for (const name of Object.keys(element.dataset)) delete element.dataset[name];
+      element.dataset.ogmTouched = '';
+      element.setAttribute('aria-hidden', 'true');
+      element.tabIndex = -1;
+      element.style.setProperty('transition', 'none', 'important');
+      element.style.setProperty('opacity', '0', 'important');
+      /* Its parts take touches of their own, like the arms of the directional pad. */
+      for (const part of [element, ...element.querySelectorAll<HTMLElement>('button')])
+        part.style.setProperty('pointer-events', 'none', 'important');
+    }
+    this.areas = this.areas.filter((area) => !kept.includes(area));
+  }
+
+  /** A control of the new set goes on with a finger that is already down. */
+  hand(finger: Finger, control: HTMLElement): void {
+    this.held.set(finger.pointerId, { control, finger });
+  }
+
   /** Forget every finger: the controls it held let go. */
   release(): void {
     this.held.clear();
@@ -200,6 +233,7 @@ export class ControlAreas {
     if (this.sending) return;
     const control = this.held.get(event.pointerId)?.control;
     this.held.delete(event.pointerId);
+    this.forget(event.pointerId);
     if (control && !control.contains(event.target as Node)) this.send(event.type, control, event);
     if (this.late && !this.holdsButton()) this.update();
   }
@@ -208,6 +242,7 @@ export class ControlAreas {
   private dropLost(): void {
     for (const [pointerId, { control }] of [...this.held].slice(0, Math.max(0, this.held.size - this.fingers))) {
       this.held.delete(pointerId);
+      this.forget(pointerId);
       this.send('pointercancel', control, { pointerId, pointerType: 'touch', clientX: 0, clientY: 0 });
       /* A stick ignores a second finger, so the one that came down on it meanwhile takes it over now. */
       const next =
@@ -217,12 +252,23 @@ export class ControlAreas {
     if (this.late && !this.holdsButton()) this.update();
   }
 
+  /** Done with what a finger came down on: after its own touch events, which still go there, unless it is `now`. */
+  forget(pointerId: number, now = false): void {
+    const element = this.touched.get(pointerId);
+    this.touched.delete(pointerId);
+    if (element?.dataset.ogmTouched === undefined || [...this.touched.values()].includes(element)) return;
+    if (now) element.remove();
+    else setTimeout(() => element.remove());
+  }
+
   private nearest({ buttons }: Cluster, x: number, y: number): HTMLElement {
     return buttons.reduce((best, button) => (distance(button, x, y) < distance(best, x, y) ? button : best));
   }
 
   private down(event: PointerEvent): void {
     const target = event.target as HTMLElement;
+    const child = [...this.layer.children].find((element) => element.contains(target));
+    if (!this.sending && child) this.touched.set(event.pointerId, child as HTMLElement);
     const control = target.closest<HTMLElement>(CONTROL);
     if (control) this.held.set(event.pointerId, { control, finger: event });
     if (target.dataset.ogmControlArea === undefined) return;
@@ -233,7 +279,11 @@ export class ControlAreas {
 
   /** A held button follows the finger to its neighbour. One that steers a stick keeps the finger, and so does a drift. */
   private slide(event: PointerEvent): void {
-    const from = this.held.get(event.pointerId)?.control;
+    const held = this.held.get(event.pointerId);
+    const from = held?.control;
+    if (held) held.at = event;
+    /* A finger handed to a new control may still report to what it came down on. */
+    if (from && !from.contains(event.target as Node)) return this.send('pointermove', from, event);
     const { clientX: x, clientY: y } = event;
     if (!from || from.dataset.dragStick !== undefined) return;
     const cluster = this.clusterAt(x, y);
