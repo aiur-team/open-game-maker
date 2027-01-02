@@ -5,7 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { resolvePrincipal } from '../app/principal.js';
 import { authorize } from '@ogm/policy';
 import { actorFromPrincipal } from '../accounts/actor.js';
-import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
+import { getGameAccess, hasGameGrant, isOwner, mayReachTestGame, ownerFor } from '../games/games.js';
 import { hadFileGrants } from '../games/file-grants.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import {
@@ -57,11 +57,11 @@ export function canAccessDraft(
   if (!mayReachTestGame(deps.db, game, actorFromPrincipal(principal))) return false;
   if (principal.platformRole === 'qa') return game.delistedAt === null;
   if (principal.capability !== 'creator') return false;
-  if (principal.userId === game.ownerId) return true;
+  if (isOwner(deps.db, game, principal.userId)) return true;
   return (
     game.delistedAt === null &&
     authorize(actorFromPrincipal(principal), 'game.edit', {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(deps.db, game, principal.userId),
       gameAccess: getGameAccess(deps.db, game.id, principal.userId),
     }).ok
   );
@@ -102,7 +102,7 @@ export function canPlayPreview(
   // A preview does not say whether it holds granted files, so listing the game opens none of them (#3732).
   if (game.visibility === 'listed' && hadFileGrants(deps.db, game.id)) return false;
   return authorize(actorFromPrincipal(principal), 'game.play', {
-    ownerId: game.ownerId,
+    ownerId: ownerFor(deps.db, game, principal.userId),
     visibility: game.visibility,
     releaseState: game.releaseState,
     granted: hasGameGrant(deps.db, game.id, principal.userId),
@@ -353,7 +353,7 @@ async function validOwner(deps: AppDeps, grant: Grant): Promise<boolean> {
   const allowed =
     grant.kind === 'player'
       ? authorize(actorFromPrincipal(principal), 'game.play', {
-          ownerId: game.ownerId,
+          ownerId: ownerFor(deps.db, game, principal.userId),
           visibility: game.visibility,
           releaseState: game.releaseState,
           granted: hasGameGrant(deps.db, game.id, principal.userId),

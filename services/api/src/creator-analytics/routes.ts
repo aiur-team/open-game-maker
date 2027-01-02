@@ -10,7 +10,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseQuery } from '../app/validate.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
-import { findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
+import { findVisibleGame, getGameAccess, hasGameGrant, ownerFor, type GameRow } from '../games/games.js';
 import {
   intakeBody,
   MAX_PLAY_BYTES,
@@ -57,7 +57,7 @@ function playableGame(c: Parameters<typeof requirePrincipal>[0]): { principal: U
   const game = findVisibleGame(c.get('deps').db, routeParam(c, 'gameId'), actorFromPrincipal(principal));
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(c.get('deps').db, game, principal.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),
@@ -71,7 +71,7 @@ function ownedGame(c: Parameters<typeof requirePrincipal>[0]): GameRow {
   const principal = requirePrincipal(c, ['user']);
   const game = findVisibleGame(c.get('deps').db, routeParam(c, 'gameId'), actorFromPrincipal(principal));
   const actor = actorFromPrincipal(principal);
-  const ownerAccess = authorize(actor, 'game.edit', { ownerId: game.ownerId });
+  const ownerAccess = authorize(actor, 'game.edit', { ownerId: ownerFor(c.get('deps').db, game, principal.userId) });
   if (!ownerAccess.ok) requireAuthorization(authorize(actor, 'admin.analytics.read', {}));
   return game;
 }

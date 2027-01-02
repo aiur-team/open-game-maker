@@ -12,7 +12,7 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { isQaUser, qaEmails } from '../auth/qa-accounts.js';
-import { findVisibleGame } from '../games/games.js';
+import { findVisibleGame, isOwner, ownerFor } from '../games/games.js';
 import { hasOwnerRights } from '../games/review-admin.js';
 import { memberGames } from '../games/member-games.js';
 import { invitedAddresses, withdrawInvitations } from '../invites/invites.js';
@@ -73,7 +73,7 @@ const routes = new Hono<ApiBindings>()
               },
               'game.play',
               {
-                ownerId: game.ownerId,
+                ownerId: ownerFor(db, game, user.userId ?? ''),
                 visibility: game.visibility,
                 releaseState: game.releaseState,
                 granted: members || inviteGrant !== null || earlyGrant !== null,
@@ -117,7 +117,7 @@ const routes = new Hono<ApiBindings>()
         .where(sql`lower(${schema.user.email}) = ${email}`)
         .get();
       targetUserId = account?.id;
-      if (account?.id === game.ownerId) throw new HttpError(409, 'owner_immutable');
+      if (account && isOwner(tx, game, account.id)) throw new HttpError(409, 'owner_immutable');
       // An administrator may do everything on every game; no game's owner can take that away.
       if (target.role === 'admin') throw new HttpError(409, 'admin_immutable');
       if (access === 'edit' && target.role === 'player') throw new HttpError(400, 'editor_required');

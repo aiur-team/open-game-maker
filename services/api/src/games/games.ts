@@ -106,14 +106,23 @@ export function gameSlugFor(db: Db, gameId: string): string | null {
   return row?.slug ?? null;
 }
 
+export type Owned = Pick<GameRow, 'id' | 'ownerId'>;
+
+/** Whether this account is an owner of the game. Every question of what an owner may do is asked here. */
+export const isOwner = (db: Db, game: Owned, userId: string): boolean => game.ownerId === userId;
+
+/** The owner to ask the policy about: the account itself when it is one. */
+export const ownerFor = (db: Db, game: Owned, userId: string): string =>
+  isOwner(db, game, userId) ? userId : game.ownerId;
+
 export const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
 
 // A test game (one a QA account made, flagged by the `games_test_flag` trigger) exists for its owner, administrators and
 // other test accounts only. This opens nothing by itself: the game's access list and visibility still decide (#5222).
-export function mayReachTestGame(db: Db, game: Pick<GameRow, 'test' | 'ownerId'>, actor: Actor): boolean {
+export function mayReachTestGame(db: Db, game: Pick<GameRow, 'id' | 'test' | 'ownerId'>, actor: Actor): boolean {
   return (
     !game.test ||
-    game.ownerId === actor.userId ||
+    isOwner(db, game, actor.userId) ||
     isAdmin(actor) ||
     actor.platformRole === 'qa' ||
     isQaUser(db, actor.userId)
@@ -127,7 +136,7 @@ export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
   const game = findGame(db, id);
   if (!mayReachTestGame(db, game, actor)) throw new HttpError(404, 'game_not_found');
   if (actor.platformRole === 'qa' && game.delistedAt === null) return game;
-  if (game.ownerId === actor.userId || isAdmin(actor)) return game;
+  if (isOwner(db, game, actor.userId) || isAdmin(actor)) return game;
   const access = getGameAccess(db, id, actor.userId);
   if (access === 'hide') throw new HttpError(403, 'game_hidden');
   if (game.delistedAt !== null) throw new HttpError(404, 'game_not_found');
@@ -137,7 +146,7 @@ export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
 }
 
 export function requireGameVisibility(db: Db, game: GameRow, actor: Actor): void {
-  const delisted = game.delistedAt !== null && game.ownerId !== actor.userId && !isAdmin(actor);
+  const delisted = game.delistedAt !== null && !isOwner(db, game, actor.userId) && !isAdmin(actor);
   if (!mayReachTestGame(db, game, actor) || delisted) throw new HttpError(404, 'game_not_found');
 }
 
@@ -146,9 +155,9 @@ export function requireGameVisibility(db: Db, game: GameRow, actor: Actor): void
 // post-deploy check reads that account's lists as the creator's.
 export function listsGame(db: Db, actor: Actor) {
   let tester: boolean | undefined;
-  return (game: { test: boolean; ownerId: string }): boolean =>
+  return (game: Owned & { test: boolean }): boolean =>
     !game.test ||
-    game.ownerId === actor.userId ||
+    isOwner(db, game, actor.userId) ||
     (!isAdmin(actor) && (tester ??= actor.platformRole === 'qa' || isQaUser(db, actor.userId)));
 }
 
@@ -204,7 +213,7 @@ export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.
     )
     .all()
     .filter(listsGame(db, actor))
-    .filter((game) => game.ownerId === actor.userId || isAdmin(actor) || access.get(game.id) !== 'hide');
+    .filter((game) => isOwner(db, game, actor.userId) || isAdmin(actor) || access.get(game.id) !== 'hide');
 }
 
 export function hasGameGrant(db: Db, gameId: string, userId: string): boolean {

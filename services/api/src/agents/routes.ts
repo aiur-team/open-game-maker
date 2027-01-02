@@ -24,7 +24,7 @@ import { allowedArtifactRequest } from '../artifacts/app-origin.js';
 import { provedRecently } from '../auth/agent-proof.js';
 import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
 import { gameAccesses, playGrants } from '../games/access-batch.js';
-import { listGames } from '../games/games.js';
+import { listGames, ownerFor } from '../games/games.js';
 import { invalidateDeviceRoomAccess } from '../rooms/device.js';
 import { createGuessLimit } from '../short-codes/guess-limit.js';
 import {
@@ -112,7 +112,7 @@ function selfOf(c: Context<ApiBindings>): AgentSelfResponse {
       abilities: (['play', 'edit', 'publish'] as const).filter(
         (ability) =>
           authorize(actor, `game.${ability}`, {
-            ownerId: game.ownerId,
+            ownerId: ownerFor(db, game, actor.userId),
             visibility: game.visibility,
             releaseState: game.releaseState,
             granted: grants.has(game.id),
