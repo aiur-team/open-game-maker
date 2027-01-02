@@ -40,7 +40,9 @@ export function SettingsSignIn({ email, userId }: { email: string; userId: strin
         Sign-in
       </h2>
       <GlassRow>
-        <Icon name="passkey" size={20} />
+        <span className="settings-icon" aria-hidden="true">
+          <Icon name="passkey" />
+        </span>
         <div className="account-grow" aria-live="polite">
           <div className="account-t">Passkeys</div>
           <div className="account-s">
@@ -60,6 +62,7 @@ export function SettingsSignIn({ email, userId }: { email: string; userId: strin
             material="canvas"
             size="sm"
             tone="ghost"
+            labelStyle="display"
             aria-label="Add a passkey"
             disabled={saving}
             onClick={addPasskey}
@@ -69,7 +72,9 @@ export function SettingsSignIn({ email, userId }: { email: string; userId: strin
         )}
       </GlassRow>
       <GlassRow>
-        <Icon name="mail" size={20} />
+        <span className="settings-icon" aria-hidden="true">
+          <Icon name="mail" />
+        </span>
         <div className="account-grow">
           <div className="account-t">Email link</div>
           <div className="account-s">{email}</div>

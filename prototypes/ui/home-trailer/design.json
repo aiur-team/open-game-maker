@@ -1,0 +1,53 @@
+{
+  "approval": null,
+  "note": "Proposed, not approved. The picture stands in for the trailer, which has no final cut yet.",
+  "code": [
+    "prototype.html",
+    "film-desktop.html",
+    "still-phone.html",
+    "still-desktop.html"
+  ],
+  "pages": [
+    {
+      "name": "film-phone",
+      "shows": "The film plays without sound",
+      "code": "prototype.html",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "film-desktop",
+      "shows": "The film plays without sound",
+      "code": "film-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "still-phone",
+      "shows": "For reduced motion: a still picture and Play",
+      "code": "still-phone.html",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "still-desktop",
+      "shows": "For reduced motion: a still picture and Play",
+      "code": "still-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    }
+  ],
+  "title": "Home page: the trailer fills the first screen",
+  "ticket": 5076,
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/5076"
+  },
+  "date": "2027-01-02",
+  "version": "c3f25d10d2eb"
+}

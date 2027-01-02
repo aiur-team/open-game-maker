@@ -35,7 +35,7 @@ export function SettingsAgents() {
 
   return (
     <>
-      <div className="settings-column" role="region" aria-label="Your agents" ref={listRef} tabIndex={-1}>
+      <div className="settings-section" role="region" aria-label="Your agents" ref={listRef} tabIndex={-1}>
         <h2 className="settings-cap">
           Your agents {signedIn && signedIn.length > 0 && <span className={kit.cnt}>{signedIn.length}</span>}
         </h2>
@@ -48,10 +48,8 @@ export function SettingsAgents() {
         )}
         {agents.data && !agents.data.available && <p role="status">Agents cannot sign in here yet.</p>}
         {signedIn?.length === 0 && (
-          <GlassRow className="settings-row">
-            <span className="settings-grow">
-              <small>None yet</small>
-            </span>
+          <GlassRow className="settings-row settings-none">
+            <span className="settings-grow">No agents yet</span>
           </GlassRow>
         )}
         {signedIn && signedIn.length > 0 && (
@@ -66,13 +64,14 @@ export function SettingsAgents() {
                   <small>
                     {isKey(agent) ? 'Access key' : `On ${agent.machineName}`}
                     {' · '}
-                    <time dateTime={agent.lastSeenAt}>{timeAgo(agent.lastSeenAt, 'short')}</time>
+                    <time dateTime={agent.lastSeenAt}>{timeAgo(agent.lastSeenAt)}</time>
                   </small>
                 </span>
                 <GlassButton
                   material="canvas"
                   size="sm"
                   tone="ghost"
+                  labelStyle="display"
                   aria-label={
                     isKey(agent)
                       ? `Turn off ${agent.clientName}`

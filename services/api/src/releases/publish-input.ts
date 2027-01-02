@@ -15,4 +15,6 @@ export type PublishInput = {
   activeJobId?: string;
   /** Somebody decided about the held build (#4868). */
   evenHeld?: boolean;
+  /** Those of a save that waited for a check; otherwise the ones finished now. */
+  scenes?: string | null;
 };

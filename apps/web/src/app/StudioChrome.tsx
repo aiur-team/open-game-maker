@@ -40,8 +40,8 @@ export function StudioLogo() {
 }
 
 /**
- * Route header that shares the studio Menu's top row, with the canvas's plain orbs. `bar="top"` is the canvas's `.top`
- * (glass.css:131), as on Settings; without it the bar is the admin boards' `.top.hd`.
+ * Route header that shares the studio Menu's top row, with the canvas's plain orbs. `bar="top"` is the Settings boards'
+ * `.hd`; without it the bar is the admin boards' `.top.hd`.
  */
 export function StudioPageHeader({
   title,

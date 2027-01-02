@@ -1,7 +1,16 @@
-.settings-row.new-tasks-how {
+.settings-row.new-tasks-how,
+.ogm-glass-row.new-tasks-choices {
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
+}
+.settings-shell-content .new-tasks-how .ogm-glass-segmented > button {
+  padding-inline: 4px;
+  font-size: calc(14px * var(--ogm-text-scale, 1));
+}
+/* A row keeps its height when its agent is turned off and loses the grip. */
+.settings-row[data-grip-row] {
+  min-height: 66px;
 }
 .settings-icon.new-tasks-size {
   display: flex;

@@ -46,7 +46,7 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
   for (const [name, size] of testInfo.project.name === 'phone' ? sizes : sizes.slice(-1)) {
     await page.setViewportSize(size);
     await page.goto('/settings/display');
-    for (const row of ['Light mode', 'On-screen controls', 'Touch buttons'])
+    for (const row of ['Light mode', 'On-screen controls', 'Button side'])
       await expect(page.locator('.settings-glass .settings-row', { hasText: row }).first()).toBeVisible();
     const paints = await rowPaints(page);
     expect(paints.length).toBeGreaterThan(3);
@@ -126,12 +126,9 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
         .toBe('centred');
       const back = (await header.getByRole('button', { name: 'Back' }).boundingBox())!;
       const menuBox = (await menu.boundingBox())!;
-      /* The boards' `.top`: Back 16 px and Menu 14 px in, both 14 px down; 40 and 24 px on the wide boards. */
-      const wide = size.width >= 1280;
-      expect([back.x, back.y, back.width]).toEqual(wide ? [40, 24, 40] : [16, 14, 40]);
-      expect([size.width - menuBox.x - menuBox.width, menuBox.y, menuBox.width]).toEqual(
-        wide ? [40, 24, 44] : [14, 14, 44],
-      );
+      /* The Settings boards' `.hd`: Back and Menu 44 px wide, 14 px in and 20 px down, at every width. */
+      expect([back.x, back.y, back.width]).toEqual([14, 20, 44]);
+      expect([size.width - menuBox.x - menuBox.width, menuBox.y, menuBox.width]).toEqual([14, 20, 44]);
       expect(Math.abs(back.y + back.height / 2 - (menuBox.y + menuBox.height / 2))).toBeLessThanOrEqual(2);
       const ground = await page.evaluate(() => {
         const root = getComputedStyle(document.documentElement);

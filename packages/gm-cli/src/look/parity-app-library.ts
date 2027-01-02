@@ -113,39 +113,13 @@ const games = [
   played('restore', 'RestoreBound', '69e3afe35eab1b5605d85af54f18df5c', share(5.1, 5), working(1), 1),
   played('dusk', 'Dusk Helm', 'c06c61714c81b8dc8a6611767731baa6', share(4.2, 24.5), [], 2),
 ];
-const spentOn: [string, number, number][] = [
-  ['Goblin Cellar', 12.2, 16],
-  ['Dusk Helm', 4.2, 24.5],
-  ['Blobs VS Blocks', 6, 4],
-  ['RestoreBound', 5.1, 2.5],
-];
-const spender = (id: string, name: string, amounts: object, counts: number[]) => ({
-  id,
-  name,
-  ...amounts,
-  games: counts.map((count, index) => ({
-    id: `${id}${index}`,
-    title: spentOn[index]![0],
-    ...share(spentOn[index]![1], spentOn[index]![2]),
-    active: [],
-    previous: shipped(count),
-  })),
-});
-const spenders = [
-  spender('u1', 'Kit', share(27.5, 47), [6, 2, 3, 4]),
-  spender('u2', 'Ada', share(6.5, 9), [1, 3]),
-  spender('u3', 'QA', share(4, 4), [2]),
-];
-const ledger = { id: 'fal/ledger', left: 2, limit: 5 };
-const resources = {
+/** This board shows a maker: only admins see dollars (#4035). */
+const makerResources = {
   ...base,
+  '/api/v1/me': { ...base['/api/v1/me'], platformRole: 'none' },
   '/api/v1/energy': energy,
   '/api/v1/energy/resources': { games },
-  '/api/v1/energy/resources/admin': { players: spenders, assets: [] },
-  '/api/v1/energy/admin': { ...energy, resources: [ledger] },
 };
-/** These two boards show a maker: only admins see dollars (#4035), as on ResourcesAdmin.dc.html. */
-const makerResources = { ...resources, '/api/v1/me': { ...base['/api/v1/me'], platformRole: 'none' } };
 /** ABCatalogue.dc.html and ABAllowlist.dc.html: the first level of all assets, and one game's approved monsters. */
 const asset = (id: string, title: string, pack: string, picture: string) => ({
   id,
@@ -325,8 +299,6 @@ const filtering = (pack?: string): AppFixture => ({
 
 /** The resources, the assets and an imported game's source. */
 export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
-  'admin-resources': { head: 'h1', locale: 'en-GB', post: {}, get: resources, arrive: showing('QA') },
-  'games-resources': { head: 'h1', locale: 'en-GB', post: {}, get: makerResources, arrive: showing('Goblin Cellar') },
   'game-resources': {
     head: '.rs-screen h1',
     locale: 'en-GB',

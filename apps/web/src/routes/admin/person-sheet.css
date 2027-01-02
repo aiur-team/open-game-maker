@@ -10,17 +10,36 @@
   font-size: calc(22px * var(--ogm-text-scale, 1));
 }
 .person-games {
-  min-width: 28px;
+  min-width: 34px;
   text-align: center;
-  font: 700 calc(18px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  color: var(--ogm-ink-muted);
+  font: 700 calc(20px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+}
+/* The buttons go under the words when a large text size leaves no room beside them. */
+.person-weekly {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.person-weekly > .settings-grow {
+  flex-basis: 5em;
+}
+.person-steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .person-daily {
   flex-wrap: wrap;
+  row-gap: 10px;
 }
 .person-daily > .ogm-glass-input {
   width: 104px;
   height: 44px;
+  border: 1px solid var(--ogm-ink-rule);
   text-align: end;
+}
+.people-sheet > .settings-cap {
+  padding-top: 4px;
 }
 .person-daily > :is(.ogm-glass-progress, small) {
   flex: 1 0 100%;
@@ -28,4 +47,7 @@
 .person-daily > small {
   color: var(--ogm-ink-muted);
   font: var(--ogm-component-row-detail-font);
+}
+.person-remove.ogm-glass-button {
+  border-color: color-mix(in srgb, var(--ogm-role-danger) 55%, transparent);
 }
