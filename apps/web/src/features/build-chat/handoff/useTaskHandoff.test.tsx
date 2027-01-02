@@ -9,8 +9,8 @@ import { buildChatJob } from '../test-fixtures';
 import { useHandedTasks } from './handed-tasks';
 import { useTaskHandoff } from './useTaskHandoff';
 
-const open = vi.hoisted(() => ({ work: [] as object[] }));
-vi.mock('../../worker-builds/useOpenWork', () => ({ useOpenWork: () => ({ work: open.work, error: false }) }));
+const open = vi.hoisted(() => ({ work: [] as object[], loading: false, error: false }));
+vi.mock('../../worker-builds/useOpenWork', () => ({ useOpenWork: () => ({ ...open }) }));
 vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 
 const client = new QueryClient();
@@ -29,9 +29,9 @@ const turn = (seq: number, title: string, over: Partial<GameConversationTurn> = 
   ...over,
 });
 
-function Chat({ turns, jobs = [], on = true, isRead = true }: ChatProps) {
+function Chat({ turns, jobs = [], on = true, isRead = true, onOpenJob = () => {} }: ChatProps) {
   const work = new Map(jobs.map((item) => [item.id, item]));
-  const handed = useTaskHandoff({ on, gameId: 'g_1', viewerId: 'u1', turns, work, isRead, onOpenJob: () => {} });
+  const handed = useTaskHandoff({ on, gameId: 'g_1', viewerId: 'u1', turns, work, isRead, onOpenJob });
   return (
     <>
       {turns.map((item) => (
@@ -46,7 +46,13 @@ function Chat({ turns, jobs = [], on = true, isRead = true }: ChatProps) {
     </>
   );
 }
-type ChatProps = { turns: GameConversationTurn[]; jobs?: MemberJob[]; on?: boolean; isRead?: boolean };
+type ChatProps = {
+  turns: GameConversationTurn[];
+  jobs?: MemberJob[];
+  on?: boolean;
+  isRead?: boolean;
+  onOpenJob?(jobId: string): void;
+};
 const badge = () => screen.getByTestId('badge').textContent;
 const list = () => document.querySelector('.ogm-handoff-card-menu');
 
@@ -54,7 +60,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   useHandedTasks.setState({ tasks: [], arrivals: 0, latest: '' });
-  open.work = [];
+  Object.assign(open, { work: [], loading: false, error: false });
   /* jsdom lays nothing out and animates nothing. */
   Element.prototype.getClientRects = () => [{}] as unknown as DOMRectList;
   Element.prototype.animate = vi.fn() as never;
@@ -118,6 +124,18 @@ it('hands over what this page sent before the history was read', () => {
   expect(badge()).toBe('1');
 });
 
+it('opens a task with what the chat is like when it is pressed', () => {
+  const [before, now] = [vi.fn(), vi.fn()];
+  const turns = [turn(1, 'Goblin king boss')];
+  const view = render(<Chat turns={[]} />);
+  view.rerender(<Chat turns={turns} jobs={[job('j_1')]} onOpenJob={before} />);
+  act(() => void vi.advanceTimersByTime(1600));
+  view.rerender(<Chat turns={turns} jobs={[job('j_1')]} onOpenJob={now} />);
+  useHandedTasks.getState().tasks[0]!.open!();
+  expect(now).toHaveBeenCalledWith('j_1');
+  expect(before).not.toHaveBeenCalled();
+});
+
 it('flies nothing while a page covers the editor, and still counts', () => {
   const covered = (turns: GameConversationTurn[]) => (
     <div style={{ visibility: 'hidden' }}>
@@ -146,10 +164,20 @@ it('counts a task filed as a ticket until it leaves the open work, and names the
   open.work = [row('1')];
   view.rerender(<Chat turns={both} jobs={[job('j_2')]} />);
   expect(badge()).toBe('2');
-  open.work = [];
+  /* A list still loading, or not whole, tells nothing. */
+  for (const state of [{ loading: true }, { error: true }]) {
+    Object.assign(open, { work: [], loading: false, error: false }, state);
+    view.rerender(<Chat turns={both} jobs={[job('j_2')]} />);
+    expect(badge()).toBe('2');
+  }
+  Object.assign(open, { work: [], loading: false, error: false });
   view.rerender(<Chat turns={both} jobs={[job('j_2')]} />);
   expect(badge()).toBe('1');
   expect(screen.getByRole('status')).toHaveTextContent('Menu music is in the menu’s tasks');
+  /* Once closed it stays so, also when a later read fails. */
+  open.error = true;
+  view.rerender(<Chat turns={both} jobs={[job('j_2')]} />);
+  expect(badge()).toBe('1');
 });
 
 it('leaves a chat outside the editor, and a turn without a task, as they are', () => {

@@ -40,6 +40,9 @@ export function useTaskHandoff({ on, gameId, viewerId, turns, work, isRead, onOp
   const isNew = ({ requestId }: GameConversationTurn) =>
     sent.current.has(requestId) || Boolean(known && !known.has(requestId));
 
+  /* A row under the menu can be older than the chat's state: it opens with what holds when it is pressed. */
+  const openJob = useRef(onOpenJob);
+  openJob.current = onOpenJob;
   const taskOf = (turn: GameConversationTurn): HandedTask | undefined => {
     const job = turn.jobId ? work.get(turn.jobId) : undefined;
     const title = on ? startedTitle(turn, job) : undefined;
@@ -48,7 +51,7 @@ export function useTaskHandoff({ on, gameId, viewerId, turns, work, isRead, onOp
     return {
       ...{ id: turn.requestId, title, detail: job?.stageText || 'Started' },
       lookKey: String(job?.aiurIssueNumber ?? turn.ticket?.number ?? jobId),
-      ...(jobId && onOpenJob ? { open: () => onOpenJob(jobId) } : {}),
+      ...(jobId && onOpenJob ? { open: () => openJob.current?.(jobId) } : {}),
     };
   };
   const filed = turns.flatMap(({ requestId, jobId, ticket }) =>
@@ -92,11 +95,16 @@ export function useTaskHandoff({ on, gameId, viewerId, turns, work, isRead, onOp
 /** A task filed as a ticket has no job to end: it is out of flight once it has left the game's open work. */
 function useClosedTickets(gameId: string, viewerId: string, filed: readonly string[]): ReadonlySet<string> {
   const session = useSession().data?.session?.id;
-  const { work, error } = useOpenWork(viewerId, session, filed.length > 0);
+  const { work, loading, error } = useOpenWork(viewerId, session, filed.length > 0);
   const listed = useRef(new Set<string>());
+  const closed = useRef(new Set<string>());
   const open = new Set(work.flatMap((item) => (item.gameId === gameId && item.kind === 'ticket' ? [item.number] : [])));
-  for (const number of filed) if (open.has(number)) listed.current.add(number);
-  return new Set(error ? [] : filed.filter((number) => listed.current.has(number) && !open.has(number)));
+  for (const number of filed) {
+    if (open.has(number)) listed.current.add(number);
+    /* Only a whole list tells that one has left it. */
+    else if (listed.current.has(number) && !loading && !error) closed.current.add(number);
+  }
+  return closed.current;
 }
 
 function HandedCard({ task, onArrive, onGone }: { task: HandedTask; onArrive(): void; onGone(): void }) {
