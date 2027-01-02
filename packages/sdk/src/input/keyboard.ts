@@ -49,6 +49,8 @@ export class KeyboardInput {
     if (escapeAsAction) this.hotkeys.delete('Escape');
     else this.hotkeys.add('Escape');
     if (canvas.tabIndex < 0) canvas.tabIndex = 0;
+    // Play gives the canvas the focus, and the browser's ring would stay around the picture (#4433).
+    canvas.style.outline = 'none';
     canvas.addEventListener('keydown', this.onKeyDown);
     canvas.addEventListener('keyup', this.onKeyUp);
     canvas.addEventListener('blur', this.onBlur);
