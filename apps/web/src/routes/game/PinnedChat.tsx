@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type MouseEvent, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type MouseEvent, type RefObject } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import { CatalogueIcon, GlassOrb } from '../../components/glass';
@@ -36,6 +36,17 @@ export function usePinnedChat(pinned: boolean, openChat?: () => void) {
           }
         : undefined,
   };
+}
+
+/** Each message opens the chat once: closed again, it stays closed over Play and back. */
+export function useOpenOnSend(lastSent: number, ready: boolean, open: () => void) {
+  const openedFor = useRef(0);
+  const show = useEffectEvent(open);
+  useEffect(() => {
+    if (lastSent === openedFor.current || !ready) return;
+    openedFor.current = lastSent;
+    show();
+  }, [lastSent, ready]);
 }
 
 /**

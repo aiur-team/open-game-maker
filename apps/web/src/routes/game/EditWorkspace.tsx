@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
   type ComponentProps,
@@ -25,7 +24,7 @@ import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditChange } from './EditChange';
 import { EditConversation } from './EditConversation';
 import { useEditorSize } from '../../features/editor/shell/size';
-import { ChatHead, ChatUnavailable, useChatSlide, usePinnedChat } from './PinnedChat';
+import { ChatHead, ChatUnavailable, useChatSlide, useOpenOnSend, usePinnedChat } from './PinnedChat';
 import './edit-workspace.css';
 
 type EditWorkspaceProps = {
@@ -161,14 +160,7 @@ export function EditWorkspace({
   const toggleChat = () => {
     if (!chatDisabledReason) setOpen(!open);
   };
-  const openOnSend = useEffectEvent(() => setOpen(true));
-  const openedFor = useRef(0);
-  useEffect(() => {
-    /* Each message opens it once: closed again, it stays closed over Play and back. */
-    if (lastSent === openedFor.current || !(panelChat || barUntilSent)) return;
-    openedFor.current = lastSent;
-    openOnSend();
-  }, [lastSent, panelChat, barUntilSent]);
+  useOpenOnSend(lastSent, panelChat || barUntilSent, () => setOpen(true));
   /* Escape does what Minimise does, unless a nearer layer in the chat (a dialog, a dictation) took the key. */
   const minimiseOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
