@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
 
 import type { SceneDoc, SceneHere } from '@ogm/contracts/browser';
@@ -128,7 +128,8 @@ async function make(gameId: string, client: QueryClient): Promise<void> {
 /** Saves the place as a scene, if anything in it was changed. */
 export async function savePlace(gameId: string, client: QueryClient): Promise<void> {
   /* Also what is placed while the first save is out, once that one is in the pool (issue 5230). */
-  await making.get(gameId);
+  /* Each waiter looks again: after a failed one, only the first of them makes the next. */
+  while (making.has(gameId)) await making.get(gameId);
   const drawing = drawingOf(gameId);
   if (!drawing || isDrawingSaved({ drawing })) return;
   if (placeOf(gameId)!.made) {
@@ -183,14 +184,20 @@ export function useFollowPlace(): void {
 /** Play waits for the place to be saved, so the game loads every piece (issue 5230). A failed save says "Not saved". */
 export function usePlayAfterPlace(gameId: string, play: () => void): () => void {
   const client = useQueryClient();
+  const waiting = useRef(false);
   return useCallback(() => {
+    if (waiting.current) return;
+    waiting.current = true;
     /* A save without an answer does not hold Play for ever; it goes on, and the browser keeps the steps. */
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<void>(
       (resolve) => (timer = setTimeout(() => resolve(pushToast('Not saved')), PLAY_WAIT_MS)),
     );
     void Promise.race([savePlace(gameId, client), late])
-      .finally(() => clearTimeout(timer))
+      .finally(() => {
+        clearTimeout(timer);
+        waiting.current = false;
+      })
       .then(play);
   }, [client, gameId, play]);
 }
