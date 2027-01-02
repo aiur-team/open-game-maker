@@ -2620,7 +2620,8 @@
           "live": ".set .two"
         }
       },
-      "known": ["390x844 frame", "390x844 drawer", "390x844 scene-picture", "390x844 refused-picture"]
+      "known": ["390x844 frame", "390x844 drawer", "390x844 scene-picture", "390x844 refused-picture"],
+      "knownWhy": "each scene shows its own picture, drawn from its pieces; the board has painted samples"
     },
     "editor-scene-settings": {
       "source": "docs/design/ux-canvas/project/V2SceneSettings.dc.html",
@@ -9181,8 +9182,7 @@
           "design": ".vl-ctl .orb:nth-child(3)",
           "live": ".voice-live-controls button:nth-child(3)"
         }
-      },
-      "known": ["390x844 speaking"]
+      }
     },
     "voice-live-full-landscape": {
       "source": "docs/design/ux-canvas/project/VoiceLiveFullLandscape.dc.html",
@@ -9252,8 +9252,7 @@
           "design": ".vl-ctl .orb:nth-child(3)",
           "live": ".voice-live-controls button:nth-child(3)"
         }
-      },
-      "known": ["844x390 speaking"]
+      }
     },
     "voice-live-full-desktop": {
       "source": "docs/design/ux-canvas/project/VoiceLiveFullDesktop.dc.html",
@@ -9323,8 +9322,7 @@
           "design": ".vl-ctl .orb:nth-child(3)",
           "live": ".voice-live-controls button:nth-child(3)"
         }
-      },
-      "known": ["1440x900 speaking"]
+      }
     },
     "agent-chat": {
       "source": "docs/design/ux-canvas/project/AgentChat.dc.html",
@@ -12545,7 +12543,8 @@
           "live": ".ogm-board.ev .ab-album[aria-label='Draft scenes'] .ab-track.dis .ab-tmid"
         }
       },
-      "known": ["390x844 frame", "390x844 drawer"]
+      "known": ["390x844 frame", "390x844 drawer"],
+      "knownWhy": "each scene shows its own picture, drawn from its pieces; the board has painted samples"
     },
     "editor-scene-floors": {
       "source": "docs/design/ux-canvas/project/V2SceneFloors.dc.html",
@@ -12649,7 +12648,8 @@
           "live": ".ogm-board.ev .ab-cell:has([aria-label='Dig a hole'])"
         }
       },
-      "known": ["390x844 path", "390x844 panel-tools"]
+      "known": ["390x844 path", "390x844 panel-tools"],
+      "knownWhy": "'Attach to the chat' stays beside Search in the panel's path row"
     },
     "editor-scene-crypt": {
       "source": "docs/design/ux-canvas/project/V2SceneCrypt.dc.html",
