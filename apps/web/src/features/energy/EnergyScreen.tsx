@@ -1,6 +1,6 @@
 import type { EnergyPreference, EnergyView } from '@ogm/contracts/browser';
 import { Icon } from '../../components/Icon';
-import { GlassPane, GlassProgress, GlassRow, GlassSegmented } from '../../components/glass';
+import { GlassProgress, GlassRow, GlassSegmented } from '../../components/glass';
 
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
 import { useEnergy, useSetPreference } from './api';
@@ -32,10 +32,10 @@ export function EnergyScreen() {
   const { minerals, gas } = combinedReading(view.sources);
   return (
     <>
-      <GlassPane surface="card" role="region" className="budget-left" aria-label={BOTH}>
+      <GlassRow role="region" className="budget-left" aria-label={BOTH}>
         <Left resource="minerals" view={view} left={minerals} />
         <Left resource="gas" view={view} left={gas} />
-      </GlassPane>
+      </GlassRow>
       <div className="settings-group">
         {view.weeklyJobs && <NewGames jobs={view.weeklyJobs} />}
         {view.services.map(({ service, usedPercent }) => (

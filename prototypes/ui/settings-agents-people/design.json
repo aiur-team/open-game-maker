@@ -1,0 +1,170 @@
+{
+  "approval": null,
+  "code": [
+    "Agents.dc.html",
+    "AgentsDesktop.dc.html",
+    "AgentsSideways.dc.html",
+    "MakerAgents.dc.html",
+    "AgentsEmpty.dc.html",
+    "AgentsLong.dc.html",
+    "AgentsConnect.dc.html",
+    "AgentsOff.dc.html",
+    "AgentsSize.dc.html",
+    "People.dc.html",
+    "PeopleDesktop.dc.html",
+    "PeopleTablet.dc.html",
+    "AdminSideways.dc.html",
+    "PeopleEmpty.dc.html",
+    "PeopleLong.dc.html",
+    "PeoplePerson.dc.html",
+    "PeopleInvite.dc.html",
+    "glass.css",
+    "settings.css"
+  ],
+  "pages": [
+    {
+      "name": "agents",
+      "shows": "Agents, an admin",
+      "code": "Agents.dc.html",
+      "sizes": [
+        "390x1260"
+      ]
+    },
+    {
+      "name": "agents-desktop",
+      "shows": "Agents, an admin",
+      "code": "AgentsDesktop.dc.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "agents-sideways",
+      "shows": "Agents, a phone sideways",
+      "code": "AgentsSideways.dc.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "agents-maker",
+      "shows": "Agents, a maker",
+      "code": "MakerAgents.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "agents-empty",
+      "shows": "No agents yet",
+      "code": "AgentsEmpty.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "agents-long",
+      "shows": "A long agent name",
+      "code": "AgentsLong.dc.html",
+      "sizes": [
+        "390x1310"
+      ]
+    },
+    {
+      "name": "agents-connect",
+      "shows": "Connect an agent",
+      "code": "AgentsConnect.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "agents-off",
+      "shows": "Turn off an agent",
+      "code": "AgentsOff.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "agents-size",
+      "shows": "The model for one task size",
+      "code": "AgentsSize.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "people",
+      "shows": "People",
+      "code": "People.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "people-desktop",
+      "shows": "People, one person open",
+      "code": "PeopleDesktop.dc.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "people-tablet",
+      "shows": "People, a tablet",
+      "code": "PeopleTablet.dc.html",
+      "sizes": [
+        "820x1180"
+      ]
+    },
+    {
+      "name": "people-sideways",
+      "shows": "People, a phone sideways",
+      "code": "AdminSideways.dc.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "people-empty",
+      "shows": "Only you",
+      "code": "PeopleEmpty.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "people-long",
+      "shows": "Long names",
+      "code": "PeopleLong.dc.html",
+      "sizes": [
+        "390x960"
+      ]
+    },
+    {
+      "name": "people-person",
+      "shows": "One person",
+      "code": "PeoplePerson.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "people-invite",
+      "shows": "Invite someone",
+      "code": "PeopleInvite.dc.html",
+      "sizes": [
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Settings: Agents and People",
+  "ticket": 5226,
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/5226"
+  },
+  "date": "2027-01-01",
+  "version": "2f34cdd799fb",
+  "note": "Kevin approved Settings on 2027-01-01 (\"ship it and implement in the app\") and asked for one change on the Agents and People picture: \"needs to wrap the aiur settings that let you set token allocation strategies mapping work complexity to models, and options like priority order and smart.\" (https://github.com/its-everdred/open-game-maker/issues/5123#issuecomment-8283191150). These boards were drawn after that and contain the change. He has not approved this version itself, so no approval is recorded."
+}

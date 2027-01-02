@@ -105,13 +105,6 @@
   white-space: nowrap;
 }
 
-/* As on Settings (settings.css): the title makes up for Back's smaller width, and is in the middle. */
-@media (width >= 1280px) and (height > 600px) {
-  .ui-library-page > .studio-page-header.studio-page-header-top h1 {
-    margin-left: 4px;
-  }
-}
-
 /* Specimen backdrops (tokens.css --ui-specimen-*). */
 .ui-specimen {
   position: relative;

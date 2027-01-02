@@ -24339,18 +24339,889 @@
         "apps/web/src/features/editor/slots/canvas.words.tsx"
       ],
       "known": ["1180x820 tools"]
+    },
+    "settings-tools": {
+      "source": "prototypes/ui/settings-tabs/design.json",
+      "page": "tools",
+      "route": "/settings/tools",
+      "fixture": "settings-tools",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/routes/settings/ToolsTab.tsx", "apps/web/src/routes/settings/settings.css"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/AdminMail.tsx",
+        "apps/web/src/routes/admin/admin-mail.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/ToolsTab.tsx",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-tabs/glass.css",
+        "prototypes/ui/settings-tabs/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "games": {
+          "design": ".body .sec:nth-child(1)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section:nth-child(1)"
+        },
+        "assets": {
+          "design": ".body .sec:nth-child(2)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section:nth-child(2)"
+        },
+        "app": {
+          "design": ".body .sec:nth-child(3)",
+          "live": ".settings-columns > div:nth-child(2) > .settings-section:nth-child(1)"
+        }
+      },
+      "known": ["390x844 back", "390x844 menu"]
+    },
+    "settings-display": {
+      "source": "prototypes/ui/settings-tabs/design.json",
+      "page": "display",
+      "route": "/settings/display",
+      "fixture": "settings-display",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/settings/DisplayTab.tsx",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/features/settings/OnScreenControls.tsx",
+        "apps/web/src/features/settings/on-screen-controls.css",
+        "apps/web/src/features/settings/TextSizeSlider.tsx",
+        "apps/web/src/features/settings/text-size.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/features/settings/OnScreenControls.tsx",
+        "apps/web/src/features/settings/TextSizeSlider.tsx",
+        "apps/web/src/features/settings/on-screen-controls.css",
+        "apps/web/src/features/settings/text-size.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/AdminMail.tsx",
+        "apps/web/src/routes/admin/admin-mail.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/DisplayTab.tsx",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-tabs/glass.css",
+        "prototypes/ui/settings-tabs/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "text-size": {
+          "design": ".body .sec:nth-child(1)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section:nth-child(1)"
+        },
+        "colours": {
+          "design": ".body .sec:nth-child(2)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section:nth-child(2)"
+        },
+        "touch": {
+          "design": ".body .sec:nth-child(3)",
+          "live": ".settings-columns > div:nth-child(2) > .settings-section:nth-child(1)"
+        }
+      },
+      "known": ["390x844 back", "390x844 menu", "390x844 text-size", "390x844 frame"]
+    },
+    "settings-tools-desktop": {
+      "source": "prototypes/ui/settings-tabs/design.json",
+      "page": "tools-desktop",
+      "route": "/settings/tools",
+      "fixture": "settings-tools",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": ["apps/web/src/routes/settings/ToolsTab.tsx", "apps/web/src/routes/settings/settings.css"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/AdminMail.tsx",
+        "apps/web/src/routes/admin/admin-mail.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/ToolsTab.tsx",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-tabs/glass.css",
+        "prototypes/ui/settings-tabs/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "games": {
+          "design": ".cols .col:nth-child(1) .sec:nth-child(1)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section:nth-child(1)"
+        },
+        "assets": {
+          "design": ".cols .col:nth-child(1) .sec:nth-child(2)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section:nth-child(2)"
+        },
+        "app": {
+          "design": ".cols .col:nth-child(2) .sec:nth-child(1)",
+          "live": ".settings-columns > div:nth-child(2) > .settings-section:nth-child(1)"
+        }
+      },
+      "known": ["1440x900 back", "1440x900 menu"]
+    },
+    "settings-display-desktop": {
+      "source": "prototypes/ui/settings-tabs/design.json",
+      "page": "display-desktop",
+      "route": "/settings/display",
+      "fixture": "settings-display",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/routes/settings/DisplayTab.tsx",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/features/settings/OnScreenControls.tsx",
+        "apps/web/src/features/settings/on-screen-controls.css",
+        "apps/web/src/features/settings/TextSizeSlider.tsx",
+        "apps/web/src/features/settings/text-size.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/features/settings/OnScreenControls.tsx",
+        "apps/web/src/features/settings/TextSizeSlider.tsx",
+        "apps/web/src/features/settings/on-screen-controls.css",
+        "apps/web/src/features/settings/text-size.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/AdminMail.tsx",
+        "apps/web/src/routes/admin/admin-mail.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/DisplayTab.tsx",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-tabs/glass.css",
+        "prototypes/ui/settings-tabs/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "text-size": {
+          "design": ".cols .col:nth-child(1) .sec:nth-child(1)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section:nth-child(1)"
+        },
+        "colours": {
+          "design": ".cols .col:nth-child(1) .sec:nth-child(2)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section:nth-child(2)"
+        },
+        "touch": {
+          "design": ".cols .col:nth-child(2) .sec:nth-child(1)",
+          "live": ".settings-columns > div:nth-child(2) > .settings-section:nth-child(1)"
+        }
+      },
+      "known": ["1440x900 back", "1440x900 menu", "1440x900 text-size", "1440x900 frame"]
+    },
+    "settings-account": {
+      "source": "prototypes/ui/settings-tabs/design.json",
+      "page": "account",
+      "route": "/settings/account",
+      "fixture": "settings-account",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x960"],
+      "own": [
+        "apps/web/src/routes/settings/AccountScreen.tsx",
+        "apps/web/src/routes/settings/SettingsSignIn.tsx",
+        "apps/web/src/routes/settings/SettingsGitHub.tsx",
+        "apps/web/src/routes/settings/account.css",
+        "apps/web/src/routes/settings/settings-shell.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/AccountScreen.tsx",
+        "apps/web/src/routes/settings/SettingsGitHub.tsx",
+        "apps/web/src/routes/settings/SettingsSignIn.tsx",
+        "apps/web/src/routes/settings/account.css",
+        "apps/web/src/routes/settings/settings-shell.css",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-tabs/glass.css",
+        "prototypes/ui/settings-tabs/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "profile": {
+          "design": ".body .sec:nth-child(1) .row",
+          "live": ".settings-columns > div:nth-child(1) > .account-profile"
+        },
+        "role": {
+          "design": ".body .sec:nth-child(2)",
+          "live": ".settings-columns > div:nth-child(1) > .account-sec:nth-child(2)"
+        },
+        "sign-in": {
+          "design": ".body .sec:nth-child(3)",
+          "live": ".settings-columns > div:nth-child(1) > .account-sec:nth-child(3)"
+        },
+        "github": {
+          "design": ".body .sec:nth-child(4)",
+          "live": ".settings-columns > div:nth-child(2) > .account-sec:nth-child(1)"
+        }
+      },
+      "known": ["390x960 back", "390x960 menu", "390x960 frame"]
+    },
+    "settings-account-desktop": {
+      "source": "prototypes/ui/settings-tabs/design.json",
+      "page": "account-desktop",
+      "route": "/settings/account",
+      "fixture": "settings-account",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/routes/settings/AccountScreen.tsx",
+        "apps/web/src/routes/settings/SettingsSignIn.tsx",
+        "apps/web/src/routes/settings/SettingsGitHub.tsx",
+        "apps/web/src/routes/settings/account.css",
+        "apps/web/src/routes/settings/settings-shell.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/AccountScreen.tsx",
+        "apps/web/src/routes/settings/SettingsGitHub.tsx",
+        "apps/web/src/routes/settings/SettingsSignIn.tsx",
+        "apps/web/src/routes/settings/account.css",
+        "apps/web/src/routes/settings/settings-shell.css",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-tabs/glass.css",
+        "prototypes/ui/settings-tabs/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "profile": {
+          "design": ".cols .col:nth-child(1) .sec:nth-child(1) .row",
+          "live": ".settings-columns > div:nth-child(1) > .account-profile"
+        },
+        "role": {
+          "design": ".cols .col:nth-child(1) .sec:nth-child(2)",
+          "live": ".settings-columns > div:nth-child(1) > .account-sec:nth-child(2)"
+        },
+        "sign-in": {
+          "design": ".cols .col:nth-child(1) .sec:nth-child(3)",
+          "live": ".settings-columns > div:nth-child(1) > .account-sec:nth-child(3)"
+        },
+        "github": {
+          "design": ".cols .col:nth-child(2) .sec:nth-child(1)",
+          "live": ".settings-columns > div:nth-child(2) > .account-sec:nth-child(1)"
+        }
+      },
+      "known": ["1440x900 back", "1440x900 menu", "1440x900 frame"]
+    },
+    "settings-agents": {
+      "source": "prototypes/ui/settings-agents-people/design.json",
+      "page": "agents",
+      "route": "/settings/agents",
+      "fixture": "settings-agents",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x1260"],
+      "own": [
+        "apps/web/src/routes/settings/AgentsTab.tsx",
+        "apps/web/src/routes/settings/SettingsAgents.tsx",
+        "apps/web/src/routes/settings/ConnectAgent.tsx",
+        "apps/web/src/features/energy/NewTasks.tsx",
+        "apps/web/src/features/energy/new-tasks.css",
+        "apps/web/src/routes/settings/settings-shell.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/energy/NewTasks.tsx",
+        "apps/web/src/features/energy/new-tasks.css",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/AgentsTab.tsx",
+        "apps/web/src/routes/settings/ConnectAgent.tsx",
+        "apps/web/src/routes/settings/SettingsAgents.tsx",
+        "apps/web/src/routes/settings/settings-shell.css",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-agents-people/glass.css",
+        "prototypes/ui/settings-agents-people/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "agent": {
+          "design": ".body .sec:nth-child(1) .row:nth-child(2)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section .settings-row:nth-child(1)"
+        },
+        "connect": {
+          "design": ".body > .btn.new",
+          "live": ".settings-columns > div:nth-child(1) > .ogm-glass-button"
+        },
+        "working": {
+          "design": ".body .sec:nth-child(3) .row",
+          "live": ".settings-columns > div:nth-child(1) > a.settings-row"
+        },
+        "how": {
+          "design": ".body .sec:nth-child(4)",
+          "live": ".settings-columns > div:nth-child(2) > .settings-section:nth-child(1)"
+        },
+        "order": {
+          "design": ".body .sec:nth-child(5)",
+          "live": ".settings-columns > div:nth-child(2) > .settings-section:nth-child(2)"
+        }
+      },
+      "known": ["390x1260 back", "390x1260 menu", "390x1260 connect", "390x1260 frame"]
+    },
+    "settings-agents-desktop": {
+      "source": "prototypes/ui/settings-agents-people/design.json",
+      "page": "agents-desktop",
+      "route": "/settings/agents",
+      "fixture": "settings-agents-claude",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/routes/settings/AgentsTab.tsx",
+        "apps/web/src/routes/settings/SettingsAgents.tsx",
+        "apps/web/src/routes/settings/ConnectAgent.tsx",
+        "apps/web/src/features/energy/NewTasks.tsx",
+        "apps/web/src/features/energy/new-tasks.css",
+        "apps/web/src/routes/settings/settings-shell.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/energy/NewTasks.tsx",
+        "apps/web/src/features/energy/new-tasks.css",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/AgentsTab.tsx",
+        "apps/web/src/routes/settings/ConnectAgent.tsx",
+        "apps/web/src/routes/settings/SettingsAgents.tsx",
+        "apps/web/src/routes/settings/settings-shell.css",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-agents-people/glass.css",
+        "prototypes/ui/settings-agents-people/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "agent": {
+          "design": ".cols .col:nth-child(1) .sec:nth-child(1) .row:nth-child(2)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section .settings-row:nth-child(1)"
+        },
+        "connect": {
+          "design": ".cols .col:nth-child(1) > .btn.new",
+          "live": ".settings-columns > div:nth-child(1) > .ogm-glass-button"
+        },
+        "working": {
+          "design": ".cols .col:nth-child(1) .sec:nth-child(3) .row",
+          "live": ".settings-columns > div:nth-child(1) > a.settings-row"
+        },
+        "how": {
+          "design": ".cols .col:nth-child(2) .sec:nth-child(1)",
+          "live": ".settings-columns > div:nth-child(2) > .settings-section:nth-child(1)"
+        },
+        "sizes": {
+          "design": ".cols .col:nth-child(2) .sec:nth-child(3)",
+          "live": ".settings-columns > div:nth-child(2) > .settings-section:nth-child(3)"
+        }
+      },
+      "known": ["1440x900 back", "1440x900 menu", "1440x900 connect", "1440x900 frame"]
+    },
+    "settings-people": {
+      "source": "prototypes/ui/settings-agents-people/design.json",
+      "page": "people",
+      "route": "/settings/people",
+      "fixture": "settings-people",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users-parts.tsx",
+        "apps/web/src/components/glass/user-list.css",
+        "apps/web/src/routes/settings/settings-shell.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/components/glass/user-list.css",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users-parts.tsx",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/settings-shell.css",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-agents-people/glass.css",
+        "prototypes/ui/settings-agents-people/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "members": {
+          "design": ".body .sec:nth-child(1)",
+          "live": ".settings-columns > div:nth-child(1) > .settings-section"
+        },
+        "invite": {
+          "design": ".body > .btn.new",
+          "live": ".settings-columns > div:nth-child(1) > .ogm-glass-button"
+        },
+        "invited": {
+          "design": ".body .sec:nth-child(3)",
+          "live": ".settings-columns > .settings-section:nth-child(2)"
+        }
+      },
+      "known": ["390x844 back", "390x844 menu", "390x844 invite", "390x844 invited"]
+    },
+    "settings-people-desktop": {
+      "source": "prototypes/ui/settings-agents-people/design.json",
+      "page": "people-desktop",
+      "route": "/settings/people",
+      "fixture": "settings-person",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users-parts.tsx",
+        "apps/web/src/components/glass/user-list.css",
+        "apps/web/src/routes/settings/settings-shell.css",
+        "apps/web/src/routes/admin/PersonSheet.tsx",
+        "apps/web/src/routes/admin/person-sheet.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/components/glass/user-list.css",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/PersonSheet.tsx",
+        "apps/web/src/routes/admin/glass-users-parts.tsx",
+        "apps/web/src/routes/admin/person-sheet.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/settings-shell.css",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-agents-people/glass.css",
+        "prototypes/ui/settings-agents-people/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".pop",
+          "live": ".settings-sheet"
+        }
+      },
+      "known": ["1440x900 sheet", "1440x900 frame"]
+    },
+    "settings-budget": {
+      "source": "prototypes/ui/settings-tabs/design.json",
+      "page": "budget-everyone",
+      "route": "/settings/budget",
+      "fixture": "settings-budget",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x1760"],
+      "own": [
+        "apps/web/src/routes/settings/BudgetTab.tsx",
+        "apps/web/src/routes/settings/budget.css",
+        "apps/web/src/routes/admin/costs/ProviderCosts.tsx",
+        "apps/web/src/routes/admin/costs/costs.css",
+        "apps/web/src/routes/admin/BuildLimits.tsx",
+        "apps/web/src/routes/settings/settings-shell.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/BuildLimits.tsx",
+        "apps/web/src/routes/admin/costs/ProviderCosts.tsx",
+        "apps/web/src/routes/admin/costs/costs.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/BudgetTab.tsx",
+        "apps/web/src/routes/settings/budget.css",
+        "apps/web/src/routes/settings/settings-shell.css",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-tabs/glass.css",
+        "prototypes/ui/settings-tabs/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "switch": {
+          "design": ".body > .seg",
+          "live": ".budget > .ogm-glass-segmented"
+        },
+        "month": {
+          "design": ".body > .card",
+          "live": ".costs-total"
+        },
+        "limits": {
+          "design": ".body .sec:nth-child(5)",
+          "live": ".costs-limits > .settings-section"
+        },
+        "netlify": {
+          "design": ".body .sec:nth-child(3) .prov:nth-child(5)",
+          "live": ".costs-row[data-provider='netlify']"
+        },
+        "actions": {
+          "design": ".body .sec:nth-child(3) .prov:nth-child(9)",
+          "live": ".costs-row[data-provider='actions']"
+        }
+      },
+      "known": [
+        "390x1760 back",
+        "390x1760 menu",
+        "390x1760 switch",
+        "390x1760 netlify",
+        "390x1760 actions",
+        "390x1760 limits",
+        "390x1760 frame"
+      ]
+    },
+    "settings-budget-desktop": {
+      "source": "prototypes/ui/settings-tabs/design.json",
+      "page": "budget-everyone-desktop",
+      "route": "/settings/budget",
+      "fixture": "settings-budget",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/routes/settings/BudgetTab.tsx",
+        "apps/web/src/routes/settings/budget.css",
+        "apps/web/src/routes/admin/costs/ProviderCosts.tsx",
+        "apps/web/src/routes/admin/costs/costs.css",
+        "apps/web/src/routes/admin/BuildLimits.tsx",
+        "apps/web/src/routes/settings/settings-shell.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/BuildLimits.tsx",
+        "apps/web/src/routes/admin/costs/ProviderCosts.tsx",
+        "apps/web/src/routes/admin/costs/costs.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/routes/settings/BudgetTab.tsx",
+        "apps/web/src/routes/settings/budget.css",
+        "apps/web/src/routes/settings/settings-shell.css",
+        "apps/web/src/routes/settings/settings.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ui/settings-tabs/glass.css",
+        "prototypes/ui/settings-tabs/settings.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".hd .orb:first-child",
+          "live": ".studio-page-header button[aria-label='Back']"
+        },
+        "title": {
+          "design": ".hd h1",
+          "live": ".studio-page-header h1"
+        },
+        "menu": {
+          "design": ".hd .orb:last-child",
+          "live": "button[aria-label='Menu']"
+        },
+        "tabs": {
+          "design": ".nav",
+          "live": "nav[aria-label='Settings'] > div"
+        },
+        "switch": {
+          "design": ".cols .col:nth-child(1) > .seg",
+          "live": ".budget > .ogm-glass-segmented"
+        },
+        "month": {
+          "design": ".cols .col:nth-child(1) > .card",
+          "live": ".costs-total"
+        },
+        "limits": {
+          "design": ".cols .col:nth-child(1) .sec",
+          "live": ".costs-limits > .settings-section"
+        },
+        "netlify": {
+          "design": ".cols .col:nth-child(2) .sec:nth-child(1) .prov:nth-child(5)",
+          "live": ".costs-row[data-provider='netlify']"
+        },
+        "actions": {
+          "design": ".cols .col:nth-child(2) .sec:nth-child(1) .prov:nth-child(9)",
+          "live": ".costs-row[data-provider='actions']"
+        }
+      },
+      "known": [
+        "1440x900 back",
+        "1440x900 menu",
+        "1440x900 switch",
+        "1440x900 limits",
+        "1440x900 netlify",
+        "1440x900 actions",
+        "1440x900 frame"
+      ]
     }
   },
-  "waiting": {
-    "/settings/account": ["prototypes/ui/settings-tabs#account"],
-    "/settings/display": ["prototypes/ui/settings-tabs#display"],
-    "/settings/budget": ["prototypes/ui/settings-tabs#budget-everyone"],
-    "/settings/tools": ["prototypes/ui/settings-tabs#tools"]
-  },
+  "waiting": {},
   "none": {
     "/settings": "Draws nothing: it sends you to the tab you used last",
-    "/settings/agents": "Its drawing waits for the owner's answer (#5123)",
-    "/settings/people": "Its board comes with the limits of one person (#5123)",
     "/settings/devices": "Draws nothing: it sends you to /settings/account",
     "/settings/energy": "Draws nothing: it sends you to /settings/budget",
     "/settings/tools/builds": "No board was ever drawn",
