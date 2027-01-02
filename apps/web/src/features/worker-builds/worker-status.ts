@@ -21,4 +21,10 @@ const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
 export const workerStatus = (state?: string) => STATUS[state ?? ''] ?? { tone: 'work' as const, label: 'Working' };
 
 /** The last sign of life of a worker that has told no step lately (#5195). */
-export const lastActive = (at?: string) => (at ? `Active ${timeAgo(at, 'short')}` : undefined);
+const lastActive = (at?: string) => (at ? `Active ${timeAgo(at, 'short')}` : undefined);
+
+/** What a worker's entry on Activity says of it. */
+export const workerWords = ({ state, activeAt }: { state?: string; activeAt?: string }) => ({
+  status: workerStatus(state).label,
+  active: lastActive(activeAt),
+});

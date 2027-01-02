@@ -10,15 +10,17 @@ afterEach(() => void vi.useRealTimers());
 const named = { comeBack: { run: ['local'] } };
 function open(manifest: object | undefined, shown: boolean) {
   const menuResume = vi.fn();
-  const frame = { state: () => ({ manifest }), menuResume } as unknown as GameFrameController;
-  const hook = renderHook((now: boolean) => useReturnMenu(frame, now), { initialProps: shown });
+  const resume = vi.fn();
+  const frame = { state: () => ({ manifest }), menuResume, resume } as unknown as GameFrameController;
+  const hook = renderHook((now: boolean) => useReturnMenu({ frame, shown: now }), { initialProps: shown });
   hook.result.current.opened();
-  return { ...hook, menu: hook.result.current, menuResume };
+  return { ...hook, menu: hook.result.current, menuResume, resume };
 }
 
 it('lets a game go on that asks for the menu the player just closed, and only then', () => {
-  const { menu, menuResume } = open(named, true);
+  const { menu, menuResume, resume } = open(named, true);
   menu.closed();
+  expect(resume).not.toHaveBeenCalled(); // The pause menu itself lets go.
   vi.advanceTimersByTime(500);
   expect(menu.repeats()).toBe(true);
   expect(menuResume).toHaveBeenCalledOnce();
@@ -31,8 +33,9 @@ it('lets a game go on that asks for the menu the player just closed, and only th
 });
 
 it('counts a Resume made while the game loads from the moment it shows', () => {
-  const { menu, rerender } = open(undefined, false);
+  const { menu, rerender, resume } = open(undefined, false);
   menu.closed();
+  expect(resume).toHaveBeenCalledOnce();
   vi.advanceTimersByTime(5_000);
   rerender(true);
   vi.advanceTimersByTime(500);

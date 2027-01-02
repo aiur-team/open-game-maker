@@ -237,8 +237,7 @@ export type MountGameFrameOptions = Pick<GameFrameOptions, 'onEvent'> & {
   canHandleGamepadStart?(): boolean;
   /** Pause or another host menu has taken input, including before its dialog renders. */
   isHostMenuOpen?(): boolean;
-  /** `byGame`: the game asked for it itself, not a key, a pad or the pointer. */
-  onPauseRequest?(page?: 'more', byGame?: boolean): void;
+  onPauseRequest?(page?: 'more', askedByGame?: boolean): void;
   roomRequests?: boolean;
   onRoomMessage?(envelope: Envelope<string, unknown>): void;
   onLoadDone?(measurement: GameLoadDone): void;
