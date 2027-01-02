@@ -123,11 +123,8 @@ export function SignInScreen() {
   }
 
   async function requestLink(to: string) {
-    const callback = new URL('/signin', window.location.origin);
-    callback.searchParams.set('next', next);
-    callback.searchParams.set('magic', '1');
-    if (reauth) callback.searchParams.set('reauth', '1');
-    if (invitedAs) callback.searchParams.set('invite', invitedAs);
+    const back = { next, magic: '1', ...(reauth ? { reauth: '1' } : {}), ...(invitedAs ? { invite: invitedAs } : {}) };
+    const callback = new URL(`/signin?${new URLSearchParams(back)}`, window.location.origin);
     const result = await authClient.signIn.magicLink({ email: to, callbackURL: callback.href });
     if (!result.error) storeSentEmail(to);
     if (!result.error && mounted.current) setSentTo(to);
