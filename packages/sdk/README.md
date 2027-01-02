@@ -72,7 +72,8 @@ an ordinary saved value: seen at once, undone in one press, in the published gam
 Groups are `enemy`, `player`, `friend`, `pickup` and `scenery`. The value is `{ "group:enemy": { "tint": "#2f6bff" } }`;
 `kind:scout` wins over its group, and `setLook` (`@ogm/contracts/looks`) makes the next value. The SDK takes the value
 out of the design before the game's schema reads it, so the game has nothing to add there, and a colour alone never
-calls `applyDesign`. Each figure needs one line where it is made:
+calls `applyDesign`. The editor has the same value as Colour on a placed thing, where a kind here has the id of its card
+or prefab, or its asset in `assets`. Each figure needs one line where it is made:
 
 - three.js, `@gm/sdk/looks/three`: `bindLook(runtime.looks, root, { kind: 'scout', group: 'enemy' }, { skip: ['club'] })`.
   `skip` names parts that keep their colours. The figure gets its own materials, so bind before keeping references to

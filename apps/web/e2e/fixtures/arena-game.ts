@@ -143,12 +143,16 @@ runtime.onStep(() => {
   save.data.counter += 1;
   runtime.instance.restore(save);
 });
+/** What the SDK says a placed thing looks like. */
+const tintOf = ({ enemy, asset, thing }: ArenaPlacement) =>
+  runtime.looks.of({ kind: enemy, asset, tint: thing?.tint }).tint;
 const state = () => {
   const run = runtime.instance.serialize().data.counter;
   return {
     rate: runtime.timeRate,
     run,
     arena,
+    tints: arena?.map(tintOf),
     level,
     playing,
     tests,
@@ -218,8 +222,9 @@ runtime.onFrame(() => {
     );
     context.stroke();
   }
-  for (const { position, thing } of arena) {
-    context.fillStyle = thing?.tint ?? 'seagreen';
+  for (const placed of arena) {
+    const { position } = placed;
+    context.fillStyle = tintOf(placed) ?? 'seagreen';
     context.beginPath();
     context.arc((position[0] + 0.5) * w, (position[2] + 0.5) * h, w / 3, 0, 2 * Math.PI);
     context.fill();

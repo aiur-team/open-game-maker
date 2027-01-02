@@ -6,6 +6,7 @@ import { useEditorControls, useEditorShell, type EditorControls } from '../shell
 import { GlassBoardButton, GlassDevControlGroup } from '../../../components/glass';
 import { useHailed } from '../chat-context/show-request';
 import type { Light } from '../look/light';
+import { ChangedColours, useColours } from '../properties/LookRow';
 import { ButtonRow, PanelButton } from './ButtonRow';
 import { CompareButton, useCompare, type Compared } from './compare';
 import { hasInput, isLocked } from './control-inputs';
@@ -33,6 +34,7 @@ export function SettingsList({
   grid,
   isGridBelow,
   designer,
+  hasColours = false,
 }: {
   /** The list its presets are saved for, such as `arena/settings`. */
   id: string;
@@ -51,14 +53,19 @@ export function SettingsList({
   isGridBelow?: boolean;
   /** Of the on-screen controls every player starts with: Revert, Compare and Save as default have them too. */
   designer?: ReactNode;
+  /** Of a canvas: the colours its figures were given are in its list, and Revert, Compare and Save as default have them. */
+  hasColours?: boolean;
 }) {
   const { editor } = useEditorShell();
   const { session } = editor;
+  const figures = useColours();
+  const colours = hasColours ? figures : undefined;
   const light = look?.light;
   const list = useEditorControls([
     ...controls,
     ...(light ? [light.control] : []),
     ...(designer ? [CONTROLLER_CONTROL.id] : []),
+    ...(colours ? [colours.id] : []),
   ]);
   const compare = useCompare(list);
   const rows = list.contexts.filter(({ control }) => hasInput(control));
@@ -78,7 +85,8 @@ export function SettingsList({
         isLook={look !== undefined}
       />
     ) : null;
-  const hasActions = rows.length > 0 || light !== undefined || designer !== undefined;
+  const isRecoloured = colours !== undefined && (colours.changed.length > 0 || list.changedIds.has(colours.id));
+  const hasActions = rows.length > 0 || light !== undefined || designer !== undefined || isRecoloured;
   const revert = (
     <PanelButton tone="ghost" disabled={revertDisabled} onClick={onRevert}>
       Revert
@@ -110,6 +118,7 @@ export function SettingsList({
         ))}
         <FilteredRows key={`${id} rows`} list={list} contexts={rows} compared={compare.compared} />
       </LinkedDrafts>
+      {colours ? <ChangedColours colours={colours} compared={compare.compared} /> : null}
       {children}
       {isDesigner ? designer : null}
       {pairs.map((pair) => (
