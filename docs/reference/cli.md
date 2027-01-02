@@ -1152,8 +1152,9 @@ limit.
 `label` gives a ticket the area it is missing and the roles its title names, with the same routing as `route`. Only when
 the title matches nothing, the body is read; it needs three words of one kind and gives the area alone. A ticket that has
 an area keeps its labels; one with only a role gets that role's area. No match gives `area:unsure`; an automatic failure
-report gives `area:check role:qa`. `--sweep` goes over the open tickets. Nothing is written without `--apply`. The
-workflow `ticket-roles.yml` runs it on every new or edited ticket, here and in a games repository.
+report gives `area:check role:qa`. A label a person took off does not come back, unless a person puts it back. `--sweep`
+goes over the open tickets. Nothing is written without `--apply`. The workflow `ticket-roles.yml` runs it on every new
+or edited ticket, here and in a games repository.
 
 `preload` prints what an agent starts with: a first line with each included skill and the digest of its text, `gm-core`,
 the skills of the ticket's labels (the ones aiur inlines), the other roles of the area, and how to find more. A skill

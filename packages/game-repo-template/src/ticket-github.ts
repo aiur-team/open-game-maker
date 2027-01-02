@@ -1,11 +1,12 @@
 import type { Role } from './roles.js';
 import type { LabelAliases } from './skill-aliases.js';
 import type { Kind } from './skill-routing.js';
-import { missingLabels, type LabelChange, type Ticket } from './ticket-labels.js';
+import { missingLabels, UNSURE, type LabelChange, type Ticket } from './ticket-labels.js';
 
 /** Runs `gh` with these arguments and gives its output. */
 export type Gh = (args: string[]) => Promise<string>;
 type Row = { number: number; title: string; body: string | null; labels: { name: string }[]; pull_request?: unknown };
+type Event = { event: string; actor: { type: string } | null; label?: { name: string } };
 
 const ISSUES = 'repos/{owner}/{repo}/issues';
 const PAGE = 100;
@@ -23,13 +24,28 @@ export async function readTicket(gh: Gh, number: number): Promise<Ticket | null>
   return row.pull_request ? null : ticketOf(row);
 }
 
-async function openTickets(gh: Gh): Promise<Ticket[]> {
-  const rows: Row[] = [];
+async function pages<T>(gh: Gh, path: string, query = ''): Promise<T[]> {
+  const rows: T[] = [];
   for (let page = 1; ; page += 1) {
-    const next = JSON.parse(await gh(['api', `${ISSUES}?state=open&per_page=${PAGE}&page=${page}`])) as Row[];
+    const next = JSON.parse(await gh(['api', `${path}?${query}per_page=${PAGE}&page=${page}`])) as T[];
     rows.push(...next);
-    if (next.length < PAGE) return rows.filter((row) => !row.pull_request).map(ticketOf);
+    if (next.length < PAGE) return rows;
   }
+}
+
+async function openTickets(gh: Gh): Promise<Ticket[]> {
+  return (await pages<Row>(gh, ISSUES, 'state=open&')).filter((row) => !row.pull_request).map(ticketOf);
+}
+
+/** Labels a person took off the ticket and nobody but a workflow put back; GitHub gives the events oldest first. */
+async function takenOff(gh: Gh, number: number): Promise<string[]> {
+  const off = new Set<string>();
+  for (const { event, actor, label } of await pages<Event>(gh, `${ISSUES}/${number}/events`)) {
+    if (!label || actor?.type === 'Bot') continue;
+    if (event === 'unlabeled') off.add(label.name);
+    if (event === 'labeled') off.delete(label.name);
+  }
+  return [...off];
 }
 
 async function save(gh: Gh, number: number, { add, remove }: LabelChange): Promise<void> {
@@ -46,7 +62,7 @@ export type LabelRun = {
   old?: LabelAliases;
   /** One ticket; without it, every open one. */
   ticket?: number;
-  /** A label that was just taken off the ticket. */
+  /** A label that was just taken off the ticket; its event can come later than this run. */
   removed?: string;
   apply: boolean;
   out(line: string): void;
@@ -58,7 +74,12 @@ export async function labelTickets({ gh, roles, kinds, old, ticket, removed, app
   const tickets = ticket === undefined ? await openTickets(gh) : one ? [one] : [];
   let changed = 0;
   for (const each of tickets) {
-    const change = missingLabels(each, roles, kinds, removed, old);
+    const without = (labels: string[]) => missingLabels(each, roles, kinds, labels, old);
+    const given = removed ? [removed] : [];
+    let change = without(given);
+    /* Only a ticket about to get a label costs the extra request. */
+    if (change.add.some((label) => label !== UNSURE))
+      change = without([...given, ...(await takenOff(gh, each.number))]);
     const shown = [change.add.length ? `+ ${change.add.join(' ')}` : '', ...change.remove.map((label) => `- ${label}`)];
     if (change.add.length + change.remove.length === 0) continue;
     changed += 1;

@@ -21,12 +21,21 @@ const SKILLS = join(ROOT, 'skills');
 const HOOK = join(ROOT, 'scripts/roles/preload-hook.mjs');
 const HOOK_LIMIT = 10_000;
 
-type Issue = { number: number; title: string; body?: string; labels: string[]; pull?: boolean };
+type LabelEvent = { event: string; actor: { type: string } | null; label?: { name: string } };
+type Issue = {
+  number: number;
+  title: string;
+  body?: string;
+  labels: string[];
+  pull?: boolean;
+  events?: LabelEvent[];
+};
 
 /** A PATH whose `gh` answers from `issues` and writes each change it is asked for to a log. */
-function github(issues: Issue[] | 'down'): { env: Record<string, string>; changes(): string[] } {
+function github(issues: Issue[] | 'down'): { env: Record<string, string>; changes(): string[]; reads(): string[] } {
   const dir = tempDir('gm-ticket-gh-');
   const log = join(dir, 'log');
+  const readLog = join(dir, 'reads');
   const rows = issues === 'down' ? [] : issues;
   const shown = rows.map(({ labels, pull, ...issue }) => ({
     ...issue,
@@ -41,6 +50,14 @@ if (${issues === 'down'}) { console.error('error connecting to api.github.com');
 const issues = ${JSON.stringify(shown)};
 if (args.includes('-X')) { require('node:fs').appendFileSync(${JSON.stringify(log)}, args.slice(1).join(' ') + '\\n'); process.exit(0); }
 const path = args.find((arg) => arg.startsWith('repos/'));
+require('node:fs').appendFileSync(${JSON.stringify(readLog)}, path + '\\n');
+const events = /\\/issues\\/(\\d+)\\/events\\?per_page=(\\d+)&page=(\\d+)$/.exec(path)?.slice(1).map(Number);
+if (events) {
+  const [number, size, page] = events;
+  const all = issues.find((issue) => issue.number === number).events ?? [];
+  console.log(JSON.stringify(all.slice((page - 1) * size, page * size)));
+  process.exit(0);
+}
 if (path.includes('/issues?')) console.log(JSON.stringify(path.endsWith('page=1') ? issues : []));
 else console.log(JSON.stringify(issues.find((issue) => path.endsWith('/issues/' + issue.number))));
 `,
@@ -49,13 +66,14 @@ else console.log(JSON.stringify(issues.find((issue) => path.endsWith('/issues/' 
   return {
     env: { PATH: `${dir}:${process.env.PATH}` },
     changes: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []),
+    reads: () => (existsSync(readLog) ? readFileSync(readLog, 'utf8').trim().split('\n') : []),
   };
 }
 
 const included = (line: string) => [...line.matchAll(/(\S+)@[0-9a-f]{12}/g)].map((match) => match[1]!);
 
 describe('the labels a ticket is missing', () => {
-  const missing = (title: string, labels: string[] = [], body = '', removed?: string) =>
+  const missing = (title: string, labels: string[] = [], body = '', ...removed: string[]) =>
     missingLabels({ number: 1, title, body, labels }, readRoles(SKILLS), readCapabilities(SKILLS), removed);
 
   it('names the area and the roles its title says', () => {
@@ -156,6 +174,63 @@ describe('gm skills label', () => {
     }
     expect(core).toContain('node scripts/roles/label.mjs --ticket "$ISSUE" --removed "$REMOVED" --apply');
     expect(games.content).toContain('pnpm exec gm skills label --ticket "$ISSUE" --removed "$REMOVED" --apply');
+  });
+});
+
+describe('a label a person took off', () => {
+  const event = (name: string, label: string, type = 'User'): LabelEvent => ({
+    event: name,
+    actor: { type },
+    label: { name: label },
+  });
+  const off = (label: string, type?: string) => event('unlabeled', label, type);
+  const label = async (labels: string[], events: LabelEvent[], ...args: string[]) => {
+    const fake = github([{ number: 7, title: 'The boss attack does no damage', labels, events }]);
+    const { code } = await gm(['skills', 'label', '--ticket', '7', '--apply', ...args], { cwd: ROOT, env: fake.env });
+    expect(code).toBe(0);
+    return fake.changes();
+  };
+  const added = (...labels: string[]) => [
+    `-X POST repos/{owner}/{repo}/issues/7/labels ${labels.map((name) => `-f labels[]=${name}`).join(' ')}`,
+  ];
+
+  it('stays off when the ticket is edited later', async () => {
+    expect(await label(['role:combat', 'area:unsure'], [off('area:play')])).toEqual([]);
+  });
+
+  it('stays off when area and role went together', async () => {
+    const events = [off('area:play'), off('role:combat')];
+    expect(await label(['area:unsure'], events, '--removed', 'role:combat')).toEqual([]);
+  });
+
+  it('is found on a later page of events, also when its person is gone', async () => {
+    const before = Array.from({ length: 100 }, () => event('labeled', 'priority:1'));
+    const gone = { ...off('area:play'), actor: null };
+    expect(await label(['role:combat', 'area:unsure'], [...before, gone])).toEqual([]);
+  });
+
+  it('counts no longer once a person puts it back, but does when only a workflow did', async () => {
+    const back = (type?: string) => [off('role:combat'), event('labeled', 'role:combat', type)];
+    expect(await label([], back())).toEqual(added('area:play', 'role:combat'));
+    expect(await label([], back('Bot'))).toEqual(added('area:play'));
+  });
+
+  it("is not one that a workflow took off, nor the script's own area:unsure", async () => {
+    const events = [off('area:play', 'Bot'), off('area:unsure', 'Bot'), off('area:unsure')];
+    expect(await label([], events)).toEqual(added('area:play', 'role:combat'));
+  });
+
+  it('costs a sweep a request only for a ticket about to get a label', async () => {
+    const title = 'The boss attack does no damage';
+    const { env, reads } = github([
+      { number: 7, title, labels: [] },
+      { number: 8, title, labels: ['area:play'] },
+      { number: 9, title: 'Something else entirely', labels: [] },
+    ]);
+    await gm(['skills', 'label', '--sweep'], { cwd: ROOT, env });
+    expect(reads().filter((path) => path.includes('/events'))).toEqual([
+      'repos/{owner}/{repo}/issues/7/events?per_page=100&page=1',
+    ]);
   });
 });
 

@@ -28,19 +28,19 @@ function routed({ title, body }: Ticket, roles: Role[], kinds: Kind[]): string[]
 
 /**
  * The labels a ticket is missing (#4682). A ticket that has an area, or a role that stands for one, was judged already
- * and keeps what it has; an old label counts as the one it leads to (`old`). `removed` is a label somebody just took
- * off: it does not come back.
+ * and keeps what it has; an old label counts as the one it leads to (`old`). `removed` are labels somebody took
+ * off: they do not come back.
  */
 export function missingLabels(
   ticket: Ticket,
   roles: Role[],
   kinds: Kind[],
-  removed?: string,
+  removed: readonly string[] = [],
   old: LabelAliases = {},
 ): LabelChange {
   const has = (label: string) => ticket.labels.includes(label);
   const change = (labels: string[]): LabelChange => {
-    const wanted = labels.filter((label) => label !== removed);
+    const wanted = labels.filter((label) => !removed.includes(label));
     const area = wanted.some((label) => label.startsWith('area:'));
     return {
       add: (area ? wanted : [UNSURE]).filter((label) => !has(label)),
