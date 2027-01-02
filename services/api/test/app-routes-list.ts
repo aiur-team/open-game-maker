@@ -68,7 +68,7 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
     ],
   },
   'routes/review/previews.ts': {
-    why: 'previews; a fault for players, who never see those they may play on production (#5307)',
+    why: 'previews, which only the home server has: on production the tile is not shown (which-server-answers.md)',
     asks: ['GET /api/v1/games/*/previews'],
   },
   'features/creator-analytics/api.ts': {
