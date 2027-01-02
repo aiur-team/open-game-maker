@@ -3,7 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { creditsDocumentSchema, DesignDocSchema, editorProblems, gameManifestSchema } from '@ogm/contracts';
+import {
+  AssetsLockSchema,
+  creditsDocumentSchema,
+  creditsFromLock,
+  DesignDocSchema,
+  editorProblems,
+  gameManifestSchema,
+} from '@ogm/contracts';
 import { ownSdkVersion, resolvedSdk } from '@gm/sdk/vite';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -56,7 +63,8 @@ describe('the build writes the files a published build needs', () => {
     });
   });
 
-  it('dist/credits.json is regenerated from the template lock', () => {
-    expect(creditsDocumentSchema.parse(readJson('credits.json'))).toEqual({ version: 1, packs: [] });
+  it('dist/credits.json names every pack of the assets lock', () => {
+    const lock = AssetsLockSchema.parse(JSON.parse(readFileSync(join(root, 'assets.lock.json'), 'utf8')));
+    expect(creditsDocumentSchema.parse(readJson('credits.json'))).toEqual(creditsFromLock(lock));
   });
 });

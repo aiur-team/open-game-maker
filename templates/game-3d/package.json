@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prebuild": "if [ \"$GITHUB_ACTIONS\" = true ] || grep -q '\"assets\": \\[\\]' assets.lock.json; then echo 'No library assets to build here'; else gm build assets; fi",
     "build": "tsc --noEmit && vite build --mode published",
     "dev": "vite --host 127.0.0.1",
     "lint": "eslint src tests",

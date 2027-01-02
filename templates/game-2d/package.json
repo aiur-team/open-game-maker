@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --mode draft --host 127.0.0.1",
+    "prebuild": "if [ \"$GITHUB_ACTIONS\" = true ] || grep -q '\"assets\": \\[\\]' assets.lock.json; then echo 'No library assets to build here'; else gm build assets; fi",
     "build": "tsc -b && vite build --mode published",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",

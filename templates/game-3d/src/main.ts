@@ -6,7 +6,7 @@ import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
 import { OrthographicCamera, type Camera } from 'three';
 
 import { createGame, type GameSave, type LevelDesign } from './game.js';
-import { carriedBy, startMusic } from './music.js';
+import { carriedBy, loadFiles, startMusic } from './music.js';
 import { frameAll } from './place-view.js';
 import { createPlayCamera } from './play-camera.js';
 import { DEFAULT_PLAN, reach } from './plan.js';
@@ -99,7 +99,7 @@ async function start() {
       send: runtime.send,
       channel: runtime.build,
     });
-    await loader.prepare();
+    await loadFiles(loader);
     controller.setSceneryAssetValidator(carriedBy(loader));
     const updateMusic = startMusic(runtime.host, loader, () => controller.design().globals['sound.music']);
     const isSceneryImage = (id: string) => {
