@@ -160,6 +160,15 @@
   --ogm-component-slider-track: var(--ogm-canvas-slider-track);
   margin-inline: -12px;
 }
+/* The Display board of Settings (prototypes/ui/settings-tabs) draws the same track thicker. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .settings-shell-content
+  .ogm-glass-slider.ogm-slider-canvas {
+  --ogm-component-slider-height: 26px;
+  --ogm-component-slider-track-height: 8px;
+  --ogm-component-slider-track: var(--ogm-canvas-slider-settings-track);
+  margin-inline: -13px;
+}
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-slider.ogm-slider-canvas:focus-visible {
   outline-offset: calc(-1 * var(--ogm-component-focus-width));

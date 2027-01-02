@@ -26,9 +26,12 @@ export const OfferContents = z.strictObject({
 });
 export type OfferContents = z.infer<typeof OfferContents>;
 
-/** A scene, preset, fight or asset that both changed since the last commit that both have: one of the two is taken whole. */
+/**
+ * A scene, preset, fight or asset that both changed since the last commit that both have: one of the two is taken whole.
+ * `code` is a file of a takeover (#4996), named by its path: the choice counts for the places that both changed.
+ */
 export const SavedClash = z.strictObject({
-  kind: z.enum([...named.shape.kind.options, 'asset']),
+  kind: z.enum([...named.shape.kind.options, 'asset', 'code']),
   id: z.string(),
   name: z.string(),
   here: z.enum(['changed', 'deleted']),
@@ -37,6 +40,10 @@ export const SavedClash = z.strictObject({
   seen: z.string().optional(),
 });
 export type SavedClash = z.infer<typeof SavedClash>;
+
+/** Only git has these, so `seen` comes from there. The studio has the scenes, presets and fights itself. */
+export const clashesInGit = <T extends Pick<SavedClash, 'kind'>>(clash: T): clash is T & { kind: 'asset' | 'code' } =>
+  clash.kind === 'asset' || clash.kind === 'code';
 
 /** A scene, preset or fight that a taken offer brings into Main, with its files; without any, it deletes it. */
 export const OfferedSave = z.strictObject({

@@ -27,13 +27,12 @@ export async function expectAlignedHeader(page: Page, title: string) {
   if (!headingBox || !backBox || !menuBox) throw new Error('Header controls must be laid out');
   const menuY = menuBox.y + menuBox.height / 2;
   if (title === 'Settings' && viewportWidth < 700) {
-    /* The Settings board's `.top` on a phone: Back 16 px and Menu 14 px in, both 14 px down, the title beside them. */
-    expect([backBox.x, backBox.y, backBox.width]).toEqual([16, 14, 40]);
-    expect([viewportWidth - menuBox.x - menuBox.width, menuBox.y, menuBox.width]).toEqual([14, 14, 44]);
-    expect([headingBox.y, headingBox.height]).toEqual([14, 44]);
+    /* The Settings board's `.hd` on a phone: Back and Menu 44 px wide, 14 px in and 20 px down, the title between them. */
+    expect([backBox.x, backBox.y, backBox.width]).toEqual([14, 20, 44]);
+    expect([viewportWidth - menuBox.x - menuBox.width, menuBox.y, menuBox.width]).toEqual([14, 20, 44]);
+    expect([headingBox.y, headingBox.height]).toEqual([20, 44]);
   } else {
-    /* Settings keeps the board's Back there too: 40 px beside the menu's 44, both 14 px down. */
-    expect(Math.abs(backBox.y + backBox.height / 2 - menuY)).toBeLessThanOrEqual(title === 'Settings' ? 2 : 1);
+    expect(Math.abs(backBox.y + backBox.height / 2 - menuY)).toBeLessThanOrEqual(1);
   }
   expect(Math.abs(headingBox.y + headingBox.height / 2 - menuY)).toBeLessThanOrEqual(1);
   expect(Math.abs(headingBox.x + headingBox.width / 2 - viewportWidth / 2)).toBeLessThanOrEqual(1);

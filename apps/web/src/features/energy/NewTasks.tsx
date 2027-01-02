@@ -27,6 +27,7 @@ const HOW: { value: AgentRules['account_selection']; label: string }[] = [
   { value: 'headroom', label: 'Smart' },
 ];
 const SIZES: Record<TaskSize, string> = { '1': 'Tiny', '2': 'Small', '3': 'Medium', '4': 'Large', '5': 'Huge' };
+const ICON: Record<AgentBackend, string> = { claude: 'controlsAuto', codex: 'agent' };
 const AUTO = 'auto';
 const word = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
@@ -56,12 +57,13 @@ export function NewTasks() {
   };
   return (
     <>
-      <section className="settings-column" aria-label="New tasks">
+      <section className="settings-section" aria-label="New tasks">
         <h2 className="settings-cap">New tasks</h2>
         <GlassRow className="settings-row new-tasks-how">
           <span>Pick an agent</span>
           <GlassSegmented
             label="Pick an agent"
+            rim="glass"
             value={data.account_selection}
             options={HOW}
             onValueChange={(how) => change({ account_selection: how as AgentRules['account_selection'] })}
@@ -70,7 +72,7 @@ export function NewTasks() {
         {save.isError && <p role="alert">Change could not be saved. Try again.</p>}
       </section>
       <Order priority={data.priority} onChange={(priority) => change({ priority })} />
-      <section className="settings-column" aria-label="Model by task size">
+      <section className="settings-section" aria-label="Model by task size">
         <h2 className="settings-cap">Model by task size</h2>
         <div className="settings-group">
           {TASK_SIZES.map((each) => (
@@ -116,7 +118,7 @@ function summary(rules: AgentRules, size: TaskSize): string {
 
 function Order({ priority, onChange }: { priority: AgentBackend[]; onChange(priority: AgentBackend[]): void }) {
   return (
-    <section className="settings-column" aria-label="Order">
+    <section className="settings-section" aria-label="Order">
       <h2 className="settings-cap">Order</h2>
       <div className="settings-group">
         {[...priority, ...AgentBackend.options.filter((each) => !priority.includes(each))].map((backend) => {
@@ -136,6 +138,9 @@ function Order({ priority, onChange }: { priority: AgentBackend[]; onChange(prio
                   }}
                 />
               )}
+              <span className="settings-icon" aria-hidden="true">
+                <Icon name={ICON[backend]} />
+              </span>
               <span className="settings-grow">{word(backend)}</span>
               <GlassSwitch
                 aria-label={`Use ${word(backend)}`}
@@ -182,20 +187,24 @@ function SizeSheet({
         const set = (part: Partial<AgentRoute>) =>
           setDraft(draft.map((route) => (route.backend === backend ? { ...route, ...part } : route)));
         return (
-          <section className="settings-column new-tasks-agent" key={backend} aria-label={word(backend)}>
+          <section className="settings-section new-tasks-agent" key={backend} aria-label={word(backend)}>
             <h3 className="settings-cap">{word(backend)}</h3>
-            <GlassSegmented
-              label={`${word(backend)} model`}
-              value={model}
-              options={AGENT_MODELS[backend].map((value) => ({ value, label: word(value) }))}
-              onValueChange={(value) => set({ model: value })}
-            />
-            <GlassSegmented
-              label={`${word(backend)} effort`}
-              value={effort ?? AUTO}
-              options={[AUTO, ...RouteEffort.options].map((value) => ({ value, label: word(value) }))}
-              onValueChange={(value) => set({ effort: value === AUTO ? null : (value as RouteEffort) })}
-            />
+            <GlassRow className="new-tasks-choices">
+              <GlassSegmented
+                rim="glass"
+                label={`${word(backend)} model`}
+                value={model}
+                options={AGENT_MODELS[backend].map((value) => ({ value, label: word(value) }))}
+                onValueChange={(value) => set({ model: value })}
+              />
+              <GlassSegmented
+                rim="glass"
+                label={`${word(backend)} effort`}
+                value={effort ?? AUTO}
+                options={[AUTO, ...RouteEffort.options].map((value) => ({ value, label: word(value) }))}
+                onValueChange={(value) => set({ effort: value === AUTO ? null : (value as RouteEffort) })}
+              />
+            </GlassRow>
           </section>
         );
       })}

@@ -17,22 +17,25 @@ import {
   invalidateReleasePass,
   passedReleaseRevision,
   promotionRefused,
-  failedReleaseSnapshotPrefix,
   recordFailedCandidateRevision,
+  recordFailedDesign,
   recordFailedRelease,
   recordReleaseCheck,
   recordReleasePass,
   recordPromotionRefusal,
+  RELEASE_HASH,
   releaseCheck,
+  releaseCheckActor,
   releaseCheckEnabled,
   releaseCheckPrefix,
   releaseFailed,
   releaseSnapshotFailed,
   skipSupersededCandidates,
 } from './release-check-store.js';
-import { requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
+import { currentRelease, liveDesign } from './current-release.js';
+import { previousPlayableRelease, sourceGateUnavailable } from './previous-release.js';
 import { updatePublishResult } from './refused-release.js';
-import { publish, requireReleasePolicy, requireSamePaidReleasePolicy, type ReleaseRuntime } from './service.js';
+import { publish, requireSamePaidReleasePolicy, type ReleaseRuntime } from './service.js';
 
 type BuildRef = { gameId: string; slug: string; buildId: string; gitSha: string };
 type ReviewRef = BuildRef & { reviewPending: 0 | 1 };
@@ -139,17 +142,6 @@ export function releaseCheckInventory(deps: AppDeps, rejectedBuildId: string | n
   };
 }
 
-function currentRelease(deps: AppDeps, gameId: string) {
-  return deps.sqlite
-    .prepare<[string], { id: string; buildId: string; designRev: number; snapshotHash: string }>(
-      `SELECT r.id, r.build_id AS buildId, s.head_rev AS designRev, s.sha256 AS snapshotHash FROM games g
-       JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id
-       JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = r.build_id
-       WHERE g.id = ? AND g.delisted_at IS NULL`,
-    )
-    .get(gameId);
-}
-
 function candidateCheck(deps: AppDeps, buildId: string) {
   const check = releaseCheck(deps, buildId);
   if (check) return check;
@@ -162,56 +154,8 @@ function candidateCheck(deps: AppDeps, buildId: string) {
   throw new ReleaseError('release_check_not_requested', 409);
 }
 
-type RollbackTarget = { releaseId: string; gameId: string; id: string; artifactPath: string; snapshotHash: string };
-
-async function previousPlayableRelease(
-  deps: AppDeps,
-  runtime: ReleaseRuntime,
-  game: typeof schema.games.$inferSelect,
-  releaseId: string,
-  buildId: string,
-  snapshotHash: string,
-  paidApisAllowed: boolean,
-) {
-  const predecessors = deps.sqlite
-    .prepare<[string, string, string, string, string, string, string, string], RollbackTarget>(
-      `WITH RECURSIVE chain(id, prior, seq) AS (
-         SELECT id, predecessor_release_id, seq FROM releases WHERE id = ? AND game_id = ?
-         UNION ALL
-         SELECT r.id, r.predecessor_release_id, r.seq FROM releases r
-         JOIN chain c ON r.id = c.prior AND r.seq < c.seq WHERE r.game_id = ?
-       )
-       SELECT r.id AS releaseId, b.game_id AS gameId, b.id, b.artifact_path AS artifactPath, s.sha256 AS snapshotHash
-       FROM chain c JOIN releases r ON r.id = c.id
-       JOIN builds b ON b.id = r.build_id AND b.game_id = r.game_id
-       JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = r.game_id AND s.build_id = b.id
-       WHERE (b.id <> ? OR s.sha256 <> ?) AND b.status = 'tested' AND b.artifact = 'present'
-         AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id AND m.value = 'failed')
-         AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || r.id)
-         AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id || ':' || s.sha256)
-       ORDER BY c.seq DESC`,
-    )
-    .all(
-      releaseId,
-      game.id,
-      game.id,
-      buildId,
-      snapshotHash,
-      releaseCheckPrefix,
-      failedReleasePrefix,
-      failedReleaseSnapshotPrefix,
-    );
-  for (const predecessor of predecessors) {
-    try {
-      await requireReleaseArtifact(deps, predecessor);
-      await requireReleasePolicy(deps, runtime, predecessor, game, paidApisAllowed);
-      return await uploadReleaseArtifact(deps, predecessor, true);
-    } catch (error) {
-      if (!(error instanceof ReleaseError) || (error.code !== 'artifact_missing' && error.status !== 422)) throw error;
-    }
-  }
-  return null;
-}
+/** A design that failed takes every release of it along. A release can also fail for its scenes alone (#3947). */
+const failedPart = (releaseId?: string) => (hash: string) => (releaseId ? hash : hash.split(':')[0]!);
 
 async function rejectRelease(
   deps: AppDeps,
@@ -225,14 +169,14 @@ async function rejectRelease(
   const { id: buildId, branchId } = build;
   const skipped = { publishResult: 'skipped', buildId } as const;
   return withPublishLock(deps, gameId, async () => {
-    const release = currentRelease(deps, gameId);
+    const [release, part] = [currentRelease(deps, gameId), failedPart(reportedReleaseId)];
     const failure = { publishResult: 'failed', buildId } as const;
     const check = reportedReleaseId ? undefined : candidateCheck(deps, buildId);
     if (check === 'skipped') return skipped;
     // Candidate QA can report a failure after that revision has already been promoted.
     const knownRelease = deps.sqlite
       .prepare<[string, string, string | null, number | null], { id: string; sha256: string }>(
-        `SELECT r.id, s.sha256 FROM releases r
+        `SELECT r.id, ${RELEASE_HASH} AS sha256 FROM releases r
          JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = r.game_id AND s.build_id = r.build_id
          WHERE r.game_id = ? AND r.build_id = ? AND (r.id = ? OR s.head_rev = ?) ORDER BY r.seq DESC LIMIT 1`,
       )
@@ -241,7 +185,7 @@ async function rejectRelease(
     if (reportedReleaseId && !releaseId) return skipped;
     // A later release tag may still serve the exact build and design that failed.
     const matchesFailure = (pointer: ReturnType<typeof currentRelease>) =>
-      !!knownRelease && pointer?.buildId === buildId && pointer.snapshotHash === knownRelease.sha256;
+      !!knownRelease && pointer?.buildId === buildId && part(pointer.snapshotHash) === part(knownRelease.sha256);
     if (releaseId) {
       if (releaseFailed(deps, releaseId) && !matchesFailure(release)) return failure;
     } else if (check === 'failed' || (designRev !== undefined && candidateRevisionFailed(deps, buildId, designRev)))
@@ -249,15 +193,7 @@ async function rejectRelease(
     const paidApisAtValidation = paidApisDuringGameplay(deps.db);
     const restore =
       release && matchesFailure(release)
-        ? await previousPlayableRelease(
-            deps,
-            runtime,
-            game,
-            release.id,
-            buildId,
-            release.snapshotHash,
-            paidApisAtValidation,
-          )
+        ? await previousPlayableRelease(deps, runtime, game, release, !reportedReleaseId, paidApisAtValidation)
         : null;
     return deps.sqlite
       .transaction((): Outcome => {
@@ -303,6 +239,7 @@ async function rejectRelease(
         }
         if (knownRelease) recordFailedRelease(deps, knownRelease.id, buildId, knownRelease.sha256);
         if (!reportedReleaseId && designRev !== undefined) {
+          if (knownRelease) recordFailedDesign(deps, buildId, part(knownRelease.sha256));
           const hasPriorRelease =
             knownRelease ||
             deps.sqlite
@@ -339,7 +276,10 @@ export async function applyReleaseCheck(
   if (check === 'failed' || check === 'skipped') return { publishResult: check, buildId };
   const branch = endMovedSaves(deps, requireGameBranch(deps, gameId, build.branchId), buildId);
   const live = currentRelease(deps, gameId);
-  const alreadyLive = live?.buildId === buildId && live.designRev === designRev;
+  const words = checkedBy(deps, gameId, buildId, designRev ?? -1);
+  const saved = words.actor !== releaseCheckActor;
+  const served = () => (saved ? undefined : liveDesign(deps, gameId, buildId, designRev));
+  const alreadyLive = served();
   if (!alreadyLive && branch.latestBuildId !== buildId && skipSupersededCandidates(deps, build.branchId, buildId))
     return { publishResult: 'skipped', buildId };
   if (designRev === undefined || branch.headRev !== designRev) return { publishResult: 'pending', buildId };
@@ -347,7 +287,7 @@ export async function applyReleaseCheck(
   recordReleasePass(deps, buildId, designRev);
   if (alreadyLive) {
     updatePublishResult(deps, buildId, 'published');
-    return { publishResult: 'published', buildId, releaseId: live.id };
+    return { publishResult: 'published', buildId, releaseId: alreadyLive.id };
   }
   const automatic = deps.db
     .select({ id: schema.publishChecks.id })
@@ -363,9 +303,7 @@ export async function applyReleaseCheck(
   const paidApisAtPromotion = paidApisDuringGameplay(deps.db);
   try {
     const released = await publish(deps, runtime, {
-      gameId,
-      buildId,
-      ...checkedBy(deps, gameId, buildId, designRev),
+      ...{ gameId, buildId, ...words },
       mode: 'automatic',
       expectedReleaseId: live?.id ?? null,
     });
@@ -375,8 +313,8 @@ export async function applyReleaseCheck(
     if (error instanceof ReleaseError && error.code === 'artifact_missing') {
       return deps.sqlite
         .transaction((): Outcome => {
-          const nowLive = currentRelease(deps, gameId);
-          if (nowLive?.buildId === buildId && nowLive.designRev === designRev) {
+          const nowLive = served();
+          if (nowLive) {
             updatePublishResult(deps, buildId, 'published');
             return { publishResult: 'published', buildId, releaseId: nowLive.id };
           }
@@ -392,15 +330,19 @@ export async function applyReleaseCheck(
         .immediate();
     }
     if (error instanceof ReleaseError && error.code === 'pointer_moved') {
-      const nowLive = currentRelease(deps, gameId);
-      if (nowLive?.buildId === buildId && nowLive.designRev === designRev) {
+      const nowLive = served();
+      if (nowLive) {
         updatePublishResult(deps, buildId, 'published');
         return { publishResult: 'published', buildId, releaseId: nowLive.id };
       }
     }
     if (error instanceof ReleaseError && ASK_AGAIN.has(error.code)) return { publishResult: 'pending', buildId };
-    if (error instanceof ReleaseError && error.code === 'release_check_failed')
-      return rejectRelease(deps, runtime, game, build, { designRev });
+    if (error instanceof ReleaseError && error.code === 'release_check_failed') {
+      if (!saved) return rejectRelease(deps, runtime, game, build, { designRev });
+      /* The scenes of the save may be all that is wrong: only the save ends. */
+      updatePublishResult(deps, buildId, 'failed');
+      return { publishResult: 'failed', buildId };
+    }
     if (
       error instanceof ReleaseError &&
       ['game_unpublished', 'build_superseded', 'job_not_active'].includes(error.code)
@@ -412,18 +354,6 @@ export async function applyReleaseCheck(
       error instanceof ReleaseError &&
       ['gate_refused', 'rights', 'provider_credential', 'paid_integration'].includes(error.code)
     ) {
-      const sourceGateUnavailable =
-        error.code === 'gate_refused' &&
-        error.payload &&
-        'verdict' in error.payload &&
-        error.payload.verdict.reasons.some(
-          ({ code, detail }) =>
-            code === 'denylist' &&
-            (detail.startsWith('gate error:') ||
-              detail === 'blocklist unavailable' ||
-              detail === 'github rate limited' ||
-              detail === 'main moved during design fold'),
-        );
       const publishResult = deps.sqlite
         .transaction(() => {
           const currentBranch = requireGameBranch(deps, gameId, build.branchId);
@@ -434,7 +364,7 @@ export async function applyReleaseCheck(
           }
           // A source outage or a changed revision or policy needs another check.
           if (
-            sourceGateUnavailable ||
+            sourceGateUnavailable(error) ||
             currentBranch.headRev !== designRev ||
             currentGame.visibility !== game.visibility ||
             currentGame.repoVisibility !== game.repoVisibility ||

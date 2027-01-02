@@ -2,8 +2,11 @@ import { Link } from 'react-router';
 
 import { Icon } from '../../components/Icon';
 import { NewTasks } from '../../features/energy/NewTasks';
+import { useWorkers } from '../../features/worker-builds/useWorkers';
 import { useCapability } from '../../lib/api/capability';
 import { realRole } from '../../lib/api/view-as';
+import { useActivityGames } from '../activity/useActivityGames';
+import kit from '../glass-kit.module.css';
 import { ConnectAgent } from './ConnectAgent';
 import { SettingsAgents } from './SettingsAgents';
 import { tabPath } from './tabs';
@@ -16,13 +19,7 @@ export function AgentsTab() {
       <div>
         <SettingsAgents />
         <ConnectAgent />
-        <Link className="ogm-glass-row settings-row" to="/all/activity" state={{ back: tabPath('agents') }}>
-          <span className="settings-icon" aria-hidden="true">
-            <Icon name="activity" />
-          </span>
-          <span className="settings-grow">Working now</span>
-          <Icon name="forward" />
-        </Link>
+        <WorkingNow />
       </div>
       {realRole(account.data) === 'admin' && (
         <div>
@@ -30,5 +27,26 @@ export function AgentsTab() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The way to Activity, with how many agents it shows at work. */
+function WorkingNow() {
+  const { games, creatorId } = useActivityGames();
+  const working = useWorkers(games, undefined, creatorId).workers.filter((worker) => worker.running).length;
+  return (
+    <Link
+      className="ogm-glass-row settings-row"
+      to="/all/activity"
+      state={{ back: tabPath('agents') }}
+      aria-label={working ? `Working now, ${working} ${working === 1 ? 'agent' : 'agents'}` : undefined}
+    >
+      <span className="settings-icon" aria-hidden="true">
+        <Icon name="activity" />
+      </span>
+      <span className="settings-grow">Working now</span>
+      {working > 0 && <span className={kit.cnt}>{working}</span>}
+      <Icon name="forward" />
+    </Link>
   );
 }

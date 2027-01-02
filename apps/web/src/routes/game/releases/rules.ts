@@ -89,6 +89,7 @@ export function releaseErrorMessage(error: unknown, fallback = 'Release failed')
       input_check_failed: `Not everybody could play this version${faults(error.body)}`,
       release_check_failed: 'This version failed its check, so it can’t go live.',
       artifact_missing: 'The files of this version are gone, so it can’t go live again.',
+      scene_pool_too_large: 'The scenes players get are too large for one version. Take some out of the pool.',
       build_too_old: 'This version is too old to go live again.',
       commit_unavailable: LATER,
       rights_check_unavailable: LATER,

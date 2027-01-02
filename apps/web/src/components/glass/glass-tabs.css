@@ -50,6 +50,12 @@
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
 }
+/* Six of the boards' 54 px fit from the width they were drawn at; a narrower phone keeps the words' own widths. */
+@media (width >= 390px) {
+  .ogm-glass-tabs > div > a {
+    min-width: 54px;
+  }
+}
 .ogm-glass-tabs > div > a[aria-current='page'] {
   color: var(--ogm-ground-night);
   background: var(--ogm-ink-ink);
