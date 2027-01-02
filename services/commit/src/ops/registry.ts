@@ -23,6 +23,7 @@ import { saveVersion } from './save-version.js';
 import { setVisibility } from './set-visibility.js';
 import { submitChange } from './submit-change.js';
 import { compareOffer } from './take-offer.js';
+import { takeOver } from './take-over.js';
 import { updateAssetAllowlist } from './update-asset-allowlist.js';
 
 export async function executeOperation(op: CommitOp, context: OperationContext): Promise<CommitResult> {
@@ -40,6 +41,8 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
         return await bringOffer(op, context);
       case 'read_offer':
         return await readOffer(op, context);
+      case 'take_over':
+        return await takeOver(op, context);
       case 'compare_offer':
         return await compareOffer(op, context);
       case 'land_offer':

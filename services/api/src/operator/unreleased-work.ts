@@ -38,7 +38,8 @@ export function unreleasedInRepository(db: Pick<Db, 'select'>, scope: SQL) {
       games,
       or(
         and(eq(games.id, forkOffers.targetGameId), isNotNull(forkOffers.broughtAt)),
-        eq(games.id, forkOffers.sourceGameId),
+        /* A takeover is only in the copy, which is its target (#4996). */
+        and(eq(games.id, forkOffers.sourceGameId), eq(games.forkedFromGameId, forkOffers.targetGameId)),
       ),
     )
     .where(and(...[scope, isNotNull(forkOffers.offeredCommit), ne(forkOffers.status, 'declined')], notExists(onMain)))
