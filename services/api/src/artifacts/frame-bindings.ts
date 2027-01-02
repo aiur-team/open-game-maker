@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { Context } from 'hono';
 import { PlaySnapshotIdSchema } from '@ogm/contracts';
-import type { ApiBindings } from '../app/types.js';
+import type { ApiBindings, AppDeps } from '../app/types.js';
 import { artifactEpoch } from './session-grants.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedPreview } from './authorized-preview.js';
@@ -9,6 +9,7 @@ import { authorizedLive } from './authorized-live.js';
 import { allowedArtifactRequest } from './app-origin.js';
 import { currentArtifactSession } from './current-session.js';
 import { sign as digest } from './asset-token.js';
+import { playTokenOpens, heldPlayToken, playTokenSecret } from '../play-tokens/token.js';
 
 type Kind = 'build' | 'preview' | 'live';
 type Binding = {
@@ -61,6 +62,16 @@ async function bindingBody(request: Request): Promise<unknown> {
   }
 }
 
+/**
+ * Whether the frame proves with its play token that it already plays this build from the CDN (#3830): one signed here
+ * for this player, game and build that has not ended. Like a frame registered before, it may outlive its release.
+ */
+function playsFromCdn(deps: AppDeps, player: { gameId: string; buildId: string; userId: string }, held: string) {
+  const secret = playTokenSecret(deps);
+  const now = Math.floor(Date.now() / 1000);
+  return secret !== undefined && heldPlayToken(secret, player, held) && playTokenOpens(secret, player, held, now);
+}
+
 /** Seal the scope and epoch for one frame; the proof also requires the original app session. */
 export async function createFrameBinding(c: Context<ApiBindings>): Promise<Response> {
   const deps = c.get('deps');
@@ -78,10 +89,10 @@ export async function createFrameBinding(c: Context<ApiBindings>): Promise<Respo
     return c.notFound();
   const body = await bindingBody(c.req.raw);
   if (!body || typeof body !== 'object' || Array.isArray(body)) return c.notFound();
-  const { id, kind, game, build, ticket, snapshotId } = body as Record<string, unknown>;
+  const { id, kind, game, build, ticket, snapshotId, held } = body as Record<string, unknown>;
   const snapshot = PlaySnapshotIdSchema.optional().safeParse(snapshotId);
   if (
-    Object.keys(body).some((key) => !['id', 'kind', 'game', 'build', 'ticket', 'snapshotId'].includes(key)) ||
+    Object.keys(body).some((key) => !['id', 'kind', 'game', 'build', 'ticket', 'snapshotId', 'held'].includes(key)) ||
     typeof id !== 'string' ||
     !idPattern.test(id) ||
     typeof kind !== 'string' ||
@@ -91,6 +102,7 @@ export async function createFrameBinding(c: Context<ApiBindings>): Promise<Respo
     (ticket !== undefined && typeof ticket !== 'string') ||
     !snapshot.success ||
     (snapshot.data !== undefined && kind !== 'build') ||
+    (held !== undefined && (typeof held !== 'string' || held.length > 1100 || kind !== 'build')) ||
     (kind !== 'build' && !ticket) ||
     (kind === 'build' && ticket !== undefined)
   )
@@ -99,7 +111,11 @@ export async function createFrameBinding(c: Context<ApiBindings>): Promise<Respo
   const gameEpoch = artifactEpoch(deps.db, 'game', game);
   const allowed =
     kind === 'build'
-      ? await authorizedGrant(deps, principal, game, build, c.req.raw.headers, { snapshotId: snapshot.data })
+      ? await authorizedGrant(deps, principal, game, build, c.req.raw.headers, {
+          snapshotId: snapshot.data,
+          existingFrame:
+            held !== undefined && playsFromCdn(deps, { gameId: game, buildId: build, userId: principal.userId }, held),
+        })
       : kind === 'preview'
         ? await authorizedPreview(deps, principal, game, ticket as string, build)
         : await authorizedLive(deps, principal, game, ticket as string, build);
