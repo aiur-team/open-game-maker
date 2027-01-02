@@ -53,6 +53,15 @@ async function halfFiledTickets(deps: AppDeps, row: JobRow): Promise<WorkRef[]> 
   return refs;
 }
 
+/** All of it was merged, so there is nothing left to stop. */
+async function isMerged(deps: AppDeps, runner: WorkRunner, row: JobRow): Promise<boolean> {
+  const recorded = deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, row.id)).all();
+  const rest = recorded.length ? liveTickets(deps, row) : [{ repo: row.aiurRepo!, issue: row.aiurIssueNumber! }];
+  if (recorded.some(({ terminalState }) => terminalState !== null && terminalState !== 'done')) return false;
+  const facts = await Promise.all(rest.map((ref) => runner.read(ref).catch(() => undefined)));
+  return facts.every((fact) => fact?.outcome === 'delivered' && (fact.landed || fact.pr?.merged));
+}
+
 const filedAndLive = (row: JobRow) =>
   row.backend === 'github' && ['filed', 'running', 'paused_budget'].includes(row.state);
 
@@ -89,7 +98,6 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
       ? await halfFiledTickets(deps, current).catch((error: unknown) => unconfirmed(deps, jobId, error))
       : liveTickets(deps, current);
     let closedFirst = false;
-    let merged = false;
     for (const ref of tickets) {
       let applied: boolean;
       try {
@@ -100,7 +108,6 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
       // A ticket that closed on its own (merged, say) keeps its real outcome; the poller records it.
       if (!applied) {
         closedFirst = true;
-        merged ||= (await runner.read(ref).catch(() => undefined))?.pr?.merged ?? false;
         continue;
       }
       deps.db
@@ -116,7 +123,10 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
         .run();
     }
     // The poller never reads a half-filed job, so this is the only end it can get.
-    if (closedFirst && !halfFiled) throw new HttpError(409, merged ? 'job_merged' : 'job_not_active');
+    // The poller notes a merged ticket before the game serves it, and the job runs on until then.
+    if (!halfFiled && (closedFirst || !tickets.length))
+      if (await isMerged(deps, runner, current)) throw new HttpError(409, 'job_merged');
+      else if (closedFirst) throw new HttpError(409, 'job_not_active');
     // No aiur usage will settle a deferred release, so the reservation is released now.
     return markTerminal(lifecycle(deps), jobId, 'cancelled');
   });

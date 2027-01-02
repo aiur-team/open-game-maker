@@ -267,7 +267,8 @@ describe('work runner cancel edge cases', () => {
 
     const response = await post(app(deps), 'cancel');
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ error: 'job_merged' });
+    // The other one was stopped, so not all of it goes into the game.
+    expect(await response.json()).toMatchObject({ error: 'job_not_active' });
     const tickets = deps.db.select().from(schema.jobTickets).all();
     expect(tickets.map((t) => [t.issueNumber, t.terminalState])).toEqual([
       [142, null],
@@ -427,4 +428,17 @@ it('still follows and settles a job whose queueing was never recorded', async ()
   serve(deps, MERGED_AT, 'branch');
   await poll();
   expect(job()).toMatchObject({ state: 'done', releasedAt: expect.any(String) });
+});
+
+// #3682: the poller may have noted the merge already, while the job runs on until the game serves it.
+it.each([null, 'done'] as const)('says a merged change can no longer be stopped (noted: %s)', async (terminalState) => {
+  const { deps, runner, job, set } = setup('running', [142]);
+  set(142, { state: 'closed', outcome: 'delivered', pr: { number: 50, merged: true } });
+  deps.db.update(schema.jobTickets).set({ terminalState }).run();
+  runner.cancel.mockImplementation(async (ref, _reason, key) => ({ ...receiptFor(ref, key), applied: false }));
+  deps.registry.workRunner = runner;
+  const response = await post(app(deps), 'cancel');
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({ error: 'job_merged' });
+  expect(job()).toMatchObject({ state: 'running' });
 });

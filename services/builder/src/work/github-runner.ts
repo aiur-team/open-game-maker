@@ -34,6 +34,8 @@ export const QUEUE_LABELS = ['agent:todo', 'agent:queued', 'source:app'] as cons
 export { SOURCE_LABEL };
 /** How long a closed ticket goes without proof after GitHub did not say what closed it. */
 const ASK_AGAIN_MS = 5 * 60_000;
+/** A stopped worker is gone by then. */
+const WORKER_END_MS = 2 * 60_000;
 /** An answer of GitHub's; `until` is set when a part of it is missing and must be asked for again. */
 type Kept = { etag: string; facts: WorkFacts; until?: number };
 const unexpired = (kept?: Kept) => (kept && Date.now() >= (kept.until ?? Infinity) ? undefined : kept);
@@ -116,10 +118,12 @@ async function commentOnce(request: GitHubRequest, ref: WorkRef, body: string, m
 /** Closes what the stopped ticket's worker had open, so none of it can merge (#3682). Its branch stays. */
 async function closePulls(request: GitHubRequest, ref: WorkRef, reason: string, marker: string): Promise<void> {
   for (const pull of await workerPulls(request, ref)) {
+    const route = 'PATCH /repos/{owner}/{repo}/pulls/{pull_number}';
+    const { data } = await request(route, { ...split(ref), pull_number: pull, state: 'closed' });
+    // It merged in the same moment, and is left as it is.
+    if (record(data).merged_at) continue;
     const note = `${reason} This pull request is closed so that it can't merge. Its branch is kept.`;
     await commentOnce(request, { repo: ref.repo, issue: pull }, note, marker);
-    const route = 'PATCH /repos/{owner}/{repo}/pulls/{pull_number}';
-    await request(route, { ...split(ref), pull_number: pull, state: 'closed' });
   }
 }
 
@@ -140,8 +144,9 @@ async function cancelTicket(
   await closeAsNotPlanned(deps.request, ref.repo, ref.issue);
   // After the close, so the launcher cannot start the ticket again.
   await deps.stopWorker?.(ref);
-  // The worker may have opened one until it stopped. The cancel itself is done by now and stands.
-  await closePulls(deps.request, ref, reason, marker).catch(() => undefined);
+  // The worker takes a while to end and can still open one until then. The cancel itself is done by now and stands.
+  const sweep = () => void closePulls(deps.request, ref, reason, marker).catch(() => undefined);
+  setTimeout(sweep, WORKER_END_MS).unref();
   return true;
 }
 

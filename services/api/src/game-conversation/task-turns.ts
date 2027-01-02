@@ -25,7 +25,7 @@ const RECENT_TURNS = 10;
 const RESUME_MS = 10 * 60_000;
 export const TASK_LIMIT_TEXT = "I can't answer any more today. Your message is saved with this task.";
 export const STOP_FAILED_TEXT = "I couldn't stop this task just now.";
-export const STOP_LATE_TEXT = "It's too late to stop this task: its change is already in the game.";
+export const STOP_LATE_TEXT = "It's too late to stop this task: its change is merged and goes into the game.";
 
 const jobOf = (turn: Turn) => turn.scope.slice(SCOPE.length);
 const replyId = (turn: Turn) => `m_${turn.id}`;

@@ -424,7 +424,7 @@ it('asks the job stop path once for a "stop" message, and again only after a fai
   await act(() => result.current.reload());
   await act(() => result.current.reload());
   expect(cancels).toHaveLength(2);
-  expect(notifyState().toasts.at(-1)?.text).toBe('Too late to stop: this change is already in the game.');
+  expect(notifyState().toasts.at(-1)?.text).toBe('Too late to stop: this change is merged and goes into the game.');
 });
 
 it('never cancels an old stop whose job finished or that this sign-in cannot read, so opening the chat never redirects', async () => {
