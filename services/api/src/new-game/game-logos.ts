@@ -64,9 +64,12 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
       if (awaiting && Date.now() < awaiting.expiresAt) return { status: 'pending' as const };
       return undefined;
     }
+    /* One that was there when it was chosen was checked then, and stays when its maker is no owner any more. */
     if (
-      !userHasOwnerRights(deps.db, game, row.ownerId) ||
-      (awaiting && (row.title !== awaiting.title || Date.parse(row.createdAt) > awaiting.expiresAt))
+      awaiting &&
+      (!userHasOwnerRights(deps.db, game, row.ownerId) ||
+        row.title !== awaiting.title ||
+        Date.parse(row.createdAt) > awaiting.expiresAt)
     )
       return undefined;
     const request =
@@ -91,8 +94,7 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
 function gameBackground(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
   const id = game.newGameLogo?.background;
   const row = id ? (requests?.get(id) ?? findRequest(deps, id)) : undefined;
-  const hash =
-    row?.kind === 'background' && userHasOwnerRights(deps.db, game, row.ownerId) ? row.generated?.hashes[0] : undefined;
+  const hash = row?.kind === 'background' ? row.generated?.hashes[0] : undefined;
   return row && hash ? { file: backgroundFile(row.id), hash, row } : undefined;
 }
 

@@ -122,7 +122,7 @@ const routes = new Hono<ApiBindings>()
   .put('/:gameId/owners/:userId', (c) => {
     const { deps, gameId, userId, by } = ownerChange(c);
     deps.db.transaction((tx) => setFurtherOwner(tx, gameId, userId, true, by));
-    return c.json({ owners: ownerNames(deps.db, findGame(deps.db, gameId)).owners });
+    return c.json({ owners: ownersToChange(deps.db, findGame(deps.db, gameId)) });
   })
   .delete('/:gameId/owners/:userId', async (c) => {
     const { deps, gameId, userId, by } = ownerChange(c);

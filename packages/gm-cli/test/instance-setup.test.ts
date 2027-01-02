@@ -140,6 +140,24 @@ describe('gm instance setup without a permission', () => {
     expect((await made.run('setup')).err.join()).toContain(`${REPO} is public`);
   });
 
+  it('prints a command to run next that works from anywhere, whatever the folder is called', async () => {
+    const made = studio({ login: null });
+    const { out } = await made.run('setup', '--dir', "kit's games");
+    expect(out.at(-1)).toContain(` connect --dir '${made.path("kit'\\''s games")}'`);
+  });
+
+  it('takes no existing repository for a folder that holds something else', async () => {
+    const made = studio();
+    await made.run('setup');
+    writeFileSync(made.path('env/api.env'), 'OGM_APP_ORIGIN=https://play.example.com\nOGM_INSTANCE_REPO=\n');
+    mkdirSync(made.path('other'));
+    writeFileSync(made.path('other/keep.txt'), 'keep\n');
+    const result = await made.run('setup', '--use-existing', '--dir', 'other');
+    expect(result.code).toBe(2);
+    expect(result.err.join()).toContain("holds something else than this instance's repository");
+    expect(made.apiEnv()).toContain('OGM_INSTANCE_REPO=\n');
+  });
+
   it('asks for a folder and an api.env before it makes anything', async () => {
     const made = studio();
     mkdirSync(made.local, { recursive: true });

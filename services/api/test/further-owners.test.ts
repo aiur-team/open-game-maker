@@ -3,8 +3,10 @@ import { eq } from 'drizzle-orm';
 import { expect, it, onTestFinished, vi } from 'vitest';
 
 import { setAllowedRole } from '../src/auth/allow-list.js';
+import { findGame } from '../src/games/games.js';
 import { reviewRecipients } from '../src/games/review-admin.js';
 import { getsTaskAnswer } from '../src/game-conversation/task-turns.js';
+import { gameLogoMedia } from '../src/new-game/game-logos.js';
 import { seededApp, X } from './admin-fixture.js';
 import { asUser, INTERNAL_TOKEN, installUsers, seedAccounts, type TestUser } from './helpers.js';
 import { offeredWorld } from './forks-offer-fixtures.js';
@@ -250,6 +252,8 @@ it('shows whoever may change owners also the one who lost the rights with their 
     [stranger, undefined],
   ];
   for (const as of [ids.owner, ids.admin]) expect(await read(as, owners), as).toEqual([...active, [further, true]]);
+  const changed = (await (await call(ids.owner, 'PUT', `${owners}/${stranger}`)).json()) as { owners: object[] };
+  expect(changed.owners).toHaveLength(3);
   expect(await read(stranger, owners)).toEqual(active);
   expect(await read(ids.owner, `/games/${game}`)).toEqual(active);
   deps.db.delete(schema.allowedUsers).where(eq(schema.allowedUsers.email, 'further@example.test')).run();
@@ -259,7 +263,7 @@ it('shows whoever may change owners also the one who lost the rights with their 
 });
 
 it('lets a further owner choose a logo and a background of their own, or of the main owner', async () => {
-  const { deps, call, add } = await setup();
+  const { deps, call, add, remove } = await setup();
   await add();
   const title = 'Renamed';
   const request = (id: string, ownerId: string, kind: 'logo' | 'background') => ({
@@ -280,6 +284,13 @@ it('lets a further owner choose a logo and a background of their own, or of the 
   expect((await choose({ requestId: id(1), index: 0, background: id(2) })).status).toBe(200);
   const chosen = deps.db.select().from(schema.games).where(eq(schema.games.id, game)).get()!.newGameLogo;
   expect(chosen).toMatchObject({ requestId: id(1), index: 0, background: id(2) });
+  /* The game keeps them when whoever made them stops being an owner. */
+  const media = () => gameLogoMedia(deps, findGame(deps.db, game));
+  const shown = { logoUrl: expect.any(String), backgroundUrl: expect.any(String) };
+  expect(await media()).toMatchObject(shown);
+  await remove();
+  expect(await media()).toMatchObject(shown);
+  await add();
   expect((await choose({ requestKey: id(1) })).status).toBe(200);
   expect(deps.db.select().from(schema.games).where(eq(schema.games.id, game)).get()!.newGameLogo).toEqual({
     requestId: id(1),

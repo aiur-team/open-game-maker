@@ -1,6 +1,7 @@
 import { schema, type Db } from '@ogm/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
+import { prepared } from '../app/prepared.js';
 import type { GameRow } from '../games/games.js';
 
 const PREFIX = 'game-imported-from:';
@@ -13,14 +14,17 @@ export function recordImport(db: Db, gameId: string, repository: string): void {
     .run();
 }
 
-/** The `owner/name` on GitHub this game was copied from, when it was imported by name. */
-export function importedFrom(db: Db, gameId: string): string | undefined {
-  return db
+const originQuery = prepared((db: Db) =>
+  db
     .select({ value: schema.appMeta.value })
     .from(schema.appMeta)
-    .where(eq(schema.appMeta.key, keyOf(gameId)))
-    .get()?.value;
-}
+    .where(eq(schema.appMeta.key, sql.placeholder('key')))
+    .prepare(),
+);
+
+/** The `owner/name` on GitHub this game was copied from, when it was imported by name. */
+export const importedFrom = (db: Db, gameId: string): string | undefined =>
+  originQuery(db).get({ key: keyOf(gameId) })?.value;
 
 /** The copy of this repository that this person already has. */
 export function importedCopy(db: Db, ownerId: string, repository: string): GameRow | undefined {

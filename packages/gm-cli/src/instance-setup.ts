@@ -76,18 +76,20 @@ function plan(ctx: GmContext, flags: Record<string, unknown>): Plan {
       `${NAME} already names ${other}, not ${org ? `${org}/` : ''}${name}; nothing was changed`,
       `leave out --name and --org to keep it, or empty ${NAME} in ${envFile} to make a new one`,
     );
+  const directory = resolve(ctx.cwd, flag('dir') ?? join(home, 'games', name));
   const given = ['app', 'name', 'org', 'dir'].filter((key) => flag(key) !== undefined);
+  const word = (value: string) => (/^[\w./:@-]+$/u.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`);
   return {
     marker: `Open Game Maker instance ${host}${local ? ` ${name}` : ''}`,
     host,
     name,
     owner,
-    directory: resolve(ctx.cwd, flag('dir') ?? join(home, 'games', name)),
+    directory,
     envFile,
     recorded: Boolean(file[NAME]),
     configured: configured.length > 0,
     useExisting: flags['use-existing'] === true,
-    again: given.map((key) => ` --${key} ${flag(key)}`).join(''),
+    again: given.map((key) => ` --${key} ${word(key === 'dir' ? directory : flag(key)!)}`).join(''),
   };
 }
 
@@ -161,6 +163,7 @@ function completeOnGitHub(ctx: GmContext, target: Plan, repository: string, remo
   if (!remote.private)
     throw new UsageError(`${repository} is public`, 'make it private in its settings on GitHub, then run this again');
   const local = localCopy(ctx, target);
+  if (!configured && target.useExisting && local === 'other') throw notOurs(target);
   if (!configured && !target.useExisting && (!local || local === 'other'))
     throw new UsageError(
       `found ${repository} on GitHub, made for ${target.host}, but no local copy of it in ${directory}`,
