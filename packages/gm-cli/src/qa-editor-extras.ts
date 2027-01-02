@@ -33,7 +33,7 @@ async function openCatalogue(run: EditorRun, place: EditorPlace) {
   return { control: control!, sheet, track };
 }
 
-/** The list opens with what is in the slot selected. That is not to be rated or picked again. */
+/** The list opens with what is in the slot selected, and an action would go to all of it. */
 async function clearSelection(sheet: Awaited<ReturnType<typeof openCatalogue>>['sheet']) {
   const clear = sheet.getByRole('button', { name: 'Clear the selection' });
   if (await clear.isVisible()) await press(clear);
@@ -85,12 +85,14 @@ type Decisions = { assets: { id: string; state: string }[] };
 async function rateAsset(run: EditorRun, { sheet, track }: Awaited<ReturnType<typeof openCatalogue>>): Promise<void> {
   const { page, api } = run;
   const path = `/api/v1/games/${run.gameId}/assets/allowlist`;
-  const state = (await track.getAttribute('data-vote').catch(() => null)) === 'want' ? 'allowed' : 'not-yet';
   const stateOf = async (id: string) =>
     ((await api.call('GET', `/assets/decisions?id=${encodeURIComponent(id)}`)) as Decisions).assets[0]?.state;
   let id: string | undefined;
+  let state = 'not-yet';
   await run.step('Catalogue', 'rate an asset', async () => {
+    /* `track` is the first song that is not selected, so clearing can make it another one. */
     await clearSelection(sheet);
+    state = (await track.getAttribute('data-vote').catch(() => null)) === 'want' ? 'allowed' : 'not-yet';
     await press(track);
     const bar = sheet.getByRole('group', { name: 'Asset selection' });
     const down = bar.getByRole('button', { name: 'Thumbs down on the selection', exact: true });
