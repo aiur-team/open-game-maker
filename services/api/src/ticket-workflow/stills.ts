@@ -21,7 +21,9 @@ export async function copiedStills({ game, deps, ticket, project }: Found, origi
   // GitHub's ticket numbers only; the runner keys its stills by them.
   if (!project || !runner?.stills || !runner.stillImage || !/^[1-9]\d*$/u.test(ticket))
     return { stills: [], pending: 0 };
-  const ref = workRef({ owner: game.githubOwner!, name: game.githubRepo! }, ticket);
+  /* Where the ticket is filed: for a game in a repository of its own, that is not always the game's. */
+  const [owner, name] = project.split('/') as [string, string];
+  const ref = workRef({ owner, name }, ticket);
   const listed = await withTimeout(runner.stills(ref)).catch(() => {
     throw new HttpError(503, 'stills_unavailable');
   });

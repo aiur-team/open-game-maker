@@ -253,32 +253,6 @@ describe('ticket detail media copies', () => {
     expect(ticketDetailMedia).toHaveBeenCalledWith('11', '/api/v1/tickets/11/media/new', expect.anything());
   });
 
-  it('shows an open request in a list before the agent’s newest, without copying that', async () => {
-    const { app, deps, ticketDetailMedia } = await setup(async (id) => detail(id));
-    const { hash } = await deps.blobStore.put(Buffer.from('asked'), 'image/webp');
-    deps.db
-      .insert(schema.reviewRounds)
-      .values({
-        ...{ id: 'asked', gameId: ids.game, track: 'look', phase: 'build', category: 'art', round: 1, ticket: '11' },
-        ...{ sha: 's', media: JSON.stringify([{ kind: 'still', ref: hash }]), postedAt: AT },
-      })
-      .run();
-    const response = await app.request(`/api/v1/games/${ids.game}/tickets/11/detail?taskThumbnail=1`, {
-      headers: { ...asUser(ids.user), cookie: 'session=test' },
-    });
-    expect(await response.json()).toMatchObject({
-      title: 'Trailer round 2',
-      media: [{ kind: 'image', blobId: hash, from: 'request', capturedAt: AT }],
-      mediaPending: 0,
-    });
-    expect(ticketDetailMedia).not.toHaveBeenCalled();
-    /* Somebody who may only follow the work is told of no request. */
-    const followed = await app.request(`/api/v1/games/${ids.game}/tickets/11/detail?taskThumbnail=1&activity=1`, {
-      headers: { ...asUser(ids.user), cookie: 'session=test' },
-    });
-    expect(JSON.stringify(await followed.json())).not.toContain(hash);
-  });
-
   it('reports a failed thumbnail copy so a closed task can retry it', async () => {
     const { app, ticketDetailMedia } = await setup(async (id) => detail(id));
     ticketDetailMedia.mockRejectedValue(new Error('temporarily unavailable'));
@@ -335,4 +309,30 @@ describe('ticket detail media copies', () => {
     expect(done.mediaPending).toBe(0);
     expect(done.media.map((item) => item.id)).toEqual(['m_1', 'm_2', 'm_3', 'm_4', 'm_5', 'm_6', 'm_7']);
   });
+});
+
+it('shows an open request in a list before the agent’s newest, without copying that', async () => {
+  const { app, deps, ticketDetailMedia } = await setup(async (id) => detail(id));
+  const { hash } = await deps.blobStore.put(Buffer.from('asked'), 'image/webp');
+  deps.db
+    .insert(schema.reviewRounds)
+    .values({
+      ...{ id: 'asked', gameId: ids.game, track: 'look', phase: 'build', category: 'art', round: 1, ticket: '11' },
+      ...{ sha: 's', media: JSON.stringify([{ kind: 'still', ref: hash }]), postedAt: AT },
+    })
+    .run();
+  const response = await app.request(`/api/v1/games/${ids.game}/tickets/11/detail?taskThumbnail=1`, {
+    headers: { ...asUser(ids.user), cookie: 'session=test' },
+  });
+  expect(await response.json()).toMatchObject({
+    title: 'Trailer round 2',
+    media: [{ kind: 'image', blobId: hash, from: 'request', capturedAt: AT }],
+    mediaPending: 0,
+  });
+  expect(ticketDetailMedia).not.toHaveBeenCalled();
+  /* Somebody who may only follow the work is told of no request. */
+  const followed = await app.request(`/api/v1/games/${ids.game}/tickets/11/detail?taskThumbnail=1&activity=1`, {
+    headers: { ...asUser(ids.user), cookie: 'session=test' },
+  });
+  expect(JSON.stringify(await followed.json())).not.toContain(hash);
 });

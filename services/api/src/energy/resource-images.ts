@@ -1,13 +1,18 @@
-import { schema, type Db } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { and, desc, inArray } from 'drizzle-orm';
 
-import { decidedPictures, roundStill } from '../tasks/task-picture.js';
+import type { AppDeps } from '../app/types.js';
+import { decidedPictures, isPicture, roundStill } from '../tasks/task-picture.js';
 
 type ImageWork = { id: string; gameId: string; issue: number | null; active: boolean; previous: boolean };
 const ticketKey = (gameId: string, ticket: string | number) => `${gameId}:${ticket}`;
 
 // Existing review blob policy serves these URLs. Query only jobs the viewer may see and reuse the latest result still.
-export function resourceTaskImages(db: Db, appOrigin: string, work: ImageWork[]): Map<string, string> {
+export async function resourceTaskImages(
+  { db, blobStore }: Pick<AppDeps, 'db' | 'blobStore'>,
+  appOrigin: string,
+  work: ImageWork[],
+): Promise<Map<string, string>> {
   const images = new Map<string, string>();
   const jobs = new Map(work.filter(({ active, previous }) => active || previous).map((row) => [row.id, row]));
   if (jobs.size === 0) return images;
@@ -37,7 +42,7 @@ export function resourceTaskImages(db: Db, appOrigin: string, work: ImageWork[])
     return decidedPictures(db, gameId, key.slice(gameId.length + 1)).map((picture) => ({ id, ...picture }));
   });
   for (const { id, hash } of decided.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)))
-    if (!images.has(id)) show(id, hash);
+    if (!images.has(id) && (await isPicture(blobStore, hash))) show(id, hash);
 
   const rounds = db
     .select({

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createStillReader } from '@ogm/builder';
 import type { WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -203,4 +204,13 @@ it('shows a list the newest still of a task its own workers build, and its copy 
   runner.stills.mockRejectedValueOnce(new Error('disk'));
   expect(await (await thumbnail(owner)).json()).toMatchObject({ media: [], mediaFailed: true });
   expect((await thumbnail(outsider)).status).toBeGreaterThanOrEqual(403);
+});
+
+it('looks for the stills of a game in its own repository where its tickets are filed', async () => {
+  const { deps, save, thumbnail, runner } = await setup();
+  deps.config.instanceRepo = { owner: 'fixture', name: 'shared' };
+  deps.db.update(schema.games).set({ githubRepo: 'forest', githubPath: '' }).where(eq(schema.games.id, forest)).run();
+  await save('12', 'road', '2026-12-21T08:00:00Z', 'Road layout');
+  expect(await (await thumbnail(owner)).json()).toMatchObject({ media: [{ id: 'core-12.road' }] });
+  expect(runner.stills).toHaveBeenCalledWith({ repo: 'fixture/shared', issue: 12 });
 });

@@ -4,10 +4,13 @@ import { useSession } from '../../lib/api/session';
 import { blobUrl } from '../../lib/blob-url';
 import { useGames } from '../../routes/games/useGames';
 import type { StreamedChatMessage } from '../build-chat/stream';
-import { latestTaskImage } from '../game-menu/taskImages';
+import { commandImage } from '../game-menu/model';
+import { taskFeedRows } from '../game-menu/taskFeedRows';
+import { latestTaskImage, taskStill } from '../game-menu/taskImages';
 import { taskImageQuery } from '../game-menu/useTaskImages';
 import { useTasks } from '../game-menu/useTasks';
 import type { ConversationTarget } from './review-conversation-target';
+import { commandSource } from './review-command';
 import { roundImage } from './ticket-thread';
 import type { TicketDetailView } from './TicketDetail';
 import { ticketRounds } from './ticket-rounds';
@@ -65,6 +68,12 @@ export function useTaskPicture(
     taskImageQuery(task ?? { gameId: '', ticket: '' }, creatorId, session?.session?.id, isAsked),
   );
   const first = canRead && !decided.isError ? latestTaskImage(decided.data?.media ?? []) : undefined;
+  const feed = useTasks(session?.user?.id === creatorId ? creatorId : undefined, session?.session?.id);
+  /* Questions that wait: the server's answer knows the rounds only. */
+  const questions = taskFeedRows(task && canRead ? feed.tasks : [], [])
+    .commands.filter((command) => commandSource(command) === task?.gameId && command.ticket === task?.ticket)
+    .map((command) => ({ key: command.decision_id, title: '', sub: '', command, ...commandImage(command) }));
+  const shown = taskStill(first?.from ? first : undefined, questions);
   const rounds = useQuery(ticketRounds(task?.gameId, task?.ticket, creatorId));
   const asked = (rounds.data?.rounds ?? [])
     .map((round) => ({ url: roundImage(round), at: round.postedAt }))
@@ -86,8 +95,8 @@ export function useTaskPicture(
     (best, picture) => (!best || time(picture.at) >= time(best.at) ? picture : best),
     undefined,
   );
-  if (first?.from) return { image: first.url };
   const loading = [detail, stills].some(({ data, failed }) => !data && !failed) || (isAsked && decided.isPending);
+  if (shown && !(isAsked && decided.isPending)) return { image: shown };
   if (read.enabled && (loading || (!newest && (rounds.isPending || (canRead === undefined && asked.length > 0)))))
     return {};
   return newest ? { image: newest.url } : game;

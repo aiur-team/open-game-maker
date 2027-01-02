@@ -8,6 +8,8 @@ import type { LogLine } from '../app/types.js';
 import { listJobs } from '../jobs/repo.js';
 import { keepChosenPicture } from '../tasks/task-picture.js';
 
+export { withPictures } from '../tasks/task-picture.js';
+
 type CommandReviewRow = typeof schema.commandReviews.$inferSelect;
 
 export type RecordReviewInput = {

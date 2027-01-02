@@ -93,12 +93,20 @@ it('keeps the picture of an approved request, and none of one that needs changes
   expect(await shown()).toEqual([first, 'chosen']);
 });
 
-it('shows the chosen option of a request, not the request’s first picture, once it is approved', async () => {
+it('shows the option chosen in a request, not the request’s first picture, once it is approved', async () => {
   const { put, round, answer, url, shown } = await setup();
   const [oak, pine] = [await put('oak'), await put('pine')];
   answer({ oak: url(oak), pine: url(pine) }, 'pine', 9);
-  round(oak, 8, { verdict: 'approved', verdictAt: at(10) });
+  round(oak, 8, { decisionIds: '["dec_9"]', verdict: 'approved', verdictAt: at(10) });
   expect(await shown()).toEqual([pine, 'chosen']);
+});
+
+it('takes the later of two choices, whichever was asked first', async () => {
+  const { put, round, answer, url, shown } = await setup();
+  const [oak, road] = [await put('oak'), await put('road')];
+  answer({ oak: url(oak) }, 'oak', 9);
+  round(road, 8, { verdict: 'approved', verdictAt: at(10) });
+  expect(await shown()).toEqual([road, 'chosen']);
 });
 
 it('asks with the newest request only', async () => {
@@ -118,5 +126,5 @@ it('goes back to the one before when a picture was deleted, and never takes a cl
   await deps.blobStore.delete(approved);
   expect(await shown()).toEqual([pine, 'chosen']);
   answer({ clip: url(clip) }, 'clip', 10);
-  expect(await shown()).toBeUndefined();
+  expect(await shown()).toEqual([pine, 'chosen']);
 });

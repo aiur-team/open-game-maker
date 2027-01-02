@@ -174,3 +174,29 @@ it('shows what the creator chose before anything newer, to those who may see the
   const player = picture({ detail: newer, canRead: false });
   await waitFor(() => expect(player.current.image).toContain('a'.repeat(64)));
 });
+
+it('shows the picture of a question that waits, asked after the last choice', async () => {
+  state.media = [{ kind: 'image', blobId: blob('c'), capturedAt: '2026-12-20T09:00:00Z', from: 'chosen' }];
+  const ask = (opened_at: string, ticket = '41') => ({
+    identity: { source: 'game', game_id: 'game', ticket, command_id: 'dec_1' },
+    kind: 'command',
+    command: {
+      ...{
+        game_id: 'game',
+        ticket,
+        decision_id: 'dec_1',
+        command_id: 'dec_1',
+        version: 1,
+        question: 'Which?',
+        opened_at,
+      },
+      options: [{ id: 'a', label: 'A', media: { url: 'https://media.example.test/asked.png', width: 8, height: 8 } }],
+    },
+  });
+  state.tasks = [ask('2026-12-20T10:00:00Z', '40')];
+  const other = picture({});
+  await waitFor(() => expect(other.current.image).toContain('c'.repeat(64)));
+  state.tasks = [ask('2026-12-20T10:00:00Z')];
+  const asked = picture({});
+  await waitFor(() => expect(asked.current.image).toContain('asked.png'));
+});

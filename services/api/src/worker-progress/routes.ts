@@ -1,4 +1,3 @@
-import { resourceOrigin } from '../app/browser-origins.js';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { MAX_CHAT_ATTACHMENTS, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
@@ -28,9 +27,7 @@ import { isQaGame, qaTicketChatKey } from '../qa/state.js';
 import type { GameRow } from '../games/games.js';
 import { qaCompleted, qaWorkers } from '../qa/tickets.js';
 import { AiurHttpError } from '@ogm/aiur-client';
-import type { BlobHash } from '@ogm/blob-store';
-import { reviewMediaUrl } from '../blobs/review-url.js';
-import { ownsTicket, ticketDetailView } from './detail.js';
+import { ownsTicket } from './detail.js';
 import { getChatRow, insertChatRow, markMirror } from '../build-chat/store.js';
 import {
   attachmentType,
@@ -44,7 +41,7 @@ import {
 } from '../build-chat/attachments.js';
 import { readBoundedBody } from '../app/read-body.js';
 import { readTicketConversation } from './ticket-conversation.js';
-import { decidedMedia, workPicture } from './task-thumbnail.js';
+import { daemonDetail, workPicture } from './task-thumbnail.js';
 import { workAnswer } from './work-answer.js';
 import { closedOutcome, reviewTickets, ticketRepo, workDetail, workReader, workRef, workRows } from './work-view.js';
 const AIUR_BODY_BUDGET = 7_500_000;
@@ -409,7 +406,6 @@ routes.get('/games/:gameId/tickets/:ticket/detail', async (c) => {
   const ticket = c.req.param('ticket');
   /* Who may only follow the work is told of no request: they get the plain detail. */
   const isThumbnail = c.req.query('taskThumbnail') === '1' && c.req.query('activity') !== '1';
-  const origin = resourceOrigin(deps.config, c.req.raw);
   if (!/^[\w-]{1,64}$/u.test(ticket)) throw new HttpError(404, 'ticket_not_found');
   if (!isQaGame(deps.db, game.id)) {
     const repo = ticketRepo(deps, game);
@@ -425,19 +421,14 @@ routes.get('/games/:gameId/tickets/:ticket/detail', async (c) => {
         throw new HttpError(503, 'ticket_detail_unavailable');
       });
       const found = { game, deps, ticket, project: `${repo.owner}/${repo.name}` };
-      return c.json(isThumbnail ? await workPicture(found, view, origin) : view);
+      return c.json(isThumbnail ? await workPicture(found, view, c.req.raw) : view);
     }
   }
-  const decided = isThumbnail ? await decidedMedia({ game, deps, ticket }, origin) : undefined;
   const client = await deps.aiurClientForGame(game.id);
   const read = await client.ticketDetail(ticket, AbortSignal.timeout(10_000)).catch((error: unknown) => {
     if (error instanceof AiurHttpError && error.status === 404) throw new HttpError(404, 'ticket_not_found');
     throw new HttpError(503, 'ticket_detail_unavailable');
   });
-  const sign = (hash: BlobHash) => reviewMediaUrl(deps, `game:${game.id}`, hash, origin);
-  /* A decided picture needs no copy of the agent's. */
-  const shown = decided ? { ...read, media: [] } : read;
-  const view = await ticketDetailView(deps, client, ticket, sign, shown, isThumbnail);
-  return c.json(decided ? { ...view, media: decided } : view);
+  return c.json(await daemonDetail({ game, deps, ticket }, client, read, c.req.raw, isThumbnail));
 });
 export default routes;
