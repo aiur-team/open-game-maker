@@ -15,12 +15,12 @@
   flex-direction: column;
   align-self: center;
   gap: var(--ogm-space-2);
-  inline-size: min(100%, calc(56svh * var(--ratio)));
+  inline-size: min(100%, calc(var(--ogm-design-height, 56svh) * var(--ratio)));
 }
 
 .ogm-design-canvas {
   align-self: center;
-  inline-size: min(100%, calc(56svh * var(--ratio)));
+  inline-size: min(100%, calc(var(--ogm-design-height, 56svh) * var(--ratio)));
 }
 
 .ogm-design-canvas {

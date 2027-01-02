@@ -149,7 +149,7 @@ export function SettingsList({
           <div className="set" onKeyDown={listKeys}>
             {presetRow('end')}
           </div>
-          {isDesigner ? null : designer}
+          {designer && !isDesigner ? <div className="set">{designer}</div> : null}
         </div>
       ) : null}
     </>
