@@ -110,6 +110,8 @@ export type PlacedThings = {
   set(ids: readonly string[], change: Own): void;
   /** Copies things beside themselves, or beside another, as one step, and selects the copies. */
   copy(ids: readonly string[], how?: CopyHow): void;
+  /** Moves things to the nearest free spot beside another, as one step. */
+  moveBeside(ids: readonly string[], near: string): void;
   /** Shows a change in the running game before it is saved. */
   preview?(ids: readonly string[], change: Own): Pick<EditorIntent, 'doc' | 'patches'>;
 };
@@ -144,6 +146,7 @@ const NOTHING: PlacedThings = {
   put: () => {},
   set: () => {},
   copy: () => {},
+  moveBeside: () => {},
 };
 
 /** Everything of the kind that is selected, if that is one. */
@@ -163,7 +166,7 @@ export function useSelect() {
 }
 
 export const sayLocked = ({ label }: PlacedThing) => pushToast(`${label} is locked.`);
-export const sayNoRoom = () => pushToast('There is no room for a copy here.');
+export const sayNoRoom = (what = 'a copy') => pushToast(`There is no room for ${what} here.`);
 
 /** A locked thing stays where it is and is not deleted. Its other values can change. */
 function guarded(things: CanvasThings): CanvasThings {
@@ -187,6 +190,11 @@ function guarded(things: CanvasThings): CanvasThings {
       ),
     shift: (ids) => things.shift(ids.filter((id) => !locked(id))),
     put: (id, to) => void (locked(id) || things.put(id, to)),
+    moveBeside: (ids, near) =>
+      things.moveBeside(
+        ids.filter((id) => !locked(id)),
+        near,
+      ),
   };
 }
 

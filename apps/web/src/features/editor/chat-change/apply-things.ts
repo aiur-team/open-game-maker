@@ -9,7 +9,7 @@ import {
 import type { CanvasThings } from '../tools/placed-things';
 
 /** The editor's tools for placed things, whichever canvas is open: the chat never asks which one it is (#4482). */
-export type ThingsTools = Pick<CanvasThings, 'all' | 'thing' | 'marked' | 'remove' | 'set' | 'copy'> &
+export type ThingsTools = Pick<CanvasThings, 'all' | 'thing' | 'marked' | 'remove' | 'set' | 'copy' | 'moveBeside'> &
   Partial<Pick<CanvasThings, 'selection'>>;
 
 /**
@@ -80,6 +80,14 @@ export function applyThings(things: ThingsTools, step: OfferedThingStep): Change
     if (step.near && !(step.nearId && things.thing(step.nearId))) return undefined;
     things.copy(ids, { times: step.copy!.times, near: step.nearId });
     return { did, ids };
+  }
+  if (did === 'move') {
+    const { nearId } = step;
+    if (!nearId || !things.thing(nearId) || ids.includes(nearId)) return undefined;
+    const kept = ids.filter((id) => things.thing(id)?.thing.locked);
+    const goes = ids.filter((id) => !kept.includes(id));
+    if (goes.length) things.moveBeside(goes, nearId);
+    return { did, ids: goes, ...(kept.length && { kept }) };
   }
   // ponytail: a new thing of a kind needs the editor's adding for each canvas; it comes with #5151's offered pieces.
   return undefined;

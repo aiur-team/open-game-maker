@@ -192,7 +192,7 @@ async function besideThem(
   shell: EditorShell,
   things: readonly Entity[],
   take: (sets: readonly (readonly Pose[])[]) => boolean,
-  { times = 1, near }: { times?: number; near?: Entity } = {},
+  { times = 1, near, noRoom = sayNoRoom }: { times?: number; near?: Entity; noRoom?: () => void } = {},
 ) {
   const { compareRoot, frame } = shell.editor;
   const { left = 0, top = 0, width = 0, height = 0 } = compareRoot?.getBoundingClientRect() ?? {};
@@ -230,14 +230,16 @@ async function besideThem(
   }
   /* Fewer than asked for: those there is room for, and say so. */
   if (sets.length) take(sets);
-  sayNoRoom();
+  noRoom();
 }
+
+const spotOf = ({ position }: Pose) => position;
 
 /** What the properties do to the things of a level. */
 function levelChanges(
   shell: EditorShell,
   canHold: (id: string) => boolean,
-): Pick<PlacedThings, 'put' | 'shift' | 'set' | 'preview' | 'copy'> {
+): Pick<PlacedThings, 'put' | 'shift' | 'set' | 'preview' | 'copy' | 'moveBeside'> {
   const { editor, sessionStore } = shell;
   const { frame, session } = editor;
   const nameOf = (id: string) => labelOf(shell, designOf(shell).entities[id]?.prefab ?? id);
@@ -308,6 +310,28 @@ function levelChanges(
         },
         { times, near: anchor },
       );
+    },
+    moveBeside(all, near) {
+      const { entities } = designOf(shell);
+      const ids = all.filter(canHold);
+      const label = `Moved ${nameOf(ids[0] ?? '')}`;
+      const take = ([poses = []]: readonly (readonly Pose[])[]) => {
+        const doc = designOf(shell);
+        const others = Object.values(doc.entities).filter(({ id }) => !ids.includes(id));
+        if (
+          isTaken(
+            poses.map(spotOf),
+            others.map(({ props }) => spotOf(entityPose(props))),
+          )
+        )
+          return false;
+        const to = (id: string) => poses[ids.indexOf(id)]!;
+        const moved = chain(doc, ids, (now, id) => updateEntityPoseIntent(now, id, to(id), label));
+        if (moved.length && !sessionStore.getState().readOnly) void save(shell, moved, label);
+        return true;
+      };
+      const things = ids.map((id) => entities[id]!);
+      void besideThem(shell, things, take, { near: entities[near], noRoom: () => sayNoRoom('it') });
     },
   };
 }

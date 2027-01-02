@@ -20,6 +20,7 @@ function tools(placed: Record<string, Fake>) {
     remove: vi.fn(),
     set: vi.fn(),
     copy: vi.fn(),
+    moveBeside: vi.fn(),
   } satisfies ThingsTools;
 }
 
@@ -62,6 +63,17 @@ describe('chat changes of placed things (#4482)', () => {
     expect(applyThings(things, step(more, { ids: ['g1'], nearId: 't1' }))).toEqual({ did: 'copy', ids: ['g1'] });
     expect(things.copy).toHaveBeenCalledExactlyOnceWith(['g1'], { times: 2, near: 't1' });
     expect(applyThings(things, step(more, { ids: ['g1'], nearId: 'gone' }))).toBeUndefined();
+  });
+
+  it('moves things beside a marked one, never without a mark, and keeps a locked one', () => {
+    const things = tools({ ...two, t2: { kind: 'torch', thing: { locked: true } } });
+    const there = { move: true, who: { kind: 'torch' }, near: { marks: [1] } };
+    expect(applyThings(things, step(there, { nearId: 'g1' }))).toEqual({ did: 'move', ids: ['t1'], kept: ['t2'] });
+    expect(things.moveBeside).toHaveBeenCalledExactlyOnceWith(['t1'], 'g1');
+    expect(applyThings(things, step(there, { nearId: 'gone' }))).toBeUndefined();
+    // Not beside itself.
+    expect(applyThings(things, step(there, { nearId: 't1' }))).toBeUndefined();
+    expect(ThingStep.safeParse({ move: true, who: { kind: 'torch' } }).success).toBe(false);
   });
 
   it('keeps a locked thing and a thing without the field, and says which', () => {

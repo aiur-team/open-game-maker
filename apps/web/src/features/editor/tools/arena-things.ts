@@ -35,30 +35,35 @@ const labelOf = (shell: EditorShell, { enemy, asset }: ArenaPlacement) =>
 const isInPicture = ({ x, y }: NormalizedPoint) => x >= 0 && x <= 1 && y >= 0 && y <= 1;
 const place = (id: string) => useCanvasView.getState().places.get(id);
 
-/** Copies things to the nearest spot the game takes, as far from each other as they are, and selects the copies. */
+/**
+ * Copies things to the nearest spot the game takes, as far from each other as they are, and selects the copies. With
+ * `move` the things go there themselves.
+ */
 async function copyBeside(
   { editor, sessionStore, size }: EditorShell,
   things: readonly ArenaPlacement[],
   beside: (thing: ArenaPlacement, from: NormalizedPoint, by: PagePoint) => Promise<Position | undefined>,
-  { times = 1, near }: { times?: number; near?: ArenaPlacement } = {},
+  { times = 1, near, move = false }: { times?: number; near?: ArenaPlacement; move?: boolean } = {},
 ) {
   const { arena, frame } = editor;
   const [first] = things;
   if (!first) return;
   const spots = (entries: readonly ArenaPlacement[]): Position[] => entries.map(({ position }) => position);
   const anchor = near ?? first;
+  const moving = new Set(move ? things.map(({ id }) => id) : []);
+  const others = (entries: readonly ArenaPlacement[]) => entries.filter(({ id }) => !moving.has(id));
   /* Each set of copies has a spot of its own, free of the others and of what stands there. */
   const sets: ArenaPlacement[][] = [];
   for (const by of around(size)) {
     if (sets.length === times) break;
     const to = await beside(first, place(anchor.id) ?? { x: 0.5, y: 0.5 }, by);
     if (!to) continue;
-    const copies = unlockedCopies(things).map((entry) => ({
+    const copies = (move ? things : unlockedCopies(things)).map((entry) => ({
       ...entry,
-      id: crypto.randomUUID(),
+      ...(!move && { id: crypto.randomUUID() }),
       position: movedBy(entry.position, first.position, to),
     }));
-    if (!isTaken(spots(copies), [...spots(sets.flat()), ...spots(arena?.layout ?? [])])) sets.push(copies);
+    if (!isTaken(spots(copies), [...spots(sets.flat()), ...spots(others(arena?.layout ?? []))])) sets.push(copies);
   }
   const made = sets.flat();
   let isFree = made.length > 0;
@@ -66,15 +71,21 @@ async function copyBeside(
     isFree &&
     arena?.edit((now) => {
       /* What was placed in the meantime counts too. */
-      isFree = !isTaken(spots(made), spots(now)) && now.length + made.length <= ARENA_MAX;
-      return isFree ? [...now, ...made] : now;
+      const rest = others(now);
+      isFree = !isTaken(spots(made), spots(rest)) && rest.length + made.length <= ARENA_MAX;
+      if (!isFree) return now;
+      /* Only its place: what else changed of a thing in the meantime stays, and one that is gone stays gone. */
+      const to = new Map(made.map(({ id, position }) => [id, position]));
+      return move
+        ? now.map((entry) => ({ ...entry, position: to.get(entry.id) ?? entry.position }))
+        : [...now, ...made];
     });
   if (isSent && isFree) {
     const ids = made.map(({ id }) => id);
     sessionStore.getState().setSelection(ids);
     frame?.select(ids);
   }
-  if (!isFree || sets.length < times) sayNoRoom();
+  if (!isFree || sets.length < times) sayNoRoom(move ? 'it' : undefined);
 }
 
 type Change = (ids: readonly string[], next: (entry: ArenaPlacement) => ArenaPlacement) => boolean;
@@ -243,6 +254,13 @@ export function arenaThings(shell: EditorShell): PlacedThings {
         ids.flatMap((id) => placed(id) ?? []),
         beside,
         { times, near: placed(near) },
+      ),
+    moveBeside: (ids, near) =>
+      void copyBeside(
+        shell,
+        ids.flatMap((id) => placed(id) ?? []),
+        beside,
+        { near: placed(near), move: true },
       ),
   };
 }
