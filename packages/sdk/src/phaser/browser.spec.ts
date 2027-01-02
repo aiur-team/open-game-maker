@@ -29,3 +29,11 @@ for (const order of ['after', 'before'] as const) {
     expect(seen.deltas.map((delta) => Math.round(delta))).toEqual([17, 17, 17, 17, 17]);
   });
 }
+
+test('a game that is closed cleans up, although no loop runs any more', async ({ page }) => {
+  await page.goto('/phaser/');
+  await page.waitForFunction(() => window.__loop);
+  await expect(page.locator('canvas')).toHaveCount(1);
+  await page.evaluate(() => window.__loop.dispose());
+  await expect(page.locator('canvas')).toHaveCount(0);
+});

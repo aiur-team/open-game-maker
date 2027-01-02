@@ -2,10 +2,11 @@ import Phaser from 'phaser';
 
 import type { Runtime } from '../../core/runtime.js';
 import { createPhaserGame } from '../game.js';
+import { bindLifecycle } from '../lifecycle.js';
 
 declare global {
   interface Window {
-    __loop: { bootedAtOnce: boolean; deltas: number[]; running(): boolean; frame(dt: number): void };
+    __loop: { bootedAtOnce: boolean; deltas: number[]; running(): boolean; frame(dt: number): void; dispose(): void };
   }
 }
 
@@ -39,4 +40,5 @@ window.__loop = {
   deltas,
   running: () => game.loop.running,
   frame: (dt) => frames.forEach((draw) => draw(dt)),
+  dispose: () => bindLifecycle(runtime, game, 'level').dispose(),
 };
