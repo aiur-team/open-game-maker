@@ -4,6 +4,7 @@ import { controlPanel, type EditorCategory, type OfferedShow } from '@ogm/contra
 
 import { findSetting } from '../chat-change/decide';
 import { useThingBox } from '../canvas-view';
+import { useCatalogueOpen } from '../place/catalogue-open';
 import { usePanelNavigation } from '../panel-navigation';
 import { useBringIntoView } from '../find/use-bring-into-view';
 import { useGoTo } from '../scenes/go-to';
@@ -60,6 +61,8 @@ export function ShowLayer() {
     show(shown) {
       if (playing) shell.edit();
       closeChat();
+      /* The open catalogue lies over what is to be seen. */
+      useCatalogueOpen.getState().hide();
       if ('ids' in shown) {
         const there = categories.find((category) => category.canvas === shown.canvas);
         if (there && shell.category?.canvas !== shown.canvas) shell.open(there.id);
@@ -71,7 +74,7 @@ export function ShowLayer() {
       if (!place) return;
       shell.open(place.category.id, ...place.chips);
       if (!place.chips.length) shell.openSettings('category');
-      shell.unfold();
+      shell.fold(false);
       /* With Edit the panel lists what is placed in place of the settings. */
       if (shell.tool === 'edit') shell.setTool('select');
       if ('control' in shown) hail({ control: findSetting(controls, shown.control)!.control.id });

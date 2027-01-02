@@ -6,6 +6,7 @@ import type { EditorCategory, OfferedShow } from '@ogm/contracts/browser';
 import { useOpenMap } from '../map/open-map';
 import { record } from '../map/edit';
 import { AssetCards } from '../place/AssetCards';
+import { useCatalogueOpen } from '../place/catalogue-open';
 import { stubAssets } from '../place/place.testing';
 import { CRATE, drawing, mapCategory, openScene, present, stubMap } from '../place/scene.testing';
 import { setSceneDrawing } from '../scenes/scene-work';
@@ -76,6 +77,15 @@ it('shows a setting on a chip also while Edit lists what is placed', async () =>
   act(() => shower!.show({ control: 'enemy.speed', label: 'Speed' }));
   const row = screen.getByRole('slider').closest('.host');
   expect(row).toHaveAttribute('data-hailed');
+});
+
+// The open catalogue hides the settings beside it (#5150).
+it('closes the catalogue, or what it shows would be behind it', async () => {
+  await open(['crate-1']);
+  act(() => useCatalogueOpen.getState().show({}));
+  act(() => shower!.show({ control: 'enemy.speed', label: 'Speed' }));
+  expect(useCatalogueOpen.getState().open).toBe(false);
+  expect(document.querySelector('.ogm-board.ev')).not.toHaveAttribute('data-catalogue');
 });
 
 it('rings a piece, and brings one out of view into it', async () => {

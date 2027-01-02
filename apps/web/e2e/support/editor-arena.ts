@@ -171,6 +171,13 @@ export async function choose(page: Page, name: string): Promise<void> {
   if ((await tool(page, name).getAttribute('aria-pressed')) !== 'true') await tool(page, name).click();
 }
 
+/** Opens the catalogue from the left bar. */
+export async function openCatalogue(page: Page): Promise<void> {
+  const folded = page.getByRole('button', { name: /tool, show the tools$/ });
+  if (await folded.isVisible()) await folded.click();
+  await tool(page, 'Catalogue').click();
+}
+
 /** A real finger, which stays with what it came down on. */
 export async function finger(page: Page) {
   const cdp = await page.context().newCDPSession(page);

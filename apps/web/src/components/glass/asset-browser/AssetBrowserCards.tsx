@@ -1,8 +1,9 @@
-import { useState, type MouseEvent } from 'react';
+import { use, useState, type MouseEvent } from 'react';
 import { CatalogueTileFrame, CatalogueTileImage } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassOrb } from '../Glass';
 import { AssetBrowserAudioArt } from './AssetBrowserAudioArt';
+import { AssetBrowserCarryContext } from './carry';
 import { categoryTitle } from './category-title';
 import { TrackWaveform } from './track-player';
 import type {
@@ -352,6 +353,7 @@ export function BrowserAssetCard({
   review: AssetBrowserReview;
   onReview: AssetBrowserOpenReview;
 }) {
+  const carry = use(AssetBrowserCarryContext);
   const details = { ...review, onDetails: onOpen ?? review.onDetails };
   return (
     <div className="asset-browser-card-wrap">
@@ -363,7 +365,9 @@ export function BrowserAssetCard({
         className="asset-browser-asset"
         data-asset-state={item.state}
         data-selected={selected || undefined}
-        onClick={(event) => onReview(details, event.currentTarget)}
+        onPointerDown={carry && ((event) => carry.press(item, event))}
+        onDragStart={carry && ((event) => event.preventDefault())}
+        onClick={(event) => (carry?.tapped(event) ?? true) && onReview(details, event.currentTarget)}
         media={
           <>
             <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />
