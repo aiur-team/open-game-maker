@@ -344,6 +344,6 @@ describe('gm skills search and show', () => {
     );
     const result = await gm(['skills', 'search', 'lighthouse'], { cwd: root });
     expect(result.out).toEqual(['gm-only-here  skill  Use when the lighthouse needs a beam.']);
-    expect((await gm(['skills', 'search', 'blender'], { cwd: root })).code).toBe(1);
+    expect((await gm(['skills', 'search', 'blender', '--kind', 'skill'], { cwd: root })).code).toBe(1);
   });
 });
