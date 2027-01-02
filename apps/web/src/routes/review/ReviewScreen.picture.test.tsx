@@ -69,6 +69,7 @@ it('restores a saved picture draft without writing it back until edited', async 
               note: 'Keep the lighter blue tones.',
             },
           },
+          signal: expect.any(AbortSignal),
         },
       ],
     ]),

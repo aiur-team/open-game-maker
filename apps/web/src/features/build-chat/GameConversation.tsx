@@ -10,6 +10,7 @@ import { QuotedReply } from '../worker-builds/TicketConversationMessages';
 import { claimChatAssets, editorAssetDraftKey, withChatAssetIds } from './asset-draft';
 import { ChatDid, TurnWork } from './ChatDid';
 import { ChatHead } from './ChatHead';
+import { ChatShown } from './ChatShown';
 import { sendsContext, takeDraft } from './context-draft';
 import {
   preflightFailureLine,
@@ -271,6 +272,9 @@ export function GameConversation({
             )}
             {turn.reply && (
               <ChatDid turn={turn} settingsKey={assetDraftKey} changes={changes} start={withConfirmation} />
+            )}
+            {turn.reply && turn.show && (
+              <ChatShown {...{ turn, changes }} settingsKey={assetDraftKey} isLatest={turn.repliedAt === lastReply} />
             )}
             {turn.admissionError && (
               <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">

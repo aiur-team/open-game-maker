@@ -32,10 +32,14 @@ export async function bindRoundBuild(deps: AppDeps, gameId: string, submission: 
     if (await isOverlayGame(deps.db, gameId, submission.ticket)) return;
     throw new Error('preview_not_found');
   }
-  deps.db
-    .insert(schema.appMeta)
-    .values({ key: `${PREFIX}${submission.id}`, value: preview.buildId })
-    .onConflictDoUpdate({ target: schema.appMeta.key, set: { value: preview.buildId } })
+  keepRoundBuild(deps.db, submission.id, preview.buildId);
+}
+
+/** From now on the round's card plays this preview build. */
+export function keepRoundBuild(db: Db, roundId: string, buildId: string): void {
+  db.insert(schema.appMeta)
+    .values({ key: `${PREFIX}${roundId}`, value: buildId })
+    .onConflictDoUpdate({ target: schema.appMeta.key, set: { value: buildId } })
     .run();
 }
 

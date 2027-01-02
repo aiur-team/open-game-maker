@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { ChangedThings, OfferedThingStep } from '@ogm/contracts/browser';
 
@@ -10,9 +10,11 @@ import type { settingsChanges } from './settings-change';
 /** "Imp: ■", "Imp health → 8", "Removed 3: Imp", with what stayed as it was. */
 export function thingLine({ label }: OfferedThingStep, { did, ids, field, to, kept = [] }: ChangedThings) {
   const stayed = kept.length
-    ? `, ${kept.length} kept (${did === 'remove' ? 'locked' : `no ${field ?? 'such value'}`})`
+    ? `, ${kept.length} kept (${did === 'remove' || did === 'move' ? 'locked' : `no ${field ?? 'such value'}`})`
     : '';
   if (did === 'remove') return { words: `Removed ${ids.length === 1 ? label : `${ids.length}: ${label}`}${stayed}` };
+  if (did === 'move' && !ids.length) return { words: `Not moved${stayed}` };
+  if (did === 'move') return { words: `Moved ${kept.length ? ids.length : label}${stayed}` };
   if (did === 'copy') return { words: `Copied ${label}` };
   if (did === 'look') return { words: `${label}: `, colour: typeof to === 'string' ? to : undefined, stayed };
   return { words: `${label} ${field}${to === undefined ? ' changed' : ` → ${String(to)}`}${stayed}` };
@@ -77,6 +79,9 @@ function WhichOne({ turn, changes, editor }: Required<DidProps>) {
 /** What a step for placed things did, with the top bar's Undo while it is the last step (#4482). */
 export function ThingDid({ turn, changes, editor }: DidProps) {
   const [undone, setUndone] = useState(false);
+  const history = editor?.history;
+  const watch = useCallback((listener: () => void) => changes.watchThings(history, listener), [changes, history]);
+  const canUndo = useSyncExternalStore(watch, () => changes.canUndoThings(turn));
   const step = turn.change![0] as OfferedThingStep;
   const did = turn.changed?.[0];
   if ((!did || !('did' in did)) && step.who && 'ask' in step.who && editor)
@@ -112,8 +117,8 @@ export function ThingDid({ turn, changes, editor }: DidProps) {
           )}
         </span>
       </GlassChatStep>
-      {!undone && changes.canUndoThings(turn) && (
-        <GlassButton size="sm" onClick={() => void changes.undo(turn).then(() => setUndone(true))}>
+      {!undone && canUndo && (
+        <GlassButton size="sm" onClick={() => void changes.undoThings(turn).then(setUndone)}>
           Undo
         </GlassButton>
       )}

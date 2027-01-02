@@ -64,12 +64,17 @@ function change(key: string, next: SceneWork): void {
 onOtherAccount(() => works.setState({}, true));
 
 export const sceneWork = (gameId: string, scene: string): SceneWork => workAt(keyOf(gameId, scene));
+/** Called after any change to the work on a scene. */
+export const watchSceneWork = (listener: () => void): (() => void) => works.subscribe(listener);
 export const useSceneWork = (gameId: string, scene: string): SceneWork =>
   useStore(works, (all) => all[keyOf(gameId, scene)] ?? none);
 export function setSceneDrawing(gameId: string, scene: string, drawing: SceneDrawing): void {
   const isSame = drawing.history.present === sceneWork(gameId, scene).drawing?.history.present;
   change(keyOf(gameId, scene), isSame ? { drawing } : { drawing, trail: undefined });
 }
+/** The first save of a scene writes its steps anew. They stand for the same ones, also as the chat's Undo knows them. */
+const rewritten = new WeakMap<readonly SceneDoc[], readonly SceneDoc[]>();
+export const sameSteps = (past: readonly SceneDoc[]): readonly SceneDoc[] => rewritten.get(past) ?? past;
 /** A drawing that began before its scene did goes on in that scene, with its steps. */
 export function startScene(gameId: string, from: string, { rev, doc }: SceneHead): void {
   const before = keyOf(gameId, from);
@@ -78,6 +83,7 @@ export function startScene(gameId: string, from: string, { rev, doc }: SceneHead
   const named = (step: SceneDoc): SceneDoc => ({ ...step, game: doc.game, scene: doc.scene });
   const { past, present, future } = drawing.history;
   const history = { past: past.map(named), present: named(present), future: future.map(named) };
+  rewritten.set(history.past, sameSteps(past));
   change(keyOf(gameId, doc.scene), { drawing: { ...drawing, rev, saved: doc, head: { rev, doc }, history } });
   keepDraft(before, undefined);
   works.setState({ [before]: undefined });

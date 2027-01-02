@@ -2,7 +2,7 @@ import type { CommandReview } from '@ogm/contracts';
 import { PlayableCard } from '../commands-inbox/playable';
 import '../commands-inbox/review-deck.css';
 import { MediaMeta } from './MediaMeta';
-import { commandSource, type ReviewCommand } from './review-command';
+import type { ReviewCommand } from './review-command';
 import { commandChoice } from './decision-choice';
 import { isOriginal, matrixRows } from './review-matrix-rows';
 import { optionFacts, orderedOptions } from './command-card-facts';
@@ -13,9 +13,11 @@ export function commandCardItems(command: ReviewCommand): ReviewCardItem[] {
   const rows = matrixRows(options);
   return orderedOptions(command).map((option, index) => ({
     ...optionFacts(option, index),
-    playable: option.playable ? (
-      <PlayableCard gameId={commandSource(command)} card={option} options={options} />
-    ) : undefined,
+    /* A core request names no game to play yet (#5035), so the choice has only its picture and its name. */
+    playable:
+      option.playable && !('source' in command) ? (
+        <PlayableCard gameId={command.game_id} card={option} options={options} />
+      ) : undefined,
     group: rows ? (option.layout?.row ?? option.label) : undefined,
     detail: option.meta ? <MediaMeta meta={option.meta} /> : undefined,
   }));

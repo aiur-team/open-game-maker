@@ -148,6 +148,7 @@ export function EditorShell({
     scene,
     ...place,
     folded: nav.collapsed.panel ?? false,
+    unfold: () => nav.setCollapsed('panel', false),
     tool: session.tool,
     setTool,
     snap,
