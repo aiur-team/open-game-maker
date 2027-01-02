@@ -219,8 +219,11 @@ it('sends each version once when a script asks at the same time, and never an ol
   const w = await online();
   let open = () => {};
   const gate = new Promise<void>((resolve) => (open = resolve));
-  w.net.before = () => gate;
-  await vi.waitFor(async () => expect(await w.shown()).toEqual({ state: 'saving' }));
+  const before = vi.fn(() => gate);
+  w.net.before = before;
+  /* "saving" also shows a moment before the version is on its way, and until then a newer one replaces it. */
+  await vi.waitFor(() => expect(before).toHaveBeenCalled());
+  expect(await w.shown()).toEqual({ state: 'saving' });
   const asked = [w.gmPromote(), w.gmPromote()];
   // Another version goes live while the first one is on its way.
   const back = await w.press('rollback', { releaseId: w.releaseOf(w.v1.buildId).id });
