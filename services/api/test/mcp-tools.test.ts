@@ -30,6 +30,13 @@ const table: [tool: string, args: object, path: string, statuses: [number, numbe
   ['list_versions', game, `${GAME}/releases`, [403, 200, 200]],
   ['list_builds', game, `${GAME}/builds`, [403, 200, 200]],
   ['get_game_settings', game, `${GAME}/branches/main/design`, [404, 200, 200]],
+  ['preview_publish', { ...game, build: 'mcp-build' }, `${GAME}/publish-preview?buildId=mcp-build`, [403, 200, 200]],
+  [
+    'preview_rollback',
+    { ...game, version: 'mcp-release' },
+    `${GAME}/rollback-preview?releaseId=mcp-release`,
+    [403, 200, 200],
+  ],
   ['list_open_tickets', {}, '/api/v1/me/open-work', [403, 200, 200]],
   ['list_closed_tickets', game, `${GAME}/tickets/completed`, [403, 200, 200]],
   ['get_ticket', ticket, `${GAME}/tickets/1/detail`, [403, 200, 200]],

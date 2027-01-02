@@ -1,19 +1,19 @@
 import { CATALOG_KINDS } from '@ogm/asset-cards';
 import { z } from 'zod';
 
-const at = (value: string | number) => encodeURIComponent(value);
-const game = (id: string) => `/api/v1/games/${at(id)}`;
+export const at = (value: string | number) => encodeURIComponent(value);
+export const game = (id: string) => `/api/v1/games/${at(id)}`;
 const asset = (id: string) => `/api/catalog/assets/${at(id)}`;
 
-const Game = z
+export const Game = z
   .string()
   .regex(/^[\w-]{1,100}$/u)
   .describe('The id of a game, from whoami or list_games');
-const Ticket = z
+export const Ticket = z
   .union([z.number().int().min(1), z.string().regex(/^[1-9]\d{0,9}$/u)])
   .describe('The `ticket` of an entry in list_open_tickets or list_closed_tickets, not its `number`');
 /** What an address can carry: no half of a character, and not `.` or `..`, which encoding leaves as they are. */
-const Word = z
+export const Word = z
   .string()
   .max(500)
   .refine((value) => !/^\.*$|\p{Cs}/u.test(value), 'Not a valid value');
@@ -23,6 +23,21 @@ const ofGame = z.strictObject({ game: Game });
 const ofAsset = z.strictObject({ asset: Asset });
 const nothing = z.strictObject({});
 
+/** What to read first, and what in the answer speaks against the change: the words that the client gets instead. */
+export type Check = { path: string; refuse: (answer: unknown) => string | undefined };
+/** What a tool that changes something adds: how it asks, and the hints that MCP has for it. */
+export type Change = {
+  /** POST, unless it says otherwise. */
+  method?: 'PATCH';
+  /** The body, made of the arguments that `input` let through. */
+  body: (args: never) => object | undefined;
+  /** A look at what the change would do, when that depends on more than the arguments. */
+  first?: (args: never) => Check | undefined;
+  /** It can replace or end something, rather than only add. */
+  destructive: boolean;
+  /** The same call again changes nothing more. */
+  idempotent: boolean;
+};
 export type Tool = {
   description: string;
   input: z.ZodObject;
@@ -30,6 +45,8 @@ export type Tool = {
   path: (args: never) => string;
   /** The answer is a picture, not JSON. */
   picture?: true;
+  /** Left out, the tool is a GET and changes nothing. */
+  change?: Change;
 };
 
 const tool = <S extends z.ZodObject>(
@@ -40,8 +57,8 @@ const tool = <S extends z.ZodObject>(
 ): Tool => ({ description, input, path, ...more });
 
 /**
- * The tools of the MCP server (#4787). Each is one GET of a route that agent-table.ts opens to agents, so that route
- * alone decides what the caller sees. Nothing here changes anything.
+ * The tools of the MCP server that read (#4787); changes.ts has the others. Each is one GET of a route that
+ * agent-table.ts opens to agents, so that route alone decides what the caller sees.
  */
 export const tools: Readonly<Record<string, Tool>> = {
   whoami: tool(
@@ -76,6 +93,19 @@ export const tools: Readonly<Record<string, Tool>> = {
     "A game's settings and placed things, as the editor shows them on the main branch. Can be long.",
     ofGame,
     (args) => `${game(args.game)}/branches/main/design`,
+  ),
+  preview_publish: tool(
+    'What publishing a build would bring players: the new version and its notes, with the `rev` and `liveReleaseId` ' +
+      'that publish_game needs. Changes nothing. Needs the right to publish the game. A build uploaded with gm answers ' +
+      'not_tested here: it is published with `gm publish <slug> --build <id>`.',
+    z.strictObject({ game: Game, build: Word.describe('The id of a build, from list_builds') }),
+    (args) => `${game(args.game)}/publish-preview?buildId=${at(args.build)}`,
+  ),
+  preview_rollback: tool(
+    'How many saved games would no longer load after going back to an older version; null when nobody can say. ' +
+      'Changes nothing. Needs the right to publish the game.',
+    z.strictObject({ game: Game, version: Word.describe('The `id` of a version in list_versions') }),
+    (args) => `${game(args.game)}/rollback-preview?releaseId=${at(args.version)}`,
   ),
   list_open_tickets: tool(
     'The open tickets of all games this person may edit, with their state and progress. ' +

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { changes } from '../src/mcp/changes.js';
 import { tools } from '../src/mcp/tools.js';
 import { APP_ORIGIN } from './auth-helpers.js';
 import { mcpFixture, type Rpc } from './mcp.fixture.js';
@@ -51,12 +52,33 @@ describe('the protocol', () => {
     expect([response.status, ((await response.json()) as Rpc).error?.code]).toEqual([400, -32600]);
   });
 
-  it('lists each tool as reading only, with a closed schema', async () => {
+  it('says of each tool whether it changes something, with a closed schema', async () => {
     const { result } = await app.rpc('tools/list', {}, headers);
-    const listed = result.tools as { name: string; annotations: object; inputSchema: Record<string, unknown> }[];
-    expect(listed.map(({ name }) => name)).toEqual(Object.keys(tools));
-    for (const { name, annotations, inputSchema } of listed) {
-      expect([name, annotations]).toEqual([name, { readOnlyHint: true }]);
+    const listed = result.tools as {
+      name: string;
+      description: string;
+      annotations: object;
+      inputSchema: Record<string, unknown>;
+    }[];
+    expect(listed.map(({ name }) => name)).toEqual([...Object.keys(tools), ...Object.keys(changes)]);
+    const hints = (destructiveHint: boolean, idempotentHint: boolean) => ({
+      ...{ readOnlyHint: false, destructiveHint, idempotentHint },
+    });
+    const changing: Record<string, object> = {
+      change_game: hints(true, true),
+      write_game_chat: hints(true, true),
+      write_ticket_message: hints(false, true),
+      answer_review: hints(true, true),
+      submit_new_game_plan: hints(false, false),
+      create_game: hints(false, true),
+      start_new_game: hints(false, true),
+      submit_plan: hints(false, true),
+      publish_game: hints(true, true),
+      roll_back_game: hints(true, false),
+    };
+    for (const { name, description, annotations, inputSchema } of listed) {
+      expect([name, annotations]).toEqual([name, changing[name] ?? { readOnlyHint: true }]);
+      expect([name, description.endsWith('Ask the person you act for first.')]).toEqual([name, name in changing]);
       expect([name, inputSchema.type, inputSchema.additionalProperties]).toEqual([name, 'object', false]);
     }
     expect(listed.find(({ name }) => name === 'get_ticket')!.inputSchema.required).toEqual(['game', 'ticket']);
@@ -150,7 +172,7 @@ describe('who may connect', () => {
   });
 
   it('refuses a large body', async () => {
-    const response = await app.post({ ...ping, params: { text: 'a'.repeat(64 * 1024) } }, headers);
+    const response = await app.post({ ...ping, params: { text: 'a'.repeat(1_100_000) } }, headers);
     expect(await refusal(response)).toEqual([413, 'request_too_large', null]);
   });
 

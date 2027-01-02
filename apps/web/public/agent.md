@@ -99,8 +99,9 @@ this computer is signed in already, `gm` says so and keeps that sign-in.
 
 ### Over MCP
 
-A client that cannot install `gm` can read the same things from the MCP server at `<the app>/api/v1/mcp` (streamable
-HTTP), with an access key as its bearer token. It changes nothing; to build a game you need `gm`.
+A client that cannot install `gm` can use the MCP server at `<the app>/api/v1/mcp` (streamable HTTP), with an access
+key as its bearer token. It reads the same things, and can ask for work, answer reviews and publish. To build a game you
+need `gm`.
 
 ### In a cloud service
 

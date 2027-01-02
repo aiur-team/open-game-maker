@@ -68,7 +68,7 @@ export async function mcpFixture() {
   db.insert(schema.overrideSnapshots)
     .values({
       ...{ id: 'mcp-snapshot', gameId: GAME, branchId: 'mcp-main', buildId: 'mcp-build', headRev: 0, createdAt: AT },
-      ...{ sha256: 'b'.repeat(64), entriesJson: '[]', entityOpsJson: '[]' },
+      ...{ sha256: 'b'.repeat(64), foldSha: 'f'.repeat(40), entriesJson: '[]', entityOpsJson: '[]' },
     })
     .run();
   db.insert(schema.releases)
