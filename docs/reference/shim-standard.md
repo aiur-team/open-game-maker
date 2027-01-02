@@ -48,6 +48,24 @@ and plays through its master gain. Call it before the glue runs. It returns `hos
 `setVolume(settings)` and `dispose()`. Synthetic key, touch and mouse events on the `hosted` targets count as host
 presses.
 
+## Audio worklets and sound an engine mixes itself
+
+`audioWorklet.addModule()` follows the frame's `script-src`, and the two kinds of frame allow different addresses:
+
+| Frame                                                      | From a `blob:` address | From a file of the game |
+| ---------------------------------------------------------- | ---------------------- | ----------------------- |
+| Draft or preview without an origin (`script-src blob:`)    | loads in Chromium      | refused                 |
+| Published game on its own origin (`script-src 'self'`)     | refused                | loads in Chromium       |
+
+WebKit is reported to refuse a worklet from a blob in a frame without an origin (#4186); this was not tested here. So do
+not depend on a worklet: when `addModule()` rejects, go on without it. Do not ask for a wider page policy.
+
+With the host's audio mirror (`window.__ogmAudioOutput`, iPhone and iPad), the output of a worklet, a script processor or
+`createMediaElementSource` is not heard, even if it loads. Only nodes the mirror can rebuild are, such as buffer sources,
+gains and oscillators. For an engine that mixes its own sound, take the mixed samples in the staged build and give them to
+`createImportedAudio` from `@gm/sdk/audio` as a `pcm` producer: `read(frames)` returns the next block, and the SDK plays it
+as short buffers that the mirror carries across.
+
 ## Input and state options
 
 `createExternalShim` takes these options. Each may be left out, and then nothing changes.
