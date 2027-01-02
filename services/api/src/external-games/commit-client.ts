@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import { schema } from '@ogm/db';
 
@@ -19,25 +19,21 @@ export type NewRevision = {
   latest: string;
 };
 export type Update =
-  { status: 'unknown' | 'unreadable' } | (({ status: 'upToDate' } | NewRevision) & { isPublic: boolean });
+  | { status: 'unknown' | 'unreadable' }
+  /* Rewritten: the original's history no longer holds the pinned revision. */
+  | (({ status: 'upToDate' | 'rewritten' } | NewRevision) & { isPublic: boolean });
 
 const sha = /^[a-f0-9]{40}$/u;
 
 /**
- * A maker who connects a GitHub account lets the App into it for the maker's own games. A private original there is
- * read for no one else's, except for the instance's owner.
+ * The App reaches private repositories of everyone who let it in. For one game it reads only what the game's owner may
+ * see: as the instance's owner, or through a GitHub account that they connected themselves.
  */
-function belongsToAnotherMaker({ db, config }: AppDeps, game: GameRow, upstream: string): boolean {
+export function ownerMayReadPrivate({ db, config }: AppDeps, game: GameRow, upstream: string): boolean {
+  if (game.ownerId === config.instanceOwnerId) return true;
   const { githubConnections } = schema;
-  const connected = db
-    .select({ userId: githubConnections.userId })
-    .from(githubConnections)
-    .where(sql`lower(${githubConnections.login}) = ${upstream.split('/')[0]!.toLowerCase()}`)
-    .all();
-  return (
-    connected.length > 0 &&
-    !connected.some(({ userId }) => userId === game.ownerId || userId === config.instanceOwnerId)
-  );
+  const connection = db.select().from(githubConnections).where(eq(githubConnections.userId, game.ownerId)).get();
+  return connection?.login.toLowerCase() === upstream.split('/')[0]!.toLowerCase();
 }
 
 function newRevision(result: object): NewRevision | undefined {
@@ -65,7 +61,7 @@ export async function remoteUpdate(deps: AppDeps, game: GameRow, source: Source,
       sourceId,
       targetId,
       importedRevision,
-      ...(belongsToAnotherMaker(deps, game, upstream) ? { publicOnly: true } : {}),
+      ...(ownerMayReadPrivate(deps, game, upstream) ? {} : { publicOnly: true }),
       ...(daily ? { daily } : {}),
     }),
     signal: AbortSignal.timeout(30_000),
@@ -76,7 +72,7 @@ export async function remoteUpdate(deps: AppDeps, game: GameRow, source: Source,
   if (result.status === 'unknown' || result.status === 'unreadable') return { status: result.status };
   /* Only a clear answer makes an original public; its name is shown by it. */
   const isPublic = 'visibility' in result && result.visibility === 'public';
-  if (result.status === 'upToDate') return { status: 'upToDate', isPublic };
+  if (result.status === 'upToDate' || result.status === 'rewritten') return { status: result.status, isPublic };
   const found = result.status === 'available' ? newRevision(result) : undefined;
   if (!found) throw new Error('invalid remote update');
   return { ...found, isPublic };

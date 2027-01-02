@@ -112,6 +112,12 @@ export function insertNotification(
   return toNotification(row);
 }
 
+/** A notice about an imported game's original may quote a private commit, so it stays with the game's owner of today. */
+const STILL_THEIRS = `(kind <> 'upstream.update' OR EXISTS (
+  SELECT 1 FROM games
+  WHERE games.id = json_extract(notifications.data_json, '$.gameId')
+    AND games.owner_id = notifications.user_id AND games.delisted_at IS NULL))`;
+
 export function listNotifications(
   sqlite: Sqlite,
   userId: string,
@@ -124,7 +130,7 @@ export function listNotifications(
       .prepare(
         `SELECT ${notificationColumns}
          FROM notifications
-         WHERE user_id = ? ${unread} ${kind}
+         WHERE user_id = ? ${unread} ${kind} AND ${STILL_THEIRS}
          ORDER BY created_at DESC, rowid DESC
          LIMIT ?`,
       )
@@ -150,6 +156,7 @@ export function replayNotifications(sqlite: Sqlite, userId: string, lastId: stri
          FROM notifications
          WHERE user_id = ?
            AND (created_at > ? OR (created_at = ? AND rowid > ?))
+           AND ${STILL_THEIRS}
          ORDER BY created_at ASC, rowid ASC
          LIMIT ?`,
       )

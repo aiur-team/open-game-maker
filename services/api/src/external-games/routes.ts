@@ -7,7 +7,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
-import { remoteUpdate } from './commit-client.js';
+import { ownerMayReadPrivate, remoteUpdate } from './commit-client.js';
 import { isDeferred, recordAnswer } from './notices.js';
 import { externalSource, recordedSource } from './source.js';
 
@@ -26,9 +26,9 @@ function editor(c: Context<ApiBindings>) {
   return { deps: c.get('deps'), game, userId: principal.userId };
 }
 
-/** An original may be private, so until it is known to be public only these two are given its name. */
-const mayNameOriginal = ({ config }: AppDeps, game: GameRow, userId: string) =>
-  userId === game.ownerId || userId === config.instanceOwnerId;
+/** An original may be private, so until it is known to be public only those who may read it are given its name. */
+const mayNameOriginal = (deps: AppDeps, game: GameRow, userId: string, upstream: string) =>
+  userId === deps.config.instanceOwnerId || (userId === game.ownerId && ownerMayReadPrivate(deps, game, upstream));
 
 const routes = new Hono<ApiBindings>()
   .get('/games/:gameId/external-source', async (c) => {
@@ -39,7 +39,7 @@ const routes = new Hono<ApiBindings>()
       imported: true,
       title: source.title,
       fork: source.fork,
-      ...(mayNameOriginal(deps, game, userId) ? { upstream: source.upstream } : {}),
+      ...(mayNameOriginal(deps, game, userId, source.upstream) ? { upstream: source.upstream } : {}),
       importedRevision: source.importedRevision,
       verified: source.verified,
       updateStatus: source.updateStatus,
@@ -54,6 +54,11 @@ const routes = new Hono<ApiBindings>()
     try {
       const update = await remoteUpdate(deps, game, { upstream, sourceId, targetId, importedRevision });
       const name = 'isPublic' in update && update.isPublic ? { upstream } : {};
+      if (update.status === 'unreadable') {
+        const refused = !ownerMayReadPrivate(deps, game, upstream);
+        return c.json({ status: 'unreadable', ...(refused ? { ownerMustConnect: true } : {}) });
+      }
+      if (update.status === 'rewritten') return c.json({ status: 'unknown', ...name });
       if (update.status !== 'available') return c.json({ status: update.status, ...name });
       const { currentRevision, upstreamRevision } = update;
       const deferred = isDeferred(deps.sqlite, userId, game.id, upstreamRevision) ? { deferred: true } : {};

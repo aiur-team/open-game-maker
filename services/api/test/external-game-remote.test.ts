@@ -38,6 +38,7 @@ it('checks the recorded remote identities without relying on a local checkout', 
     sourceId: 123,
     targetId: 456,
     importedRevision: imported,
+    publicOnly: true,
   });
   expect((await app.request(path, { headers: asUser(X.player.userId) })).status).toBe(404);
   expect(fetcher).toHaveBeenCalledOnce();

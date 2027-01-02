@@ -2,9 +2,10 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { checkNextOriginal } from '../src/external-games/watch.js';
+import { checkNextOriginal, startOriginalWatch } from '../src/external-games/watch.js';
 import { createGameRow } from '../src/games/games.js';
-import { listNotifications } from '../src/notify/store.js';
+import { getNotifyRuntime } from '../src/notify/routes.js';
+import { listNotifications, replayNotifications } from '../src/notify/store.js';
 import { importGame } from './external-game-fixture.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
@@ -44,14 +45,17 @@ async function studio() {
   installUsers(deps, [host, maker, admin, player]);
   const { app } = await makeApp(deps);
   deps.config.instanceOwnerId = host.userId;
-  const answers = new Map<string, () => Response>();
+  const answers = new Map<string, () => object | undefined>();
   const asked: { gameId: string; body: Record<string, unknown> }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit) => {
       const gameId = new URL(url).pathname.split('/')[3]!;
       asked.push({ gameId, body: JSON.parse(String(init.body)) as Record<string, unknown> });
-      return answers.get(gameId)?.() ?? Response.json({ status: 'upToDate', visibility: 'public' });
+      const answer = answers.has(gameId) ? answers.get(gameId)!() : { status: 'upToDate', visibility: 'public' };
+      if (!answer) return new Response(null, { status: 503 });
+      const withheld = asked.at(-1)!.body.publicOnly && (answer as { visibility?: string }).visibility === 'private';
+      return Response.json(withheld ? { status: 'unreadable' } : answer);
     }),
   );
   const call = (game: { id: string }, path: string, user = maker, body?: object) =>
@@ -61,15 +65,23 @@ async function studio() {
     });
   return {
     ...{ deps, asked, call },
-    says: (game: { id: string }, answer: object) => answers.set(game.id, () => Response.json(answer)),
-    fails: (game: { id: string }) => answers.set(game.id, () => new Response(null, { status: 503 })),
+    says: (game: { id: string }, answer: object) => answers.set(game.id, () => answer),
+    fails: (game: { id: string }) => answers.set(game.id, () => undefined),
+    connect: (user: TestUser, login = 'Upstream') =>
+      deps.db
+        .insert(schema.githubConnections)
+        .values({ userId: user.userId, login, installationId: '42', connectedAt: '2026-12-15T12:00:00.000Z' })
+        .run(),
+    handOver: (game: { id: string }, to: TestUser) =>
+      deps.db.update(schema.games).set({ ownerId: to.userId }).where(eq(schema.games.id, game.id)).run(),
     look: (hours = 0) => checkNextOriginal(deps, START + hours * HOUR),
     told: (user = maker, unread = false) => listNotifications(deps.sqlite, user.userId, { unread }),
   };
 }
 
 it.each(['public', 'private'])('tells only the owner, once, what is new in a %s original', async (visibility) => {
-  const { deps, asked, look, says, told } = await studio();
+  const { deps, asked, connect, look, says, told } = await studio();
+  connect(maker);
   const game = importGame(deps, { ownerId: maker.userId, title: 'Lantern', upstream: 'upstream/hidden-name' });
   says(game, news(first, visibility));
   await look();
@@ -184,7 +196,8 @@ it('takes an answer only from an editor, about an imported game', async () => {
 });
 
 it('names an original that is not known to be public only to the owners of the game and the instance', async () => {
-  const { deps, call, says } = await studio();
+  const { deps, call, connect, says } = await studio();
+  connect(maker);
   const game = importGame(deps, { ownerId: maker.userId, upstream: 'upstream/hidden-name' });
   const seen = async (user: typeof maker) =>
     JSON.stringify([
@@ -201,18 +214,106 @@ it('names an original that is not known to be public only to the owners of the g
   expect(await seen(admin)).toContain('hidden-name');
 });
 
-it('does not use the access another maker gave the App for their own games', async () => {
-  const { deps, asked, look } = await studio();
-  importGame(deps, { ownerId: maker.userId, upstream: 'somebody/example' });
-  const connect = (userId: string) =>
-    deps.db
-      .insert(schema.githubConnections)
-      .values({ userId, login: 'Somebody', installationId: '42', connectedAt: '2026-12-15T12:00:00.000Z' })
-      .run();
-  connect(admin.userId);
-  await look();
-  expect(asked.at(-1)!.body.publicOnly).toBe(true);
-  connect(host.userId);
-  await look(24);
+it('reads a private original only for an owner who may see it themselves', async () => {
+  const { deps, asked, call, connect, handOver, look } = await studio();
+  const game = importGame(deps, { ownerId: maker.userId });
+  const publicOnly = async (hours: number) => {
+    await look(hours);
+    expect(asked).toHaveLength(hours / 24 + 1);
+    return asked.at(-1)!.body.publicOnly ?? false;
+  };
+  expect(await publicOnly(0)).toBe(true);
+  connect(host);
+  connect(admin);
+  expect(await publicOnly(24)).toBe(true);
+  connect(maker, 'somebody-else');
+  expect(await publicOnly(48)).toBe(true);
+  deps.db
+    .update(schema.githubConnections)
+    .set({ login: 'Upstream' })
+    .where(eq(schema.githubConnections.userId, maker.userId))
+    .run();
+  expect(await publicOnly(72)).toBe(false);
+  handOver(game, host);
+  deps.db.delete(schema.githubConnections).run();
+  expect(await publicOnly(96)).toBe(false);
+  expect((await call(game, 'upstream-update', host)).status).toBe(200);
   expect(asked.at(-1)!.body).not.toHaveProperty('publicOnly');
+});
+
+it('keeps a private original of the instance owner from the maker who is given the game', async () => {
+  const { deps, call, handOver, look, says, told } = await studio();
+  const push = vi.spyOn(getNotifyRuntime(deps), 'deliverStored');
+  const game = importGame(deps, { ownerId: host.userId, upstream: 'upstream/hidden-name' });
+  says(game, news(first, 'private'));
+  handOver(game, maker);
+  await look();
+  expect(push).not.toHaveBeenCalled();
+  expect([told(), told(host)]).toEqual([[], []]);
+  const source = await (await call(game, 'external-source')).json();
+  const update = await (await call(game, 'upstream-update')).json();
+  expect(source).not.toHaveProperty('upstream');
+  expect(update).toEqual({ status: 'unreadable', ownerMustConnect: true });
+  expect(JSON.stringify([source, update])).not.toMatch(/hidden-name|Add a boss/u);
+});
+
+it('takes a notice back from an account that gave the game away, and when the game is delisted', async () => {
+  const { deps, call, handOver, look, says, told } = await studio();
+  const game = importGame(deps, { ownerId: host.userId });
+  says(game, news(first, 'private'));
+  await look();
+  const replayed = () => replayNotifications(deps.sqlite, host.userId, 'since:2020-01-01T00:00:00.000Z');
+  const delist = (delistedAt: string | null) =>
+    deps.db.update(schema.games).set({ delistedAt }).where(eq(schema.games.id, game.id)).run();
+  const shown = () => [told(host).length, replayed().length];
+  expect(shown()).toEqual([1, 1]);
+  handOver(game, maker);
+  expect(shown()).toEqual([0, 0]);
+  handOver(game, host);
+  delist('2027-01-02T09:00:00.000Z');
+  expect(shown()).toEqual([0, 0]);
+  delist(null);
+  deps.db.delete(schema.games).where(eq(schema.games.id, game.id)).run();
+  expect(shown()).toEqual([0, 0]);
+  expect((await call(game, 'upstream-update/answer', host, { upstreamRevision: first, answer: 'later' })).status).toBe(
+    404,
+  );
+});
+
+it('ends the notice when the original was rewritten, but not on another unclear answer', async () => {
+  const { deps, call, look, says, told } = await studio();
+  const game = importGame(deps, { ownerId: maker.userId });
+  says(game, news());
+  await look();
+  says(game, { status: 'unknown' });
+  await look(24);
+  expect(told(maker, true)).toHaveLength(1);
+  says(game, { status: 'rewritten', visibility: 'public' });
+  await look(48);
+  expect(told(maker, true)).toEqual([]);
+  expect(await (await call(game, 'upstream-update')).json()).toEqual({
+    status: 'unknown',
+    upstream: 'upstream/example',
+  });
+});
+
+it('never starts more than three checks in any hour', async () => {
+  const { deps, asked } = await studio();
+  for (const slug of ['one', 'two', 'three', 'four', 'five']) importGame(deps, { ownerId: maker.userId, slug });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  const watch = startOriginalWatch(deps);
+  try {
+    await watch.idle();
+    for (let minute = 0; minute < 60; minute += 1) {
+      vi.advanceTimersByTime(60_000);
+      await watch.idle();
+    }
+    expect(asked).toHaveLength(3);
+    vi.advanceTimersByTime(3 * 60_000);
+    await watch.idle();
+    expect(asked).toHaveLength(4);
+  } finally {
+    watch.stop();
+    vi.useRealTimers();
+  }
 });

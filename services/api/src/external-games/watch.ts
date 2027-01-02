@@ -12,11 +12,11 @@ import { recordedSource } from './source.js';
 const { appMeta, games } = schema;
 const TURNS = 'external-update-turns';
 const HOUR = 3_600_000;
-/** One game at a time keeps within the commit service's hourly reads for this check: four a game, 12 an hour. */
-const EVERY_MS = 20 * 60_000;
+/** One game at a time keeps within the commit service's hourly reads for this check: four a game, 12 in any hour. */
+const EVERY_MS = 21 * 60_000;
 const AGAIN_MS = 20 * HOUR;
 const RETRY_MS = 2 * HOUR;
-const GAMES_A_DAY = (24 * HOUR) / EVERY_MS;
+const GAMES_A_DAY = Math.floor((24 * HOUR) / EVERY_MS);
 
 /** When each game is due, kept so that a restart neither repeats nor skips one. */
 type Turns = Record<string, number>;
@@ -64,7 +64,7 @@ export async function checkNextOriginal(deps: AppDeps, now = Date.now()): Promis
   if (!source) return;
   const update = await remoteUpdate(deps, game, source, true);
   saveTurns(db, { ...readTurns(db), [game.id]: now + AGAIN_MS });
-  if (update.status !== 'available' && update.status !== 'upToDate') return;
+  if (update.status === 'unknown' || update.status === 'unreadable') return;
   /* The answer took a while: the game may have another owner by now, who is told at its next turn. */
   const current = db.select().from(games).where(eq(games.id, game.id)).get();
   if (!current || current.delistedAt || current.ownerId !== game.ownerId) return;
