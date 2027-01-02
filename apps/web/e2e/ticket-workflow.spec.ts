@@ -109,9 +109,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     await dialog.getByRole('button', { name: 'Task', exact: true }).click();
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
     await expect(dialog.getByText('Build started')).toBeVisible();
-    await expect(dialog.locator('[data-part="ticket-summary"]')).toContainText(
-      'Your Settings default is Codex gpt-6.1-terra · medium.',
-    );
+    await expect(dialog.locator('[data-part="ticket-summary"]')).toContainText('runs on Claude opus-5-5 · high.');
     await expect(dialog.getByText('The first forest still is ready.')).toHaveCount(0);
     await dialog.evaluate(async (element) => {
       await Promise.all(element.getAnimations().map((animation) => animation.finished));
