@@ -1,3 +1,4 @@
+import { checkSpace } from '@gm/sdk/nav';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -132,4 +133,28 @@ it('strews the blocks of a game that has no art yet', async () => {
   );
   expect(strewn(next).length).toBeGreaterThan(5);
   expect(new Set(strewn(next).map(([, { asset }]) => asset))).toEqual(new Set(['item:bush']));
+});
+
+it('keeps a piece the game walks over in reach, and strews nothing on it', async () => {
+  await openScene({ categories: [category] });
+  const { pack } = useOpenMap.getState().map!;
+  const rug = { asset: CRATE, layer: 'objects', pose: { x: 0, y: 5 }, props: { item: 'rug' } };
+  const base = { ...present(), objects: { ...present().objects, rug } };
+  const around = {
+    pack,
+    sprites: drawing().sprites,
+    items: [{ id: 'crate', asset: CRATE }],
+    on: [{ id: 'floor', asset: FLOOR }],
+    walk: ['rug'],
+  };
+  for (let amount = 20; amount <= 100; amount += 20)
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const solid = Object.values(strew(base, around, { amount, seed }).objects).filter(
+        ({ props }) => props?.item !== 'floor' && props?.item !== 'rug',
+      );
+      const cells = Array.from({ length: 48 }, (_, at) => ({ x: at % 8, y: Math.floor(at / 8) }));
+      const space = { cells, blocked: solid.map(({ pose: { x, y } }) => ({ x, y })) };
+      expect(checkSpace(space).cutOff, `amount ${amount}, seed ${seed}`).toEqual([]);
+      expect(solid.some(({ pose: { x, y } }) => x === 0 && y === 5)).toBe(false);
+    }
 });

@@ -16,6 +16,8 @@ type Around = {
   on: readonly Item[];
   /** Cells where the place is entered or left. */
   openings?: readonly Cell[];
+  /** Items the game walks over: they are floor to keep in reach, and nothing is strewn on them. */
+  walk?: readonly string[];
 };
 
 const isStrewn = ({ props }: SceneObject) => props?.scattered !== undefined;
@@ -48,17 +50,23 @@ export function strew(doc: SceneDoc, around: Around, { amount, seed }: Strewn): 
   const objects = Object.fromEntries(kept);
   const floor = new Set(ground(doc, around.on));
   const layer = around.pack.layerFor('');
+  const walk = new Set(around.walk);
+  const isWalked = ({ props }: SceneObject) => typeof props?.item === 'string' && walk.has(props.item);
+  const walked = new Set(kept.flatMap(([, object]) => (isWalked(object) ? [cellKey(object.pose)] : [])));
   const placed = scatterOpen(
     {
       cells: [...floor].map(({ pose: { x, y } }) => ({ x, y })),
-      blocked: kept.flatMap(([, object]) => (floor.has(object) ? [] : [{ x: object.pose.x, y: object.pose.y }])),
+      blocked: kept.flatMap(([, object]) =>
+        floor.has(object) || isWalked(object) ? [] : [{ x: object.pose.x, y: object.pose.y }],
+      ),
       openings: around.openings,
     },
     drawable(around),
     amount,
     seed,
   );
-  for (const { cell, item } of placed) {
+  /* Leaving a piece out only frees a cell, so all stays in reach. */
+  for (const { cell, item } of placed.filter(({ cell }) => !walked.has(cellKey(cell)))) {
     /* The same pieces have the same names every time. One that was moved away keeps its own. */
     let id = `strewn-${cellKey(cell).replace(',', '_')}`;
     while (objects[id]) id += '_';

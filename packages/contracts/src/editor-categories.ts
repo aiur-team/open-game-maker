@@ -86,6 +86,8 @@ export const editorItemSchema = z.looseObject({
    * 0. Without this it is a grey block with its name on it.
    */
   block: z.looseObject({ color: z.string().regex(/^#[0-9a-f]{6}$/i), height: z.number().min(0).max(4) }).optional(),
+  /** Whether the game walks over it, like a rug: strewing does not count it as solid, and strews nothing on it. */
+  walk: z.boolean().optional(),
   /** The game's own values, handed back unread. A field with the same id starts from the value here. */
   data: z.record(z.string(), z.unknown()).optional(),
 });

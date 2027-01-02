@@ -50,6 +50,7 @@ function Amount({
     items: (chip.items ?? []).filter(({ id }) => !on.includes(id)),
     on: editorItems(category).filter(({ id }) => on.includes(id)),
     openings: found?.openings,
+    walk: editorItems(category).flatMap(({ id, walk }) => (walk ? [id] : [])),
   };
   const make = (now: SceneDoc, strewn: Strewn) => {
     const before = strewnOf(now);
