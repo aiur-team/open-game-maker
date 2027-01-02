@@ -5,7 +5,6 @@ import { speak, unlockSpeech } from '../src/speak.js';
 class FakeUtterance {
   onend: (() => void) | null = null;
   onerror: ((event: { error: string }) => void) | null = null;
-  onboundary: ((event: { charIndex: number }) => void) | null = null;
   lang = '';
   rate = 1;
   volume = 1;
@@ -41,17 +40,6 @@ describe('speak', () => {
     utterances[index]?.onend?.();
     vi.runAllTimers();
   }
-
-  it('says how far into the text it has read, by sentence and by word', () => {
-    const onProgress = vi.fn();
-    speak('Sure. I will add a flicker and send a clip', { onProgress });
-
-    expect(onProgress).toHaveBeenLastCalledWith(0);
-    finish(0);
-    expect(onProgress).toHaveBeenLastCalledWith(6);
-    utterances[1]?.onboundary?.({ charIndex: 24 });
-    expect(onProgress).toHaveBeenLastCalledWith(30);
-  });
 
   it('speaks and highlights sentences sequentially', () => {
     const onSentence = vi.fn();

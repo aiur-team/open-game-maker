@@ -14,7 +14,6 @@ import { emptyVoiceTranscript, reduceVoiceTranscript, unpublishedVoiceTurns, voi
 import { VoiceLive } from './VoiceLive';
 import { keepVoiceProbed, useHoldAwake } from './voice-refresh';
 import { GlassComposerChrome } from '../../components/glass';
-import { speechProgress } from '../voice-preferences/speech-queue';
 import { composerGameVoice } from './composer-game-voice';
 import { composerDictationStart, watchTypedOver } from './composer-dictation';
 import { bindLiveEvents } from './composer-live-events';
@@ -694,7 +693,7 @@ export function AiurComposer({
           onMute={() => toggleComposerMicrophone.current?.()}
           onEnd={() => void stopVoiceRef.current?.()}
           onChat={() => setVoiceFullScreen(false)}
-          playback={() => voiceRef.current?.playbackProgress() ?? speechProgress()}
+          playback={() => voiceRef.current?.playbackProgress()}
         />
       )}
     </>
