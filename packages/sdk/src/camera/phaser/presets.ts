@@ -70,6 +70,8 @@ function followingRig(
       proxy.y = y;
       /* Phaser takes its share once per drawn frame, however long that was. A game that set its own share keeps it. */
       if (camera.lerp.x !== share || camera.lerp.y !== share) return;
+      /* While the editor holds the time, the camera still goes to a player who was put back at the start. */
+      if (!(dt > 0)) return;
       share = 1 - (1 - FOLLOW_SHARE) ** (dt * 60);
       camera.setLerp(share);
     },

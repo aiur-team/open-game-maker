@@ -18,6 +18,7 @@ declare global {
       frame(dt: number): void;
       play(fps: number): { timer: number; animation: number };
       follow(fps: number, ownShare?: number): number;
+      paused(frames: number): number;
       dispose(): void;
     };
   }
@@ -91,6 +92,11 @@ window.__loop = {
     scene.follow = (dt) => rig.update(dt, {} as ActionFrame);
     for (let frame = 0; frame < fps / 2; frame += 1) runtime.render(1 / fps);
     return camera.scrollX - from;
+  },
+  /** Where the camera is after frames drawn while the editor holds the time. */
+  paused(frames) {
+    for (let frame = 0; frame < frames; frame += 1) runtime.render(0);
+    return game.scene.getScene('level').cameras.main.scrollX;
   },
   dispose: () => bindLifecycle(runtime, game, 'level').dispose(),
 };

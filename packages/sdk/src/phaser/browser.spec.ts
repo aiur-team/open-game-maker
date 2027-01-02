@@ -59,3 +59,14 @@ test('a game that sets how fast its camera follows keeps that', async ({ page })
   await page.waitForFunction(() => window.__loop);
   expect(await page.evaluate(() => window.__loop.follow(60, 0.02))).toBeCloseTo(100 * (1 - 0.98 ** 30), 1);
 });
+
+test('a following camera still arrives while the time is paused', async ({ page }) => {
+  await page.goto('/phaser/');
+  await page.waitForFunction(() => window.__loop);
+  const left = await page.evaluate(() => {
+    const before = window.__loop.follow(20);
+    const at = window.__loop.paused(0);
+    return 100 - before - (window.__loop.paused(200) - at);
+  });
+  expect(left).toBeCloseTo(0, 1);
+});
