@@ -225,7 +225,7 @@ export function GlassDevSwatches({
 }: {
   label: string;
   value?: string;
-  options: readonly ({ value: string; label: string } & (
+  options: readonly ({ value: string; label: string; suggested?: boolean } & (
     { color: string; spectrum?: never } | { spectrum: true; color?: never }
   ))[];
   onValueChange(value: string): void;
@@ -239,6 +239,8 @@ export function GlassDevSwatches({
           type="button"
           aria-label={option.label}
           aria-pressed={option.value === value}
+          aria-description={option.suggested ? 'Suggested' : undefined}
+          data-suggested={option.suggested || undefined}
           disabled={disabled}
           data-spectrum={option.spectrum}
           style={option.color ? { backgroundColor: option.color } : undefined}

@@ -1,9 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { CONTROLLER_CONTROL, type EditorAction, type EditorDial, type EditorPreset } from '@ogm/contracts/browser';
 
 import { useEditorControls, useEditorShell, type EditorControls } from '../shell';
 import { GlassBoardButton, GlassDevControlGroup } from '../../../components/glass';
+import { useHailed } from '../chat-context/show-request';
 import type { Light } from '../look/light';
 import { ButtonRow, PanelButton } from './ButtonRow';
 import { CompareButton, useCompare, type Compared } from './compare';
@@ -175,6 +176,12 @@ type RowsProps = { list: EditorControls; contexts: EditorControls['contexts']; c
 function FilteredRows({ list, contexts, compared }: RowsProps) {
   const filters = filtersOf(contexts);
   const [picked, setPicked] = useState<Filter>();
+  /* What the chat opened is in view, whatever the list shows now. */
+  const hailed = useHailed(({ control }) => control);
+  const isHailed = contexts.some(({ control }) => control.id === hailed);
+  useEffect(() => {
+    if (isHailed) setPicked('All');
+  }, [isHailed]);
   const count = contexts.filter(({ control }) => list.changedIds.has(control.id)).length;
   /* With nothing changed any more there would be nothing to see. */
   const filter = picked && filters.includes(picked) && (picked !== 'Changed' || count) ? picked : filters[0];
