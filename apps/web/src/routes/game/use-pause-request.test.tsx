@@ -7,8 +7,9 @@ const setUp = (plays: boolean) => {
   const openMenu = vi.fn();
   const resume = vi.fn();
   const [menuOpen, roomPaused] = [{ current: false }, { current: false }];
+  const frame = { current: { menuResume: resume } };
   const hook = renderHook(
-    (props: { plays: boolean }) => usePauseRequest({ ...props, menuOpen, roomPaused, openMenu, resume }),
+    (props: { plays: boolean }) => usePauseRequest(props.plays, menuOpen, roomPaused, openMenu, frame),
     { initialProps: { plays } },
   );
   return { hook, openMenu, resume, menuOpen };
