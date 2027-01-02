@@ -20,6 +20,19 @@ afterEach(() => {
   Reflect.deleteProperty(document, 'visibilityState');
 });
 
+// #4945: a game that never says it was in play comes back without the pause menu, but nothing of its save is lost.
+it('hands a game that left from its menus its away save, scores and run included, and starts it at once', async () => {
+  const save = { saveSchemaVersion: 1, data: { best: 900, run: { level: 3 } } };
+  const options = saveOptions(
+    'game',
+    { current: undefined },
+    { current: false },
+    { buildId: 'build', save, inPlay: false },
+  );
+  await expect(options.startupRestore(manifest)).resolves.toEqual(save);
+  expect(options.resumeAfterStartup()).toBe(true);
+});
+
 it('restores the account-bound offline outbox before trying the cloud', async () => {
   const save = { saveSchemaVersion: 1, data: { level: 9 } };
   const playerSaves = {
