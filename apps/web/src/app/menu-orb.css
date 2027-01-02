@@ -46,6 +46,13 @@
   content: '';
 }
 
+/* Lying on its side, a phone has a button of the game 12px below Menu. Each takes its half of the gap: the nearer wins. */
+@media (max-height: 500px) {
+  .app-chrome:has([data-ogm-mid='right']) .studio-menu-control[data-play-view] > .studio-menu-button::before {
+    bottom: -7px;
+  }
+}
+
 /* A press shrinks the button, never its rim, so a press at the rim's edge still ends on the button. */
 .studio-menu-control[data-play-view] > .studio-menu-button:active::before {
   scale: calc(1 / 0.96);

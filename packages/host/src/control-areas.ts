@@ -175,6 +175,8 @@ export class ControlAreas {
       touchAction: 'none',
     });
     area.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
+    /* Chromium moves a finger to the nearest element that takes clicks, such as the app's Menu, unless this one does. */
+    area.addEventListener('click', (event) => event.preventDefault());
     this.areas.push(area);
     /* Behind every control and stick zone, but in front of the surface that takes touches for the game. */
     const surface = this.layer.querySelector(':scope > [data-ogm-touch-surface]');
