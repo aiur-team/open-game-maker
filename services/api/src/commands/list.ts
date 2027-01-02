@@ -1,13 +1,13 @@
 import { authorize } from '@ogm/policy';
 import { schema } from '@ogm/db';
-import { eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import { GameCommand, type CreatorCommandsPage, type GameCommandsPage, type Principal } from '@ogm/contracts';
 
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { getChatRow, parseCommand, type MediaSigner } from '../build-chat/store.js';
-import { getGameAccess, hasGameGrant, listGames, listsGame, type GameRow } from '../games/games.js';
+import { getGameAccess, hasGameGrant, listGames, listsGame, undelistedGames, type GameRow } from '../games/games.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { gameCommandsFromAiur } from './aiur.js';
 import { withPhases } from './advance.js';
@@ -287,7 +287,7 @@ export async function listCreatorCommands(
   const actor = actorFromPrincipal(principal);
   const games =
     includeQuestions && !ownOnly && isReviewAdmin(deps, principal)
-      ? deps.db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all().filter(listsGame(actor))
+      ? undelistedGames(deps.db).filter(listsGame(deps.db, actor))
       : listGames(deps.db, actor).filter(
           (game) =>
             (!ownOnly ||

@@ -10,7 +10,7 @@ import { scopeTransport, type ScopeTransport } from './transport';
 import { awakeInterval } from '../../lib/awake';
 
 export type { ScopeTurn } from './scope-transcript';
-export type ScopeStatus = 'connecting' | 'open' | 'agreed' | 'unavailable' | 'error' | 'reauthenticate';
+export type ScopeStatus = 'connecting' | 'open' | 'agreed' | 'unavailable' | 'limited' | 'error' | 'reauthenticate';
 
 /**
  * Waits between attempts to create the scope session. Retry a transient refusal while the conversation is connecting.
@@ -154,7 +154,7 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
   const send = useCallback(
     async (text: string, attachments?: string[], spoken?: true) => {
       if (frozen) throw new Error('The plan has been saved. Continue with Make the plan.');
-      if (!jobId || queueError || status === 'unavailable' || status === 'error') return queue(text, spoken);
+      if (!jobId || queueError || ['unavailable', 'limited', 'error'].includes(status)) return queue(text, spoken);
       try {
         const posted = await transport.postText(jobId, text, ...spokenArgs(attachments, spoken));
         addMessage(posted);

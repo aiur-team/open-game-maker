@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Sign the fixed QA maker in through the API's internal endpoint; no other sign-in reaches a QA account (#2953).
+# Sign a fixed QA maker in through the API's internal endpoint; no other sign-in reaches a QA account (#2953).
 #
-# usage: ogm-qa-session [--email <address>] [--out <env file>]
+# usage: ogm-qa-session [--second] [--email <address>] [--out <env file>]
 #
-#   --email  the QA address (default and only accepted: qa-health-maker@<app host>)
+#   --second the second QA maker, for what takes two people (#5222): qa-health-maker-2@<app host>, kept in
+#            ~/.config/ogm/env/qa-maker-2.env and ~/.config/ogm/qa/storage-maker-2.json. It starts without a game.
+#   --email  the QA address (default and only accepted without --second: qa-health-maker@<app host>)
 #   --out    where the session is kept (default: ~/.config/ogm/env/qa.env, mode 600)
 #
-# The env file holds OGM_QA_EMAIL, OGM_QA_GAME_ID, OGM_QA_SESSION_COOKIE_NAME, OGM_QA_SESSION_COOKIE and
+# The env file holds OGM_QA_EMAIL, OGM_QA_GAME_ID (the first maker's), OGM_QA_SESSION_COOKIE_NAME, OGM_QA_SESSION_COOKIE and
 # OGM_QA_SESSION_EXPIRES. Sign in again for each run. Prints the account, its game and the key
 # names it wrote, never the cookie.
 #
@@ -15,15 +17,20 @@
 set -uo pipefail
 
 usage() {
-  printf 'usage: ogm-qa-session [--email <address>] [--out <env file>]\n' >&2
+  printf 'usage: ogm-qa-session [--second] [--email <address>] [--out <env file>]\n' >&2
   exit 64
 }
 
 email=
 out=
 explicit_out=0
+name=maker
 while (($#)); do
   case $1 in
+    --second)
+      name=maker-2
+      shift
+      ;;
     --email | --out)
       [[ $# -ge 2 ]] || usage
       declare "${1#--}=$2"
@@ -40,11 +47,12 @@ fail() {
 }
 
 env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
-out=${out:-$env_dir/qa.env}
+suffix=${name#maker}
+out=${out:-$env_dir/qa${suffix:+-$name}.env}
 # The normal host session also supplies the Playwright state used by signed-in captures.
 # An explicit output is isolated and must not overwrite the host's shared capture account.
 storage_out=
-((explicit_out)) || storage_out=$HOME/.config/ogm/qa/storage.json
+((explicit_out)) || storage_out=$HOME/.config/ogm/qa/storage${suffix:+-$name}.json
 # Read one name out of an env file without sourcing it: the files also hold secrets.
 env_value() {
   grep -E "^$2=" "$1" 2> /dev/null | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true
@@ -64,8 +72,12 @@ if [[ -z $email ]]; then
   host=${host%%/*}
   host=${host%%:*}
   [[ -n $host ]] || fail "no QA address: pass --email or set OGM_APP_ORIGIN in $env_dir/api.env" 65
-  email=qa-health-maker@$host
+  email=qa-health-$name@$host
 fi
+# Each maker keeps its own files: an address never goes under the other one's names.
+wanted=maker
+[[ $email != qa-health-maker-2@* ]] || wanted=maker-2
+[[ $wanted == "$name" ]] || fail 'the second maker, and only that one, signs in with --second' 64
 
 umask 077
 mkdir -p "$(dirname -- "$out")" || fail "cannot create $(dirname -- "$out")" 65
@@ -73,15 +85,15 @@ mkdir -p "$(dirname -- "$out")" || fail "cannot create $(dirname -- "$out")" 65
 exec 9> "${out}.lock" || fail "cannot open session lock" 65
 flock -x 9 || fail "cannot acquire session lock" 65
 QA_EMAIL=$email QA_TOKEN=$token QA_URL="http://127.0.0.1:$port/internal/qa/session" QA_OUT=$out \
-  QA_STORAGE_OUT=$storage_out QA_ORIGIN=$signin_origin node --input-type=module - << 'NODE' || exit 1
+  QA_STORAGE_OUT=$storage_out QA_ORIGIN=$signin_origin QA_SECOND=${suffix:+1} node --input-type=module - << 'NODE' || exit 1
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-const { QA_EMAIL: email, QA_TOKEN: token, QA_URL: url, QA_OUT: out, QA_STORAGE_OUT: storageOut, QA_ORIGIN: origin } = process.env;
+const { QA_EMAIL: email, QA_TOKEN: token, QA_URL: url, QA_OUT: out, QA_STORAGE_OUT: storageOut, QA_ORIGIN: origin, QA_SECOND: second } = process.env;
 const response = await fetch(url, {
   method: 'POST',
   headers: { 'content-type': 'application/json', 'x-ogm-internal': token },
-  body: JSON.stringify({ email, provisionReviewGame: true }),
+  body: JSON.stringify({ email, ...(second ? {} : { provisionReviewGame: true }) }),
   signal: AbortSignal.timeout(Number(process.env.OGM_QA_SESSION_TIMEOUT_MS) || 75_000),
 }).catch((error) => {
   console.error(`ogm-qa-session: the API did not answer (${error.cause?.code ?? error.name})`);
@@ -116,7 +128,7 @@ const storageBytes = `${JSON.stringify({
 // Keep the storage state private, and publish both files or neither.
 const lines = [
   `OGM_QA_EMAIL=${body.email}`,
-  `OGM_QA_GAME_ID=${body.gameId}`,
+  ...(body.gameId ? [`OGM_QA_GAME_ID=${body.gameId}`] : []),
   `OGM_QA_SESSION_COOKIE_NAME=${cookie.name}`,
   `OGM_QA_SESSION_COOKIE=${cookie.value}`,
   `OGM_QA_SESSION_EXPIRES=${expiresAt}`,
@@ -153,6 +165,6 @@ try {
   rmSync(rollbackTemp, { force: true });
   if (storageTemp) rmSync(storageTemp, { force: true });
 }
-console.log(`${body.email} signed in; game ${body.gameId}; session until ${expiresAt}`);
+console.log(`${body.email} signed in; ${body.gameId ? `game ${body.gameId}` : 'no game of its own yet'}; session until ${expiresAt}`);
 console.log(`wrote ${out}: ${lines.map((line) => line.split('=')[0]).join(' ')}`);
 NODE

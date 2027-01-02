@@ -1,7 +1,7 @@
 import type { MemberJob } from '@ogm/contracts';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { settledConversationReply, workingLine } from './chat-work';
+import { refusalLine, settledConversationReply, workingLine } from './chat-work';
 import type { GameConversationTurn } from './useGameConversation';
 
 const turn = (id: string, jobId: string, title: string) =>
@@ -36,5 +36,13 @@ it('says once that no agent is free, without "Starting…" beside it, while the 
   );
   expect(workingLine([asked], new Map([['j1', { ...waiting, state: 'running' }]]))).toMatchObject({
     text: 'Starting…',
+  });
+});
+
+describe('refusalLine', () => {
+  it('does not call an Energy block, which may be the week’s, today’s allowance', () => {
+    expect(refusalLine('allowance_exceeded')).toBe("I couldn't start that: today's allowance is used up.");
+    expect(refusalLine('energy_limit_reached')).toBe("I couldn't start that: the studio budget is used up for now.");
+    expect(refusalLine('platform_cap_reached')).toBe("I couldn't start that: the studio is at its limit for now.");
   });
 });
