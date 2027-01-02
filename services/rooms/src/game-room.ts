@@ -1039,6 +1039,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.seed = minted.seed;
     this.state.primarySeat = minted.primarySeat;
     this.matchEpochPausePending = preEpochPauser !== '';
+    // Who is offline already is missing like one who drops later: the match stands, and the others may vote (#4008).
+    if (this.playsPerSeat && this.pauseOnDisconnect) offlineSeats(this.state).forEach((row) => this.miss(row));
     this.setPhase('playing');
     this.state.playRev = this.state.lastRev;
     this.broadcast('net.primary', { epoch: minted.epoch, seat: minted.primarySeat });

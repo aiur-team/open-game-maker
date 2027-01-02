@@ -218,6 +218,42 @@ describe('a player with one page whose network changes', () => {
   });
 });
 
+describe('a match that starts while a player is offline', () => {
+  async function startWithout() {
+    const [host, guest, third] = (await enter('host', 'guest', 'third')) as [BenchPage, BenchPage, BenchPage];
+    const lost = guest.connection;
+    guest.loseNetwork();
+    bench.notices(lost);
+    await bench.start(2_000);
+    return { host, guest, third };
+  }
+
+  it('says who is missing, and goes on without him after a vote', async () => {
+    const { host, third } = await startWithout();
+    for (const page of [host, third])
+      expect(page.store.getState()).toMatchObject({
+        matchPause: { by: 'guest' },
+        matchAway: { away: [{ userId: 'guest' }] },
+      });
+    await bench.run(10_000);
+    const epoch = bench.room.state.epoch;
+    for (const page of [host, third]) page.client.send({ t: 'match.away.vote', epoch, yes: true });
+    await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 5_000);
+    await expectOneMatch(host, third);
+    expect(seat('guest')).toMatchObject({ forfeited: true });
+  });
+
+  it.each([0, 8_000])('goes on with him when he is back %i ms later', async (ms) => {
+    const { host, guest, third } = await startWithout();
+    await bench.run(ms);
+    guest.findNetwork();
+    await bench.run(100);
+    await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 5_000);
+    await bench.run(1_000);
+    await expectOneMatch(host, guest, third);
+  });
+});
+
 describe('a page without network during the countdown', () => {
   async function countdown() {
     const pages = (await enter('host', 'guest', 'third')) as [BenchPage, BenchPage, BenchPage];

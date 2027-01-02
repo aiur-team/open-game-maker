@@ -89,7 +89,7 @@ A `net.recovery.request` that a page has repeated is not passed on while the pag
 
 ## Disconnects: pause, rejoin, forfeit
 
-Every seat has a window, the creator's included: 60 s in a running match, 30 s in a lobby. A window that is open when a match begins or ends starts over.
+Every seat has a window, the creator's included: 60 s in a running match, 30 s in a lobby. A window that is open when a match begins or ends starts over. A match that begins while a player is offline pauses at its first tick, as if he had dropped then, so the others see who is missing and may vote.
 
 | Moment | Room |
 | --- | --- |
