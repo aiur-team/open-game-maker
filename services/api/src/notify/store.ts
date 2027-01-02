@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import {
   Notification as NotificationSchema,
@@ -80,6 +80,12 @@ function toNotification(row: NotificationRow): Notification {
   });
 }
 
+/** The same parts always give the same id, so what they name is told once. */
+export function stableNoticeId(parts: string[]): string {
+  const key = createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+  return `n_${key.slice(0, 8)}-${key.slice(8, 12)}-${key.slice(12, 16)}-${key.slice(16, 20)}-${key.slice(20, 32)}`;
+}
+
 export function insertNotification(
   sqlite: Sqlite,
   input: NewNotification,
@@ -106,6 +112,12 @@ export function insertNotification(
   return toNotification(row);
 }
 
+/** A notice about an imported game's original may quote a private commit, so it stays with the game's owner of today. */
+const STILL_THEIRS = `(kind <> 'upstream.update' OR EXISTS (
+  SELECT 1 FROM games
+  WHERE games.id = json_extract(notifications.data_json, '$.gameId')
+    AND games.owner_id = notifications.user_id AND games.delisted_at IS NULL))`;
+
 export function listNotifications(
   sqlite: Sqlite,
   userId: string,
@@ -118,7 +130,7 @@ export function listNotifications(
       .prepare(
         `SELECT ${notificationColumns}
          FROM notifications
-         WHERE user_id = ? ${unread} ${kind}
+         WHERE user_id = ? ${unread} ${kind} AND ${STILL_THEIRS}
          ORDER BY created_at DESC, rowid DESC
          LIMIT ?`,
       )
@@ -144,6 +156,7 @@ export function replayNotifications(sqlite: Sqlite, userId: string, lastId: stri
          FROM notifications
          WHERE user_id = ?
            AND (created_at > ? OR (created_at = ? AND rowid > ?))
+           AND ${STILL_THEIRS}
          ORDER BY created_at ASC, rowid ASC
          LIMIT ?`,
       )
