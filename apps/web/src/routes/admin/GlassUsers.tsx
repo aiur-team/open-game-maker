@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Icon } from '../../components/Icon';
 import { GlassField } from '../../components/glass';
@@ -149,13 +149,23 @@ function InviteDialog({
   onInvite,
   onClose,
 }: Pick<Actions, 'onInvite'> & { busy: boolean; error?: string; onClose(): void }) {
+  const formId = useId();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<AllowListRole>('player');
   // A failure from an earlier invite is not about this one.
   const [sent, setSent] = useState(false);
   return (
-    <SettingsSheet title="Invite someone" onClose={onClose}>
+    <SettingsSheet
+      title="Invite someone"
+      onClose={onClose}
+      actions={
+        <GlassButton tone="go" labelStyle="display" type="submit" form={formId} block disabled={busy}>
+          Send invite
+        </GlassButton>
+      }
+    >
       <form
+        id={formId}
         className="people-sheet"
         onSubmit={(event) => {
           event.preventDefault();
@@ -179,9 +189,6 @@ function InviteDialog({
         </GlassField>
         <RoleChoice value={role} disabled={busy} onChange={setRole} />
         {sent && error && <p role="alert">{error}</p>}
-        <GlassButton tone="go" labelStyle="display" type="submit" block disabled={busy}>
-          Send invite
-        </GlassButton>
       </form>
     </SettingsSheet>
   );

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { GlassButton, GlassField, GlassInput } from '../../components/glass';
 import { ChatSignIn } from '../../features/build-chat/ChatSignIn';
@@ -7,8 +7,8 @@ import { needsChatConfirmation } from '../../features/build-chat/useChatConfirma
 import { agentsQueryKey, createAgentKey, useAgents } from '../../lib/api/agents';
 import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
-import { CopyText } from './CopyText';
 import { SettingsSheet } from './SettingsSheet';
+import { useCopyText } from './useCopyText';
 
 /**
  * Starts the copy in the tap itself, before the text is there: Safari refuses a later one. False when nothing was
@@ -55,6 +55,7 @@ export function ConnectAgentDialog({ onClose }: { onClose(): void }) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   const nameId = useId();
+  const formId = useId();
   const [name, setName] = useState('My agent');
   const [step, setStep] = useState<'name' | 'busy' | 'confirm'>('name');
   const [error, setError] = useState('');
@@ -62,6 +63,13 @@ export function ConnectAgentDialog({ onClose }: { onClose(): void }) {
   const keyText = useRef((key: string) => key);
   const userId = session?.user.id;
   const sentence = externalAgentSentence(import.meta.env.VITE_SITE_ORIGIN, window.location.origin);
+  const { textRef, copy, word } = useCopyText(made?.text ?? sentence, made?.copied);
+  const madeCopy = useRef<HTMLSpanElement>(null);
+  // The key takes the place of the button that had the focus.
+  const isMade = made !== undefined;
+  useEffect(() => {
+    if (isMade) madeCopy.current?.querySelector('button')?.focus();
+  }, [isMade]);
 
   async function create() {
     if (!userId) return;
@@ -88,6 +96,28 @@ export function ConnectAgentDialog({ onClose }: { onClose(): void }) {
     void create();
   }
 
+  const actions = made ? (
+    <>
+      <span ref={madeCopy}>
+        <GlassButton onClick={copy}>{word}</GlassButton>
+      </span>
+      <GlassButton tone="ghost" onClick={onClose}>
+        Done
+      </GlassButton>
+    </>
+  ) : (
+    step !== 'confirm' &&
+    agents.data?.available && (
+      <>
+        <GlassButton type="submit" form={formId} disabled={step === 'busy'}>
+          Copy with key
+        </GlassButton>
+        <GlassButton type="submit" form={formId} data-only disabled={step === 'busy'}>
+          Only the key
+        </GlassButton>
+      </>
+    )
+  );
   return (
     <SettingsSheet
       title="Connect an agent"
@@ -95,15 +125,12 @@ export function ConnectAgentDialog({ onClose }: { onClose(): void }) {
       onClose={() => {
         if (step !== 'busy' || made) onClose();
       }}
+      actions={actions}
     >
       {made ? (
         <>
           <p>Shown once. Give it to your agent only.</p>
-          <CopyText text={made.text} alreadyCopied={made.copied} focus>
-            <GlassButton tone="ghost" onClick={onClose}>
-              Done
-            </GlassButton>
-          </CopyText>
+          <p ref={textRef}>{made.text}</p>
         </>
       ) : step === 'confirm' && userId ? (
         <ChatSignIn
@@ -116,9 +143,12 @@ export function ConnectAgentDialog({ onClose }: { onClose(): void }) {
         />
       ) : (
         <>
-          <CopyText text={sentence} />
+          <div className="settings-copy">
+            <p ref={textRef}>{sentence}</p>
+            <GlassButton onClick={copy}>{word}</GlassButton>
+          </div>
           {agents.data?.available && (
-            <form className="settings-column" onSubmit={submit}>
+            <form className="settings-column" id={formId} onSubmit={submit}>
               <GlassField id={nameId} label="Key name" error={error}>
                 <GlassInput
                   id={nameId}
@@ -130,14 +160,6 @@ export function ConnectAgentDialog({ onClose }: { onClose(): void }) {
                 />
               </GlassField>
               <p>An agent with this key can do everything you can.</p>
-              <div className="settings-device-actions">
-                <GlassButton type="submit" disabled={step === 'busy'}>
-                  Copy with key
-                </GlassButton>
-                <GlassButton type="submit" data-only disabled={step === 'busy'}>
-                  Only the key
-                </GlassButton>
-              </div>
             </form>
           )}
         </>

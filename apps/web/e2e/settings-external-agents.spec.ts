@@ -134,6 +134,8 @@ test('a maker makes an access key, copied and shown once', async ({ page, isMobi
     await page.getByRole('button', { name: NAME }).click();
     await expect(withKey).toBeInViewport({ ratio: 1 });
     await dialog.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((each) => each.finished)));
+    const field = (await dialog.getByRole('textbox', { name: 'Key name' }).boundingBox())!;
+    expect(field.y + field.height).toBeLessThanOrEqual((await withKey.boundingBox())!.y);
     await shot('connect');
     signInIsOld = true;
     await withKey.click();

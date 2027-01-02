@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { GlassButton, GlassInput, GlassOrb, GlassProgress, GlassRow } from '../../components/glass/Glass';
 import { userInitial } from '../../components/glass/GlassUserList';
@@ -38,6 +38,7 @@ export function PersonSheet({
   onRemove(): void;
   onClose(): void;
 }) {
+  const formId = useId();
   const savedGames = person.weeklyBudget?.newGames ?? null;
   const [role, setRole] = useState(person.role);
   const [games, setGames] = useState(savedGames);
@@ -58,8 +59,19 @@ export function PersonSheet({
       }
       detail={[person.name && person.email, when].filter(Boolean).join(' · ')}
       onClose={onClose}
+      actions={
+        <div className="settings-sheet-two">
+          <GlassButton tone="danger" material="canvas" labelStyle="display" disabled={busy} onClick={onRemove}>
+            Remove
+          </GlassButton>
+          <GlassButton tone="go" labelStyle="display" type="submit" form={formId} disabled={busy || wrongDaily}>
+            Save
+          </GlassButton>
+        </div>
+      }
     >
       <form
+        id={formId}
         className="people-sheet"
         onSubmit={(event) => {
           event.preventDefault();
@@ -124,14 +136,6 @@ export function PersonSheet({
           </section>
         )}
         {sent && failed && <p role="alert">Change could not be saved. Try again.</p>}
-        <div className="settings-sheet-two">
-          <GlassButton tone="danger" material="canvas" labelStyle="display" disabled={busy} onClick={onRemove}>
-            Remove
-          </GlassButton>
-          <GlassButton tone="go" labelStyle="display" type="submit" disabled={busy || wrongDaily}>
-            Save
-          </GlassButton>
-        </div>
       </form>
     </SettingsSheet>
   );

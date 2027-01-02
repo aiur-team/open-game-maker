@@ -168,7 +168,15 @@ function SizeSheet({
 }) {
   const [draft, setDraft] = useState(routes);
   return (
-    <SettingsSheet title={title} onClose={onClose}>
+    <SettingsSheet
+      title={title}
+      onClose={onClose}
+      actions={
+        <GlassButton tone="go" block onClick={() => onSave(draft)}>
+          Save
+        </GlassButton>
+      }
+    >
       {on.map((backend) => {
         const { model, effort } = draft.find((route) => route.backend === backend)!;
         const set = (part: Partial<AgentRoute>) =>
@@ -191,9 +199,6 @@ function SizeSheet({
           </section>
         );
       })}
-      <GlassButton tone="go" onClick={() => onSave(draft)}>
-        Save
-      </GlassButton>
     </SettingsSheet>
   );
 }

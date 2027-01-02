@@ -3,13 +3,17 @@ import type { ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import { GlassDialog, GlassOrb } from '../../components/glass';
 
-/** A window of Settings with its close button beside the title: at the foot of a phone, in the middle elsewhere. */
+/**
+ * A window of Settings with its close button beside the title: at the foot of a phone, in the middle elsewhere. Only the
+ * part between the title and the buttons scrolls, so both stay on the screen at every length.
+ */
 export function SettingsSheet({
   title,
   lead,
   detail,
   closeOnBackdrop = true,
   onClose,
+  actions,
   children,
 }: {
   title: string;
@@ -19,6 +23,8 @@ export function SettingsSheet({
   detail?: string;
   closeOnBackdrop?: boolean;
   onClose(): void;
+  /** The buttons at the foot. One that sends a form of `children` names it with `form`. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -41,7 +47,8 @@ export function SettingsSheet({
         </header>
       )}
     >
-      {children}
+      <div className="settings-sheet-body">{children}</div>
+      {actions && <div className="settings-device-actions">{actions}</div>}
     </GlassDialog>
   );
 }
