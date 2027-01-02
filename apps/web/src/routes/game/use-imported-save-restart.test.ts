@@ -47,12 +47,13 @@ function harness() {
   const scope = {} as PlayerSaves;
   const room = { current: undefined as string | undefined };
   const onRestart = vi.fn();
-  const view = renderHook(() => useImportedSaveRestart({ scope, room, canRestart: true, onRestart }));
-  return { view, room, onRestart };
+  const onRestored = vi.fn();
+  const view = renderHook(() => useImportedSaveRestart({ scope, room, canRestart: true, onRestart, onRestored }));
+  return { view, room, onRestart, onRestored };
 }
 
 it('passes the selected bytes only to the replacement frame and waits for its acknowledged confirmation', async () => {
-  const { view, onRestart } = harness();
+  const { view, onRestart, onRestored } = harness();
   const selected = await save();
   let finish!: () => void;
   const confirm = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
@@ -67,9 +68,12 @@ it('passes the selected bytes only to the replacement frame and waits for its ac
   const acknowledged = replacement?.options.onStartupRestoreSuccess?.();
   expect(confirm).toHaveBeenCalledOnce();
   expect(done).not.toHaveBeenCalled();
+  expect(onRestored).not.toHaveBeenCalled();
   finish();
   await acknowledged;
   await pending;
+  /* The screen remembers it as the stored save, so a reload right after goes on from it (#5231). */
+  expect(onRestored).toHaveBeenCalledExactlyOnceWith(selected);
   expect(done).toHaveBeenCalledOnce();
   replacement?.dispose();
 });

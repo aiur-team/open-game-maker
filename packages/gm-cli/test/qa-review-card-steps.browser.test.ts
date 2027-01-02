@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
-import { inspectOptions } from '../src/qa-review-card-steps.js';
+import { inspectOptions, openGameReviews } from '../src/qa-review-card-steps.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 
@@ -9,7 +9,7 @@ const MEDIA = new URL('../qa/review-e2e/', import.meta.url);
 const TYPES: Record<string, string> = { 'still.png': 'image/png', 'clip.mp4': 'video/mp4', 'sound.mp3': 'audio/mpeg' };
 const ORIGIN = 'http://review-card.test';
 
-type Fault = { question?: string; thumbnail?: string; viewer?: string; order?: string };
+type Fault = { question?: string; thumbnail?: string; viewer?: string; order?: string; fade?: boolean };
 
 // The review card's markup as the app renders it (GlassReviewCard, ReviewCardViewer): thumbnails on the card, and a
 // viewer that holds the option's picture, clip or sound with its votes.
@@ -18,6 +18,7 @@ const html = ({
   thumbnail = '',
   viewer = '',
   order = 'ABC',
+  fade = false,
 }: Fault) => `<!doctype html><body>
 <article data-review-card>
   <h3>${question}</h3>
@@ -29,7 +30,8 @@ const html = ({
     )
     .join('')}
 </article>
-<div class="review-viewer-root" style="position:fixed;inset:0;background:#000" hidden>
+<style>@keyframes show { from, to { opacity: 0 } }</style>
+<div class="review-viewer-root" style="position:fixed;inset:0;background:#000;${fade ? 'animation:show .6s' : ''}" hidden>
   <div class="vw-m" style="position:relative"></div>
   <button>Needs changes</button><button aria-label="Close">x</button>
 </div>
@@ -95,4 +97,29 @@ it('fails when the files load but the creator cannot see them', async () => {
 it('fails when an option shows another option’s media, or the card another question', async () => {
   await expect(inspect({ order: 'BAC' })).rejects.toThrow('option A does not show its img');
   await expect(inspect({ question: 'Another question' })).rejects.toThrow('QA: which one?');
+});
+
+it('waits for a viewer that fades in', async () => {
+  const seen = await inspect({ fade: true });
+  expect(seen).toEqual(['A', 'B', 'C']);
+});
+
+it('opens a game’s reviews by its id, and says which card is missing', async () => {
+  const context = await browser.newContext();
+  const opened: string[] = [];
+  let questions = ['QA review round', 'QA: which one?', 'Another question'];
+  await context.route(`${ORIGIN}/**`, (route) => {
+    opened.push(new URL(route.request().url()).pathname);
+    const cards = questions.map((question) => `<article data-review-card><h3>${question}</h3></article>`).join('');
+    return route.fulfill({ contentType: 'text/html', body: `<!doctype html><body>${cards}</body>` });
+  });
+  try {
+    const page = await context.newPage();
+    await openGameReviews(page, ORIGIN, 'g_qa');
+    expect(opened).toEqual(['/g_qa/review']);
+    questions = ['QA review round'];
+    await expect(openGameReviews(page, ORIGIN, 'g_qa', 500)).rejects.toThrow('wait for review card QA: which one?');
+  } finally {
+    await context.close();
+  }
 });

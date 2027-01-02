@@ -533,8 +533,8 @@ export function GameScreen({
     room: roomIdRef,
     canRestart: verified && mode === 'play' && !wantsEdit && !scenePreviewActive && !freshStart,
     onRestart: () => setFrameAttempt((attempt) => attempt + 1),
-    onRestored: () => {
-      resetAway();
+    onRestored: (save) => {
+      resetAway(save);
       if (document.visibilityState === 'hidden') return;
       suppressMenuStart.current = true;
       awayHold.current = menuOpenRef.current = false;

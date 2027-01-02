@@ -55,6 +55,8 @@ export type Widget =
   | { kind: 'place'; prefab: string }
   | { kind: 'looks'; kinds: LookKind[] }
   | { kind: 'hd2d' }
+  /** The host's own (`CONTROLLER_CONTROL`), so no game can declare it. */
+  | { kind: 'controller' }
   | { kind: 'path' }
   | { kind: 'tilemap'; tileset: string }
   | { kind: 'rule'; template: string; slots: Record<string, Widget> }

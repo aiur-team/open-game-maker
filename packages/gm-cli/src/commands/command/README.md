@@ -38,6 +38,10 @@ call's `context` as a `gm-playable` marker, so once the call is made the Command
 playable cards. `wait` does not apply; the answer arrives through aiur. A ticket that has a build job lists its Commands
 from the job, so raise a job's Command from its build workspace. `gm decide` takes the same path, and its `--topic` titles the card.
 
+A request raised outside a game's own repository belongs to no game, so its `--playable` slices need `--game <slug>`. The
+card plays that game for whoever may open it; for anyone else the choices keep their pictures and have no Play. Signed in
+(`gm login`), an unknown slug is refused.
+
 `--key <game>/<topic>` (on `request` and `gm decide`) names the Command for tickets parked with `gm build park --on <key>`:
 they are released, with the answer written in, as soon as it is answered.
 

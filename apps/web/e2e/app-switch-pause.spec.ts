@@ -213,6 +213,19 @@ test('a tab reloaded in the background comes back paused where the player left i
   expect(await page.evaluate((key) => sessionStorage.getItem(key), awayKey)).toContain('"counter"');
 });
 
+test('reloading in the middle of play comes back to the run the player left (#5231)', async ({ page }) => {
+  // Without an answer about stored saves the app does not put this run before them.
+  await page.route('**/api/v1/games/game/saves*', (route) => route.fulfill({ json: { slots: [] } }));
+  await openPlaying(page);
+  const left = (await sdkState(page))!;
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  // The game ran on for a moment between the look at it and the reload.
+  await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThanOrEqual(left.counter);
+  expect((await sdkState(page))?.paused).toBe(true);
+});
+
 async function expectAwaySnapshot(page: Page, counter: number, timeout = 15_000): Promise<void> {
   // An older save or empty pause marker can be present before the SDK's current save reaches the shell.
   await expect

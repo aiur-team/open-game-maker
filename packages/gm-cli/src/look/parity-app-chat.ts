@@ -1,4 +1,5 @@
-import { EDITOR_FIXTURES } from './parity-app-editor.js';
+import { EDITOR_FIXTURES, used } from './parity-app-editor.js';
+import { overPicture } from './parity-app-game-pages.js';
 import type { AppFixture } from './parity-app-logo.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
@@ -66,7 +67,13 @@ async function rest(page: Page) {
 const editor = EDITOR_FIXTURES['editor-scenes']!;
 const TOKEN = { token: 't', url: 'wss://voice.invalid', expires_at: '2099-01-01T00:00:00.000Z' };
 
-type Turn = { message: string; reply: string | null; jobId?: string };
+type Turn = {
+  message: string;
+  reply: string | null;
+  jobId?: string;
+  admissionError?: string;
+  admissionResetsAt?: string;
+};
 /** The game's own chat with what was said in it. The app reads on until nothing new comes. */
 const MESSAGES = '/api/v1/games/g_cellar/conversation/messages';
 const stored = (turn: Turn, seq: number, requestId = `said-${seq}`) => ({
@@ -198,6 +205,32 @@ const SAYING = 'Can the torches flicker a bit more, like a real flame';
 
 /** The chats and calls of a game's maker. */
 export const CHAT_FIXTURES: Record<string, AppFixture> = {
+  /* LimitReached.dc.html: the request that was refused is the newest, and nothing waits behind Menu. */
+  'limit-reached': {
+    ...editor,
+    get get() {
+      return {
+        ...editor.get,
+        '/api/v1/energy': {
+          ...(editor.get!['/api/v1/energy'] as object),
+          sources: [used('claude:max', 100), used('fal', 60)],
+        },
+        '/api/v1/me/tasks': { tasks: [], incomplete: false },
+        ...conversation([
+          {
+            ...{ message: 'Make the torches warmer', reply: 'On it.', admissionError: 'energy_limit_reached' },
+            admissionResetsAt: new Date(2026, 11, 3, 9).toISOString(),
+          },
+        ]),
+      };
+    },
+    async arrive(page) {
+      await page.locator('.ogm-board.ev').waitFor(timeout);
+      await page.getByRole('dialog', { name: 'Out of Minerals' }).waitFor(timeout);
+      await overPicture(page, VALLEY, '.res,.res *,.studio-menu-button,.studio-menu-button *');
+      await rest(page);
+    },
+  },
   'voice-live-full': {
     ...editor,
     post: { ...editor.post, '/api/v1/voice/dictation-token': TOKEN, ...answers(CALL) },

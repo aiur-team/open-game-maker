@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { access as fileAccess, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import {
   builtGameManifestSchema,
   creditsDocumentSchema,
@@ -23,6 +23,7 @@ import { answerRound, getRound, latestRoundForTicket, roundForBuild, submitRound
 import { markReviewAnswered } from '../review-rounds/answer-guard.js';
 import { bindRoundBuild } from '../review-rounds/round-build.js';
 import { recordTaskSource, setLatestPreview } from '../review-rounds/task-provenance.js';
+import { ticketBranch } from './ticket-branch.js';
 import { queueReviewDelivery, deliverReview, type ReviewDelivery } from '../commands/review-delivery.js';
 
 export type Preview = {
@@ -86,51 +87,22 @@ async function json(file: string): Promise<unknown> {
   }
 }
 
-/** An upload becomes visible only after its complete immutable build is on disk. */
+/** An upload becomes visible only after its complete immutable build is on disk. `files` is its archive, or writes it.
+ * `aside` is for one review round: the ticket's own newest preview stays what it is. */
 export async function createPreview(
   deps: AppDeps,
   gameId: string,
   ticket: string,
   sha: string,
-  archive: Buffer,
+  files: Buffer | ((target: string) => Promise<unknown>),
   branchId = 'main',
+  aside = false,
 ) {
   checkKey(deps, gameId, ticket);
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
   if (!game?.githubOwner || !game.githubRepo || !deps.registry.reviewHold)
     throw new BadArchive('review_hold_unavailable');
-  let targetBranch = branchId;
-  if (game.githubPath === '') {
-    const repo = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
-    const issue = Number(ticket);
-    if (!Number.isSafeInteger(issue)) throw new BadArchive('invalid_ticket');
-    const linked = deps.db
-      .select({ branchId: schema.jobs.branchId })
-      .from(schema.jobTickets)
-      .innerJoin(schema.jobs, eq(schema.jobs.id, schema.jobTickets.jobId))
-      .where(
-        and(
-          sql`lower(${schema.jobTickets.repo}) = ${repo}`,
-          eq(schema.jobTickets.issueNumber, issue),
-          eq(schema.jobs.gameId, gameId),
-        ),
-      )
-      .get();
-    const direct =
-      linked ??
-      deps.db
-        .select({ branchId: schema.jobs.branchId })
-        .from(schema.jobs)
-        .where(
-          and(
-            sql`lower(${schema.jobs.aiurRepo}) = ${repo}`,
-            eq(schema.jobs.aiurIssueNumber, issue),
-            eq(schema.jobs.gameId, gameId),
-          ),
-        )
-        .get();
-    if (direct) targetBranch = direct.branchId;
-  }
+  const targetBranch = ticketBranch(deps.db, game, ticket) ?? branchId;
   const assertAllowed = async () => {
     try {
       if (await deps.registry.reviewHold!(`${game.githubOwner}/${game.githubRepo}`, ticket))
@@ -146,7 +118,7 @@ export async function createPreview(
     const directory = root(deps, gameId);
     const temporary = join(directory, `.${buildId}`);
     const target = join(directory, '.builds', buildId);
-    const previous = await readPreview(join(directory, `${ticket}.json`));
+    const previous = aside ? null : await readPreview(join(directory, `${ticket}.json`));
     if (previous) {
       const round = roundForBuild(deps.db, gameId, ticket, previous.buildId);
       const dismissal = round
@@ -163,7 +135,7 @@ export async function createPreview(
     let installed = false;
     try {
       await mkdir(temporary, { recursive: true });
-      await untarGz(archive, temporary);
+      await (typeof files === 'function' ? files(temporary) : untarGz(files, temporary));
       const index = await readFile(join(temporary, 'index.html'), 'utf8').catch(() => null);
       if (index === null || index.includes('="/assets/')) throw new BadArchive('index_invalid');
       const manifest = builtGameManifestSchema.safeParse(await json(join(temporary, 'manifest.json')));
@@ -205,8 +177,13 @@ export async function createPreview(
         ...access(),
       };
       await assertAllowed();
+      const history = join(directory, '.history');
+      if (aside) {
+        await mkdir(history, { recursive: true });
+        await writePreview(join(history, `${buildId}.json`), preview);
+        return preview;
+      }
       if (previous && /^preview-[0-9a-f-]{36}$/u.test(previous.buildId)) {
-        const history = join(directory, '.history');
         await mkdir(history, { recursive: true });
         await writePreview(join(history, `${previous.buildId}.json`), { ...previous, ...access() });
       }

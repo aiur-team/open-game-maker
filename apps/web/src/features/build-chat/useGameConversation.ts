@@ -25,7 +25,8 @@ import {
   type ShownAttachment,
 } from './game-conversation-turns';
 import { keptMessages } from './kept-messages';
-import { cancelJob, isTerminal } from './jobs';
+import { pushToast } from '../../lib/notify';
+import { cancelJob, isTerminal, isTooLateToStop, TOO_LATE_TO_STOP } from './jobs';
 import { settingsChanges } from './settings-change';
 import { needsChatConfirmation } from './useChatConfirmation';
 
@@ -51,6 +52,7 @@ type ThreadState = {
   takesContext?: boolean;
   takesChanges?: boolean;
   takesThings?: boolean;
+  takesShow?: boolean;
 };
 type PendingSends = Map<string, { message: string; promise: Promise<void> }>;
 const POLL_MS = 30_000;
@@ -95,6 +97,7 @@ function historyReader(
             takesContext: page.takes?.includes('context') ?? false,
             takesChanges: page.takes?.includes('changes'),
             takesThings: page.takes?.includes('things'),
+            takesShow: page.takes?.includes('show'),
           });
           return answering;
         }
@@ -243,6 +246,7 @@ async function deliverTurn(
       ...(attachmentIds.length ? { attachments: attachmentIds } : {}),
       ...(context && changes.canChange() ? { changes: true } : {}),
       ...(context && changes.canThings() ? { things: true } : {}),
+      ...(context && changes.canShow() ? { show: true } : {}),
     };
     const answered = await api<GameConversationTurn>(paths.send, {
       method: 'POST',
@@ -378,6 +382,7 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
       if (!stopJobId || stops.has(stopJobId)) continue;
       stops.add(stopJobId);
       void stopIfRunning(stopJobId, viewerId).catch((error: unknown) => {
+        if (isTooLateToStop(error)) pushToast(TOO_LATE_TO_STOP);
         if (!(error instanceof ApiError) || error.status >= 500 || needsChatConfirmation(error))
           stops.delete(stopJobId);
       });

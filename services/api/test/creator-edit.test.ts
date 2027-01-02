@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AiurClient } from '@ogm/aiur-client';
@@ -8,11 +8,15 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
 import { createCreatorEditRounds } from '../src/game-conversation/live-rounds.js';
+import { previewDirectory } from '../src/previews/store.js';
+import { authorizedPreview } from '../src/artifacts/authorized-preview.js';
 import { createReadyReviewNotifier } from '../src/review-rounds/ready-notifications.js';
 import { createReviewSync } from '../src/review-rounds/runner.js';
 import { createPromotions } from '../src/review-rounds/promotion.js';
 import { readPromotion } from '../src/review-rounds/promotion-store.js';
 import { latestRoundForTicket } from '../src/review-rounds/store.js';
+import { builtFiles } from './builds/fixtures.js';
+import { keepPreview } from './previews/keep-preview.fixture.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
 vi.mock('../src/gameplay/policy.js', async (original) => ({
@@ -159,6 +163,38 @@ it("files one ticket for the owner's change request with his words and what he h
   expect(history.messages).toMatchObject([{ id: turn.id, ticket: { state: 'working', number: 12 } }]);
   expect(create).toHaveBeenCalledOnce();
   expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
+});
+
+// #5272: its card had nothing to play once the worker's folder was gone.
+it('plays the version under review after the worker and its folder are gone', async () => {
+  const { app, deps, post, generate, notify, live } = await setup();
+  deps.registry.reviewHold = async () => false;
+  await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  const version = '11111111-1111-4111-8111-111111111111';
+  await generate(version);
+  builtFiles(join(live, 'versions', version));
+  const own = keepPreview(deps, gameId, '12', 'b'.repeat(40));
+  await notify();
+  await rm(live, { recursive: true });
+
+  deps.reviewLiveVersion = () => Promise.reject(new Error('gone'));
+  deps.reviewPlayGate = () => ({ state: 'pass' });
+  const card = (await (await app.request(rounds, { headers: asUser(owner) })).json()).rounds[0];
+  const buildId = new URL(card.sliceUrl).searchParams.get('build')!;
+  const kept = previewDirectory(deps, gameId, buildId);
+  expect(await readFile(join(kept, 'index.html'), 'utf8')).toContain('<title>');
+  expect(card).toMatchObject({ playUrl: null, superseded: false });
+  const principal = {
+    kind: 'user',
+    userId: owner,
+    platformRole: 'none',
+    capability: 'creator',
+    email: 'owner@example.test',
+  } as const;
+  expect(await authorizedPreview(deps, principal, gameId, '12', buildId)).toBe(true);
+  /* What the worker itself built for the ticket stays its newest preview. */
+  const newest = join(deps.config.gamesRoot, '.previews', gameId, '12.json');
+  expect(JSON.parse(await readFile(newest, 'utf8'))).toMatchObject({ buildId: own });
 });
 
 it('raises one card per live generation with a still and the live link, and a newer generation supersedes it', async () => {
