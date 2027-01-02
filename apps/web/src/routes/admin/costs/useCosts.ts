@@ -1,24 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 
-import { ApiError } from '../../../lib/api/client';
 import { adminKeys, adminRequest, invalidateAdmin } from '../api';
 import type { AdminCosts, ProviderId } from './costs';
 
 export type CostTarget = ProviderId | 'total';
 
-/** Null while this server has no costs to give (#3721). */
 export function useAdminCosts() {
-  return useQuery({
-    queryKey: adminKeys.costs(),
-    queryFn: async () => {
-      try {
-        return await adminRequest<AdminCosts>('/admin/costs');
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404) return null;
-        throw error;
-      }
-    },
-  });
+  return useQuery({ queryKey: adminKeys.costs(), queryFn: () => adminRequest<AdminCosts>('/admin/costs') });
 }
 
 type Change =

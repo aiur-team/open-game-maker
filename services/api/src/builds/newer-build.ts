@@ -38,10 +38,15 @@ export async function arrivedLate(
 
 export const lateBuildPrefix = 'game-late-build:';
 
-// A late build is dropped and gets no `builds` row, so the job keeps the id of the newest build that holds its work.
-export function recordLateBuild(deps: AppDeps, job: typeof schema.jobs.$inferSelect, newestBuildId: string): void {
+/** Keeps which build holds a job's work when the build itself was made by another job, such as `gm publish`. */
+export function recordServedBuild(deps: AppDeps, jobId: string, buildId: string): void {
   deps.sqlite
     .prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
-    .run(lateBuildPrefix + job.id, newestBuildId);
+    .run(lateBuildPrefix + jobId, buildId);
+}
+
+// A late build is dropped and gets no `builds` row, so the job keeps the id of the newest build that holds its work.
+export function recordLateBuild(deps: AppDeps, job: typeof schema.jobs.$inferSelect, newestBuildId: string): void {
+  recordServedBuild(deps, job.id, newestBuildId);
   deps.log({ event: 'build_superseded', jobId: job.id, gameId: job.gameId, buildId: newestBuildId });
 }

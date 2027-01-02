@@ -1,5 +1,5 @@
 import { GlassBoardButton, placeholderLooks, type PlaceholderLook } from '../../components/glass';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState } from 'react';
 import type { ResourceShare, ResourceTask } from '@ogm/contracts/browser';
 import { apiMediaProps } from '../../lib/api/origin';
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
@@ -90,16 +90,6 @@ export function TaskRow({ task, look }: { task: ResourceTask; look?: Placeholder
   );
 }
 
-/** One game's tasks in one column: Working now, then Previous work. */
-export function TaskSections({ active, previous }: { active: ResourceTask[]; previous: ResourceTask[] }) {
-  return (
-    <>
-      <WorkingNow tasks={active} />
-      <PreviousWork tasks={previous} />
-    </>
-  );
-}
-
 export function WorkingNow({ tasks }: { tasks: ResourceTask[] }) {
   const looks = rowLooks(tasks);
   return (
@@ -145,31 +135,6 @@ export function PreviousWork({ tasks }: { tasks: ResourceTask[] }) {
       {/* The board puts these rows straight in the column, so they join like any other list. */}
       {open && tasks.map((task, index) => <TaskRow key={task.id} task={task} look={looks[index]} />)}
     </>
-  );
-}
-
-/** The drill-down heading: on a phone a back orb returns to the list. */
-export function DrillHeading({
-  title,
-  backLabel,
-  onBack,
-  children,
-}: {
-  title: string;
-  backLabel: string;
-  onBack?: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="rs-crumb">
-      {onBack && (
-        <GlassBoardButton className="orb sm" aria-label={backLabel} onClick={onBack}>
-          <BackIcon />
-        </GlassBoardButton>
-      )}
-      <span className="h3">{title}</span>
-      {children}
-    </div>
   );
 }
 

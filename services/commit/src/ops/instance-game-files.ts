@@ -29,6 +29,16 @@ export async function readInstanceFile(base: InstanceBase, path: string): Promis
   return Buffer.from(data.content, 'base64').toString('utf8');
 }
 
+/** The core commit new games of this repository get; undefined when it pins none that can be read. */
+export async function instanceCoreSha(base: InstanceBase): Promise<string | undefined> {
+  try {
+    return readInstanceCorePin(await readInstanceFile(base, 'vendor/core.json')).sha;
+  } catch (error) {
+    if (error instanceof GitHubRequestError && error.status !== 404) throw error;
+    return undefined; // `instanceGameFiles` refuses a game that needs the pin.
+  }
+}
+
 // A new core pin may have no importer yet. Download only the immutable set named by the pin, verify the bytes,
 // and let pnpm resolve the template in isolation; the commit service never checks out or executes repository code.
 async function readCoreArchives(

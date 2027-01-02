@@ -1,10 +1,5 @@
-import { useState } from 'react';
+import type { EnergyHistoryPoint } from '@ogm/contracts/browser';
 
-import type { EnergyAdminView, EnergyHistoryPoint, EnergyResource } from '@ogm/contracts/browser';
-import { GlassPane } from '../../components/glass/Glass';
-import { GlassSegmented } from '../../components/glass/GlassForms';
-
-const DAY_MS = 86_400_000;
 const WIDTH = 300;
 const HEIGHT = 40;
 
@@ -34,7 +29,8 @@ export function historyRuns(points: EnergyHistoryPoint[], gapMs = 2 * 3_600_000)
   return runs;
 }
 
-function Spark({ points, from, to }: { points: EnergyHistoryPoint[]; from: number; to: number }) {
+/** What was left over time: reported as a line, an estimate as a band (dashed without a range), unknown as a gap. */
+export function EnergyHistory({ points, from, to }: { points: EnergyHistoryPoint[]; from: number; to: number }) {
   const x = (at: string) => ((Date.parse(at) - from) / (to - from)) * WIDTH;
   const y = (left: number) => HEIGHT - (left / 100) * HEIGHT;
   const line = (values: [string, number][]) =>
@@ -60,47 +56,5 @@ function Spark({ points, from, to }: { points: EnergyHistoryPoint[]; from: numbe
         return <polyline key={key} className={`energy-spark-${run.kind}`} points={line(values)} />;
       })}
     </svg>
-  );
-}
-
-// Percent left per resource over 7 or 30 days: reported as lines, estimates as bands (dashed without a range),
-// unknown as gaps.
-export function EnergyHistory({
-  resources,
-  history,
-  now = Date.now(),
-}: {
-  resources: EnergyResource[];
-  history: EnergyAdminView['history'];
-  now?: number;
-}) {
-  const [days, setDays] = useState<7 | 30>(7);
-  const from = now - days * DAY_MS;
-  const rows = resources.flatMap((resource) => {
-    const points = (history.find(({ id }) => id === resource.id)?.points ?? []).filter(
-      (point) => Date.parse(point.at) >= from,
-    );
-    // A resource never known in the window has nothing to draw; the table already says Unknown.
-    return points.some((point) => point.left !== null) ? [{ resource, points }] : [];
-  });
-  return (
-    <GlassPane className="admin-card energy-history">
-      <div className="admin-toggle-row">
-        <GlassSegmented
-          label="History"
-          value={String(days)}
-          options={([7, 30] as const).map((value) => ({ value: String(value), label: `${value} d` }))}
-          onValueChange={(value) => setDays(value === '30' ? 30 : 7)}
-        />
-      </div>
-      <ul>
-        {rows.map(({ resource, points }) => (
-          <li key={resource.id}>
-            <span>{resource.label}</span>
-            <Spark points={points} from={from} to={now} />
-          </li>
-        ))}
-      </ul>
-    </GlassPane>
   );
 }

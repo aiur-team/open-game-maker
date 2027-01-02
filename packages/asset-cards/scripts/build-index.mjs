@@ -5,11 +5,11 @@ import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 
 import {
+  INDEX_PATH,
   buildIndex,
   carryPreviewBlobs,
-  loadCatalog,
+  publishIndexSet,
   readPreviewBlobs,
-  writeCatalogSnapshot,
   writeIndex,
 } from '../dist/index.js';
 
@@ -29,11 +29,12 @@ if (index.errors.length) {
   // The library has no invalid cards (#2126): any skip is a regression, so the build fails after writing the valid ones.
   process.exitCode = 1;
 }
-const output = await writeIndex(root, index, started);
+// Searches read the catalogue snapshot instead of rebuilding the catalogue per call (#1771). It goes live together with
+// the card index, so a stopped build leaves the last complete set (#4872).
+const catalogue = await stat(join(root, 'catalog.json')).catch(() => null);
+if (catalogue) await publishIndexSet(root, index, started);
+else await writeIndex(root, index, started);
 process.stdout.write(
-  `${index.cards.length} cards, ${index.errors.length} errors, ${carried} preview blob mappings kept -> ${output}\n`,
+  `${index.cards.length} cards, ${index.errors.length} errors, ${carried} preview blob mappings kept -> ` +
+    `${join(root, INDEX_PATH)}${catalogue ? ' with its catalogue search snapshot' : ''}\n`,
 );
-// Searches read this persisted snapshot instead of rebuilding the catalogue per call (#1771).
-if (await stat(join(root, 'catalog.json')).catch(() => null)) {
-  process.stdout.write(`catalogue search snapshot -> ${await writeCatalogSnapshot(root, await loadCatalog(root, index), index, started)}\n`);
-}

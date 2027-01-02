@@ -7,7 +7,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/cost-stop.sh"
 # not_stopped <provider>: refuse while an admin has paused it. `rollback` never asks: it repairs what is live.
 not_stopped() {
   cost_stopped "$1" || return 0
-  say "paused by an admin (Admin > Resources, $1); nothing was uploaded"
+  say "paused by an admin (Settings > Budget, $1); nothing was uploaded"
   finish 3
 }
 

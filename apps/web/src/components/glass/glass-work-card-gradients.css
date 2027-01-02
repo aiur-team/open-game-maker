@@ -43,7 +43,7 @@
   --ph-fade: var(--ogm-work-card-fade);
 }
 
-:is(.ogm-work-card .ogm-work-card-media, .ogm-board .wk > .wk-img)[data-fallback] {
+:is(.ogm-work-card .ogm-work-card-media, .ogm-board .wk > .wk-img, .settings-row .wk-img)[data-fallback] {
   width: var(--ph-width);
   background: var(--ph-pool), var(--ph-paint);
   -webkit-mask-image: var(--ph-fade);
@@ -256,7 +256,7 @@
 }
 /* The minerals bar runs from cyan to indigo. */
 :is(.ogm-work-card, tr):has(.ogm-progress-minerals) .ogm-work-card-media[data-fallback],
-.wk:has(.rs-share) > .wk-img[data-fallback] {
+.settings-row:has(.ogm-progress-minerals) .wk-img[data-fallback] {
   --ph-bar: 243;
   --ph-gap: 65;
 }

@@ -1,5 +1,5 @@
 /*
- * What each provider costs, as Admin > Resources shows it (AdminCosts.dc.html). The server half (readers, limits and the
+ * What each provider costs, as Settings > Budget shows it (AdminCosts.dc.html). The server half (readers, limits and the
  * stop itself) is #3721; until it answers `/admin/costs`, the page shows no costs and none of these controls.
  */
 export type ProviderId =
@@ -209,10 +209,21 @@ export function costRows({ total, providers }: AdminCosts): CostRow[] {
     .map(({ row }) => row);
 }
 
-/** "$25.50 is estimated · Railway not counted". */
+/** How full the limit is, for the colour of a bar. */
+export function limitBar({ spentUsd: spent, limitUsd: limit, stopped }: Cost): CostRow['bar'] {
+  if (stopped) return 'off';
+  const used = spent !== null && limit ? spent / limit : 0;
+  return used >= 1 ? 'over' : used >= 0.8 ? 'near' : undefined;
+}
+
+/** "Forecast $568 · $41.70 of it estimated · Railway not counted". */
 export function totalNote({ total, providers }: AdminCosts): string {
   const unread = providers.filter(({ spentUsd }) => spentUsd === null).map(({ id }) => PROVIDERS[id].name);
-  return [`${money(total.estimatedUsd)} is estimated`, unread.length && `${unread.join(', ')} not counted`]
+  return [
+    `Forecast ${total.forecastUsd === null ? 'unknown' : whole(total.forecastUsd)}`,
+    total.estimatedUsd > 0 && `${money(total.estimatedUsd)} of it estimated`,
+    unread.length && `${unread.join(', ')} not counted`,
+  ]
     .filter(Boolean)
     .join(' · ');
 }
