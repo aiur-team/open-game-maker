@@ -46,6 +46,18 @@
   content: '';
 }
 
+/*
+ * On a low screen the host sets a game's upper button (`MID_TOP_CLEARANCE`) 12px below Menu. Each takes its half of the
+ * gap, so the nearer wins.
+ */
+@media (max-height: 430px) {
+  .app-chrome:has(:not([hidden]) > [data-ogm-mid='right'])
+    .studio-menu-control[data-play-view]
+    > .studio-menu-button::before {
+    bottom: -7px;
+  }
+}
+
 /* A press shrinks the button, never its rim, so a press at the rim's edge still ends on the button. */
 .studio-menu-control[data-play-view] > .studio-menu-button:active::before {
   scale: calc(1 / 0.96);

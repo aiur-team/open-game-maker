@@ -1,5 +1,5 @@
 import { bindControlSet, externalPadBinding, profileFor } from '@gm/host';
-import type { GameManifest } from '@ogm/contracts/browser';
+import { askedControls, type GameManifest } from '@ogm/contracts/browser';
 import type { InputProfile } from '@ogm/contracts/input-profile';
 import { actionIcon, actionLabel, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
@@ -155,7 +155,7 @@ function layoutPadMapping(
 }
 
 function padBindings(inputs: Inputs, profile: InputProfile, portablePad: PortablePad): Map<string, Set<string>> {
-  const layouts = Object.keys(inputs.controls ?? {});
+  const layouts = Object.keys(askedControls(inputs.controls ?? {}));
   const result = new Map<string, Set<string>>();
   for (const layout of layouts.length ? layouts : [undefined])
     for (const [action, binding] of Object.entries(layoutPadMapping(inputs, layout, profile, portablePad)))

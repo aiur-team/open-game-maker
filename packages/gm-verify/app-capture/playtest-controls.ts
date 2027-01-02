@@ -120,6 +120,7 @@ export function botHand(page: Page, frame: Frame, controls?: BotControls) {
   const played: Record<string, number> = {};
   const actions = controls ? controlActions(controls) : [];
   return {
+    controls,
     async play(move: BotMove, holdMs: number): Promise<'held' | undefined> {
       if (move.kind === 'key') await page.keyboard.press(move.key, { delay: 40 });
       else if (move.kind === 'tap') {

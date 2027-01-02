@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 
+import * as shimCore from '../shim-core/index.js';
 import { capturePrebuiltAudio } from './prebuilt-audio.js';
 
 class FakeNode {
@@ -72,6 +73,10 @@ function fakePage() {
 }
 
 const settings = { mute: false, volume: 0.4, textScale: 1, reduceMotion: false };
+
+it('reaches shims of other families through shim-core', () => {
+  expect(shimCore.capturePrebuiltAudio).toBe(capturePrebuiltAudio);
+});
 
 it('routes game output through the controlled master and leaves existing contexts alone', () => {
   const page = fakePage();

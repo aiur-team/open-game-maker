@@ -49,6 +49,7 @@ export class BrowserSession implements Session {
       url.searchParams.set('game', origins.games[options.build]);
       url.searchParams.set('build', options.build);
       url.searchParams.set('caps', options.capabilities.join(','));
+      if (options.save) url.searchParams.set('hold', '1');
       if (options.scenario) url.searchParams.set('scenario', options.scenario);
       await page.goto(url.href);
       await page.waitForFunction(() => window.__conf?.manifest !== null || window.__conf?.failure !== null, null, {
@@ -57,6 +58,7 @@ export class BrowserSession implements Session {
       const failure = await page.evaluate(() => window.__conf.failure);
       if (failure) throw new Error(failure);
       const manifest = (await page.evaluate(() => window.__conf.manifest))!;
+      if (options.save) await page.evaluate((save) => window.__conf.startFrom(save), options.save);
       const game = page.frames().find((frame) => frame.url().includes('/g/conf/'));
       if (!game) throw new Error('game frame is missing');
       /* Templates send `ready` at boot, then hold `__ready` false until their renderer compiles. */

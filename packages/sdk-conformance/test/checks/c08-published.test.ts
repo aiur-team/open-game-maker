@@ -20,6 +20,15 @@ describe('C8 published-no-debug', () => {
     expect(result).toMatchObject({ status: 'fail', detail: 'published build answered test.renderGameToText' });
   });
 
+  it('is unchecked for a finished folder that came without its published build', async () => {
+    const ctx = fakeContext({}, { publishedBundle: undefined });
+    expect(await c08Published.run(ctx)).toMatchObject({
+      status: 'unchecked',
+      detail: expect.stringContaining('--published'),
+    });
+    expect(ctx.sessions).toEqual([]);
+  });
+
   it('fails a published build with no JavaScript, rather than passing an empty grep', async () => {
     expect((await c08Published.run(fakeContext({}, { publishedBundle: [] }))).status).toBe('fail');
   });

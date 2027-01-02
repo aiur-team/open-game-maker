@@ -327,6 +327,9 @@ describe('JS-loop runtime', () => {
     vi.stubGlobal('navigator', { userActivation: activation });
     const gain = { gain: { value: -1 }, connect: vi.fn(), disconnect: vi.fn() } as unknown as GainNode;
     let status: AudioContextState = 'suspended';
+    const suspend = vi.fn(async () => {
+      status = 'suspended';
+    });
     const context = {
       get state() {
         return status;
@@ -336,9 +339,7 @@ describe('JS-loop runtime', () => {
       resume: vi.fn(async () => {
         status = 'running';
       }),
-      suspend: vi.fn(async () => {
-        status = 'suspended';
-      }),
+      suspend,
       close: vi.fn(async () => {
         status = 'closed';
       }),
@@ -362,7 +363,7 @@ describe('JS-loop runtime', () => {
       audio.setVolume(settings);
       audio.setPaused(true);
       expect(gain.gain.value).toBe(0);
-      expect(context.suspend).toHaveBeenCalledTimes(1);
+      expect(suspend).toHaveBeenCalledTimes(1);
       audio.setPaused(false);
       expect(resume).toHaveBeenCalledTimes(2);
       expect(gain.gain.value).toBe(0.35);

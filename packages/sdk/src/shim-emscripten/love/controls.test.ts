@@ -9,6 +9,7 @@ const sets = {
   map: { layout: 'tap' as const, kind: 'pointer' as const, buttons: [], pointer: menuPointer },
   menu: { layout: 'tap' as const, buttons: [] },
   walk: { layout: 'stick' as const, stick: 'move', touchEvents: true, buttons: [] },
+  board: { layout: 'tap' as const, buttons: [], landscape: 'walk' },
 };
 
 function fixture() {
@@ -60,15 +61,19 @@ it('retains non-pointer controls and yields any later pointer layout while text 
   dispose();
 });
 
-it('yields a stick layout whose touches the host forwards, so the text field gets trusted taps', () => {
-  const { set, controls, love, dispose } = fixture();
-  controls.set({ layout: 'walk' });
-  love.setTextInputActive(true);
-  love.setTextInputActive(false);
-  expect(set.mock.calls).toEqual([[{ layout: 'walk' }], [{ layout: 'none' }], [{ layout: 'walk' }]]);
-  expect(love.pointer()).toBeUndefined();
-  dispose();
-});
+/* `board` takes no touches upright, but the game cannot tell which of its two sets the host draws. */
+it.each(['walk', 'board'])(
+  'yields %s, whose touches the host forwards, so the text field gets trusted taps',
+  (layout) => {
+    const { set, controls, love, dispose } = fixture();
+    controls.set({ layout });
+    love.setTextInputActive(true);
+    love.setTextInputActive(false);
+    expect(set.mock.calls).toEqual([[{ layout }], [{ layout: 'none' }], [{ layout }]]);
+    expect(love.pointer()).toBeUndefined();
+    dispose();
+  },
+);
 
 it('restores controls on disposal even if the game left its text request open', () => {
   const { set, controls, love, dispose } = fixture();

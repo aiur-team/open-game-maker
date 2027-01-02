@@ -12,11 +12,11 @@ export type Look = {
 
 /** How likely a control that does nothing may seem to answer by chance, and after how many presses it is given up. */
 export type Bar = { chance: number; presses: number };
-const ALONE: Bar = { chance: 2e-4, presses: 8 };
+export const ALONE: Bar = { chance: 2e-4, presses: 8 };
 /** For one that has to answer in a fresh round too, where time is short: what misses early leaves its time to the next. */
 export const AT_FIRST: Bar = { chance: 1e-3, presses: 3 };
 /** A control whose answers chance explains at least this well, after so many presses, does nothing. */
-const NOTHING = 0.25;
+export const NOTHING = 0.25;
 /** After so many presses a control that answers only now and then is left open. */
 const MOST_PRESSES = 20;
 /** In brief rounds a control leads out of play when it does after nearly every press, of so many at least. */

@@ -4,9 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createLibraryInventory, parseLibraryInventory } from '@ogm/asset-cards';
 import { compareLockAssetIds, SLOT_MUSIC_PHASE, type AssetsLock, type CommitOp, type LockEntry } from '@ogm/contracts';
+import { derivativeSourceIds } from '@ogm/game-repo-template';
 import { describe, expect, it } from 'vitest';
 
+import { fixtureAssetInventory } from '../../../scripts/test/fixture-asset-inventory.js';
+import { testTempDir } from '../../../scripts/test/temp-directories.js';
 import { buildInlineDiffInput } from '../src/boundary/inputs.js';
 import type { LockTransitionInput } from '../src/boundary/pinned-files.js';
 import { withVerifiedSources } from '../src/boundary/verified-sources.js';
@@ -14,6 +18,7 @@ import { GitHubRequestError } from '../src/github-request.js';
 import { executeOperation } from '../src/ops/registry.js';
 import { RealBoundaryGate } from '../src/publish-gate/gate.js';
 import { contextWith, fakeRequest } from './helpers.js';
+import { setup } from './lock-slot-fixtures.js';
 import { encoded } from './publish-gate/tree-fixture.js';
 
 /*
@@ -221,6 +226,83 @@ describe('editor saves in a game with asset files of its own', () => {
     } finally {
       rmSync(root, { recursive: true });
     }
+  });
+});
+
+describe('a picked song from a pack the game has not used yet (#4964)', () => {
+  const INVENTORY = `${GAME}/assets.inventory.json`;
+  // An inventory needs the catalogue the host library keeps beside its packs.
+  const host = testTempDir('save-new-pack-');
+  cpSync(library, host, { recursive: true });
+  fixtureAssetInventory(host);
+  // The fixture library has no pack for the held reference.
+  const mine = owned.filter((asset) => asset !== held);
+  const inventory = async () => ({
+    [`${GAME}/assets.lock.json`]: lockOf(mine),
+    [INVENTORY]: await createLibraryInventory(host, mine.flatMap(derivativeSourceIds), {
+      assetIds: mine.map(({ id }) => id),
+    }),
+  });
+
+  it('extends the inventory in the same commit, so the song is locked and copied with the game', async () => {
+    const files = await inventory();
+    expect(parseLibraryInventory(files[INVENTORY]).packs).not.toContain('kenney-music-loops');
+    const { context, written } = gameRepository({ files, root: host });
+    expect(await executeOperation(song, { ...context, assetsRoot: host })).toMatchObject({ ok: true });
+    expect(written.map(({ path }) => path)).toContain(INVENTORY);
+    const after = written.find(({ path }) => path === INVENTORY)!.content;
+    expect(parseLibraryInventory(after).packs).toContain('kenney-music-loops');
+    // The next build ships it: the release check finds nothing wrong with the inventory or the song.
+    const saved = Object.fromEntries(written.map(({ path, content }) => [path, content]));
+    const next = gameRepository({ files: { ...files, ...saved }, root: host });
+    expect(await next.context.gate.evaluate({ ...next.at, kind: 'release' })).toEqual({ allowed: true, reasons: [] });
+  });
+
+  it.each([
+    ['is not on this host', undefined],
+    ['cannot be read', join(host, 'gone')],
+  ])('says the pack is not set up when the library %s', async (_why, assetsRoot) => {
+    const { context, written } = gameRepository({ files: await inventory(), root: host });
+    expect(await executeOperation(song, { ...context, assetsRoot })).toMatchObject({
+      ok: false,
+      verdict: {
+        reasons: [
+          { detail: 'asset inventory does not cover kenney-music-loops and could not be refreshed from the library' },
+        ],
+      },
+    });
+    expect(written).toEqual([]);
+  });
+
+  it('extends the inventory of an imported game in its ogm folder', async () => {
+    const files = await inventory();
+    const at = (file: string) => `ogm/${file}`;
+    const { context, tree } = setup(
+      {
+        [at('gm.manifest.json')]: '{}',
+        [at('assets.allow.json')]: gameFiles()[ALLOWLIST],
+        [at('assets.lock.json')]: files[`${GAME}/assets.lock.json`],
+        [at('assets.inventory.json')]: files[INVENTORY],
+      },
+      { path: '' },
+    );
+    expect(await executeOperation(song, { ...context, assetsRoot: host })).toMatchObject({ ok: true });
+    const names = ['assets.lock.json', 'CREDITS.md', 'assets.inventory.json', 'gm.manifest.json'];
+    expect(tree()!.map(({ path }) => path)).toEqual(names.map(at));
+    expect(parseLibraryInventory(tree()![2]!.content).packs).toContain('kenney-music-loops');
+  });
+
+  it('still refuses a pack the game has not allowed, and writes nothing', async () => {
+    const { context, written } = gameRepository({
+      files: { ...(await inventory()), [ALLOWLIST]: JSON.stringify({ version: 1, assets: [] }) },
+      root: host,
+    });
+    const result = await executeOperation(song, { ...context, assetsRoot: host });
+    expect(result).toMatchObject({
+      ok: false,
+      verdict: { reasons: [{ detail: `${SONG}: not on the game's asset allowlist` }] },
+    });
+    expect(written).toEqual([]);
   });
 });
 

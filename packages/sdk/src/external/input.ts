@@ -1,7 +1,9 @@
 import type { ActionFrame, ActionValue, GameManifest } from '@ogm/contracts';
+import type { TouchContact } from '@ogm/contracts/input';
 import { createInputRetention } from './input-retention.js';
 
-export type ExternalInputBinding = (value: ActionValue, playerIndex: number) => void;
+/** `source` comes only with `passSource`, and not for a change the SDK makes itself. */
+export type ExternalInputBinding = (value: ActionValue, playerIndex: number, source?: ActionFrame['source']) => void;
 export type ExternalGamepadBinding =
   | 'a'
   | 'b'
@@ -38,8 +40,17 @@ export interface ExternalInput {
   keyboardAlias?: (code: string) => string | undefined;
   /** Whether a key press is text the game asked for, so the key must not act for the host too. */
   types?: (event: KeyboardEvent) => boolean;
+  /** Tell each binding which device its value came from. Devices used in the same step are merged and share one. */
+  passSource?: boolean;
+  /** Each finger on the game, when the host sends touch contacts. Call `connectExternalPointer` or use this, not both. */
+  receiveTouch?(contact: TouchContact): void;
   /** Explicit action-to-pad mappings per host control layout. Unlisted actions stay inactive in that layout. */
   gamepad?: Record<string, Record<string, ExternalGamepadBinding>>;
+}
+
+function bind(input: ExternalInput, name: string, value: ActionValue, player: number, source?: ActionFrame['source']) {
+  if (input.passSource) input.bindings[name]?.(value, player, source);
+  else input.bindings[name]?.(value, player);
 }
 
 function zero(type: GameManifest['inputs']['actions'][string]): ActionValue {
@@ -142,26 +153,26 @@ function createPointerInput(
   let player: number | undefined;
   let layout: string | undefined;
   let generation = 0;
-  const apply = (name: string, value: ActionValue, playerIndex: number) => {
+  const apply = (name: string, value: ActionValue, playerIndex: number, from?: ActionFrame['source']) => {
     if (!isActive()) return;
     const type = manifest.inputs.actions[name];
-    const binding = input.bindings[name];
-    if (!type || !binding || (name === input.pauseAction && requestPause)) return;
+    if (!type || !input.bindings[name] || (name === input.pauseAction && requestPause)) return;
     const previous = values.get(playerIndex) ?? new Map<string, ActionValue>();
     values.set(playerIndex, previous);
     const normalized = type === 'axis' && typeof value === 'boolean' ? Number(value) : value;
     if ((!positions.has(name) || previous.has(name)) && same(previous.get(name) ?? zero(type), normalized)) return;
     previous.set(name, structuredClone(normalized));
-    binding(normalized, playerIndex);
+    bind(input, name, normalized, playerIndex, from);
   };
   const cancel = (preserveKeys = false) => {
     const index = player ?? localPlayer();
+    const from = source;
     source = undefined;
     player = undefined;
     for (const name of [...names]) {
       const type = manifest.inputs.actions[name];
       if (!type || positions.has(name)) continue;
-      apply(name, preserveKeys && type === 'button' && keys.held(name) ? true : zero(type), index);
+      apply(name, preserveKeys && type === 'button' && keys.held(name) ? true : zero(type), index, from);
     }
   };
   const applyLayout = (next: string) => {
@@ -202,7 +213,7 @@ function createPointerInput(
         if (generation !== revision) break;
         if (!Object.hasOwn(frame.actions, name)) continue;
         const value = frame.actions[name]!;
-        apply(name, typeof value === 'boolean' && keys.held(name) ? true : value, frame.playerIndex);
+        apply(name, typeof value === 'boolean' && keys.held(name) ? true : value, frame.playerIndex, frame.source);
       }
       return true;
     },
@@ -332,12 +343,12 @@ export function createExternalInput(
         )
           continue;
         if (same(value, neutral)) retention.clearReleased(frame.playerIndex, name);
-        const binding = input.bindings[name];
+        const bound = input.bindings[name] !== undefined;
         const pointerDelta = name === 'look' && frame.source === 'pointer' && !same(value, neutral);
         const firstPosition = pointer.positions.has(name) && Object.hasOwn(frame.actions, name) && !previous.has(name);
-        if (binding && (pointerDelta || firstPosition || !same(previous.get(name) ?? neutral, value))) {
+        if (bound && (pointerDelta || firstPosition || !same(previous.get(name) ?? neutral, value))) {
           previous.set(name, structuredClone(value));
-          binding(value, frame.playerIndex);
+          bind(input, name, value, frame.playerIndex, frame.source);
         }
       }
     },
