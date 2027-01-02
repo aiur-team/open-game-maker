@@ -11,7 +11,7 @@
   font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
 }
 
-/* SettingsHierarchy.dc.html: the name takes the row (.t.grow), the choices keep their size. */
+/* The Display board: the name takes the row (.t.grow), the choices keep their size. */
 .on-screen-controls-name {
   flex: 1 1 auto;
 }
@@ -25,11 +25,15 @@
   min-width: 0;
 }
 
-.on-screen-controls-row > .ogm-glass-segmented.ogm-segment-canvas {
-  flex: none;
+.on-screen-controls-row > .ogm-glass-segmented.ogm-segment-touch {
+  /* The board's 160 px at 390; a narrower phone takes up to 12 px off before the choices need their own line. */
+  flex: 1 0 148px;
+  max-width: 160px;
+  padding: 4px;
 }
 
-.on-screen-controls-row > .ogm-segment-canvas:not(.ogm-segment-icons) {
+.on-screen-controls-name + .ogm-glass-segmented:not(.ogm-segment-touch) {
+  flex: none;
   width: 110px;
 }
 
@@ -38,6 +42,26 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The Display board's choices are 40 px high; the finger gets the 4 px around them too. */
+.on-screen-controls-name + .ogm-glass-segmented > button {
+  position: relative;
+  width: auto;
+  height: 40px;
+  flex: 1;
+  padding: 0;
+  overflow: visible;
+}
+.on-screen-controls-name + .ogm-glass-segmented > button::after {
+  position: absolute;
+  inset: -4px -2px;
+  content: '';
+}
+.on-screen-controls-name + .ogm-glass-segmented > button .icon {
+  width: 20px;
+  height: 20px;
+  margin: auto;
 }
 
 .on-screen-controls-row .settings-touch-side-icon {

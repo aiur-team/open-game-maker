@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { Icon } from '../../../components/Icon';
-import { GlassButton, GlassCostBar, GlassMenuItem, GlassPane, GlassStatus } from '../../../components/glass';
+import { GlassButton, GlassCostBar, GlassMenuItem, GlassRow, GlassStatus } from '../../../components/glass';
 import { CostDialogs, type CostDialog } from './CostDialogs';
 import {
   barLabel,
@@ -69,7 +69,7 @@ function Total({
   const { total } = costs;
   const month = new Date().toLocaleDateString(undefined, { month: 'long' });
   return (
-    <GlassPane surface="card" className="costs-total" role="region" aria-label="This month" data-part="total">
+    <GlassRow className="costs-total" role="region" aria-label="This month" data-part="total">
       <div className="costs-amount">
         <b>{money(total.spentUsd ?? 0)}</b>
         <span className="costs-meta">
@@ -114,7 +114,7 @@ function Total({
           </GlassButton>
         </div>
       )}
-    </GlassPane>
+    </GlassRow>
   );
 }
 

@@ -22,6 +22,8 @@ export function useAdminReviewGames(creatorId: string | undefined, admin: boolea
     },
     refetchInterval: 30_000,
     refetchOnMount: 'always',
+    // `refetchOnMount` is not enough for a page that learns who it is for only after it has opened.
+    staleTime: 0,
     retry: false,
   });
   const stands = useCheckStands(JSON.stringify(queryKey), query, query.isSuccess && query.isFetchedAfterMount);

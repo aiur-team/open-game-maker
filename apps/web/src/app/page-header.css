@@ -58,36 +58,30 @@
   white-space: nowrap;
 }
 
-/* The canvas's `.top` (glass.css:131-132): 14px down, Back 16px and Menu 14px in, the title in the room between them,
-   10px from each. */
+/* The Settings boards' `.hd` (prototypes/ui/settings-tabs/settings.css): 20px down, Back and Menu 44px wide and 14px in,
+   at every width, and the title in the room between them, 14px from each. */
 .app-chrome:has(.studio-page-header-top) {
-  --studio-orb-top: calc(var(--safe-t) + 14px);
-  --studio-orb-left: max(16px, var(--safe-l));
+  --studio-orb-top: calc(var(--safe-t) + 20px);
 }
 
 .studio-page-header.studio-page-header-top {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  height: calc(var(--studio-orb-top) + 62px);
-  padding-right: calc(var(--studio-orb-right) + var(--studio-orb-size) + 10px);
+  gap: 14px;
+  height: calc(var(--studio-orb-top) + 56px);
+  padding-right: calc(var(--studio-orb-right) + var(--studio-orb-size) + 14px);
   margin-block-end: 0;
+}
+
+.studio-page-header.studio-page-header-top > .ogm-glass-orb {
+  width: var(--studio-orb-size);
+  height: var(--studio-orb-size);
 }
 
 .studio-page-header.studio-page-header-top h1 {
   flex: 1;
   min-width: 0;
   max-width: none;
-  letter-spacing: 0.005em;
-}
-
-/* The canvas's wide `.top` (resources.css:41): 24px down, 40px in. */
-@media (width >= 1280px) and (height > 600px) {
-  .app-chrome:has(.studio-page-header-top) {
-    --studio-orb-top: calc(var(--safe-t) + 24px);
-    --studio-orb-left: max(40px, var(--safe-l));
-    --studio-orb-right: max(40px, var(--safe-r));
-  }
 }
 
 .studio-page-action {

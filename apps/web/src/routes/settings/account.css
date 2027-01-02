@@ -1,28 +1,14 @@
-/* Account screen: docs/design/ux-canvas/project/Account.dc.html lines 15-43 with glass.css .pane, .sec, .row, .tag,
-   .seg and .btn.sm, adapted to the library components, under the shared settings header. */
-/* The board draws these with a plain border, not the library rim (Kevin 12-17: copy the board exactly). */
-.account-screen .ogm-glass-button.ogm-size-sm {
-  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
-}
-.account-screen .ogm-glass-segmented > button {
-  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
-}
+/* Settings > Account (the Account boards of prototypes/ui/settings-tabs), from the library's rows, segments and tags. */
 .account-profile {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 18px;
+  gap: 12px;
+  min-height: 76px;
 }
 .account-avatar {
-  display: grid;
-  flex: none;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--ogm-ink-dark);
-  background: var(--ogm-component-account-avatar-fill);
-  font: 700 calc(24px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-display);
+  width: 48px;
+  height: 48px;
+  font-size: calc(21px * var(--ogm-text-scale, 1));
 }
 .account-grow {
   flex: 1;
@@ -31,7 +17,7 @@
 .account-h3,
 .account-name .ogm-glass-input {
   margin: 0;
-  font: 600 calc(18px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  font: 600 calc(19px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
 }
 .account-name {
   display: flex;
@@ -50,8 +36,9 @@
   text-overflow: ellipsis;
 }
 .account-sub {
+  overflow-wrap: anywhere;
   color: var(--ogm-ink-muted);
-  font: 600 calc(14px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+  font: var(--ogm-component-row-detail-font);
 }
 .account-sec {
   display: flex;
@@ -78,7 +65,7 @@
 }
 .account-t {
   overflow: hidden;
-  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  font: var(--ogm-component-row-title-font);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -100,27 +87,19 @@
   margin-top: auto;
   color: var(--ogm-role-danger-ink);
 }
-/* GitHub and its New games default sit last in Sign-in (SettingsHierarchy.dc.html line 79). */
 .account-sec > a.ogm-glass-row {
   color: inherit;
   text-decoration: none;
 }
 .settings-visibility-label {
   flex: none;
-  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  font: var(--ogm-component-row-title-font);
 }
 .settings-visibility {
   flex-wrap: wrap;
 }
 .settings-visibility > .ogm-glass-segmented {
-  flex: 1 0 auto;
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-.settings-visibility-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  vertical-align: middle;
-  font: var(--ogm-component-segment-font);
+  flex: 0 1 196px;
+  min-width: min-content;
+  margin-inline-start: auto;
 }
