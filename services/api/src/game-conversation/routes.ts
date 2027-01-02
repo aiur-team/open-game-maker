@@ -211,7 +211,9 @@ async function startWork(c: Context<ApiBindings>, ctx: ReturnType<typeof threadF
     ));
   } catch (error) {
     if (error instanceof AdmissionRefused) {
-      saveAdmissionError(deps.db, thread, turn.id, error.body.error);
+      /* Only for minerals does the chat say when it can start: the other limits have no sheet. */
+      const { error: code, resetsAt } = error.body;
+      saveAdmissionError(deps.db, thread, turn.id, code, code === 'energy_limit_reached' ? resetsAt : null);
       return readTurn(deps.db, thread, turn.id)!;
     }
     // Anything else is said in the chat too: the reply alone would claim work that never started.

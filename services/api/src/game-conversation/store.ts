@@ -202,15 +202,21 @@ export function saveProposal(db: Db, thread: Thread, id: string, proposal: z.out
 
 export function saveJob(db: Db, thread: Thread, id: string, jobId: string): Turn {
   db.update(turns)
-    .set({ jobId, admissionError: null })
+    .set({ jobId, admissionError: null, admissionResetsAt: null })
     .where(and(inThread(thread), eq(turns.id, id), isNull(turns.jobId)))
     .run();
   return readTurn(db, thread, id)!;
 }
 
-export function saveAdmissionError(db: Db, thread: Thread, id: string, admissionError: string | null) {
+export function saveAdmissionError(
+  db: Db,
+  thread: Thread,
+  id: string,
+  admissionError: string | null,
+  admissionResetsAt: string | null = null,
+) {
   db.update(turns)
-    .set({ admissionError })
+    .set({ admissionError, admissionResetsAt })
     .where(and(inThread(thread), eq(turns.id, id), isNull(turns.jobId)))
     .run();
 }
@@ -261,6 +267,7 @@ export function presentTurn(
     show: turn.showJson ? (JSON.parse(turn.showJson) as OfferedShow[]) : null,
     jobId: turn.jobId,
     admissionError: turn.admissionError,
+    admissionResetsAt: turn.admissionResetsAt,
     stopJobId: turn.stopJobId,
     attachments,
     ticket,

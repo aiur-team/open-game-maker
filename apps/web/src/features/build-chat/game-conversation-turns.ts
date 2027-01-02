@@ -23,6 +23,8 @@ export type GameConversationTurn = {
   jobId: string | null;
   ticket?: { state: string; number: number | null; url: string | null } | null;
   admissionError: string | null;
+  /** When a request refused for minerals can start. An older server leaves it out. */
+  admissionResetsAt?: string | null;
   /** The chat-started job this message asked to stop. */
   stopJobId: string | null;
   attachments: ShownAttachment[];
