@@ -303,7 +303,7 @@
   right: -3px;
   min-width: 20px;
   height: 20px;
-  background: var(--ogm-role-needs-you);
+  background: var(--studio-menu-badge-fill, var(--ogm-role-needs-you));
   color: var(--ogm-ink-dark);
   font-size: calc(12px * var(--ogm-text-scale, 1));
   box-shadow: 0 0 0 2px var(--ogm-ground-night-2);

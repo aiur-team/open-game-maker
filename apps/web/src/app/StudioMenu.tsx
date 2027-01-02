@@ -70,6 +70,7 @@ import { EditMenu } from '../features/game-menu/EditMenu';
 import { MenuBugReportSheet } from '../features/game-menu/BugReportSheet';
 import { reviewCards } from '../features/game-menu/model';
 import { TaskListEntry } from '../features/game-menu/TaskListEntry';
+import { MenuArrivals, MenuBadge } from '../features/game-menu/MenuTasks';
 import { useTasks } from '../features/game-menu/useTasks';
 import { useTaskMissingMedia } from '../features/game-menu/useTaskMissingMedia';
 import { taskFeedRows, taskQuestionSession } from '../features/game-menu/taskFeedRows';
@@ -760,12 +761,9 @@ export function StudioMenu() {
           </svg>
         )}
         <CatalogueIcon name="menu" size={22} />
-        {badge > 0 && (!open || isEdit) ? (
-          <span className="studio-menu-badge" aria-hidden="true">
-            {badge}
-          </span>
-        ) : null}
+        {!open || isEdit ? <MenuBadge requests={badge} /> : null}
       </GlassOrb>
+      {isEdit && !open && <MenuArrivals />}
       {libraryMenu &&
         !open &&
         canCreate &&
