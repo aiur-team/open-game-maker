@@ -32,6 +32,16 @@
   pointer-events: auto;
 }
 
+/* Where two buttons leave the text no room, they go under it. */
+.notify-choices {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.notify-choices > .ogm-toast-text {
+  flex-basis: 12em;
+}
+
 /* A toast that stays must not lie on the editor's bars. Where they reach the middle, it goes under them. */
 @media (max-width: 819px) {
   .notify-stack:has(.notify-stays) {

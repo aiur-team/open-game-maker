@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GameRepositoryRecords } from '../src/game-repository-record.js';
 import { GitHubRequestError } from '../src/github-request.js';
 import type { OperationContext, OwnRepositories } from '../src/ops/context.js';
+import { hasPlaceForCopy } from '../src/ops/fork-game.js';
 import { executeOperation } from '../src/ops/registry.js';
 import { refused } from '../src/result.js';
 import type { CommitOp, GameRepository, GitHubRequest } from '../src/types.js';
@@ -263,6 +264,18 @@ describe('forking a game that has a repository of its own', () => {
     });
     expect([...remotes.keys()]).toEqual(['games', 'original']);
   });
+});
+
+it('tells before the copy whether it has a place (#5161)', async () => {
+  const placeOf = async (files: Files, administers: boolean) => {
+    const { context, sha } = await world(files, false);
+    context.app.administers = async () => administers;
+    return hasPlaceForCopy({ gameId: 'g_original', sha }, 'studio', context);
+  };
+  expect(await placeOf(KINDS[0]![1], true)).toBe(true);
+  expect(await placeOf(KINDS[0]![1], false)).toBe(false);
+  /* Without a core of its own it goes beside the other games. */
+  expect(await placeOf({ 'index.html': '<h1>Original</h1>' }, false)).toBe(true);
 });
 
 it('starts from one commit when the copy may not have the history, and says why each time', async () => {

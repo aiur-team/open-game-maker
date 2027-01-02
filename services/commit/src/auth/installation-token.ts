@@ -57,7 +57,8 @@ export function installationRequests(options: {
   /*
    * A token reaches the repositories the App had when it was minted. One the owner added since reads as missing, or as
    * read-only when it is public, until the token expires an hour later. So the first such answer for a repository asks
-   * for a new token and repeats the request, which GitHub had refused as a whole (#3876).
+   * for a new token and repeats the request, which GitHub had refused as a whole (#3876). So does a refusal for a right
+   * the owner gave the App since, such as making repositories (#5161).
    */
   const requests = async (installationId: number, signal?: AbortSignal): Promise<GitHubRequest> => {
     const clientFor = (token: CachedToken) => {
@@ -80,7 +81,7 @@ export function installationRequests(options: {
         if (repository !== null) used.token.seen.add(repository);
         return response;
       } catch (error) {
-        if (repository === null || !isOutOfReach(error, used.token.seen.has(repository))) throw error;
+        if (!isOutOfReach(error, repository === null || used.token.seen.has(repository))) throw error;
         if (now() - used.token.mintedAt < RENEW_AFTER_MS) throw error;
         const caller = (parameters.request as { signal?: AbortSignal } | undefined)?.signal;
         const token = await tokenFor(installationId, caller, used.token).catch(() => undefined);

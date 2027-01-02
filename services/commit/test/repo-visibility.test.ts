@@ -9,6 +9,7 @@ import { GitHubRateLimitError, GitHubRequestError } from '../src/github-request.
 import { RealBoundaryGate } from '../src/publish-gate/gate.js';
 import { actualVisibility, verifiedBoundaryCheck, verifiedRepositoryResolver } from '../src/repo-visibility.js';
 import type { GameRepository, GitHubApp } from '../src/types.js';
+import { createCommitApp } from '../src/server.js';
 import { contextWith, fakeRequest, type Call } from './helpers.js';
 
 /*
@@ -130,4 +131,23 @@ describe('actual instance repository visibility', () => {
       expect.objectContaining({ repository: expect.objectContaining({ visibility: 'public' }) }),
     );
   });
+});
+
+it.each([
+  ['private', () => ({ private: true, visibility: 'private' })],
+  ['public', () => ({ private: false, visibility: 'public' })],
+  ['unknown', () => ({})],
+  ['unknown', () => Promise.reject(new GitHubRequestError('Not Found', 404))],
+  ['unknown', () => Promise.reject(new GitHubRateLimitError())],
+])('tells the API on this host that a repository is %s', async (visibility, answer) => {
+  const operations = contextWith(fakeRequest(() => undefined).request, { app: appReporting(answer) });
+  const app = createCommitApp({
+    ...{ serviceToken: 't'.repeat(32), operations, repos: operations.repos, audit: { append: async () => {} } },
+    remoteAddress: () => '127.0.0.1',
+  });
+  const path = '/internal/repositories/alice/instance/visibility';
+  expect((await app.request(path)).status).toBe(401);
+  const response = await app.request(path, { headers: { authorization: `Bearer ${'t'.repeat(32)}` } });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ visibility });
 });

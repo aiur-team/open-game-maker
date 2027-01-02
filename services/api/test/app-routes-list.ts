@@ -30,6 +30,10 @@ export const makersAreas: Readonly<Record<string, string>> = {
  * only, or the screen does without the answer.
  */
 export const homeOnly: Readonly<Record<string, { why: string; asks: readonly string[] }>> = {
+  'features/game-menu/family/ForkCheckNote.tsx': {
+    why: 'forks: asked only once the list of forks has arrived, which production does not answer (#5279)',
+    asks: ['GET /api/v1/games/*/fork-check'],
+  },
   'features/game-menu/family/ForkDetails.tsx': { why: 'forks', asks: ['POST /api/v1/budget/estimate'] },
   'features/game-menu/family/ForksTool.tsx': {
     why: 'forks; a fault for players, who read "Forks unavailable" on production (#5279)',
@@ -50,6 +54,10 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
     asks: ['GET /api/v1/games/*/offerable/*', 'POST /api/v1/games/*/offers'],
   },
   'features/game-menu/family/WhoCanPlay.tsx': { why: 'who may play a game', asks: ['PATCH /api/v1/games/*'] },
+  'lib/notify/original-update.ts': {
+    why: 'an imported game has an update: only the home server looks for one and sends the notice',
+    asks: ['POST /api/v1/games/*/upstream-update/answer'],
+  },
   'routes/catalogue-detail/flag.ts': {
     why: "a maker's note about an asset",
     asks: [

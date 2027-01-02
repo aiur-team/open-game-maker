@@ -1,7 +1,10 @@
 import type { CommitOp } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
+import { executeOperation } from '../src/ops/registry.js';
+import { verifiedRepositoryResolver } from '../src/repo-visibility.js';
 import { changeFixture } from './change-fixture.js';
+import { contextWith, fakeRequest } from './helpers.js';
 
 type SaveVersion = Extract<CommitOp, { kind: 'save_version' }>;
 const BRANCH = 'branch/b_01KDTRY';
@@ -125,4 +128,29 @@ it('makes no branch for a version in a repository that everyone can read', async
   });
   expect(branches()).toEqual(['main']);
   expect(await save(4)).toMatchObject({ ok: true });
+});
+
+it.each([
+  ['public', { private: false }],
+  ['unclear', {}],
+])('stops the next save when GitHub’s answer turns %s between two', async (_label, next) => {
+  const { context, repo, from } = world();
+  let answer: object = { private: true };
+  const { app } = contextWith(fakeRequest(() => answer).request);
+  const save = (gravity: number, head?: string) =>
+    executeOperation(
+      {
+        ...{ kind: 'save_version', gameId: 'g_lantern', branch: BRANCH, from, head, unreleased: true },
+        design: JSON.stringify(design(gravity)),
+      },
+      { ...context, repos: verifiedRepositoryResolver(context.repos, app) },
+    );
+  const first = await save(4);
+  expect(first).toMatchObject({ ok: true });
+  answer = next;
+  expect(await save(5, repo.branch(BRANCH))).toMatchObject({
+    ok: false,
+    verdict: { reasons: [{ detail: expect.stringContaining('everyone can read this repository') }] },
+  });
+  expect(first).toMatchObject({ sha: repo.branch(BRANCH) });
 });
