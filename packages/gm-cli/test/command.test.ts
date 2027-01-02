@@ -139,7 +139,6 @@ describe('gm command request', () => {
       ],
       { cwd: root, env: { GM_EVENTS_FILE: events } },
     );
-
     expect(result).toMatchObject({ code: 0, err: [] });
     const printed = JSON.parse(result.out[0]) as {
       command_id: string;
