@@ -1,6 +1,13 @@
 import { apiUrl } from '../api/origin';
 import { useHostStore } from '../../app/store';
 
+export type OriginalUpdate = { gameId: string; revision: string };
+/** A button that does one thing, and may open a page. */
+export type ToastChoice = {
+  label: string;
+  choose(): void;
+  open?: { to: string; state: Record<string, string> };
+};
 export type Toast = {
   id: number;
   text: string;
@@ -8,7 +15,9 @@ export type Toast = {
   /** It leaves with what it says, not by itself. */
   stays?: boolean;
   /** Buttons that each take the toast away and do one thing. */
-  choices?: Array<{ label: string; choose(): void }>;
+  choices?: ToastChoice[];
+  /** A new revision of this game's original. It waits while a game is being played. */
+  about?: OriginalUpdate;
 };
 export type AssetUpdate = { noticeId: string; text: string; storeUrl: string };
 export const ASSET_UPDATES_READ = 'ogm:asset-updates-read';
@@ -54,9 +63,9 @@ export function holdToast(text: string): () => void {
   return () => dismissToast(id);
 }
 /** Stays until the player picks one of `choices`. Call the result to take it away. */
-export function askToast(text: string, choices: NonNullable<Toast['choices']>): () => void {
+export function askToast(text: string, choices: ToastChoice[], about?: OriginalUpdate): () => void {
   const id = nextId++;
-  write({ toasts: [...read().toasts, { id, text, stays: true, choices }] });
+  write({ toasts: [...read().toasts, { id, text, stays: true, choices, ...(about && { about }) }] });
   return () => dismissToast(id);
 }
 export function dismissToast(id: number): void {
@@ -128,7 +137,7 @@ export function setUpdateOwner(owner: string | undefined): void {
       updateOwner: owner,
       updates: [],
       unreadUpdates: 0,
-      toasts: read().toasts.filter((toast) => !toast.play),
+      toasts: read().toasts.filter((toast) => !toast.play && !toast.about),
     });
   }
 }

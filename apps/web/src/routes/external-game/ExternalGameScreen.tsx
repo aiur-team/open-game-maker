@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 
 import type { MemberJob } from '@ogm/contracts';
 
@@ -10,32 +10,49 @@ import { Chat } from '../../features/build-chat/Chat';
 import { gameJobsQueryKey, isTerminal } from '../../features/build-chat/jobs';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { answerOriginalUpdate } from '../../lib/notify/original-update';
 import { untilAnswered, useCheckStands } from '../admin/last-answer';
 import { integrationKey, integrations } from './integration-jobs';
 
 type Source =
   | { imported: false }
-  | { imported: true; title: string; fork: string; upstream: string; importedRevision: string; verified: boolean };
+  | { imported: true; title: string; fork: string; upstream?: string; importedRevision: string; verified: boolean };
 type Revisions = { currentRevision: string; upstreamRevision: string };
-type Update = { status: 'unknown' | 'upToDate' } | ({ status: 'available' } & Revisions);
+/** The original is named here once it is known to be public. */
+type Update = { upstream?: string } & (
+  { status: 'unknown' | 'unreadable' | 'upToDate' } | ({ status: 'available'; deferred?: boolean } & Revisions)
+);
 type Selection = Revisions & { idempotencyKey: string; jobId?: string };
 
-function readDeferred(key: string): string | undefined {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
-    const deferred = value && typeof value === 'object' && 'deferred' in value ? value.deferred : undefined;
-    return typeof deferred === 'string' && /^[a-f0-9]{40}$/u.test(deferred) ? deferred : undefined;
-  } catch {
-    return undefined;
-  }
+/** Later or not yet: what was chosen here, and before that what the server remembers for this account. */
+function useAnswer(gameId: string, userId: string | undefined, available?: Revisions & { deferred?: boolean }) {
+  const [chosen, setChosen] = useState<{ revision: string; deferred: boolean }>();
+  const revision = available?.upstreamRevision;
+  const send = (answer: 'later' | 'integrate') =>
+    revision ? answerOriginalUpdate({ gameId, revision }, answer, userId) : Promise.resolve();
+  const choose = (deferred: boolean) => revision && setChosen({ revision, deferred });
+  return {
+    deferred: Boolean(available && (chosen?.revision === revision ? chosen?.deferred : available.deferred)),
+    later: () => {
+      choose(true);
+      send('later').catch(() => setChosen(undefined));
+    },
+    view: () => choose(false),
+    /* The job itself holds the request, so a lost answer only brings the notice back. */
+    integrating: () => void send('integrate').catch(() => {}),
+  };
 }
 
-function saveDeferred(key: string, deferred?: string) {
-  try {
-    localStorage.setItem(key, JSON.stringify({ deferred }));
-  } catch {
-    /* Storage is optional. */
-  }
+/** Integrate pressed on the notice: starts as soon as the screen offers that same revision. */
+function useAskedOnNotice(ready: boolean, offered: string | undefined, start: () => void) {
+  const navigate = useNavigate();
+  const { pathname, state } = useLocation();
+  const asked = (state as { integrate?: unknown } | null)?.integrate;
+  useEffect(() => {
+    if (!asked || !ready) return;
+    void navigate(pathname, { replace: true, state: null });
+    if (asked === offered) start();
+  }, [asked, ready, offered]);
 }
 
 export function ExternalGameScreen() {
@@ -55,8 +72,6 @@ export function ExternalGameScreen() {
 
 function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; userId?: string; sessionId?: string }) {
   const navigate = useNavigate();
-  const storageKey = JSON.stringify(['external-game', userId, gameId]);
-  const [deferredRevision, setDeferredRevision] = useState(() => readDeferred(storageKey));
   const [selection, setSelection] = useState<Selection>();
   const previousActive = useRef<string>(undefined);
   const path = `/games/${encodeURIComponent(gameId)}`;
@@ -101,11 +116,8 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
         currentRevision === available.currentRevision &&
         upstreamRevision === available.upstreamRevision,
     );
-  const deferred = Boolean(available && deferredRevision === available.upstreamRevision);
-  const setDeferred = (revision?: string) => {
-    setDeferredRevision(revision);
-    saveDeferred(storageKey, revision);
-  };
+  const answer = useAnswer(gameId, userId, available);
+  const { deferred } = answer;
   const back = () =>
     selection
       ? setSelection(undefined)
@@ -128,15 +140,22 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
                   ? 'Update available'
                   : update.data?.status === 'upToDate'
                     ? 'Up to date'
-                    : 'Update status unknown';
+                    : update.data?.status === 'unreadable'
+                      ? 'The original can’t be read. If it is private, ask an administrator to give the GitHub App access to it.'
+                      : 'Update status unknown';
   const displayed = active ?? available;
+  const upstream = info?.upstream ?? update.data?.upstream ?? 'Shown to the owner only';
   const openActive = () => {
     const selected = active ?? completed;
     if (selected) setSelection({ ...selected, jobId: selected.job.id, idempotencyKey: selected.job.idempotencyKey! });
   };
   const openNew = () => {
-    if (available) setSelection({ ...available, idempotencyKey: integrationKey(gameId, available, known) });
+    if (!available) return;
+    answer.integrating();
+    setSelection({ ...available, idempotencyKey: integrationKey(gameId, available, known) });
   };
+  const offered = available && !active && !completed ? available.upstreamRevision : undefined;
+  useAskedOnNotice(jobs.isSuccess && !update.isPending, offered, openNew);
   const openRetry = () => {
     if (available) setSelection({ ...available, idempotencyKey: integrationKey(gameId, available, known, true) });
   };
@@ -147,8 +166,8 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
   const short = (from: string, to: string) => `${from.slice(0, 7)} → ${to.slice(0, 7)}`;
   const actions: [string, () => void, boolean?][] = [];
   if (available && !deferred && !active && !completed && jobs.isSuccess)
-    actions.push(['Later', () => setDeferred(available.upstreamRevision)], ['Integrate with an agent', openNew, true]);
-  else if (deferred && !active && !completed && jobs.isSuccess) actions.push(['View update', () => setDeferred()]);
+    actions.push(['Later', answer.later], ['Integrate with an agent', openNew, true]);
+  else if (deferred && !active && !completed && jobs.isSuccess) actions.push(['View update', answer.view]);
   else if (active) actions.push(['Open agent chat', openActive]);
   else if (completed) actions.push(['Retry', openRetry], ['Review finished integration', openActive]);
   else if (jobs.isError) actions.push(['Try again', () => void jobs.refetch()]);
@@ -197,7 +216,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
               scopeKey: `upstream-${userId}-${selection.upstreamRevision}`,
               idempotencyKey: selection.idempotencyKey,
             }}
-            openingRequest={openingRequest(info.upstream, selection, userId)}
+            openingRequest={openingRequest(selection, userId)}
             jobId={selection.jobId}
             job={selectedJob}
             heading={false}
@@ -277,13 +296,9 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
               <SourceRows
                 rows={[
                   ['Your fork', info.fork],
-                  [
-                    'Upstream',
-                    info.upstream,
-                    info.verified ? undefined : `${info.upstream} · Unverified source record`,
-                  ],
+                  ['Upstream', upstream, info.verified ? undefined : `${upstream} · Unverified source record`],
                   ['Browser build', 'Not checked'],
-                  ['Update monitoring', 'Unverified'],
+                  ['Update monitoring', info.verified ? 'Once a day' : 'Unverified'],
                 ]}
                 title="Source"
               />
@@ -304,12 +319,13 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
   );
 }
 
-function openingRequest(upstream: string, selection: Selection, userId?: string) {
+/** Other editors can read the request, so it does not name the original, which may be private. */
+function openingRequest(selection: Selection, userId?: string) {
   if (!userId || selection.jobId) return undefined;
   return {
     expectedUserId: userId,
     summary: `Integrate upstream update ${selection.currentRevision.slice(0, 7)} → ${selection.upstreamRevision.slice(0, 7)}`,
-    text: `Review and integrate the upstream update for ${upstream} from ${selection.currentRevision} to ${selection.upstreamRevision} into this existing game. Apply the gm-import-game source-review and rights-approval requirements; do not provision or register a new repository. Obtain fresh documented Executor approval for this exact revision before checking out upstream working files, copying source, or writing to GitHub. Integrate into upstream/source/, preserve local changes, verify the revision belongs to upstream history, check compatibility, and run the relevant checks. Advance the upstream revision in ogm.import-recipe.json only after a successful integration. If rights, approval, or compatibility blocks the work, report the blocker without advancing the pin.`,
+    text: `Review and integrate the upstream update for the original named in ogm.import-recipe.json from ${selection.currentRevision} to ${selection.upstreamRevision} into this existing game. Apply the gm-import-game source-review and rights-approval requirements; do not provision or register a new repository. Obtain fresh documented Executor approval for this exact revision before checking out upstream working files, copying source, or writing to GitHub. Integrate into upstream/source/, preserve local changes, verify the revision belongs to upstream history, check compatibility, and run the relevant checks. Advance the upstream revision in ogm.import-recipe.json only after a successful integration. If rights, approval, or compatibility blocks the work, report the blocker without advancing the pin.`,
   };
 }
 
