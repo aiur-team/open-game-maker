@@ -90,11 +90,12 @@ held on the changed controls is let go. The game needs no code for it and is not
 
 - `gameplay-low` is a whole set: a control that it leaves out is not on the screen. Leave out only what a player can do
   without there. Every action needs a control upright, or another way in `inputs.shortcuts`.
-- The game never asks for `gameplay-low` itself, and it names no `landscape` of its own. Any set may have one, a menu
-  too. Keep the same actions for confirm and back there.
+- The game never asks for `gameplay-low` itself, and it names no `landscape` of its own. Never name `gameplay` or `menu`
+  there, which are asked for by name. Any set without a `pointer` may have a `landscape`, a menu too. Keep the same
+  actions for confirm and back there.
 - A controller has the buttons of `gameplay` either way, so `gameplay-low` needs no entry in `externalGamepadMappings`,
   and its `padButtons` do nothing.
-- Both have the same `pointer` and `pc`, or neither has one. `touchEvents` may differ.
+- A set with a `pointer` has no `landscape` and is never named as one. `touchEvents` may differ.
 - An older host ignores `landscape` and draws `gameplay` both ways.
 
 `gm check controls` names a `landscape` that the host cannot use.

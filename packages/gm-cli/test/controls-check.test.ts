@@ -268,7 +268,7 @@ it('takes another set for a sideways screen, and names one the host cannot swap 
   const externalGamepadMappings = { gameplay: { move: 'leftStick' } };
   expect(check({ gameplay: named('low'), low }, { externalGamepadMappings })).toEqual([]);
 
-  const other = 'must name another declared set, never gameplay';
+  const other = 'must name another declared set, never gameplay or menu';
   expect(check({ gameplay: named('lwo'), low })).toEqual([`inputs.controls.gameplay: landscape lwo ${other}`]);
   expect(check({ gameplay, low: { ...low, landscape: 'low' } })).toEqual([
     `inputs.controls.low: landscape low ${other}`,
@@ -276,6 +276,8 @@ it('takes another set for a sideways screen, and names one the host cannot swap 
   expect(check({ gameplay, menu: { ...low, landscape: 'gameplay' } })).toEqual([
     `inputs.controls.menu: landscape gameplay ${other}`,
   ]);
+  /* SDK menus ask for it by name. */
+  expect(check({ gameplay: named('menu'), menu: low })).toEqual([`inputs.controls.gameplay: landscape menu ${other}`]);
   expect(check({ gameplay: named('low'), low: { ...low, landscape: 'flat' }, flat: low })).toEqual([
     'inputs.controls.gameplay: landscape low must not name a landscape set itself',
   ]);
@@ -283,6 +285,10 @@ it('takes another set for a sideways screen, and names one the host cannot swap 
   const pointer = { position: 'at', primary: 'hit', secondary: 'alt', drag: 'drag', zoom: 'zoom' };
   const mouse = { layout: 'tap', kind: 'pointer', pointer, buttons: [] };
   expect(check({ gameplay: named('mouse'), mouse }, { actions })).toEqual([
-    'inputs.controls.gameplay: landscape mouse must have the same pointer and pc',
+    'inputs.controls.gameplay: landscape mouse must not swap a set with a pointer',
+  ]);
+  /* A turn would press a held controller button twice, also between two sets with the same pointer. */
+  expect(check({ gameplay, mouse: { ...mouse, landscape: 'flat' }, flat: mouse }, { actions })).toEqual([
+    'inputs.controls.mouse: landscape flat must not swap a set with a pointer',
   ]);
 });

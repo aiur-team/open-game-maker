@@ -30,8 +30,8 @@ const inputs: GameManifest['inputs'] = {
 function mount(shape: 'portrait' | 'landscape' = 'portrait', game = inputs) {
   const layer = document.createElement('div');
   const [width, height] = shape === 'portrait' ? [390, 844] : [844, 390];
-  Object.defineProperty(layer, 'clientWidth', { value: width });
-  Object.defineProperty(layer, 'clientHeight', { value: height });
+  Object.defineProperty(layer, 'clientWidth', { value: width, configurable: true });
+  Object.defineProperty(layer, 'clientHeight', { value: height, configurable: true });
   document.body.append(layer);
   const overlay = new TouchOverlay({
     layer,
@@ -274,4 +274,31 @@ describe('controller layout icons and floating areas', () => {
       ),
     ).toBe(false);
   });
+});
+
+/* `gm check controls` refuses it, but a published game may have it. */
+it.each(['low', 'flat'])('draws and turns a pointer set that names %s for a sideways screen', (landscape) => {
+  const watching: [() => void, Element][] = [];
+  const Resize = class {
+    constructor(private readonly call: () => void) {}
+    observe = (element: Element) => watching.push([this.call, element]);
+    disconnect() {}
+  };
+  vi.stubGlobal('ResizeObserver', Resize);
+  try {
+    const pointer = { position: 'at', primary: 'hit', secondary: 'alt', drag: 'drag', zoom: 'zoom' };
+    const mouse = { layout: 'tap' as const, kind: 'pointer' as const, pointer, buttons: [] };
+    const actions = { at: 'stick', hit: 'button', alt: 'button', drag: 'button', zoom: 'axis' } as const;
+    const controls = { gameplay: { ...mouse, landscape }, low: mouse, flat: inputs.controls!.gameplay! };
+    const { overlay, control } = mount('portrait', { actions: { ...inputs.actions, ...actions }, controls });
+    expect(control('[data-stick="move"]')).toBeNull();
+    const layer = document.body.lastElementChild!;
+    Object.defineProperty(layer, 'clientWidth', { value: 844 });
+    Object.defineProperty(layer, 'clientHeight', { value: 390 });
+    for (const [call, element] of [...watching]) if (element === layer) call();
+    expect(control('[data-stick="move"]') !== null).toBe(landscape === 'flat');
+    overlay.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

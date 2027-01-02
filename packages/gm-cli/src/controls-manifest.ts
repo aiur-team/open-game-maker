@@ -148,12 +148,12 @@ export function landscapeErrors(controls: Record<string, ControlSet> = {}): stri
     if (!set.landscape) return [];
     const other = Object.hasOwn(controls, set.landscape) ? controls[set.landscape]! : undefined;
     const at = `inputs.controls.${name}: landscape ${set.landscape}`;
-    if (!other || other === set || set.landscape === 'gameplay')
-      return [`${at} must name another declared set, never gameplay`];
-    const pointers = [set, other].map(({ pointer, pc }) => JSON.stringify([pointer, pc]));
+    /* The game asks for `gameplay` and SDK menus ask for `menu` by name. */
+    if (!other || other === set || ['gameplay', 'menu'].includes(set.landscape))
+      return [`${at} must name another declared set, never gameplay or menu`];
     return [
       ...(other.landscape ? [`${at} must not name a landscape set itself`] : []),
-      ...(pointers[0] === pointers[1] ? [] : [`${at} must have the same pointer and pc`]),
+      ...(set.pointer || other.pointer ? [`${at} must not swap a set with a pointer`] : []),
     ];
   });
 }
