@@ -76,7 +76,9 @@ for (const { name, shape, ...viewport } of views)
     await expect
       .poll(() =>
         block.evaluate((button) => {
-          const [box, screen] = [button.getBoundingClientRect(), button.parentElement!.getBoundingClientRect()];
+          /* The designer's own button can leave the page just now: look again. */
+          if (!button.parentElement) return [];
+          const [box, screen] = [button.getBoundingClientRect(), button.parentElement.getBoundingClientRect()];
           const at = (start: number, size: number, from: number, of: number) => (start + size / 2 - from) / of;
           return [
             at(box.left, box.width, screen.left, screen.width),
