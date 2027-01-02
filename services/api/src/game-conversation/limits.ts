@@ -17,6 +17,8 @@ const createLimiters = () => ({
   messages: createRateLimiter(60),
   /** Pictures in one hour. */
   pictures: createRateLimiter(20),
+  /** Of those, the ones the app adds by itself. The rest stays for what the person attaches. */
+  views: createRateLimiter(10),
   /** Messages in one minute, for whoever has no limit. Nobody writes this fast; a page that sends by itself does. */
   burst: createRateLimiter(20, MINUTE_MS),
   /** How often the agent was asked in one day, for whoever has no limit. */
@@ -46,10 +48,13 @@ export const hasNoLimitNow = (deps: AppDeps, userId: string): boolean =>
 const limitReached = (code: string, resetAt?: number) =>
   new HttpError(429, code, undefined, resetAt ? { resetsAt: new Date(resetAt).toISOString() } : undefined);
 
-export function requireRate(deps: AppDeps, name: 'messages' | 'pictures' | 'burst', userId: string): void {
+export function requireRate(deps: AppDeps, name: 'messages' | 'pictures' | 'views' | 'burst', userId: string): void {
   const allow = limitersOf(deps)[name];
   if (allow(userId)) return;
-  throw limitReached(name === 'pictures' ? 'conversation_upload_limit' : 'rate_limited', allow.resetAt(userId));
+  throw limitReached(
+    name === 'pictures' || name === 'views' ? 'conversation_upload_limit' : 'rate_limited',
+    allow.resetAt(userId),
+  );
 }
 
 /**

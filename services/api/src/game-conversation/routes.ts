@@ -24,6 +24,7 @@ import { ConversationAnswer, WorkProposal, type GameConversationScope, type Turn
 import { changeInputs, changeReport, keptParts, reportsOn, taskFrom } from './change.js';
 import { configureGameConversation } from './config.js';
 import { creatorEditStatus, fileCreatorEdit } from './creator-edit.js';
+import { GAME_VIEW } from './headless.js';
 import { hasNoLimit, requireDailyRoom, requireRate } from './limits.js';
 import {
   answeringTurnIds,
@@ -311,7 +312,11 @@ export default new Hono<ApiBindings>()
     requireFreshCreator(c, ctx);
     requireMeteredDispatch(c);
     const { deps, principal, thread } = ctx;
-    if (!hasNoLimit(deps, principal)) requireRate(deps, 'pictures', principal.userId);
+    const name = displayName(c.req.header('x-file-name'), 'image');
+    if (!hasNoLimit(deps, principal)) {
+      if (name === GAME_VIEW) requireRate(deps, 'views', principal.userId);
+      requireRate(deps, 'pictures', principal.userId);
+    }
     const type = (c.req.header('content-type') ?? '').split(';', 1)[0]!.trim().toLowerCase();
     if (!type.startsWith('image/')) throw new HttpError(415, 'unsupported_attachment_type');
     const length = c.req.header('content-length');
@@ -320,7 +325,7 @@ export default new Hono<ApiBindings>()
     const bytes = await readBoundedBody(c.req.raw, MAX_IMAGE_ATTACHMENT_BYTES, 'attachment_too_large');
     if (bytes.byteLength === 0) throw new HttpError(400, 'empty_attachment');
     const upload = await storeUpload(deps.db, deps.blobStore, thread, {
-      name: displayName(c.req.header('x-file-name'), 'image'),
+      name,
       bytes,
     });
     return c.json(toAttachment(upload), 201);

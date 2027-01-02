@@ -184,3 +184,12 @@ it('asks no model and stores no message while an admin has stopped the agents (#
   // Nothing else of the game stops: a picture is still stored for the message to come.
   expect((await upload(maker)).status).toBe(201);
 });
+
+it('keeps half of the pictures for what a maker attaches, however many the app adds by itself', async () => {
+  const { upload } = await setup();
+  for (let sent = 0; sent < 10; sent += 1)
+    expect((await upload(maker, { 'x-file-name': 'game-view.webp' })).status).toBe(201);
+  expect((await upload(maker, { 'x-file-name': 'game-view.webp' })).status).toBe(429);
+  for (let sent = 0; sent < 10; sent += 1) expect((await upload(maker)).status).toBe(201);
+  expect((await upload(maker)).status).toBe(429);
+});

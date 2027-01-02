@@ -157,7 +157,7 @@ function editorContext(context: EditorContext): string[] {
 }
 
 /** What the app's own picture of the game is called (chat-context/picture.ts in the web app). It comes last. */
-const GAME_VIEW = 'game-view.webp';
+export const GAME_VIEW = 'game-view.webp';
 
 function imageLines(images: NonNullable<Input['images']>): string[] {
   if (!images.length) return [];
