@@ -79,15 +79,10 @@ export function ScopeTranscript({
             </GlassButton>
           ) : (
             <>
-              {scopeSession.error}
-              {scopeSession.status === 'limited' ? null : (
-                <>
-                  {' '}
-                  <GlassButton size="sm" onClick={scopeSession.tryAgain}>
-                    Try again
-                  </GlassButton>
-                </>
-              )}
+              {scopeSession.error}{' '}
+              <GlassButton size="sm" onClick={scopeSession.tryAgain}>
+                Try again
+              </GlassButton>
             </>
           )}
         </p>

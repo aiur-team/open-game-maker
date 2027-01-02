@@ -19,10 +19,10 @@ const failedWith = (status: 'limited' | 'unavailable', error: string) =>
     />,
   );
 
-it('says a used-up limit without a Try again that cannot help', () => {
+it('says a used-up limit and keeps Try again for after it resets', () => {
   failedWith('limited', 'Today’s allowance is used up. The limit resets 2 Jan 2027, 08:00.');
   expect(screen.getByRole('alert')).toHaveTextContent('Today’s allowance is used up. The limit resets');
-  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
 it('keeps Try again for an outage', () => {
