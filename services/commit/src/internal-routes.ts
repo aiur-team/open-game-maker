@@ -3,7 +3,12 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
-import { createExternalUpdateChecker, DAILY_CHECK_READS, type ExternalUpdateInput } from './external-game-update.js';
+import {
+  createExternalUpdateChecker,
+  DAILY_CHECK_READS,
+  type ExternalUpdateInput,
+  type UpdateCache,
+} from './external-game-update.js';
 import type { OperationContext, RepositoryResolver } from './ops/context.js';
 import { registerSourceRoutes } from './source/routes.js';
 
@@ -50,8 +55,10 @@ export function registerExternalUpdateRoute(
   refuseCaller: RefuseCaller,
   dependencies: Pick<OperationContext, 'app' | 'repos'>,
 ): void {
-  const check = createExternalUpdateChecker(dependencies);
-  const dailyCheck = createExternalUpdateChecker(dependencies, undefined, DAILY_CHECK_READS);
+  /* Shared, so the screen knows at once what the daily check told the owner. */
+  const cache: UpdateCache = new Map();
+  const check = createExternalUpdateChecker(dependencies, undefined, undefined, cache);
+  const dailyCheck = createExternalUpdateChecker(dependencies, undefined, DAILY_CHECK_READS, cache);
   app.post('/internal/external-games/:gameId/update', bodyLimit({ maxSize: 2048 }), async (context) => {
     const refused = refuseCaller(context);
     if (refused !== undefined) return refused;

@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Octokit } from 'octokit';
 
 import { AppNotInstalledError } from '../src/auth/app.js';
-import { boundedGitHubFetch, createExternalUpdateChecker, DAILY_CHECK_READS } from '../src/external-game-update.js';
+import {
+  boundedGitHubFetch,
+  createExternalUpdateChecker,
+  DAILY_CHECK_READS,
+  type UpdateCache,
+} from '../src/external-game-update.js';
 import { GitHubRequestError } from '../src/github-request.js';
 import { createCommitApp } from '../src/server.js';
 import type { GitHubApp, GitHubRequest } from '../src/types.js';
@@ -24,6 +29,8 @@ const available = {
   latest: 'Add a boss',
 };
 
+const aheadBy3 = { status: 'ahead', ahead_by: 3, behind_by: 0 };
+
 type Options = {
   /** GitHub answers 404 to anyone but those who may read it. */
   privateSource?: boolean;
@@ -38,7 +45,8 @@ type Options = {
   head?: string;
   targetHead?: string;
   targetPin?: string;
-  diverged?: boolean;
+  /** What GitHub answers when the newest commit is compared with the pin. */
+  compared?: object | 404;
   failOnce?: boolean;
 };
 
@@ -82,20 +90,21 @@ function fixture(options: Options = {}) {
     if (path === '/commits?per_page=1')
       return [{ sha: options.head ?? latest, commit: { message: options.message ?? 'Add a boss\n\nAnd its music' } }];
     if (path.startsWith('/compare/'))
-      return options.diverged && path.includes(`${remotePin}...${latest}`)
-        ? { status: 'diverged', ahead_by: 1, behind_by: 1 }
-        : { status: 'ahead', ahead_by: 3, behind_by: 0 };
+      return (path.includes(`${remotePin}...${latest}`) && options.compared) || aheadBy3;
     throw new Error(`unexpected GitHub path ${path}`);
   };
   const fetcher = vi.fn(async (input: RequestInfo | URL) => {
     const base = `https://api.github.com/repos/${sourceOwner}/example`;
     if (options.privateSource) return new Response(null, { status: 404 });
-    return Response.json(original(String(input).slice(base.length)));
+    const answer = original(String(input).slice(base.length));
+    return answer === 404 ? new Response(null, { status: 404 }) : Response.json(answer);
   });
   const asInstalled = fakeRequest(({ route, parameters }) => {
     if (options.installed !== 'thisRepository') throw new GitHubRequestError('github request failed', 404);
     expect(parameters).toMatchObject({ owner: sourceOwner, repo: 'example' });
-    return original(route.replace('GET /repos/{owner}/{repo}', ''));
+    const answer = original(route.replace('GET /repos/{owner}/{repo}', ''));
+    if (answer === 404) throw new GitHubRequestError('github request failed', 404);
+    return answer;
   });
   vi.stubGlobal('fetch', fetcher);
   const context = contextWith(
@@ -155,12 +164,31 @@ describe('external game remote update checks', () => {
     expect(await changedSource.check(changedSource.input)).toEqual({ status: 'unknown' });
   });
 
-  it('distinguishes an up-to-date pin from divergent upstream history', async () => {
+  it('knows an up-to-date pin', async () => {
     const current = fixture({ head: remotePin });
     expect(await current.check(current.input)).toEqual({ status: 'upToDate', visibility: 'public' });
-    const diverged = fixture({ diverged: true });
-    expect(await diverged.check(diverged.input)).toEqual({ status: 'unknown' });
   });
+
+  it.each([{ status: 'diverged', ahead_by: 1, behind_by: 1 }, { status: 'behind', ahead_by: 0, behind_by: 2 }, 404])(
+    'says that a history without the pinned revision was rewritten (%j)',
+    async (compared) => {
+      for (const access of [{}, { privateSource: true, installed: 'thisRepository' } as const]) {
+        const { check, input } = fixture({ ...access, compared: compared as object | 404 });
+        expect(await check(input)).toEqual({
+          status: 'rewritten',
+          visibility: access.installed ? 'private' : 'public',
+        });
+      }
+    },
+  );
+
+  it.each([{ status: 'identical' }, { status: 'ahead', ahead_by: 0, behind_by: 0 }, {}])(
+    'takes no other answer for a rewritten history (%j)',
+    async (compared) => {
+      const { check, input } = fixture({ compared });
+      expect(await check(input)).toEqual({ status: 'unknown' });
+    },
+  );
 
   it('retries after a failed request or a repaired recipe', async () => {
     const failed = fixture({ failOnce: true });
@@ -288,6 +316,26 @@ describe('external game update limits', () => {
     await expect(daily({ ...input, gameId: 'game-extra' })).rejects.toThrow('rate limited');
     expect(fetcher).toHaveBeenCalledTimes(DAILY_CHECK_READS);
     await expect(screen(input)).resolves.toMatchObject({ status: 'available' });
+  });
+
+  it('gives the screen what the daily check found', async () => {
+    const options: Options = { head: remotePin };
+    const { context, input } = fixture(options);
+    const cache: UpdateCache = new Map();
+    const daily = createExternalUpdateChecker(context, undefined, DAILY_CHECK_READS, cache);
+    const screen = createExternalUpdateChecker(context, undefined, undefined, cache);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      expect(await screen(input)).toMatchObject({ status: 'upToDate' });
+      options.head = latest;
+      clock.mockReturnValue(now + 900_001);
+      expect(await daily(input)).toMatchObject({ status: 'available' });
+      options.head = remotePin;
+      expect(await screen(input)).toMatchObject({ status: 'available' });
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('limits repeated cached checks for one game before they consume the shared budget', async () => {

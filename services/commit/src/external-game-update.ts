@@ -18,7 +18,7 @@ export type ExternalUpdateInput = {
 
 type Visibility = 'public' | 'private';
 type Known =
-  | { status: 'upToDate' }
+  | { status: 'upToDate' | 'rewritten' }
   | { status: 'available'; currentRevision: string; upstreamRevision: string; commits: number; latest: string };
 type Update = { status: 'unknown' | 'unreadable' } | (Known & { visibility: Visibility });
 type Context = {
@@ -30,7 +30,7 @@ type PublicReader = ((url: string, signal: AbortSignal, gameId: string) => Promi
 };
 /** Reads `path` below the original's own address. */
 type Original = { visibility: Visibility; read: (path: string) => Promise<unknown> };
-type UpdateCache = Map<string, { until: number; result: Known }>;
+export type UpdateCache = Map<string, { until: number; result: Known }>;
 const unknown: Update = { status: 'unknown' };
 const unreadable: Update = { status: 'unreadable' };
 const sha = /^[a-f0-9]{40}$/u;
@@ -207,21 +207,24 @@ async function remotePin(request: GitHubRequest, repository: GameRepository, inp
   return typeof source.revision === 'string' && sha.test(source.revision) ? source.revision : undefined;
 }
 
-/** How many commits `head` has on top of `base`, or 0 when it does not simply follow it. */
-async function ahead(original: Original, base: string, head: string): Promise<number> {
+/** How many commits `head` has on top of `base`. Rewritten: GitHub says clearly that `head` does not hold `base`. */
+async function ahead(original: Original, base: string, head: string): Promise<number | 'rewritten' | undefined> {
   /* Page 2: the first one also lists the changed files, which can be too large to read. */
-  const data = await original.read(`/compare/${base}...${head}?per_page=1&page=2`);
-  return !!data &&
-    typeof data === 'object' &&
-    'status' in data &&
-    data.status === 'ahead' &&
+  const data = await original.read(`/compare/${base}...${head}?per_page=1&page=2`).catch((error: unknown) => {
+    if (missing(error)) return undefined;
+    throw error;
+  });
+  if (data === undefined) return 'rewritten';
+  if (!data || typeof data !== 'object' || !('status' in data)) return undefined;
+  if (data.status === 'diverged' || data.status === 'behind') return 'rewritten';
+  return data.status === 'ahead' &&
     'ahead_by' in data &&
     typeof data.ahead_by === 'number' &&
     data.ahead_by > 0 &&
     'behind_by' in data &&
     data.behind_by === 0
     ? data.ahead_by
-    : 0;
+    : undefined;
 }
 
 function isOriginal(data: unknown, sourceId: number, isPrivate: boolean): boolean {
@@ -274,7 +277,8 @@ function subject(commit: unknown): string {
 }
 
 async function compare(original: Original, imported: string, currentRevision: string): Promise<Known | undefined> {
-  if (currentRevision !== imported && !(await ahead(original, imported, currentRevision))) return undefined;
+  if (currentRevision !== imported && typeof (await ahead(original, imported, currentRevision)) !== 'number')
+    return undefined;
   const commits = await original.read('/commits?per_page=1');
   const head: unknown = Array.isArray(commits) ? commits[0] : undefined;
   const upstreamRevision = (head as { sha?: unknown } | undefined)?.sha;
@@ -282,6 +286,7 @@ async function compare(original: Original, imported: string, currentRevision: st
   if (upstreamRevision === currentRevision) return { status: 'upToDate' };
   const count = await ahead(original, currentRevision, upstreamRevision);
   if (!count) return undefined;
+  if (count === 'rewritten') return { status: 'rewritten' };
   return { status: 'available', currentRevision, upstreamRevision, commits: count, latest: subject(head) };
 }
 
@@ -347,9 +352,13 @@ export const SCREEN_READS = 48;
 export const DAILY_CHECK_READS = 12;
 
 /** Recheck identities before reusing results and share a bounded anonymous GitHub budget. */
-export function createExternalUpdateChecker(context: Context, timeoutMs = 25_000, hourlyReads = SCREEN_READS) {
+export function createExternalUpdateChecker(
+  context: Context,
+  timeoutMs = 25_000,
+  hourlyReads = SCREEN_READS,
+  cache: UpdateCache = new Map(),
+) {
   const inFlight = new Map<string, Promise<Update>>();
-  const cache: UpdateCache = new Map();
   const read = createPublicReader(hourlyReads);
   let checks: { at: number; sourceId: number; gameId: string }[] = [];
   let probes: { at: number; sourceId: number; gameId: string }[] = [];
