@@ -2,7 +2,13 @@ import { z } from 'zod';
 
 import { envelope, messageId } from './bridge-envelope.js';
 import { editorLineSchema, lineIdSchema } from './editor-line.js';
-import { arenaPlacementSchema, nowPlayingSchema, screenReportSchema, screenTrackSchema } from './game-editor.js';
+import {
+  arenaPlacementSchema,
+  editorViewSchema,
+  nowPlayingSchema,
+  screenReportSchema,
+  screenTrackSchema,
+} from './game-editor.js';
 import { poseSchema, targetRefSchema } from './game-runtime.js';
 import { heldAnswerSchema, heldMessageSchema } from './held.js';
 import { ringsAnswerSchema, ringsMessageSchema } from './rings.js';
@@ -16,7 +22,14 @@ import {
 } from './scene-bridge.js';
 import { SceneOpeningSchema } from './scene.js';
 
-const cameraCommand = z.looseObject({ mode: z.enum(['follow', 'free']), target: z.string().min(1).optional() });
+const cameraCommand = z
+  .looseObject({
+    mode: z.enum(['follow', 'free']).optional(),
+    target: z.string().min(1).optional(),
+    ...editorViewSchema.partial().shape,
+  })
+  .refine(({ mode, pan, zoom }) => mode ?? pan ?? zoom, { path: ['mode'], error: 'Needs a mode or a view' })
+  .refine(({ pan, zoom }) => (pan === undefined) === (zoom === undefined), 'A view is pan and zoom');
 const editorOperationResult = z.discriminatedUnion('ok', [
   z.looseObject({ ok: z.literal(true) }),
   z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
@@ -71,6 +84,8 @@ export const editorToGame = [
   /**
    * Presence, not design state: any role may send it. `follow` tracks `target` (an entity id; the game's
    * default player when absent); `free` is the editor pan/zoom. Edit mode only; play mode keeps the play rig.
+   * `pan` and `zoom` are the Hand tool's whole `EditorView`, for a build that names `camera`: edit mode outside a room.
+   * Send them without a mode, which would change the game's camera too.
    */
   envelope('editor.camera', cameraCommand),
   /** Every test value of the manifest's `editor.test`, during a fight or a run. Never in a room. */

@@ -481,7 +481,18 @@ and answers `error { code: 'unsupported' }` when the game has none; throw for an
 - `free`: the editor pan/zoom (`EditorCamera` in 3D, `PhaserEditorCamera` in 2D): wheel zoom (and pinch in 3D),
   middle/right-button or touch drag to pan.
 
-Obey it only in edit mode; play mode keeps the manifest rig. `templates/game-2d` and `templates/game-3d` show both.
+The editor's Hand tool sends `editor.camera { pan: [x, y], zoom }` instead, to a build that names `camera` in
+`ready.editor`: one with `GameInstance.setView(view)`. It is the whole view each time, in shares of the frame:
+`screen' = 0.5 + (screen - 0.5) * zoom + pan`. `boot` passes it on only in edit mode outside a room, and gives the game
+`{ pan: [0, 0], zoom: 1 }` (home) by itself when play starts or a room attaches. The helpers of `@gm/sdk/camera` do the
+work:
+
+- three.js: `viewThree(camera, view)` on the camera that draws, and again when another camera takes over. It uses the
+  camera's view offset, so a game that sets its own can't use it.
+- Phaser: `const show = createPhaserView(camera, restore)`, then `show(view)`. Away from home the camera's bounds and
+  follow are off; home puts zoom, scroll and bounds back and calls `restore`, where the game starts its follow again.
+
+Obey `mode` only in edit mode; play mode keeps the manifest rig. `templates/game-2d` and `templates/game-3d` show both.
 
 ## Editor lighting (HD-2D)
 

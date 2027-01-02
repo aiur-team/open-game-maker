@@ -317,3 +317,15 @@ export const gamePaletteSchema = z.looseObject({
     }),
   ),
 });
+
+/**
+ * The editor's view of a game, always whole: a point of the frame at `screen` (0..1) is drawn at
+ * `0.5 + (screen - 0.5) * zoom + pan`. `{ pan: [0, 0], zoom: 1 }` is home, the game's own view.
+ */
+export type EditorView = { readonly pan: readonly [x: number, y: number]; readonly zoom: number };
+/** In frames. Far past any level at the strongest zoom, and still safe to calculate with. */
+const panShare = z.number().min(-10_000).max(10_000);
+export const editorViewSchema = z.looseObject({
+  pan: z.tuple([panShare, panShare]),
+  zoom: z.number().min(0.25).max(4),
+});
