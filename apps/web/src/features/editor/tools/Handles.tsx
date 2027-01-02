@@ -97,8 +97,9 @@ const REST_DEGREES = 30;
  * thing turns with it (Kevin, 2027-01-01, #5174). The angle is taken in the ring's own proportions, so a flat ring
  * turns as evenly as a round one.
  *
- * On a phone only left and right count: "dragging the handle left should rotate left" (the creator, 2027-01-02, #5150).
- * The ring is a few pixels high there, so a finger just over its middle would go around the back, the other way.
+ * On a phone, and for a finger at any size, only left and right count: "dragging the handle left should rotate left" (the
+ * creator, 2027-01-02, #5150). The ring is flat, so a finger just over its middle would go around the back, the other
+ * way.
  */
 export function TurnHandle({ turn }: { turn(): Held<number> }) {
   const isPhone = useEditorSize() !== 'desktop';
@@ -121,14 +122,14 @@ export function TurnHandle({ turn }: { turn(): Held<number> }) {
       cancel: () => end('cancel'),
     };
   };
-  const press = usePress((from) => ({
+  const press = usePress((from, by) => ({
     drag() {
       const ring = orbit.current?.getBoundingClientRect();
       const { x, y } = orbit.current ? middleOf(orbit.current) : from;
       const [rx, ry] = [Math.max(1, (ring?.width ?? 2) / 2), Math.max(1, (ring?.height ?? 2) / 2)];
       const angle = (at: PagePoint) => (Math.atan2((at.y - y) / ry, (at.x - x) / rx) * 180) / Math.PI;
       const held = take();
-      if (isPhone) {
+      if (isPhone || by === 'finger') {
         /* From the front to an end of the ring is a quarter turn, as around it, and it goes on past the end. */
         const perPixel = 90 / rx;
         let at = from.x;
