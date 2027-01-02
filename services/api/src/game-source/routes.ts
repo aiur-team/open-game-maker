@@ -10,9 +10,11 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
 import { HttpError } from '../app/errors.js';
+import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { sourceOriginals } from '../asset-originals/policy.js';
+import { requireOwnCopy } from '../forks/own-copy.js';
 import { authorizedCreatorReviewGame } from '../games/authorize.js';
 import { fileGrantFlag } from '../games/file-grants.js';
 import { CommitUnavailable, HttpCommitClient } from '../releases/commit-client.js';
@@ -55,7 +57,10 @@ const routes = new Hono<ApiBindings>()
       const game = authorizedCreatorReviewGame(c);
       const deps = c.get('deps');
       const change = await parseBody(c, SourceChangeRequestSchema);
+      const principal = requirePrincipal(c, ['user']);
       const client = new HttpCommitClient(deps.config.commitInternalUrl, deps.config.commitServiceToken);
+      /* One that was handed in before can still be put right. */
+      if (change.change === undefined) await requireOwnCopy(deps, client, game, principal);
       const result = await client
         .execute({ kind: 'submit_change', gameId: game.id, ...change, ...fileGrantFlag(deps, game.id) })
         .catch((error: unknown) => {
@@ -63,10 +68,9 @@ const routes = new Hono<ApiBindings>()
           throw error;
         });
       const response = accepted(result, change.base);
-      const principal = c.get('principal');
       deps.log({
         ...{ event: 'change-submitted', gameId: game.id, change: response.change },
-        ...(principal.kind === 'user' ? { userId: principal.userId, agentId: principal.agent?.id } : {}),
+        ...{ userId: principal.userId, agentId: principal.agent?.id },
       });
       return c.json(response, 201);
     },

@@ -1,11 +1,15 @@
+import { dirname, join } from 'node:path';
+
 import {
   CHANGE_REFUSED,
   gameChangesPath,
   MAIN_MOVED,
   MAX_CHANGE_FILES,
   MAX_CHANGE_REQUEST_BYTES,
+  OWN_COPY_FIRST,
   type ChangedFile,
   type MainMoved,
+  type OwnCopyFirst,
   type SourceChangeRequest,
   type SourceChangeResponse,
   type SourceChangeState,
@@ -16,7 +20,17 @@ import { plain } from '../account/sign-in.js';
 import { gameId, good, lines } from '../account/tickets.js';
 import { CommandError, EXIT, UsageError, type GmContext } from '../command.js';
 import { RequestUncertain } from '../publish-request.js';
-import { contentsOf, copyAt, differences, onSource, requireMerged, saveState, type Copy } from './copy.js';
+import {
+  contentsOf,
+  copyAt,
+  differences,
+  keepWork,
+  onSource,
+  requireMerged,
+  saveState,
+  WORK,
+  type Copy,
+} from './copy.js';
 import { requireSameApp } from './open.js';
 
 /** The app checks the whole change before it answers. */
@@ -79,6 +93,31 @@ async function openChange(ctx: GmContext, copy: Copy): Promise<number | undefine
 
 type Reason = { code: string; path?: string; detail: string };
 
+const quoted = (word: string) => `'${plain(word).replaceAll("'", "'\\''")}'`;
+
+/** Somebody else's game: the work goes into the maker's own copy, and from there to the original as an offer. */
+function toOwnCopy(ctx: GmContext, copy: Copy, title: string, answer: Answer): number | undefined {
+  if (errorOf(answer) !== OWN_COPY_FIRST) return undefined;
+  const { slug, title: name } = (answer.body as { details: OwnCopyFirst }).details.copy;
+  keepWork(ctx, copy, title);
+  const folder = join(dirname(copy.root), `${slug}-copy`);
+  const commands = [
+    `gm game open ${quoted(slug)} --dir ${quoted(folder)}`,
+    `cd ${quoted(folder)}`,
+    `git fetch ${quoted(copy.root)} ${WORK}`,
+    'git cherry-pick --no-commit FETCH_HEAD',
+  ];
+  if (ctx.json) ctx.out(JSON.stringify({ ...(answer.body as object), commands }));
+  else {
+    ctx.err(`not handed in: this game is somebody else’s, so your change goes into your own copy, ${plain(name)}`);
+    ctx.err('your work stays here; to put it into the copy too:');
+    commands.forEach((command) => ctx.err(`  ${command}`));
+    ctx.err('there, put together what git marks, test it and run gm change submit');
+    ctx.err('once that change is merged, offer it to the original on the copy’s Forks page');
+  }
+  return EXIT.failed;
+}
+
 /** Says why the app did not take the change. Undefined for an answer that is no refusal of the change itself. */
 function refusal(ctx: GmContext, answer: Answer): number | undefined {
   const { details } = (answer.body ?? {}) as { details?: Partial<MainMoved> & { reasons?: Reason[] } };
@@ -126,7 +165,7 @@ export async function submitChange(ctx: GmContext, args: string[], flags: Record
       throw new CommandError(`${error.message}; run the same command again: a change that arrived is not made twice`);
     },
   );
-  const refused = refusal(ctx, answer);
+  const refused = refusal(ctx, answer) ?? toOwnCopy(ctx, copy, title, answer);
   if (refused !== undefined) return refused;
   const made = good<SourceChangeResponse>(answer);
   saveState(copy, { ...copy, change: made.change });

@@ -27,6 +27,9 @@ export const notInGit: OfferCommit = { offeredCommit: null, broughtAt: null, con
 
 const ownRepository = ({ githubRepo, githubPath }: GameRow) => githubRepo !== null && githubPath === ROOT_GAME_PATH;
 
+/** Whether offers to this game can be commits: it has a repository of its own. */
+export const takesCommits = (game: GameRow): boolean => offersAsCommits.on && ownRepository(game);
+
 /** Whether git can bring something of one game into the other. */
 export const betweenRepositories = (copy: GameRow, original: GameRow): boolean =>
   offersAsCommits.on &&
@@ -41,6 +44,26 @@ export const betweenRepositories = (copy: GameRow, original: GameRow): boolean =
  */
 export const offersInGit = (copy: GameRow, original: GameRow): boolean =>
   betweenRepositories(copy, original) && (copy.repoVisibility === 'private' || copy.unreleasedInGit);
+
+/** Whether an offer of this copy's Main holds its code. Only git knows whether the two share a commit; unsure is no. */
+export async function codeTravels(
+  deps: AppDeps,
+  commit: ReleaseRuntime['commit'],
+  copy: GameRow,
+  original: GameRow,
+): Promise<boolean> {
+  if (!offersInGit(copy, original)) return false;
+  try {
+    const main = getBranch(deps.sqlite, copy.id, 'main');
+    const { doc } = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, main.id, main.headRev);
+    const names = { gameId: original.id, copyId: copy.id };
+    return (await commit.execute({ kind: 'read_offer', ...names, design: JSON.stringify(doc) })).ok;
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : 'unknown';
+    deps.log({ event: 'offer_read_failed', gameId: original.id, copyId: copy.id, reason });
+    return false;
+  }
+}
 
 /** Whether everyone can read the offer once it is taken, and not before. */
 export const becomesPublic = (copy: GameRow, original: GameRow): boolean =>
