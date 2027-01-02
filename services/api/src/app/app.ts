@@ -54,8 +54,15 @@ export function createApp(deps: AppDeps): Hono<ApiBindings> {
     c.set('deps', deps);
     // Kept here because the principal exchanges an agent's credential for its session (auth/principal.ts).
     const authorization = c.req.header('authorization') ?? '';
-    c.set('ask', async (path) =>
-      app.request(new URL(path, c.req.url), { headers: { authorization, 'x-request-id': requestId } }),
+    c.set('ask', async (path, change) =>
+      app.request(new URL(path, c.req.url), {
+        method: change?.method ?? 'GET',
+        headers: {
+          ...{ authorization, 'x-request-id': requestId },
+          ...(change?.body ? { 'content-type': 'application/json' } : {}),
+        },
+        ...(change?.body ? { body: JSON.stringify(change.body) } : {}),
+      }),
     );
     await next();
     c.header('x-request-id', requestId);

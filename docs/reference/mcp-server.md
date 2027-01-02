@@ -1,7 +1,7 @@
 # MCP server
 
 For agents and chat clients that cannot install `gm`: a server for the Model Context Protocol (MCP) in the app's own API,
-at `<the app>/api/v1/mcp`. It only reads. To build a game, use [`gm`](cli.md).
+at `<the app>/api/v1/mcp`. It reads, and it changes what the routes below change. To build a game, use [`gm`](cli.md).
 
 The app is the address where agents sign in, the same that `gm login --app` takes. Where makers and players have servers of
 their own, that is the [home server](../ops/which-server-answers.md).
@@ -32,8 +32,12 @@ without use.
 
 ## Tools
 
-Each tool is one `GET` of the app's API, made with the caller's own key. So it gives exactly what that request gives the
-person, and the app's log names the agent and the request.
+Each tool is one request to the app's API, made with the caller's own key. So it gives and does exactly what that request
+does for the person, with the same rights, limits and checks, and the app's log names the agent and the request.
+
+### Tools that read
+
+Each is a `GET`.
 
 | Tool                  | Request                                                 |
 | --------------------- | ------------------------------------------------------- |
@@ -44,6 +48,8 @@ person, and the app's log names the agent and the request.
 | `list_versions`       | `/api/v1/games/:game/releases`                          |
 | `list_builds`         | `/api/v1/games/:game/builds`                            |
 | `get_game_settings`   | `/api/v1/games/:game/branches/main/design`              |
+| `preview_publish`     | `/api/v1/games/:game/publish-preview`                   |
+| `preview_rollback`    | `/api/v1/games/:game/rollback-preview`                  |
 | `list_open_tickets`   | `/api/v1/me/open-work`                                  |
 | `list_closed_tickets` | `/api/v1/games/:game/tickets/completed`                 |
 | `get_ticket`          | `/api/v1/games/:game/tickets/:ticket/detail`            |
@@ -63,9 +69,36 @@ person, and the app's log names the agent and the request.
 - An address that begins with `/` is on the same server and takes the same header. So a file from `get_asset_files` is
   downloaded with the key.
 
+### Tools that change something
+
+The server cannot see whether the client asked its person. Each description says what others will notice and that the client
+should ask first, and the annotations let a client ask by itself.
+
+| Tool                   | Request                                                       | What others notice                                      |
+| ---------------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| `change_game`          | `PATCH /api/v1/games/:game`                                   | The new title, maker's name or demo mark, at once       |
+| `write_game_chat`      | `POST /api/v1/games/:game/conversation/messages?branch=main`  | The work that the game's agent starts or stops          |
+| `write_ticket_message` | `POST /api/v1/games/:game/tickets/:ticket/conversation`       | The message, for whoever may edit the game              |
+| `answer_review`        | `POST /api/v1/games/:game/review-rounds/:review/answer`       | The decision, which cannot be taken back                |
+| `submit_new_game_plan` | `POST /api/v1/game-drafts`                                    | Nothing yet                                             |
+| `create_game`          | `POST /api/v1/games`                                          | Nothing: only the owner and who runs the app see it     |
+| `start_new_game`       | `POST /api/v1/games/:game/resume`                             | The tickets of the plan                                 |
+| `submit_plan`          | `POST /api/v1/games/:game/plan`                               | The tickets of the plan, for whoever may edit the game  |
+| `publish_game`         | `POST /api/v1/games/:game/publish`                            | Players get the build                                   |
+| `roll_back_game`       | `POST /api/v1/games/:game/rollback`                           | Players get the older version                           |
+
+- A new game takes three calls: `submit_new_game_plan`, `create_game`, `start_new_game`.
+- The server never repeats a request. Where the route knows a repeat, the tool says how: the `key` of a message, the `draft`
+  of a new game. `submit_new_game_plan` and `roll_back_game` do their work again each time.
+- `publish_game` needs the `rev` and `liveReleaseId` of `preview_publish`, and is refused when either has moved on.
+  `roll_back_game` has no such check.
+- An answer that is cut cannot be continued, because that would ask again.
+- Not here: who sees a game, accounts, keys, invitations, deleting and dismissing; changes to settings in the editor, which
+  need its lock on the game; questions other than reviews; pictures in a message; and the code of a game, which needs `gm`.
+
 ## For developers
 
-The code is in `services/api/src/mcp`; a tool is one entry in `tools.ts`. Its route must be open to agents in
-`services/api/src/app/agent-table.ts`. The server speaks the protocol versions 2025-11-25 and 2025-06-18, keeps no sessions,
-opens no streams, and takes one message of at most 64 KiB in each request. It refuses pages of other sites by their
-`Origin`, as the rest of the app does.
+The code is in `services/api/src/mcp`; a tool is one entry in `tools.ts`, or in `changes.ts` when it changes something. Its
+route must be open to agents in `services/api/src/app/agent-table.ts`. The server speaks the protocol versions 2025-11-25 and
+2025-06-18, keeps no sessions, opens no streams, and takes one message of at most 1.1 MB in each request. It refuses pages of
+other sites by their `Origin`, as the rest of the app does.
