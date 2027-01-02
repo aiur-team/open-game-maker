@@ -1,0 +1,4607 @@
+{
+ "queue": "ogm",
+ "project": "open-game-maker",
+ "revision": "2027-01-02.0328",
+ "taken": "2027-01-02 03:28:28 UTC",
+ "mode": "planning",
+ "order": [
+  "core/5232",
+  "core/4433",
+  "core/5150",
+  "core/3402",
+  "core/4467",
+  "core/3440",
+  "core/4446",
+  "core/5215",
+  "core/5225",
+  "core/5230",
+  "core/3695",
+  "core/5211",
+  "core/5213",
+  "core/5227",
+  "core/5151",
+  "core/3653",
+  "core/3803",
+  "core/4566",
+  "core/4885",
+  "core/5174",
+  "core/5205",
+  "core/5207",
+  "core/1124",
+  "core/4482",
+  "core/4844",
+  "core/5031",
+  "core/5195",
+  "core/5217",
+  "core/5222",
+  "core/5224",
+  "core/5228",
+  "core/3256",
+  "core/3455",
+  "core/3947",
+  "core/4470",
+  "core/4872",
+  "core/4964",
+  "core/5067",
+  "core/5123",
+  "core/5135",
+  "core/4461",
+  "core/4896",
+  "core/4047",
+  "core/4981",
+  "core/4438",
+  "core/1476",
+  "core/3464",
+  "core/3454",
+  "core/3476",
+  "core/4709",
+  "core/4699",
+  "core/4468",
+  "core/4916",
+  "core/1429",
+  "core/1504",
+  "core/2957",
+  "core/3356",
+  "core/3721",
+  "core/3895",
+  "core/3977",
+  "core/4231",
+  "core/4428",
+  "core/4475",
+  "core/4478",
+  "core/4690",
+  "core/4794",
+  "core/4815",
+  "core/4977",
+  "core/5033",
+  "core/5181",
+  "core/2488",
+  "core/3258",
+  "core/3313",
+  "core/3357",
+  "core/3649",
+  "core/3682",
+  "core/3723",
+  "core/4268",
+  "core/4335",
+  "core/4760",
+  "core/4861",
+  "core/4894",
+  "core/4899",
+  "core/4986",
+  "core/4989",
+  "core/4993",
+  "core/5097",
+  "core/5161",
+  "core/5173",
+  "core/5212",
+  "core/5229",
+  "core/5233",
+  "core/2882",
+  "core/34",
+  "core/3648",
+  "core/3736",
+  "core/3881",
+  "core/4363",
+  "core/4868",
+  "core/4915",
+  "core/4987",
+  "core/4992",
+  "core/5035",
+  "core/5052",
+  "core/5216",
+  "core/5220",
+  "core/5221",
+  "core/5226",
+  "core/3308",
+  "core/3772",
+  "core/4030",
+  "core/4902",
+  "core/4912",
+  "core/5063",
+  "core/5196",
+  "core/5219",
+  "core/4996",
+  "core/5032",
+  "core/4431",
+  "core/3630",
+  "core/3033",
+  "core/3522",
+  "core/3634",
+  "core/3832",
+  "core/3981",
+  "core/4042",
+  "core/4051",
+  "core/4311",
+  "core/4432",
+  "core/4466",
+  "core/4514",
+  "core/4821",
+  "core/4904",
+  "core/4924",
+  "core/4925",
+  "core/5010",
+  "core/5060",
+  "core/3005",
+  "core/340",
+  "core/3516",
+  "core/3676",
+  "core/3779",
+  "core/3830",
+  "core/3922",
+  "core/3940",
+  "core/4009",
+  "core/4414",
+  "core/4583",
+  "core/4816",
+  "core/4830",
+  "core/4963",
+  "core/4970",
+  "core/5074",
+  "core/5079",
+  "core/5214",
+  "core/5231",
+  "core/3647",
+  "core/3692",
+  "core/4189",
+  "core/4439",
+  "core/4852",
+  "core/5055",
+  "core/5218",
+  "core/3456",
+  "core/3632",
+  "core/3758",
+  "core/4008",
+  "core/4787",
+  "core/5223",
+  "core/3937",
+  "core/4132",
+  "core/4142",
+  "core/3771",
+  "core/4137",
+  "core/4406",
+  "core/4484",
+  "core/4962",
+  "core/5086",
+  "core/5144",
+  "core/1805",
+  "core/3633",
+  "core/3769",
+  "core/4003",
+  "core/4191",
+  "core/4444",
+  "core/4585",
+  "core/5115",
+  "core/5210",
+  "core/1383",
+  "core/3631",
+  "core/3730",
+  "core/4471",
+  "core/4483",
+  "core/5076",
+  "core/1389",
+  "core/4186",
+  "core/4447"
+ ],
+ "priorities": {
+  "core/5232": 1,
+  "core/4433": 1,
+  "core/5150": 1,
+  "core/3402": 1,
+  "core/4467": 1,
+  "core/3440": 1,
+  "core/4446": 1,
+  "core/5215": 1,
+  "core/5225": 1,
+  "core/5230": 1,
+  "core/3695": 1,
+  "core/5211": 1,
+  "core/5213": 1,
+  "core/5227": 1,
+  "core/5151": 1,
+  "core/3653": 1,
+  "core/3803": 1,
+  "core/4566": 1,
+  "core/4885": 1,
+  "core/5174": 1,
+  "core/5205": 1,
+  "core/5207": 1,
+  "core/1124": 1,
+  "core/4482": 1,
+  "core/4844": 1,
+  "core/5031": 1,
+  "core/5195": 1,
+  "core/5217": 1,
+  "core/5222": 1,
+  "core/5224": 1,
+  "core/5228": 1,
+  "core/3256": 1,
+  "core/3455": 1,
+  "core/3947": 1,
+  "core/4470": 1,
+  "core/4872": 1,
+  "core/4964": 1,
+  "core/5067": 1,
+  "core/5123": 1,
+  "core/5135": 1,
+  "core/4461": 1,
+  "core/4896": 1,
+  "core/4047": 1,
+  "core/4981": 1,
+  "core/4438": 2,
+  "core/1476": 2,
+  "core/3464": 2,
+  "core/3454": 2,
+  "core/3476": 2,
+  "core/4709": 2,
+  "core/4699": 2,
+  "core/4468": 2,
+  "core/4916": 2,
+  "core/1429": 2,
+  "core/1504": 2,
+  "core/2957": 2,
+  "core/3356": 2,
+  "core/3721": 2,
+  "core/3895": 2,
+  "core/3977": 2,
+  "core/4231": 2,
+  "core/4428": 2,
+  "core/4475": 2,
+  "core/4478": 2,
+  "core/4690": 2,
+  "core/4794": 2,
+  "core/4815": 2,
+  "core/4977": 2,
+  "core/5033": 2,
+  "core/5181": 2,
+  "core/2488": 2,
+  "core/3258": 2,
+  "core/3313": 2,
+  "core/3357": 2,
+  "core/3649": 2,
+  "core/3682": 2,
+  "core/3723": 2,
+  "core/4268": 2,
+  "core/4335": 2,
+  "core/4760": 2,
+  "core/4861": 2,
+  "core/4894": 2,
+  "core/4899": 2,
+  "core/4986": 2,
+  "core/4989": 2,
+  "core/4993": 2,
+  "core/5097": 2,
+  "core/5161": 2,
+  "core/5173": 2,
+  "core/5212": 2,
+  "core/5229": 2,
+  "core/5233": 2,
+  "core/2882": 2,
+  "core/34": 2,
+  "core/3648": 2,
+  "core/3736": 2,
+  "core/3881": 2,
+  "core/4363": 2,
+  "core/4868": 2,
+  "core/4915": 2,
+  "core/4987": 2,
+  "core/4992": 2,
+  "core/5035": 2,
+  "core/5052": 2,
+  "core/5216": 2,
+  "core/5220": 2,
+  "core/5221": 2,
+  "core/5226": 2,
+  "core/3308": 2,
+  "core/3772": 2,
+  "core/4030": 2,
+  "core/4902": 2,
+  "core/4912": 2,
+  "core/5063": 2,
+  "core/5196": 2,
+  "core/5219": 2,
+  "core/4996": 2,
+  "core/5032": 3,
+  "core/4431": 3,
+  "core/3630": 3,
+  "core/3033": 3,
+  "core/3522": 3,
+  "core/3634": 3,
+  "core/3832": 3,
+  "core/3981": 3,
+  "core/4042": 3,
+  "core/4051": 3,
+  "core/4311": 3,
+  "core/4432": 3,
+  "core/4466": 3,
+  "core/4514": 3,
+  "core/4821": 3,
+  "core/4904": 3,
+  "core/4924": 3,
+  "core/4925": 3,
+  "core/5010": 3,
+  "core/5060": 3,
+  "core/3005": 3,
+  "core/340": 3,
+  "core/3516": 3,
+  "core/3676": 3,
+  "core/3779": 3,
+  "core/3830": 3,
+  "core/3922": 3,
+  "core/3940": 3,
+  "core/4009": 3,
+  "core/4414": 3,
+  "core/4583": 3,
+  "core/4816": 3,
+  "core/4830": 3,
+  "core/4963": 3,
+  "core/4970": 3,
+  "core/5074": 3,
+  "core/5079": 3,
+  "core/5214": 3,
+  "core/5231": 3,
+  "core/3647": 3,
+  "core/3692": 3,
+  "core/4189": 3,
+  "core/4439": 3,
+  "core/4852": 3,
+  "core/5055": 3,
+  "core/5218": 3,
+  "core/3456": 3,
+  "core/3632": 3,
+  "core/3758": 3,
+  "core/4008": 3,
+  "core/4787": 3,
+  "core/5223": 3,
+  "core/3937": 3,
+  "core/4132": 3,
+  "core/4142": 3,
+  "core/3771": 4,
+  "core/4137": 4,
+  "core/4406": 4,
+  "core/4484": 4,
+  "core/4962": 4,
+  "core/5086": 4,
+  "core/5144": 4,
+  "core/1805": 4,
+  "core/3633": 4,
+  "core/3769": 4,
+  "core/4003": 4,
+  "core/4191": 4,
+  "core/4444": 4,
+  "core/4585": 4,
+  "core/5115": 4,
+  "core/5210": 4,
+  "core/1383": 4,
+  "core/3631": 4,
+  "core/3730": 4,
+  "core/4471": 4,
+  "core/4483": 4,
+  "core/5076": 4,
+  "core/1389": 4,
+  "core/4186": 4,
+  "core/4447": 4
+ },
+ "holds": [
+  "core/5150",
+  "core/5225",
+  "core/5227",
+  "core/5151",
+  "core/5224",
+  "core/5228",
+  "core/4438",
+  "core/3464",
+  "core/3476",
+  "core/1429",
+  "core/1504",
+  "core/5181",
+  "core/3258",
+  "core/4992",
+  "core/5226",
+  "core/4051",
+  "core/4821",
+  "core/3940",
+  "core/4137",
+  "core/1383",
+  "core/4483",
+  "core/1389",
+  "core/4447"
+ ],
+ "waves": [
+  [
+   "core/5232",
+   "core/4433",
+   "core/3402",
+   "core/4467",
+   "core/3440",
+   "core/4446",
+   "core/5215",
+   "core/5230",
+   "core/3695",
+   "core/5211",
+   "core/5213",
+   "core/3653",
+   "core/3803",
+   "core/4566",
+   "core/4885",
+   "core/5205",
+   "core/5207",
+   "core/4482",
+   "core/4844",
+   "core/5195",
+   "core/5217",
+   "core/5222",
+   "core/3455",
+   "core/3947",
+   "core/4872",
+   "core/4964",
+   "core/5067",
+   "core/5123",
+   "core/5135",
+   "core/4896",
+   "core/1476",
+   "core/3454",
+   "core/4709",
+   "core/4699",
+   "core/4916",
+   "core/2957",
+   "core/3356",
+   "core/3721",
+   "core/3977",
+   "core/4428",
+   "core/4475",
+   "core/4794",
+   "core/5033",
+   "core/2488",
+   "core/3357",
+   "core/4335",
+   "core/4760",
+   "core/4894",
+   "core/4899",
+   "core/4989",
+   "core/5097",
+   "core/5161",
+   "core/5229",
+   "core/3736",
+   "core/4363",
+   "core/4915",
+   "core/5035",
+   "core/5052",
+   "core/5220",
+   "core/3772",
+   "core/4030",
+   "core/5063",
+   "core/5196",
+   "core/5032",
+   "core/4431",
+   "core/3630",
+   "core/3033",
+   "core/3522",
+   "core/3634",
+   "core/3981",
+   "core/4311",
+   "core/4432",
+   "core/4514",
+   "core/4924",
+   "core/4925",
+   "core/5010",
+   "core/5060",
+   "core/3005",
+   "core/340",
+   "core/3516",
+   "core/3676",
+   "core/3779",
+   "core/3830",
+   "core/3922",
+   "core/4414",
+   "core/4583",
+   "core/4830",
+   "core/4963",
+   "core/5074",
+   "core/5214",
+   "core/5231",
+   "core/3647",
+   "core/4189",
+   "core/4852",
+   "core/5055",
+   "core/5218",
+   "core/3758",
+   "core/4787",
+   "core/3937",
+   "core/4132",
+   "core/4406",
+   "core/4962",
+   "core/5086",
+   "core/5144",
+   "core/1805",
+   "core/4003",
+   "core/4191",
+   "core/5115",
+   "core/5210",
+   "core/3631",
+   "core/3730"
+  ],
+  [
+   "core/5174",
+   "core/1124",
+   "core/5031",
+   "core/3256",
+   "core/4470",
+   "core/4047",
+   "core/4981",
+   "core/4231",
+   "core/4478",
+   "core/4690",
+   "core/4815",
+   "core/4977",
+   "core/3313",
+   "core/3682",
+   "core/3723",
+   "core/4993",
+   "core/5173",
+   "core/5212",
+   "core/2882",
+   "core/34",
+   "core/3881",
+   "core/4987",
+   "core/5216",
+   "core/5221",
+   "core/4902",
+   "core/5219",
+   "core/4996",
+   "core/3832",
+   "core/4042",
+   "core/4466",
+   "core/4009",
+   "core/4439",
+   "core/3456",
+   "core/3632",
+   "core/4008",
+   "core/5223",
+   "core/4142",
+   "core/3771",
+   "core/4484",
+   "core/4471",
+   "core/5076",
+   "core/4186"
+  ],
+  [
+   "core/4461",
+   "core/4468",
+   "core/3895",
+   "core/3649",
+   "core/4268",
+   "core/4861",
+   "core/4868",
+   "core/4970",
+   "core/3633",
+   "core/3769",
+   "core/4585"
+  ],
+  [
+   "core/4986",
+   "core/3648",
+   "core/4912",
+   "core/3692",
+   "core/4444"
+  ],
+  [
+   "core/5233",
+   "core/3308",
+   "core/4816"
+  ],
+  [
+   "core/4904",
+   "core/5079"
+  ],
+  [],
+  []
+ ],
+ "conflicts": [
+  [
+   "core/1476",
+   "core/3895"
+  ],
+  [
+   "core/1476",
+   "core/4439"
+  ],
+  [
+   "core/1476",
+   "core/4981"
+  ],
+  [
+   "core/2488",
+   "core/3769"
+  ],
+  [
+   "core/2488",
+   "core/3771"
+  ],
+  [
+   "core/2882",
+   "core/4794"
+  ],
+  [
+   "core/2882",
+   "core/4868"
+  ],
+  [
+   "core/3256",
+   "core/3440"
+  ],
+  [
+   "core/3258",
+   "core/3464"
+  ],
+  [
+   "core/3258",
+   "core/3476"
+  ],
+  [
+   "core/3258",
+   "core/4987"
+  ],
+  [
+   "core/3258",
+   "core/4989"
+  ],
+  [
+   "core/3308",
+   "core/3648"
+  ],
+  [
+   "core/3308",
+   "core/3649"
+  ],
+  [
+   "core/3308",
+   "core/4433"
+  ],
+  [
+   "core/3308",
+   "core/4894"
+  ],
+  [
+   "core/3308",
+   "core/4904"
+  ],
+  [
+   "core/3308",
+   "core/4977"
+  ],
+  [
+   "core/3308",
+   "core/5079"
+  ],
+  [
+   "core/3308",
+   "core/5224"
+  ],
+  [
+   "core/3440",
+   "core/4231"
+  ],
+  [
+   "core/3440",
+   "core/4268"
+  ],
+  [
+   "core/3440",
+   "core/4986"
+  ],
+  [
+   "core/3440",
+   "core/5079"
+  ],
+  [
+   "core/3440",
+   "core/5233"
+  ],
+  [
+   "core/3454",
+   "core/3456"
+  ],
+  [
+   "core/3464",
+   "core/3476"
+  ],
+  [
+   "core/3464",
+   "core/4987"
+  ],
+  [
+   "core/3464",
+   "core/4989"
+  ],
+  [
+   "core/3476",
+   "core/4987"
+  ],
+  [
+   "core/3476",
+   "core/4989"
+  ],
+  [
+   "core/3522",
+   "core/4231"
+  ],
+  [
+   "core/3522",
+   "core/5079"
+  ],
+  [
+   "core/3630",
+   "core/3632"
+  ],
+  [
+   "core/3630",
+   "core/3633"
+  ],
+  [
+   "core/3632",
+   "core/3633"
+  ],
+  [
+   "core/3648",
+   "core/3649"
+  ],
+  [
+   "core/3648",
+   "core/4433"
+  ],
+  [
+   "core/3648",
+   "core/4904"
+  ],
+  [
+   "core/3648",
+   "core/4977"
+  ],
+  [
+   "core/3648",
+   "core/5079"
+  ],
+  [
+   "core/3648",
+   "core/5224"
+  ],
+  [
+   "core/3649",
+   "core/3830"
+  ],
+  [
+   "core/3649",
+   "core/4433"
+  ],
+  [
+   "core/3649",
+   "core/4904"
+  ],
+  [
+   "core/3649",
+   "core/4977"
+  ],
+  [
+   "core/3649",
+   "core/5224"
+  ],
+  [
+   "core/3653",
+   "core/5181"
+  ],
+  [
+   "core/3682",
+   "core/5211"
+  ],
+  [
+   "core/3692",
+   "core/4446"
+  ],
+  [
+   "core/3695",
+   "core/4444"
+  ],
+  [
+   "core/3695",
+   "core/5173"
+  ],
+  [
+   "core/3723",
+   "core/4468"
+  ],
+  [
+   "core/3723",
+   "core/5067"
+  ],
+  [
+   "core/3736",
+   "core/3881"
+  ],
+  [
+   "core/3736",
+   "core/4008"
+  ],
+  [
+   "core/3736",
+   "core/4137"
+  ],
+  [
+   "core/3769",
+   "core/3771"
+  ],
+  [
+   "core/3772",
+   "core/4186"
+  ],
+  [
+   "core/3803",
+   "core/3832"
+  ],
+  [
+   "core/3895",
+   "core/4981"
+  ],
+  [
+   "core/3937",
+   "core/4142"
+  ],
+  [
+   "core/3940",
+   "core/4964"
+  ],
+  [
+   "core/4008",
+   "core/4137"
+  ],
+  [
+   "core/4009",
+   "core/4916"
+  ],
+  [
+   "core/4030",
+   "core/5227"
+  ],
+  [
+   "core/4042",
+   "core/4585"
+  ],
+  [
+   "core/4042",
+   "core/5196"
+  ],
+  [
+   "core/4132",
+   "core/5079"
+  ],
+  [
+   "core/4191",
+   "core/4471"
+  ],
+  [
+   "core/4231",
+   "core/4268"
+  ],
+  [
+   "core/4231",
+   "core/4986"
+  ],
+  [
+   "core/4231",
+   "core/5060"
+  ],
+  [
+   "core/4231",
+   "core/5079"
+  ],
+  [
+   "core/4231",
+   "core/5233"
+  ],
+  [
+   "core/4268",
+   "core/4986"
+  ],
+  [
+   "core/4268",
+   "core/5060"
+  ],
+  [
+   "core/4268",
+   "core/5079"
+  ],
+  [
+   "core/4268",
+   "core/5233"
+  ],
+  [
+   "core/4433",
+   "core/4904"
+  ],
+  [
+   "core/4433",
+   "core/4977"
+  ],
+  [
+   "core/4433",
+   "core/5224"
+  ],
+  [
+   "core/4439",
+   "core/4446"
+  ],
+  [
+   "core/4439",
+   "core/4816"
+  ],
+  [
+   "core/4444",
+   "core/4461"
+  ],
+  [
+   "core/4444",
+   "core/4483"
+  ],
+  [
+   "core/4444",
+   "core/5031"
+  ],
+  [
+   "core/4444",
+   "core/5074"
+  ],
+  [
+   "core/4446",
+   "core/4468"
+  ],
+  [
+   "core/4446",
+   "core/4484"
+  ],
+  [
+   "core/4447",
+   "core/5215"
+  ],
+  [
+   "core/4461",
+   "core/4482"
+  ],
+  [
+   "core/4461",
+   "core/5031"
+  ],
+  [
+   "core/4461",
+   "core/5074"
+  ],
+  [
+   "core/4468",
+   "core/5067"
+  ],
+  [
+   "core/4478",
+   "core/4483"
+  ],
+  [
+   "core/4482",
+   "core/5151"
+  ],
+  [
+   "core/4583",
+   "core/5079"
+  ],
+  [
+   "core/4585",
+   "core/5196"
+  ],
+  [
+   "core/4690",
+   "core/4699"
+  ],
+  [
+   "core/4760",
+   "core/5079"
+  ],
+  [
+   "core/4794",
+   "core/4868"
+  ],
+  [
+   "core/4815",
+   "core/4816"
+  ],
+  [
+   "core/4815",
+   "core/4821"
+  ],
+  [
+   "core/4815",
+   "core/4861"
+  ],
+  [
+   "core/4815",
+   "core/4912"
+  ],
+  [
+   "core/4815",
+   "core/4992"
+  ],
+  [
+   "core/4815",
+   "core/5123"
+  ],
+  [
+   "core/4815",
+   "core/5226"
+  ],
+  [
+   "core/4816",
+   "core/4821"
+  ],
+  [
+   "core/4816",
+   "core/4861"
+  ],
+  [
+   "core/4816",
+   "core/4912"
+  ],
+  [
+   "core/4816",
+   "core/4992"
+  ],
+  [
+   "core/4816",
+   "core/5123"
+  ],
+  [
+   "core/4816",
+   "core/5226"
+  ],
+  [
+   "core/4821",
+   "core/4861"
+  ],
+  [
+   "core/4821",
+   "core/4912"
+  ],
+  [
+   "core/4821",
+   "core/4992"
+  ],
+  [
+   "core/4821",
+   "core/5123"
+  ],
+  [
+   "core/4821",
+   "core/5226"
+  ],
+  [
+   "core/4861",
+   "core/4912"
+  ],
+  [
+   "core/4861",
+   "core/4992"
+  ],
+  [
+   "core/4861",
+   "core/5063"
+  ],
+  [
+   "core/4861",
+   "core/5123"
+  ],
+  [
+   "core/4861",
+   "core/5226"
+  ],
+  [
+   "core/4868",
+   "core/4902"
+  ],
+  [
+   "core/4894",
+   "core/5079"
+  ],
+  [
+   "core/4896",
+   "core/4902"
+  ],
+  [
+   "core/4899",
+   "core/4970"
+  ],
+  [
+   "core/4899",
+   "core/4993"
+  ],
+  [
+   "core/4899",
+   "core/5227"
+  ],
+  [
+   "core/4904",
+   "core/4977"
+  ],
+  [
+   "core/4904",
+   "core/5224"
+  ],
+  [
+   "core/4912",
+   "core/4992"
+  ],
+  [
+   "core/4912",
+   "core/4996"
+  ],
+  [
+   "core/4912",
+   "core/5123"
+  ],
+  [
+   "core/4912",
+   "core/5161"
+  ],
+  [
+   "core/4912",
+   "core/5226"
+  ],
+  [
+   "core/4970",
+   "core/4993"
+  ],
+  [
+   "core/4977",
+   "core/5052"
+  ],
+  [
+   "core/4977",
+   "core/5079"
+  ],
+  [
+   "core/4977",
+   "core/5224"
+  ],
+  [
+   "core/4981",
+   "core/5211"
+  ],
+  [
+   "core/4986",
+   "core/5079"
+  ],
+  [
+   "core/4986",
+   "core/5233"
+  ],
+  [
+   "core/4987",
+   "core/4989"
+  ],
+  [
+   "core/4987",
+   "core/5079"
+  ],
+  [
+   "core/4992",
+   "core/5123"
+  ],
+  [
+   "core/4992",
+   "core/5226"
+  ],
+  [
+   "core/4996",
+   "core/5161"
+  ],
+  [
+   "core/5031",
+   "core/5074"
+  ],
+  [
+   "core/5031",
+   "core/5205"
+  ],
+  [
+   "core/5052",
+   "core/5079"
+  ],
+  [
+   "core/5079",
+   "core/5224"
+  ],
+  [
+   "core/5079",
+   "core/5233"
+  ],
+  [
+   "core/5123",
+   "core/5226"
+  ]
+ ],
+ "dependencies": {
+  "core/5151": [
+   "core/5150"
+  ],
+  "core/5174": [
+   "a games ticket"
+  ],
+  "core/1124": [
+   "core/5211",
+   "core/5213"
+  ],
+  "core/5228": [
+   "core/3402",
+   "core/5151",
+   "core/5215",
+   "core/5230",
+   "a games ticket"
+  ],
+  "core/3256": [
+   "core/3440"
+  ],
+  "core/4470": [
+   "a games ticket"
+  ],
+  "core/4047": [
+   "a games ticket"
+  ],
+  "core/3476": [
+   "core/3464"
+  ],
+  "core/4468": [
+   "core/1476",
+   "a games ticket"
+  ],
+  "core/4478": [
+   "a games ticket"
+  ],
+  "core/4690": [
+   "core/4699"
+  ],
+  "core/3258": [
+   "core/3464",
+   "core/3476"
+  ],
+  "core/3313": [
+   "a games ticket"
+  ],
+  "core/5212": [
+   "core/5232"
+  ],
+  "core/34": [
+   "core/5232"
+  ],
+  "core/5216": [
+   "core/3402"
+  ],
+  "core/5221": [
+   "core/5232"
+  ],
+  "core/5226": [
+   "core/5225",
+   "core/5227"
+  ],
+  "core/5219": [
+   "core/4709",
+   "core/5232"
+  ],
+  "core/4466": [
+   "a games ticket"
+  ],
+  "core/3692": [
+   "core/4468"
+  ],
+  "core/4439": [
+   "a games ticket"
+  ],
+  "core/3456": [
+   "core/3454"
+  ],
+  "core/3632": [
+   "core/3630"
+  ],
+  "core/5223": [
+   "core/4916"
+  ],
+  "core/3769": [
+   "core/5032"
+  ],
+  "core/4471": [
+   "core/4431"
+  ],
+  "core/4483": [
+   "core/4438"
+  ],
+  "core/5076": [
+   "core/5032"
+  ],
+  "core/4447": [
+   "core/4438"
+  ]
+ },
+ "donations": {
+  "core/5232": {
+   "title": "Four small drawings on one card: fresh logo, notifications, sent offers, instance requests",
+   "scope": "review",
+   "outcome": "The creator sees four small drawings on one card.",
+   "files": [
+    "docs/design/ux-canvas/project/SmallStates.dc.html"
+   ],
+   "roles": [
+    "design"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4433": {
+   "title": "New games start in the new editor",
+   "scope": "make",
+   "outcome": "A maker creates a game and its editor opens with Level, Arena, Feel and Sound, each working.",
+   "files": [
+    "docs/ops/runbook.md"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/5150": {
+   "title": "Drawing: pieces into the room",
+   "scope": "editor",
+   "outcome": "The creator has approved how pieces get into the room.",
+   "files": [
+    "prototypes/ui/editor-pieces/prototype.html",
+    "prototypes/ui/editor-pieces/design.json"
+   ],
+   "roles": [
+    "design"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": [
+    "creator decides"
+   ]
+  },
+  "core/3402": {
+   "title": "Controller layouts: a maker's layout for the game, each screen shape and each scheme by itself",
+   "scope": "editor",
+   "outcome": "A maker moves buttons for every player, without changing other screen shapes or schemes.",
+   "files": [
+    "apps/web/src/features/controller-editor/designer/",
+    "apps/web/src/routes/game/useGameSettings.ts"
+   ],
+   "roles": [
+    "ui",
+    "controls",
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4467": {
+   "title": "Point at things in the running game from its chat",
+   "scope": "voice-chat",
+   "outcome": "A maker points at a thing in the running game and says what to change.",
+   "files": [
+    "apps/web/src/features/editor/point/PointLayer.tsx",
+    "apps/web/src/features/editor/point/resolve.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3440": {
+   "title": "Preview check fails: new-game",
+   "scope": "make",
+   "outcome": "The new-game preview check runs and passes on every preview deploy.",
+   "files": [
+    "packages/gm-cli/src/commands/qa/new-game-e2e.ts",
+    "ops/bin/ogm-qa-mvp"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4446": {
+   "title": "Arena: enemies in waves",
+   "scope": "editor",
+   "outcome": "A maker gives a placed enemy a wave number.",
+   "files": [
+    "packages/contracts/src/arena.ts",
+    "apps/web/src/features/editor/properties/ThingProperties.tsx",
+    "apps/web/src/features/editor/tools/Canvas.tsx",
+    "packages/sdk/README.md"
+   ],
+   "roles": [
+    "combat",
+    "ui"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5215": {
+   "title": "Editor: adding a track opens the catalogue where the current tracks are, with them selected",
+   "scope": "editor",
+   "outcome": "A maker sees the tracks in use and swaps them in one step.",
+   "files": [
+    "apps/web/src/features/editor/SlotBrowser.tsx",
+    "apps/web/src/features/editor/asset-slots.ts"
+   ],
+   "roles": [
+    "ui",
+    "audio",
+    "app"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5225": {
+   "title": "Settings: Agents, Budget, People and Tools in light mode",
+   "scope": "settings",
+   "outcome": "Every settings tab reads well in light mode.",
+   "files": [
+    "apps/web/src/routes/settings/settings.css",
+    "apps/web/src/routes/settings/settings-shell.css",
+    "apps/web/src/routes/admin/costs/costs.css",
+    "apps/web/src/routes/admin/person-sheet.css",
+    "apps/web/src/routes/admin/build-limits.css",
+    "apps/web/src/features/energy/used-by.css",
+    "apps/web/src/features/energy/new-tasks.css"
+   ],
+   "roles": [
+    "ui",
+    "app"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": [
+    "People and Budget pull requests merged"
+   ]
+  },
+  "core/5230": {
+   "title": "Editor: Play says \"The game could not load\" although the game answered in time",
+   "scope": "editor",
+   "outcome": "Play in the editor opens the game also on a slow phone, and no placed piece is lost.",
+   "files": [
+    "apps/web/src/features/editor/play-confirm.ts"
+   ],
+   "roles": [
+    "app",
+    "qa"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3695": {
+   "title": "The Hand tool moves the game's own camera",
+   "scope": "editor",
+   "outcome": "A maker reaches and edits a part of the level outside the screen, sharp at any zoom.",
+   "files": [
+    "packages/contracts/src/bridge-editor.ts",
+    "packages/contracts/src/game-runtime.ts",
+    "packages/sdk/src/core/boot.ts",
+    "packages/sdk/src/camera/three/view.ts",
+    "packages/sdk/src/camera/phaser/view.ts",
+    "apps/web/src/features/editor/tools/hand.ts",
+    "templates/game-2d/src/game.ts",
+    "templates/game-3d/src/game.ts"
+   ],
+   "roles": [
+    "gameplay"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5211": {
+   "title": "A finished first build reaches its maker without anyone merging or publishing by hand",
+   "scope": "make",
+   "outcome": "A maker opens the game that New Game built, without anyone merging or publishing by hand.",
+   "files": [
+    "services/api/src/review-rounds/promotion.ts",
+    "services/api/src/review-rounds/promotion-github.ts",
+    "services/api/src/creator-promotions/routes.ts"
+   ],
+   "roles": [
+    "service",
+    "qa"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5213": {
+   "title": "A maker can play the build and read the choices on a review card",
+   "scope": "review",
+   "outcome": "A maker plays the build and reads real questions on its review card.",
+   "files": [
+    "services/api/src/reviews/routes.ts",
+    "apps/web/src/routes/review/RoundReviews.tsx"
+   ],
+   "roles": [
+    "ui",
+    "service"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5227": {
+   "title": "Settings: the pages behind Tools look like the rest of Settings",
+   "scope": "settings",
+   "outcome": "Opening a tool feels like staying in Settings.",
+   "files": [
+    "apps/web/src/routes/admin/AdminToolPage.tsx",
+    "apps/web/src/routes/admin/admin-tool.css",
+    "apps/web/src/routes/admin/admin.css",
+    "apps/web/src/routes/admin/AdminMail.tsx",
+    "apps/web/src/routes/admin/AdminImport.tsx",
+    "apps/web/src/routes/admin/Intake.tsx",
+    "apps/web/src/routes/admin/builds/*",
+    "apps/web/src/routes/admin/ui/*"
+   ],
+   "roles": [
+    "ui",
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": [
+    "People and Budget pull requests merged"
+   ]
+  },
+  "core/5151": {
+   "title": "Pieces the chat suggests, or you pick, go into the room",
+   "scope": "editor",
+   "outcome": "A maker puts suggested or picked pieces into the room in one step.",
+   "files": [
+    "packages/contracts/src/thing-change.ts",
+    "apps/web/src/features/editor/chat-change/apply-things.ts",
+    "apps/web/src/features/editor/shell/ToolNav.tsx",
+    "apps/web/src/features/editor/EditorAssetOverlay.tsx",
+    "apps/web/src/features/editor/place/use-card-drag.ts",
+    "apps/web/src/features/build-chat/ComposerAssetInput.tsx",
+    "apps/web/src/features/build-chat/asset-draft.ts",
+    "services/api/src/agent-work/raised.ts"
+   ],
+   "roles": [
+    "app",
+    "ui"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3653": {
+   "title": "New Game Look: every pack tile is blank",
+   "scope": "make",
+   "outcome": "A maker sees the art of every pack on Look.",
+   "files": [
+    "apps/web/src/routes/new/StyleStep.tsx",
+    "services/api/src/catalog/pack-tiles.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3803": {
+   "title": "Preview check fails: a released game on iPhone (host menu button missing)",
+   "scope": "games",
+   "outcome": "The game health check passes for the player on iPhone on each preview deploy.",
+   "files": [
+    "packages/gm-cli/src/qa-host-menu.ts",
+    "packages/gm-cli/src/qa-health-check.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4566": {
+   "title": "The editor's chat answers fast and changes only what was asked",
+   "scope": "voice-chat",
+   "outcome": "A maker asks for a change and sees it within 2.5 seconds, and nothing else changes.",
+   "files": [
+    "services/api/evals/chat-wishes.mjs",
+    "services/api/evals/chat-wishes.json"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4885": {
+   "title": "\"Allow paid APIs during gameplay\" says nothing when saving fails",
+   "scope": "settings",
+   "outcome": "An admin knows whether paid services are on or off.",
+   "files": [
+    "apps/web/src/routes/admin/GameplaySetting.tsx"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5174": {
+   "title": "Editor: turn handle, search icon, stacked covers, the game's top bar below the editor's",
+   "scope": "editor",
+   "outcome": "A maker sees a real game's hearts free of the editor's bars while editing.",
+   "files": [
+    "apps/web/src/features/editor/shell/hud-room.ts"
+   ],
+   "roles": [
+    "ui",
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/5205": {
+   "title": "New Game: a used-up daily allowance reads as \"builder unavailable\"",
+   "scope": "make",
+   "outcome": "A maker whose daily allowance is used up reads that, and when it is back, instead of \"builder unavailable\".",
+   "files": [
+    "apps/web/src/features/energy/api.ts",
+    "apps/web/src/features/build-chat/ChatAdmissionStatus.tsx",
+    "apps/web/src/features/build-chat/chat-work.ts"
+   ],
+   "roles": [
+    "app",
+    "service"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5207": {
+   "title": "Live voice lights the whole reply before it is read aloud",
+   "scope": "voice-chat",
+   "outcome": "A person sees which words are being read aloud.",
+   "files": [
+    "apps/web/src/features/build-chat/spoken-captions.ts",
+    "apps/web/src/features/build-chat/VoiceLive.tsx"
+   ],
+   "roles": [
+    "audio",
+    "app"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/1124": {
+   "title": "A real review answered in the app reaches the agent and comes back",
+   "scope": "review",
+   "outcome": "A maker answers a review in the app and sees the result there.",
+   "files": [
+    "docs/qa/review-walk.md"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4482": {
+   "title": "The game's chat places, moves, copies, removes and colours things",
+   "scope": "voice-chat",
+   "outcome": "A maker says \"put two more by the door\" and sees it, with one Undo.",
+   "files": [
+    "packages/contracts/src/thing-change.ts",
+    "apps/web/src/features/editor/chat-change/apply-things.ts",
+    "services/api/src/game-conversation/headless.ts"
+   ],
+   "roles": [
+    "app"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4844": {
+   "title": "Touch controls: a held control is dropped when the game changes its control set",
+   "scope": "games",
+   "outcome": "A player keeps moving when the game changes its buttons.",
+   "files": [
+    "packages/host/src/overlay.ts",
+    "packages/host/src/overlay-dpad.ts"
+   ],
+   "roles": [
+    "controls"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5031": {
+   "title": "The game's own chat: the Out of Minerals sheet, and dim words not spoken yet in a call",
+   "scope": "voice-chat",
+   "outcome": "Somebody who is out of minerals in a game's chat sees what to do.",
+   "files": [
+    "apps/web/src/features/build-chat/ChatAdmissionStatus.tsx",
+    "apps/web/src/features/build-chat/chat-work.ts",
+    "apps/web/src/features/build-chat/GameConversation.tsx"
+   ],
+   "roles": [
+    "ui",
+    "app"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5195": {
+   "title": "First playable: the worker reports each step, and Activity shows it instead of 0% for 40 minutes",
+   "scope": "make",
+   "outcome": "A maker sees in Activity that the first playable is being worked on, and at which step.",
+   "files": [
+    "services/api/src/worker-progress/list.ts",
+    "apps/web/src/features/worker-builds/useWorkers.ts",
+    "apps/web/src/features/worker-builds/worker-status.ts"
+   ],
+   "roles": [
+    "app",
+    "service"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5217": {
+   "title": "a request that becomes its own task visibly leaves the chat",
+   "scope": "review",
+   "outcome": "The creator picks how a request visibly becomes its own task.",
+   "files": [
+    "prototypes/ui/task-handoff/index.html"
+   ],
+   "roles": [
+    "design"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/5222": {
+   "title": "Test makers can see and copy each other's test games",
+   "scope": "sharing",
+   "outcome": "Two test makers can try copies and offers with each other.",
+   "files": [
+    "services/api/src/games/games.ts"
+   ],
+   "roles": [
+    "service",
+    "qa"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5224": {
+   "title": "Settings: the worker launcher follows the rules for new tasks",
+   "scope": "settings",
+   "outcome": "An admin sets which agent and model new tasks get, and the next task follows it.",
+   "files": [
+    "ops/patches/codex-launch-agent-rules.patch",
+    "ops/bin/agent-pick.py",
+    "docs/ops/runbook.md"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": [
+    "app release with #5202"
+   ]
+  },
+  "core/5228": {
+   "title": "Walk the editor as a maker, on a test maker's own copies of Goblin Cellar and Blobs",
+   "scope": "editor",
+   "outcome": "The whole editor is proven on a maker's own copies, before the creator tries it.",
+   "files": [
+    "docs/qa/maker-walk.md"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/3256": {
+   "title": "The creator's first New Game run: prove the whole flow on the preview, then hand it over",
+   "scope": "make",
+   "outcome": "The creator makes a first game with + New Game on the preview and gets a playable first build in the edit page, with progress and a notification.",
+   "files": [
+    "packages/gm-cli/src/commands/qa/new-game-e2e.ts",
+    "services/builder/src/intake/qa-child.ts",
+    "services/api/src/previews/planner-child.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3455": {
+   "title": "Catalogue previews: fonts, animations and special textures",
+   "scope": "catalog",
+   "outcome": "Every font and animation shows a picture in the catalogue.",
+   "files": [
+    "scripts/assets/catalogue_previews.py",
+    "scripts/assets/catalogue_stills.py",
+    "services/api/src/catalog/preview-coverage.ts"
+   ],
+   "roles": [
+    "assets"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3947": {
+   "title": "A release takes the creator's finished map scenes along",
+   "scope": "editor",
+   "outcome": "A maker presses Publish and players get the rooms they drew.",
+   "files": [
+    "services/api/src/scenes/packaged-pool.ts",
+    "services/api/src/scenes/published-pool.ts",
+    "services/api/src/published-scenes",
+    "services/api/src/releases"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4470": {
+   "title": "Walk the editor of every released game",
+   "scope": "editor",
+   "outcome": "A maker can change, play and undo something in every released game, with the faults known.",
+   "files": [
+    "docs/ops/editor-walk.md"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4872": {
+   "title": "A publish check must not rewrite the live asset index",
+   "scope": "catalog",
+   "outcome": "The catalogue keeps its covers while somebody publishes a game.",
+   "files": [
+    "packages/gm-cli/src/commands/publish",
+    "services/api/src/catalog/taxonomy-thumbnails.ts",
+    "services/api/src/catalog/production.ts"
+   ],
+   "roles": [
+    "service",
+    "tooling"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4964": {
+   "title": "A song from a pack the game hasn't used is refused",
+   "scope": "editor",
+   "outcome": "A maker picks any allowed song and it plays.",
+   "files": [
+    "services/commit/src/boundary/rules/vendored.ts",
+    "services/commit/src/boundary/inventory-input.ts",
+    "services/commit/src/ops/instance-game-files.ts",
+    "apps/web/src/features/editor/api.ts"
+   ],
+   "roles": [
+    "service",
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5067": {
+   "title": "Opening the editor loads the game twice",
+   "scope": "editor",
+   "outcome": "A maker opens the editor and nothing closes or restarts under their hands.",
+   "files": [
+    "apps/web/src/routes/game/GameScreen.tsx",
+    "packages/gm-cli/src/look/parity-app-editor-game.ts"
+   ],
+   "roles": [
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5123": {
+   "title": "Settings and admin: one place with one set of tabs",
+   "scope": "settings",
+   "outcome": "Every setting is found in one place, as a player, a maker and an admin.",
+   "files": [
+    "apps/web/src/routes/settings/tabs.tsx",
+    "apps/web/src/routes/settings/AgentsTab.tsx",
+    "apps/web/src/routes/admin/GlassUsers.tsx",
+    "apps/web/design-parity/screens.json"
+   ],
+   "roles": [
+    "ui",
+    "app",
+    "service"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/5135": {
+   "title": "New Game: continue an unfinished new game on another device",
+   "scope": "make",
+   "outcome": "A maker starts a new game on the phone and finishes it on the computer.",
+   "files": [
+    "apps/web/src/features/scope-chat/wizard-memory.ts",
+    "apps/web/src/features/scope-chat/WizardScopeSession.tsx",
+    "services/api/src/game-drafts/routes.ts",
+    "packages/db/src/schema/game-drafts.ts"
+   ],
+   "roles": [
+    "app",
+    "service",
+    "ui"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4461": {
+   "title": "The game's chat shows which setting or thing it means",
+   "scope": "voice-chat",
+   "outcome": "\"Where do I change that?\" gets a button that opens the setting or rings the thing.",
+   "files": [
+    "packages/contracts/src/editor-show.ts",
+    "services/api/src/game-conversation/settings-list.ts",
+    "services/api/src/game-conversation/adapter.ts",
+    "services/api/src/game-conversation/headless.ts",
+    "services/api/src/game-conversation/store.ts",
+    "packages/db/src/schema/game-conversation.ts",
+    "apps/web/src/features/editor/chat-context/show-request.ts",
+    "apps/web/src/features/editor/slots/canvas.show.tsx",
+    "apps/web/src/features/editor/settings/SettingFrame.tsx",
+    "apps/web/src/features/editor/chat-change/apply.ts",
+    "apps/web/src/features/build-chat/GameConversation.tsx"
+   ],
+   "roles": [
+    "ui",
+    "app"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4896": {
+   "title": "gm qa inputs: prove every button one by one",
+   "scope": "engine",
+   "outcome": "A creator knows every button of a game works, in each way of playing, or the check names the one that does not.",
+   "files": [
+    "packages/gm-verify/app-capture/input-play.ts",
+    "packages/gm-verify/app-capture/input-check.ts",
+    "packages/gm-verify/src/qa/input-check.ts",
+    "packages/gm-verify/test/input-play.test.ts",
+    "packages/gm-verify/test/input-play-fixture.ts",
+    "packages/gm-cli/test/qa-inputs.test.ts",
+    "docs/reference/input-check.md"
+   ],
+   "roles": [
+    "qa",
+    "controls"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4047": {
+   "title": "Each game in its own repo, so one game never blocks another",
+   "scope": "sharing",
+   "outcome": "One game's trouble never holds back another game's update, and a game can be copied with its history.",
+   "files": [
+    "packages/gm-cli/src/commands/games/split.ts"
+   ],
+   "roles": [
+    "tooling",
+    "service"
+   ],
+   "size": 5,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4981": {
+   "title": "Send a change from the editor's chat live",
+   "scope": "review",
+   "outcome": "A maker approves a change in the chat and players get it.",
+   "files": [
+    "services/api/src/review-rounds/promotion.ts",
+    "services/api/src/game-conversation/routes.ts",
+    "services/api/src/jobs/work-routes.ts",
+    "apps/web/src/features/editor/shell/EditorShell.tsx",
+    "apps/web/src/features/build-chat/JobThread.tsx"
+   ],
+   "roles": [
+    "app",
+    "service",
+    "ui"
+   ],
+   "size": 5,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4438": {
+   "title": "Editor drawings 2: six boards",
+   "scope": "editor",
+   "outcome": "The creator has answered each editor drawing that was built or planned.",
+   "files": [
+    "prototypes/ui/editor-select-many/design.json",
+    "prototypes/ui/editor-sound/design.json"
+   ],
+   "roles": [
+    "design"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": [
+    "creator decides"
+   ]
+  },
+  "core/1476": {
+   "title": "The game's UI library in the new editor",
+   "scope": "editor",
+   "outcome": "A maker opens the component gallery of a game that has one from the new editor.",
+   "files": [
+    "apps/web/src/features/editor/UiLibraryPanel.tsx",
+    "apps/web/src/features/editor/ui-library/UiLibrary.tsx",
+    "apps/web/src/features/editor/shell/host-categories.ts",
+    "apps/web/src/features/editor/shell/EditorShell.tsx",
+    "apps/web/src/features/editor/shell/PanelContent.tsx",
+    "apps/web/src/features/editor/shell/PanelNav.tsx",
+    "apps/web/src/features/editor/shell/icons.tsx",
+    "packages/contracts/src/editor-categories.ts",
+    "packages/gm-cli/src/qa-editor-extras.ts",
+    "apps/web/e2e/editor-ui-library.spec.ts"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3464": {
+   "title": "Preview check fails: voice-chromium (Talk live control not reachable)",
+   "scope": "voice-chat",
+   "outcome": "The voice check in Chromium starts Talk live, holds a two-way turn and passes on each preview deploy.",
+   "files": [
+    "packages/gm-cli/src/qa-voice-e2e.ts",
+    "apps/web/src/features/build-chat/composer-voice-controls.ts",
+    "packages/gm-cli/test/qa-voice-e2e.test.ts",
+    "apps/web/src/features/worker-builds/ConversationReviews.tsx"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": [
+    "creator decides"
+   ]
+  },
+  "core/3454": {
+   "title": "Backfill catalogue previews: tiles, atlas rows, sound clips",
+   "scope": "catalog",
+   "outcome": "Browsing never loads an original file.",
+   "files": [
+    "services/api/src/catalog/warm-thumbnails.ts",
+    "services/api/src/catalog/browse-media.ts",
+    "scripts/py/audio/music_clips.py"
+   ],
+   "roles": [
+    "assets"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3476": {
+   "title": "Preview check fails: voice-webkit (Talk live control and End not reachable)",
+   "scope": "voice-chat",
+   "outcome": "The voice check in WebKit holds a two-way turn, ends it and passes on each preview deploy.",
+   "files": [
+    "packages/gm-cli/src/qa-voice-e2e.ts",
+    "apps/web/src/features/build-chat/composer-voice-controls.ts",
+    "packages/gm-cli/test/qa-voice-e2e.test.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4709": {
+   "title": "Instance setup creates its shared repository by itself",
+   "scope": "install",
+   "outcome": "Somebody who starts a studio gets its shared repository without handwork.",
+   "files": [
+    "packages/gm-cli/src/commands/instance/init.ts"
+   ],
+   "roles": [
+    "tooling",
+    "service"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4699": {
+   "title": "Outside agents: remaining commands, and the proof on a clean machine",
+   "scope": "install",
+   "outcome": "An agent on a clean computer brings a game from request to published.",
+   "files": [
+    "docs/reference/cli.md",
+    "packages/contracts/src/app-abilities-list.ts",
+    "packages/gm-cli/src/commands"
+   ],
+   "roles": [
+    "service",
+    "tooling"
+   ],
+   "size": 4,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4468": {
+   "title": "One editor: the old one is removed",
+   "scope": "editor",
+   "outcome": "Every game opens in the same editor, and changes to the game screen have to respect only one.",
+   "files": [
+    "apps/web/src/features/editor/GameEditor.tsx",
+    "apps/web/src/routes/game/GameScreen.tsx",
+    "apps/web/src/features/editor/EditorChrome.tsx",
+    "apps/web/src/features/editor/DevPanelHost.tsx",
+    "apps/web/src/features/editor/DevPanel.tsx",
+    "apps/web/src/features/editor/DevPanelNav.tsx",
+    "apps/web/src/features/editor/GizmoOverlay.tsx",
+    "apps/web/src/features/editor/SplitCompare.tsx",
+    "apps/web/src/features/editor/ReplayViewer.tsx",
+    "apps/web/src/features/editor/tools/Canvas.tsx",
+    "apps/web/src/features/editor/shell/stand-ins.tsx",
+    "scripts/editor-readiness.mjs"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 5,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4916": {
+   "title": "Sign in with GitHub, and game access that follows a person's real GitHub account",
+   "scope": "sharing",
+   "outcome": "A person signs in with GitHub, and their rights follow that account.",
+   "files": [
+    "services/api/src/auth/auth.ts",
+    "services/api/src/github/routes.ts",
+    "services/api/src/github/installations.ts",
+    "apps/web/src/routes/signin/SignInScreen.tsx"
+   ],
+   "roles": [
+    "service",
+    "app",
+    "ui"
+   ],
+   "size": 5,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/1429": {
+   "title": "Epic: Minerals and Gas",
+   "scope": "settings",
+   "outcome": "An admin sees and limits what each person uses.",
+   "files": [
+    "services/api/src/budget"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": [
+    "parked core/1414",
+    "its child tickets close first"
+   ]
+  },
+  "core/1504": {
+   "title": "Asset catalogue epic",
+   "scope": "catalog",
+   "outcome": "A maker browses, hears, sees and picks any asset we have.",
+   "files": [
+    "apps/web/src/routes/catalogue"
+   ],
+   "roles": [
+    "assets"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": [
+    "its child tickets close first"
+   ]
+  },
+  "core/2957": {
+   "title": "App page: Tasks scopes (this chat, one game, all games)",
+   "scope": "review",
+   "outcome": "A maker finds tasks in Activity and open questions in Requests, for one chat, one game or all games.",
+   "files": [
+    "apps/web/src/features/game-menu/NeedsYou.tsx",
+    "apps/web/src/features/game-menu/taskScopes.ts",
+    "apps/web/src/features/game-menu/useTaskScopeData.ts"
+   ],
+   "roles": [
+    "qa",
+    "ui"
+   ],
+   "size": 1,
+   "where": "pc",
+   "holds": []
+  },
+  "core/3356": {
+   "title": "Game files download again on a second load",
+   "scope": "reliability",
+   "outcome": "Opening a game a second time loads almost nothing.",
+   "files": [
+    "packages/host/src/asset-cas.ts",
+    "packages/host/src/sw/game-cache.ts",
+    "apps/web/public/sw.js"
+   ],
+   "roles": [
+    "service",
+    "qa"
+   ],
+   "size": 1,
+   "where": "pc",
+   "holds": []
+  },
+  "core/3721": {
+   "title": "Admin: see every provider's cost (Netlify, Cloudflare, Railway and the rest), with limits and an emergency stop",
+   "scope": "settings",
+   "outcome": "An admin sees what every provider costs.",
+   "files": [
+    "services/api/src/costs/connect.ts",
+    "services/api/src/costs/hosts.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3895": {
+   "title": "Chat in the editor doesn't show what happened to your tasks",
+   "scope": "voice-chat",
+   "outcome": "With the chat folded, a maker sees that an answer or a finished task is waiting.",
+   "files": [
+    "apps/web/src/features/build-chat/BuildChatDock.tsx",
+    "apps/web/src/features/editor/shell/EditorShell.tsx"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3977": {
+   "title": "Bug reports from real iPhones arrive without pictures: likely Safari can't make the WebP the game kit insists on",
+   "scope": "review",
+   "outcome": "A bug report from an iPhone has its picture.",
+   "files": [
+    "packages/sdk/src/saves/report-frame-now.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4231": {
+   "title": "MVP preview check: the game chat gets an agent reply",
+   "scope": "voice-chat",
+   "outcome": "The creator can trust that a message in a game's chat gets a visible agent reply on every preview.",
+   "files": [
+    "ops/bin/ogm-qa-mvp",
+    "packages/gm-cli/src/qa-chat-e2e.ts",
+    "packages/gm-cli/src/commands/qa/chat-e2e.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4428": {
+   "title": "Editor sound: same loudness, and the game's music while playing",
+   "scope": "editor",
+   "outcome": "On an iPad two tracks sound equally loud, and Play has the song just chosen.",
+   "files": [
+    "apps/web/src/lib/sound/level.ts",
+    "apps/web/src/lib/sound/listen.ts"
+   ],
+   "roles": [
+    "audio",
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4475": {
+   "title": "Shared editor tools for every game: plan and order",
+   "scope": "editor",
+   "outcome": "One place shows what the editor can do, which game uses it and what is next.",
+   "files": [
+    "docs/architecture/editor-kit.md"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4478": {
+   "title": "Recolour enemies, heroes or props at once",
+   "scope": "editor",
+   "outcome": "A maker recolours all enemies, and players see it after the next publish.",
+   "files": [
+    "packages/sdk/src/looks/three.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4690": {
+   "title": "Developers bring their own agent",
+   "scope": "install",
+   "outcome": "A developer's agent makes and publishes a game with its owner's rights.",
+   "files": [
+    "docs/reference/cli.md"
+   ],
+   "roles": [
+    "service",
+    "tooling"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4794": {
+   "title": "gm publish can finish and never exit, which holds up the app update",
+   "scope": "tooling",
+   "outcome": "A finished publish ends, and the app update goes on.",
+   "files": [
+    "packages/gm-cli/src/index.ts",
+    "packages/gm-cli/src/commands/publish/index.ts"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4815": {
+   "title": "Catalogue, Allowed assets and the asset pages equal their design",
+   "scope": "catalog",
+   "outcome": "The catalogue looks as approved.",
+   "files": [
+    "apps/web/design-parity/screens.json",
+    "apps/web/src/routes/catalogue-detail",
+    "apps/web/src/features/editor/library/AssetLibrary.tsx",
+    "packages/gm-cli/src/look/parity-app-assets.ts"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4977": {
+   "title": "The app takes 30 s to open the first time on a slow phone",
+   "scope": "reliability",
+   "outcome": "The app opens in half the time on a slow phone.",
+   "files": [
+    "ops/bin/qa-phone-performance-budget.ts",
+    "docs/ops/runbook.md"
+   ],
+   "roles": [
+    "app",
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/5033": {
+   "title": "Editor: picked-up monsters kick, pieces can be placed quickly",
+   "scope": "editor",
+   "outcome": "Placing monsters feels alive, also with a controller.",
+   "files": [
+    "apps/web/src/features/editor/place/sway.ts",
+    "apps/web/src/features/editor/tools/canvas-keys.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "pc",
+   "holds": []
+  },
+  "core/5181": {
+   "title": "New Game Look: nothing shows which pack was chosen",
+   "scope": "make",
+   "outcome": "A maker sees which pack is chosen.",
+   "files": [
+    "apps/web/src/routes/new/StyleStep.tsx",
+    "apps/web/src/routes/new/OptionTile.tsx"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": [
+    "creator decides"
+   ]
+  },
+  "core/2488": {
+   "title": "Game screenshots always show the latest UI: recapture on publish, flag stale ones",
+   "scope": "catalog",
+   "outcome": "Every game screenshot on the sites matches the live build, and the check fails when one is older than the last publish.",
+   "files": [
+    "apps/site/screenshots.json",
+    "packages/gm-cli/src/screenshot-live.ts",
+    "packages/gm-cli/src/commands/qa/screenshot-check.ts",
+    "packages/gm-cli/src/commands/qa/screenshot-refresh.ts"
+   ],
+   "roles": [
+    "qa",
+    "tooling"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3258": {
+   "title": "Voice works end to end for the creator: dictation and two-way talk on the preview and a phone",
+   "scope": "voice-chat",
+   "outcome": "The creator dictates a line and holds one two-way voice turn on a phone, confirmed on a review card.",
+   "files": [
+    "packages/gm-cli/src/qa-voice-e2e.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/3313": {
+   "title": "Creator-edit fast path: first live preview within 5 min of dispatch (warm workspace, light hooks, incremental build)",
+   "scope": "make",
+   "outcome": "A maker sees the first picture of a requested change within five minutes.",
+   "files": [
+    "services/api/src/qa/edit-turnaround.ts",
+    "packages/gm-cli/src/qa-edit-turnaround.ts"
+   ],
+   "roles": [
+    "service",
+    "tooling"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3357": {
+   "title": "Loading bar on the imported handheld game: prove it moves on a phone",
+   "scope": "reliability",
+   "outcome": "A player opening the imported handheld game on a phone sees the bar move from start to finish and the game opens.",
+   "files": [
+    "packages/gm-cli/src/qa-load-bar.ts",
+    "packages/gm-cli/src/commands/qa/load-bar.ts"
+   ],
+   "roles": [
+    "ui",
+    "qa"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/3649": {
+   "title": "Switch on sign-in for every file a running game loads (built, never turned on)",
+   "scope": "reliability",
+   "outcome": "Every file of a running game is given only to people who may play it.",
+   "files": [
+    ".env.example",
+    "docs/ops/runbook.md",
+    "services/api/src/artifacts/frame-bindings.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3682": {
+   "title": "Stopping a request leaves its open PR able to merge",
+   "scope": "review",
+   "outcome": "A maker who stops a request can be sure it does not ship.",
+   "files": [
+    "services/api/src/jobs/controls.ts",
+    "services/api/src/jobs/terminal.ts",
+    "services/api/src/review-rounds/promotion-github.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3723": {
+   "title": "Production: which server answers each request",
+   "scope": "reliability",
+   "outcome": "Nothing an owner, admin or player opens on the public address breaks silently.",
+   "files": [
+    "docs/ops/which-server-answers.md",
+    "services/api/src/app/roles.ts",
+    "apps/web/src/routes/game/GameScreen.tsx"
+   ],
+   "roles": [
+    "service",
+    "app"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4268": {
+   "title": "MVP preview check: a slow agent reply still shows in the editor chat thread",
+   "scope": "voice-chat",
+   "outcome": "The creator sees an agent reply appear in the editor chat thread even when it arrives late.",
+   "files": [
+    "ops/bin/ogm-qa-mvp",
+    "packages/gm-cli/src/qa-chat-e2e.ts",
+    "packages/gm-cli/test/qa-chat-slow-talk-fixture.ts",
+    "packages/gm-cli/test/qa-chat-e2e.test.ts"
+   ],
+   "roles": [
+    "qa",
+    "ui"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4335": {
+   "title": "WebKit: game pages grow ~100 MB/min from the report-still ring's per-shot Worker",
+   "scope": "games",
+   "outcome": "Long play on an iPhone or iPad does not fill the memory, and reports have their pictures.",
+   "files": [
+    "packages/host/src/capture-still.ts",
+    "packages/contracts/src/owned-data.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4760": {
+   "title": "Purge: every folder agents create gets an owner and an age limit, and the library can never be reached",
+   "scope": "reliability",
+   "outcome": "The disk never fills with leftovers, and the asset library is never touched.",
+   "files": [
+    "ops/purge/folders.ts",
+    "ops/bin/ogm-retention",
+    "ops/systemd/ogm-retention.timer"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4861": {
+   "title": "What players see equals its approved design: play and edit menus, game settings and access, downloads, controls",
+   "scope": "settings",
+   "outcome": "The play and edit menus, settings, access and downloads look as approved.",
+   "files": [
+    "apps/web/design-parity/screens.json",
+    "apps/web/src/features/game-menu/family/AccessWindow.tsx",
+    "packages/host/src/overlay-appearance.ts"
+   ],
+   "roles": [
+    "ui",
+    "app"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4894": {
+   "title": "The tunnel to production restarts itself when it is up but passes nothing",
+   "scope": "reliability",
+   "outcome": "A dead connection between production and studio repairs itself within a minute.",
+   "files": [
+    "ops/bin/ogm-prod-tunnel",
+    "ops/systemd/ogm-prod-tunnel.service",
+    "ops/test/prod-tunnel.sh"
+   ],
+   "roles": [
+    "tooling",
+    "service"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4899": {
+   "title": "Controller: a second key handler on admin and settings pages",
+   "scope": "engine",
+   "outcome": "A controller always moves to what lies in the pressed direction.",
+   "files": [
+    "apps/web/src/lib/input/controller-navigation.ts",
+    "apps/web/src/lib/input/controller-focus.ts",
+    "apps/web/src/routes/settings/SettingsShell.tsx",
+    "apps/web/src/routes/admin/AdminToolPage.tsx",
+    "apps/web/src/features/energy/ResourcesScreen.tsx"
+   ],
+   "roles": [
+    "controls"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4986": {
+   "title": "Preview checks: the range starts at the version players have, and skipped checks are listed",
+   "scope": "tooling",
+   "outcome": "After a second small preview, the checks cover everything changed since the version players have, and the report names every check it skipped and why.",
+   "files": [
+    "ops/bin/ogm-qa-mvp",
+    "ops/bin/qa-review-selection.sh",
+    "ops/test/qa-mvp.sh"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4989": {
+   "title": "WebKit: one tap on the chat's microphone did nothing (seen once, cause not proven)",
+   "scope": "voice-chat",
+   "outcome": "A person who taps the microphone right after the chat opens always gets a recording or an error.",
+   "files": [
+    "apps/web/src/features/build-chat/AiurComposer.tsx",
+    "apps/web/src/features/build-chat/Chat.tsx",
+    "packages/gm-cli/src/qa-voice-e2e.ts"
+   ],
+   "roles": [
+    "qa",
+    "ui"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4993": {
+   "title": "A controller goes to rows that are scrolled out of sight and skips the button beside it",
+   "scope": "engine",
+   "outcome": "With a controller, every visible button can be reached and hidden rows are not chosen.",
+   "files": [
+    "apps/web/src/lib/input/controller-focus.ts",
+    "apps/web/e2e/walk-sheets-editor.spec.ts"
+   ],
+   "roles": [
+    "app",
+    "controls"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5097": {
+   "title": "gm check controls: say clearly when a game's control sets can't be read statically, and check the built copy instead",
+   "scope": "engine",
+   "outcome": "A creator whose manifest builds inputs with a spread gets a message that says what to change, and the control sets are still checked from the built manifest when there is one.",
+   "files": [
+    "packages/gm-cli/src/controls-check.ts",
+    "packages/gm-cli/src/controls-layouts.ts",
+    "packages/gm-cli/src/controls-manifest.ts",
+    "packages/gm-cli/test/controls-check.test.ts"
+   ],
+   "roles": [
+    "controls"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5161": {
+   "title": "Forks: say before the press that a game can't be copied, and why",
+   "scope": "sharing",
+   "outcome": "A person reads before the press that a game cannot be copied, and why.",
+   "files": [
+    "services/api/src/forks/service.ts",
+    "services/api/src/forks/forkable.ts",
+    "apps/web/src/features/game-menu/family/ForksTool.tsx",
+    "apps/web/src/features/game-menu/family/fork-refusal.ts"
+   ],
+   "roles": [
+    "app",
+    "service",
+    "ui"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5173": {
+   "title": "A new 3D game's rooms are small in play on a phone held sideways",
+   "scope": "engine",
+   "outcome": "A new 3D game fills a phone held sideways.",
+   "files": [
+    "templates/game-3d/src/game.ts",
+    "templates/game-3d/src/place-hooks.ts"
+   ],
+   "roles": [
+    "3d",
+    "qa"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/5212": {
+   "title": "Offer a fresh logo when a game gets a new name",
+   "scope": "make",
+   "outcome": "After a rename a maker gets a fresh logo with one tap, or keeps the old one.",
+   "files": [
+    "apps/web/src/routes/new/new-game-logo.ts"
+   ],
+   "roles": [
+    "ui",
+    "service"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5229": {
+   "title": "Coming back to Goblin Cellar goes straight on, without the pause screen",
+   "scope": "reliability",
+   "outcome": "A player who comes back to a run sees the pause menu first.",
+   "files": [
+    "apps/web/src/routes/game/startup-save.ts",
+    "apps/web/src/routes/game/away-pause.ts"
+   ],
+   "roles": [
+    "app",
+    "qa"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5233": {
+   "title": "Nightly QA reports a failing check on its open ticket instead of opening a new one",
+   "scope": "tooling",
+   "outcome": "A check that keeps failing has exactly one open ticket, updated with each new run's result.",
+   "files": [
+    "ops/bin/ogm-qa-mvp"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/2882": {
+   "title": "Release gate runs before merge: gm publish check-only mode in og-batch and og-merge",
+   "scope": "tooling",
+   "outcome": "A game change that could not be released is stopped before it is merged.",
+   "files": [
+    "packages/gm-cli/src/commands/check/assets/library.ts",
+    "packages/gm-cli/src/commands/check/assets/release-game.ts",
+    "packages/gm-cli/src/commands/publish/index.ts"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/34": {
+   "title": "Phone notifications reach the maker",
+   "scope": "review",
+   "outcome": "A maker hears on the phone that the game is playable or a review is ready.",
+   "files": [
+    "services/api/src/notifications/",
+    "apps/web/src/features/energy/LimitReached.tsx"
+   ],
+   "roles": [
+    "app",
+    "ui",
+    "service"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3648": {
+   "title": "Move the asset library to its own drive",
+   "scope": "reliability",
+   "outcome": "The studio does not run out of disk, and no asset is lost.",
+   "files": [
+    "docs/ops/runbook.md",
+    "docs/reference/local-asset-library.md",
+    "ops/bin/ogm-disk-watch"
+   ],
+   "roles": [
+    "assets",
+    "service"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3736": {
+   "title": "When the app closes a player's game in a match, tell everyone",
+   "scope": "games",
+   "outcome": "A player whose game stopped can come back, and the others play on.",
+   "files": [
+    "packages/host/src/frame.ts",
+    "apps/web/src/features/editor/frame.ts",
+    "apps/web/src/features/room/MatchWaiting.tsx",
+    "services/rooms/src/game-room.ts"
+   ],
+   "roles": [
+    "multiplayer",
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3881": {
+   "title": "Online: catch up between pieces, and a clear pause on a bad connection",
+   "scope": "games",
+   "outcome": "A match with a lost connection shows a pause instead of a freeze.",
+   "files": [
+    "packages/sdk/src/net/modes/per-seat.ts",
+    "packages/sdk/src/net/modes/per-seat-support.ts",
+    "apps/web/src/features/room/MatchWaiting.tsx"
+   ],
+   "roles": [
+    "multiplayer"
+   ],
+   "size": 3,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4363": {
+   "title": "WebKit: app and game stop ~1.5 s after boot, 1 in 40",
+   "scope": "reliability",
+   "outcome": "A game on an iPad does not freeze while it starts.",
+   "files": [
+    "packages/host/src/asset-broker.ts",
+    "packages/host/src/asset-client.ts",
+    "packages/host/src/asset-batch.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4868": {
+   "title": "A version of a listed game can wait for a look on the preview before players get it",
+   "scope": "reliability",
+   "outcome": "A maker looks at a new version before players get it.",
+   "files": [
+    "packages/gm-cli/src/commands/publish/index.ts",
+    "services/api/src/input-checks/waiting.ts",
+    "services/api/src/promotions/players.ts",
+    "packages/db/src/schema/publish-checks.ts"
+   ],
+   "roles": [
+    "service",
+    "tooling"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4915": {
+   "title": "Commands, inbox and task list: equal rights for every administrator",
+   "scope": "settings",
+   "outcome": "A second administrator answers requests like the first.",
+   "files": [
+    "services/api/src/commands/owner.ts",
+    "services/api/src/commands/audience.ts",
+    "services/api/src/tasks/open-work.ts",
+    "services/api/src/agent-work/routes.ts",
+    "services/api/src/operator/register.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4987": {
+   "title": "Release: a known red is accepted only when the check ended the known way",
+   "scope": "tooling",
+   "outcome": "The release step refuses a red that ended differently from the accepted known ending, and its rules are in the repository with tests.",
+   "files": [
+    "packages/gm-cli/src/qa-voice-e2e.ts",
+    "packages/gm-cli/test/qa-voice-e2e.test.ts",
+    "ops/bin/ogm-release-known-reds.ts (new)",
+    "ops/test/release-known-reds.test.ts (new)"
+   ],
+   "roles": [
+    "tooling",
+    "qa"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4992": {
+   "title": "Chat: what an answer will cost, before sending, also in the game's own chat",
+   "scope": "voice-chat",
+   "outcome": "A person sees what an answer costs before sending it.",
+   "files": [
+    "apps/web/src/features/build-chat/useEditComposerEstimate.ts",
+    "apps/web/design-parity/screens.json"
+   ],
+   "roles": [
+    "ui",
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": [
+    "creator decides"
+   ]
+  },
+  "core/5035": {
+   "title": "Playable choices on core requests: name the game",
+   "scope": "review",
+   "outcome": "A person can play a choice on any request.",
+   "files": [
+    "packages/contracts/src/chat.ts",
+    "apps/web/src/features/worker-builds/review-command.ts",
+    "apps/web/src/features/worker-builds/ReviewInbox.tsx",
+    "apps/web/src/features/worker-builds/HistoryCommandCard.tsx",
+    "packages/gm-cli/src/commands/command",
+    "services/api/src/commands/core.ts"
+   ],
+   "roles": [
+    "app",
+    "service"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5052": {
+   "title": "Phone performance check is red on every deploy: compare with the version players have",
+   "scope": "tooling",
+   "outcome": "A red speed check means that the new version is slower than the one players have.",
+   "files": [
+    "ops/bin/ogm-qa-phone-performance.ts",
+    "ops/bin/qa-phone-performance-budget.ts",
+    "ops/bin/qa-phone-performance-browser.ts"
+   ],
+   "roles": [
+    "tooling",
+    "qa"
+   ],
+   "size": 3,
+   "where": "pc",
+   "holds": []
+  },
+  "core/5216": {
+   "title": "move a game's own on-screen parts in the editor, each screen shape by itself",
+   "scope": "editor",
+   "outcome": "A maker knows how moving a game's own screen parts will look.",
+   "files": [
+    "prototypes/ui/editor-hud-layout/index.html"
+   ],
+   "roles": [
+    "design"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/5220": {
+   "title": "Try copy, offer and merge on one machine, with real git and no GitHub",
+   "scope": "sharing",
+   "outcome": "Copy, offer and merge are tried end to end without live data.",
+   "files": [
+    "services/commit/test/two-makers-run.test.ts"
+   ],
+   "roles": [
+    "service",
+    "qa"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5221": {
+   "title": "Tell an owner that an offer arrived, and its maker what became of it",
+   "scope": "sharing",
+   "outcome": "Both sides hear about an offer and what became of it.",
+   "files": [
+    "services/api/src/offers/news.ts",
+    "apps/web/src/features/game-menu/family/SentOffers.tsx"
+   ],
+   "roles": [
+    "app",
+    "service",
+    "ui"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5226": {
+   "title": "Settings: tie the drawings to the pages and check that nothing was lost",
+   "scope": "settings",
+   "outcome": "Nothing from the old settings pages was lost, and the drawings guard the new ones.",
+   "files": [
+    "prototypes/ui/settings-tabs/index.html",
+    "apps/web/design-parity/screens.json",
+    "packages/gm-cli/src/look/parity-app-admin.ts"
+   ],
+   "roles": [
+    "ui",
+    "qa"
+   ],
+   "size": 3,
+   "where": "pc",
+   "holds": []
+  },
+  "core/3308": {
+   "title": "Capstone: prod backend on Railway, NUC becomes Access-gated staging, Funnel off",
+   "scope": "reliability",
+   "outcome": "Players can go on playing when the main servers fail.",
+   "files": [
+    "ops/bin/ogm-prod-tunnel",
+    "ops/bin/ogm-railway-deploy",
+    "docs/ops/runbook.md"
+   ],
+   "roles": [
+    "service",
+    "tooling"
+   ],
+   "size": 4,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3772": {
+   "title": "Check in every game's build that the editor works and no setting is dead",
+   "scope": "tooling",
+   "outcome": "An agent is told which declared editor control or thing does nothing, before a person finds it.",
+   "files": [
+    "packages/sdk-conformance/src/types.ts",
+    "packages/sdk-conformance/src/session.ts",
+    "packages/sdk-conformance/src/host-page/main.ts",
+    "packages/sdk-conformance/src/checks/c15-editor-place.ts",
+    "packages/sdk-conformance/src/checks/c16-editor-support.ts",
+    "packages/sdk-conformance/src/checks/c17-editor-effect.ts",
+    "packages/sdk-conformance/src/checks/c02-controls.ts",
+    "packages/sdk-conformance/src/cli.ts"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4030": {
+   "title": "Import: live GitHub search, fork to the group, no folder, port or checkout",
+   "scope": "sharing",
+   "outcome": "A maker finds a game on GitHub by name and imports it, without technical questions.",
+   "files": [
+    "apps/web/src/routes/admin/AdminImport.tsx",
+    "services/api/src/admin/game-imports.ts",
+    "services/api/src/operator/game-imports.ts"
+   ],
+   "roles": [
+    "ui",
+    "app",
+    "service",
+    "import-game"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4902": {
+   "title": "Input check queue: waiting releases first, and no lost run holds the only place",
+   "scope": "reliability",
+   "outcome": "A release never waits behind a check that nobody needs, and a check that ran out of time in one part replays only that part.",
+   "files": [
+    "services/api/src/input-checks/waiting.ts",
+    "services/api/src/input-checks/start.ts",
+    "services/api/src/input-checks/gate.ts",
+    "services/api/src/input-checks/run.ts",
+    "services/api/src/input-checks/record.ts",
+    "services/api/test/input-checks.test.ts",
+    "packages/gm-verify/app-capture/input-check.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4912": {
+   "title": "An editor's changes go into their own copy and reach the original by approval",
+   "scope": "sharing",
+   "outcome": "Two makers work on copies and bring changes to each other, and nobody loses work.",
+   "files": [
+    "services/api/src/forks/offers.ts",
+    "services/api/src/forks/service.ts",
+    "services/commit/src/offer-carrier.ts",
+    "services/commit/src/ops/fork-game.ts",
+    "apps/web/design-parity/screens.json"
+   ],
+   "roles": [
+    "service",
+    "app"
+   ],
+   "size": 4,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/5063": {
+   "title": "A game can have more than one owner",
+   "scope": "sharing",
+   "outcome": "Two people own a game together.",
+   "files": [
+    "services/api/src/games/review-admin.ts",
+    "packages/db/src/schema/accounts.ts",
+    "packages/gm-cli/src/commands/games/owner.ts",
+    "apps/web/src/features/game-menu/family/AccessWindow.tsx"
+   ],
+   "roles": [
+    "service",
+    "app",
+    "ui"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5196": {
+   "title": "One tagged list of tools and libraries that agents find by themselves",
+   "scope": "resources",
+   "outcome": "A maker asks for rain, and the agent finds the tested tool by itself.",
+   "files": [
+    "skills/gm-core/references/resources.json",
+    "skills/gm-core/references/external-resources.md",
+    "packages/gm-cli/src/commands/skills/search.ts",
+    "packages/gm-cli/src/commands/skills/preload.ts"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5219": {
+   "title": "Instance requests: an admin approves every change to shared roles, skills and resources",
+   "scope": "resources",
+   "outcome": "An admin approves every change to shared roles, skills and resources.",
+   "files": [
+    "services/api/src/instance-requests/routes.ts",
+    "apps/web/src/features/tasks/InstanceRequests.tsx"
+   ],
+   "roles": [
+    "app",
+    "service"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4996": {
+   "title": "Update a copy with what its original released since",
+   "scope": "sharing",
+   "outcome": "A maker gets the improvements of the original into their copy and keeps their own work.",
+   "files": [
+    "services/api/src/forks/service.ts",
+    "services/api/src/forks/offer-range.ts",
+    "services/commit/src/offer-carrier.ts",
+    "services/commit/src/ops/bring-offer.ts",
+    "services/api/src/forks/offers.ts"
+   ],
+   "roles": [
+    "service",
+    "app"
+   ],
+   "size": 5,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5032": {
+   "title": "A short trailer for Open Game Maker",
+   "scope": "trailer-site",
+   "outcome": "A visitor understands the product in about a minute.",
+   "files": [
+    "apps/site/public/home"
+   ],
+   "roles": [
+    "ui",
+    "audio"
+   ],
+   "size": 4,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4431": {
+   "title": "Imported L\u00d6VE games: settings and buttons reach the running game",
+   "scope": "engine",
+   "outcome": "A maker changes a setting of an imported L\u00d6VE game and sees it at once.",
+   "files": [
+    "packages/gm-verify/test/shim-emscripten-love-design.browser.test.ts"
+   ],
+   "roles": [
+    "controls",
+    "qa"
+   ],
+   "size": 1,
+   "where": "pc",
+   "holds": []
+  },
+  "core/3630": {
+   "title": "Item cards for 25 Kenney 3D packs",
+   "scope": "resources",
+   "outcome": "A maker and an agent find these pieces in the catalogue.",
+   "files": [
+    "scripts/assets/preprocess_3d.py",
+    "scripts/assets/import_kenney_bundle.py"
+   ],
+   "roles": [
+    "3d",
+    "assets"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3033": {
+   "title": "QA browser checks reuse an HTTP cache per QA account: measure on the host",
+   "scope": "tooling",
+   "outcome": "Anyone can read the bytes a host QA run downloads before and after the cache, taken on the host.",
+   "files": [
+    "packages/gm-verify/src/browser.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3522": {
+   "title": "Preview check fails: chat-executor",
+   "scope": "review",
+   "outcome": "The chat-executor preview check runs and passes on each preview deploy.",
+   "files": [
+    "packages/gm-cli/src/commands/qa/chat-e2e.ts",
+    "ops/bin/ogm-qa-chat-session"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3634": {
+   "title": "Item cards for 36 Sonniss sound packs",
+   "scope": "resources",
+   "outcome": "Every owned sound can be found.",
+   "files": [
+    "scripts/py/audio/sfx_library.py",
+    "scripts/py/audio/card_coverage.py"
+   ],
+   "roles": [
+    "audio",
+    "assets"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3832": {
+   "title": "Preview check fails: a second released game",
+   "scope": "games",
+   "outcome": "The game health check passes for this game on each preview deploy.",
+   "files": [
+    "packages/gm-cli/src/qa-health-check.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3981": {
+   "title": "Check release notes on every games pull request, with the publish's own rule",
+   "scope": "tooling",
+   "outcome": "A missing or wrong release note is noticed before the merge.",
+   "files": [
+    "packages/game-repo-template/templates/ci.yml"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4042": {
+   "title": "VFX library: add koukaniFX",
+   "scope": "resources",
+   "outcome": "Agents know this effect library and what its licence allows.",
+   "files": [
+    "skills/gm-core/references/external-resources.md"
+   ],
+   "roles": [
+    "vfx"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4051": {
+   "title": "Ship every approved Claude design into the app, consolidated, with design-vs-app cards",
+   "scope": "tooling",
+   "outcome": "The app looks like its approved designs.",
+   "files": [
+    "docs/design/ux-canvas/README.md"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": [
+    "its child tickets close first"
+   ]
+  },
+  "core/4311": {
+   "title": "Run the unreadable-save browser spec in WebKit where WebKit sign-in works",
+   "scope": "tooling",
+   "outcome": "The warning about a save that cannot be read is known to work in Safari's engine.",
+   "files": [
+    "apps/web/e2e/unreadable-save.spec.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4432": {
+   "title": "Two fingers move the view, a finger moves only what is selected",
+   "scope": "editor",
+   "outcome": "On an iPad a maker looks around without moving things by accident.",
+   "files": [
+    "apps/web/src/features/editor/tools/gestures.ts",
+    "apps/web/src/features/editor/tools/press.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4466": {
+   "title": "Try it leaves your path on the map",
+   "scope": "editor",
+   "outcome": "After trying a room a maker sees where they walked.",
+   "files": [
+    "apps/web/src/features/editor/map/trail.ts",
+    "apps/web/src/features/editor/slots/canvas.trail.tsx"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4514": {
+   "title": "Game options page shows the manifest default on a new device, not the player's saved pick",
+   "scope": "games",
+   "outcome": "A player's saved choices show on a new device.",
+   "files": [
+    "games repository: games/blobs/src/main.ts"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4821": {
+   "title": "Activity equals its approved design: list, board, timeline and build order",
+   "scope": "review",
+   "outcome": "Activity looks as approved.",
+   "files": [
+    "apps/web/design-parity/screens.json"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": [
+    "creator decides"
+   ]
+  },
+  "core/4904": {
+   "title": "Operator display names come from the instance's settings, not from code",
+   "scope": "install",
+   "outcome": "A new studio sets its own display names.",
+   "files": [
+    "services/api/src/operator/creator-names.ts",
+    "services/api/src/operator/set-creators.ts",
+    "docs/ops/runbook.md"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4924": {
+   "title": "Review viewer on phone: Full screen orb covers the video's own menu",
+   "scope": "review",
+   "outcome": "On a phone the menu of a video can be pressed.",
+   "files": [
+    "apps/web/src/components/glass/GlassTrailer.tsx",
+    "apps/web/src/components/glass/glass-trailer.css"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4925": {
+   "title": "Review drafts: save after a pause and on leaving, not on every keystroke",
+   "scope": "review",
+   "outcome": "A long note is saved without a request for each letter.",
+   "files": [
+    "apps/web/src/features/worker-builds/review-drafts.ts",
+    "apps/web/src/features/worker-builds/ReviewCardNote.tsx"
+   ],
+   "roles": [
+    "app"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5010": {
+   "title": "A notice at the top of a game lies partly under the menu button on a phone",
+   "scope": "games",
+   "outcome": "A notice on a phone can be read and closed.",
+   "files": [
+    "apps/web/src/lib/notify/toasts.css"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5060": {
+   "title": "Chat check reports a blocked request when it closes the browser just as the app sends its opened note",
+   "scope": "tooling",
+   "outcome": "A red chat check means a real fault.",
+   "files": [
+    "packages/gm-cli/src/qa-chat-e2e.ts"
+   ],
+   "roles": [
+    "tooling",
+    "qa"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3005": {
+   "title": "Full owner QA checks cannot see the hidden QA game",
+   "scope": "tooling",
+   "outcome": "The full review and ticket-chat QA checks verify the owner verdict by game id, without listing test games to any person.",
+   "files": [
+    "packages/gm-cli/src/qa-ticket-chat.ts",
+    "packages/gm-cli/src/qa-review-e2e.ts",
+    "services/api/src/commands/routes.ts"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/340": {
+   "title": "Device proof: second load of a game is fast on a tablet and an Android phone",
+   "scope": "reliability",
+   "outcome": "Anyone can see measured cold and warm load times and bytes for one real game on a tablet and an Android phone against the content-hash cache.",
+   "files": [
+    "apps/web/e2e",
+    "packages/host/src/browser"
+   ],
+   "roles": [
+    "qa"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/3516": {
+   "title": "Maps: tag the whole drop and every new map by itself",
+   "scope": "resources",
+   "outcome": "An agent finds any of our maps by words.",
+   "files": [
+    "scripts/maps/vtt_tag_batch.py",
+    "scripts/maps/vtt_intake.py",
+    "scripts/drive-sync/drive_sync.py"
+   ],
+   "roles": [
+    "setting"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3676": {
+   "title": "Check the remaining gm commands on an overlay game",
+   "scope": "tooling",
+   "outcome": "Every gm command works in a game that has its own repository.",
+   "files": [
+    "packages/gm-cli/test/overlay-commands.test.ts",
+    "packages/gm-cli/src/commands/assets/allow.ts",
+    "packages/gm-cli/src/commands/assets/scope.ts"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3779": {
+   "title": "Host: the list of files that may not be redistributed is not set",
+   "scope": "reliability",
+   "outcome": "A game is never made public with files we may not pass on.",
+   "files": [
+    "services/commit/src/boundary/blocklist.ts",
+    "services/commit/src/config.ts",
+    "packages/config"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3830": {
+   "title": "A game from Cloudflare stops loading files if Cloudflare fails after a newer version came out",
+   "scope": "reliability",
+   "outcome": "A running game goes on when the delivery network fails after an update.",
+   "files": [
+    "services/api/src/artifacts/authorized-grant.ts",
+    "services/api/src/artifacts/frame-bindings.ts",
+    "services/api/src/play-tokens/token.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3922": {
+   "title": "Invite: its window becomes a small card in the middle, like the pause menu (after December 24)",
+   "scope": "sharing",
+   "outcome": "The invitation is a small card, like the pause menu.",
+   "files": [
+    "apps/web/src/features/room/InviteButton.tsx"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3940": {
+   "title": "Asset rights: an owned sound mixed into a game is refused",
+   "scope": "resources",
+   "outcome": "An owned sound can be cut and mixed for a game without a trick.",
+   "files": [
+    "packages/gm-cli/src/commands/assets/register.ts",
+    "packages/gm-cli/src/commands/assets/register/receipt.ts",
+    "services/commit/src/boundary/rules/vendored.ts"
+   ],
+   "roles": [
+    "assets",
+    "audio"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": [
+    "creator decides"
+   ]
+  },
+  "core/4009": {
+   "title": "Maker and admin invitations open the You're invited page with their role",
+   "scope": "sharing",
+   "outcome": "An invited maker or admin first sees what they are invited to.",
+   "files": [
+    "services/api/src/users/routes.ts",
+    "apps/web/src/routes/signin/InviteSignIn.tsx",
+    "apps/web/src/routes/signin/SignInScreen.tsx"
+   ],
+   "roles": [
+    "app",
+    "service"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4414": {
+   "title": "Touch: taps beside the Menu button reach the game",
+   "scope": "engine",
+   "outcome": "A tap just beside Menu always opens the menu.",
+   "files": [
+    "packages/host/src/overlay-tap-guard.ts",
+    "apps/web/e2e/menu-rim.spec.ts"
+   ],
+   "roles": [
+    "controls"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4583": {
+   "title": "Pack watch: updates of packs we own, one list",
+   "scope": "resources",
+   "outcome": "New versions of our packs are in the library.",
+   "files": [
+    "scripts/assets/pack_watch.py",
+    "ops/bin/ogm-pack-watch"
+   ],
+   "roles": [
+    "assets"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4816": {
+   "title": "The new editor equals its approved design",
+   "scope": "editor",
+   "outcome": "The scene screens of the editor match their boards, and the check has no open exceptions.",
+   "files": [
+    "apps/web/design-parity/screens.json",
+    "apps/web/src/features/editor/scenes/ScenePicture.tsx",
+    "apps/web/src/features/editor/scenes/SceneList.tsx",
+    "apps/web/src/features/editor/slots/sceneSettings.tsx",
+    "packages/gm-cli/src/look/parity-app-editor-scenes.ts"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4830": {
+   "title": "Abandoned merge queue runs keep their runners",
+   "scope": "tooling",
+   "outcome": "Checks wait less for free machines.",
+   "files": [
+    ".github/workflows/ci.yml"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4963": {
+   "title": "Notice before every push that a repository was made public on GitHub",
+   "scope": "sharing",
+   "outcome": "Nobody puts private work into a repository that became public.",
+   "files": [
+    "services/commit/src/boundary/api-client.ts",
+    "services/builder/src/provision.ts"
+   ],
+   "roles": [
+    "service",
+    "tooling"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4970": {
+   "title": "A controller can't get into the Music panel on a phone",
+   "scope": "engine",
+   "outcome": "A controller reaches every control of the Music panel.",
+   "files": [
+    "apps/web/src/lib/input/controller-focus.ts",
+    "apps/web/e2e/walk-sheets-editor.spec.ts"
+   ],
+   "roles": [
+    "controls"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5074": {
+   "title": "Editor chat paints slower in Safari's engine",
+   "scope": "reliability",
+   "outcome": "The chat opens as quickly on an iPhone as before.",
+   "files": [
+    "apps/web/src/components/glass/glass.css",
+    "apps/web/src/features/build-chat/GameConversation.tsx"
+   ],
+   "roles": [
+    "app"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/5079": {
+   "title": "The online match check can fail because of how the round happens to go",
+   "scope": "tooling",
+   "outcome": "A person can trust a red online match check: it turns red only when an attack is really lost between the two pages.",
+   "files": [
+    "ops/bin/*-online-match.ts",
+    "ops/bin/*-online-report.ts",
+    "ops/test/online-match-attack.test.ts (new)"
+   ],
+   "roles": [
+    "multiplayer",
+    "qa"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5214": {
+   "title": "Steam Deck: test what we can ourselves, then hand over a short device check",
+   "scope": "engine",
+   "outcome": "The app is known to work on a Steam Deck, apart from a ten minute device check.",
+   "files": [
+    "docs/research/2027-01-steam-deck.md"
+   ],
+   "roles": [
+    "qa",
+    "controls"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/5231": {
+   "title": "A reload can lose up to 30 seconds of a run",
+   "scope": "reliability",
+   "outcome": "A reload gives back the run as it was.",
+   "files": [
+    "packages/sdk/src/saves/machine-controller.ts"
+   ],
+   "roles": [
+    "app",
+    "service"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3647": {
+   "title": "Imported games: tell the owner when the original has an update",
+   "scope": "sharing",
+   "outcome": "The owner of an imported game hears of an update without looking.",
+   "files": [
+    "services/commit/src/external-game-update.ts",
+    "services/api/src/external-games",
+    "services/api/src/asset-updates",
+    "services/api/src/notify"
+   ],
+   "roles": [
+    "service",
+    "import-game"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3692": {
+   "title": "Remove the old editor panels from what a game can declare",
+   "scope": "editor",
+   "outcome": "An agent that declares an old panel gets an error instead of an empty editor.",
+   "files": [
+    "packages/sdk/src/core/editor-declarations.ts",
+    "packages/sdk/src/external/boot-manifest.ts",
+    "packages/sdk/src/vite/index.ts",
+    "packages/sdk-conformance/src/game-source.ts",
+    "packages/sdk-conformance/src/checks/c11-palette.ts",
+    "apps/web/src/features/editor/panel-reports.ts",
+    "packages/contracts/src/game-editor.ts",
+    "packages/contracts/src/game.ts",
+    "packages/sdk/README.md"
+   ],
+   "roles": [
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4189": {
+   "title": "L\u00d6VE games: other touch controls when the phone is held sideways",
+   "scope": "engine",
+   "outcome": "A L\u00d6VE game has fitting buttons upright and sideways.",
+   "files": [
+    "packages/sdk/src/shim-emscripten/love/controls.ts",
+    "packages/sdk/src/shim-emscripten/love/config.ts",
+    "packages/contracts/src/game-input.ts",
+    "packages/host/src/overlay-placement.ts",
+    "docs/reference/shim-love.md"
+   ],
+   "roles": [
+    "controls"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4439": {
+   "title": "Remove the old ways games announce what they support",
+   "scope": "editor",
+   "outcome": "A game declares its editor support in one way.",
+   "files": [
+    "packages/contracts/src/editor-categories.ts",
+    "packages/contracts/src/arena.ts",
+    "packages/host/src/editor-tools.ts",
+    "packages/sdk/src/core/editor-pointing.ts",
+    "apps/web/src/features/editor/fields/EditorFields.tsx",
+    "apps/web/src/features/editor/slots/sceneSettings.tsx",
+    "packages/gm-cli/src/qa-editor-walk.ts"
+   ],
+   "roles": [
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4852": {
+   "title": "A plan does not keep the order the maker chose",
+   "scope": "review",
+   "outcome": "A maker puts the steps of a plan in their own order.",
+   "files": [
+    "services/api/src/build-order/plan.ts"
+   ],
+   "roles": [
+    "service",
+    "ui",
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5055": {
+   "title": "Tests must not break when a date passes",
+   "scope": "tooling",
+   "outcome": "Merges are not blocked when a date passes, because tests that depend on today are found ahead of time.",
+   "files": [
+    ".github/workflows/clock-ahead.yml (new)",
+    "services/api/test/prod-intake-limits.test.ts",
+    "services/api/vitest.config.ts",
+    "vitest.workspace.ts"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5218": {
+   "title": "Small proof: one 2D level on the 3D foundation, compared with the 2D starter",
+   "scope": "engine",
+   "outcome": "The creator can choose the default starter from measured facts.",
+   "files": [
+    "prototypes/2d-on-3d/index.html"
+   ],
+   "roles": [
+    "3d",
+    "gameplay"
+   ],
+   "size": 3,
+   "where": "pc",
+   "holds": []
+  },
+  "core/3456": {
+   "title": "Catalogue previews on the CDN behind a signed token",
+   "scope": "reliability",
+   "outcome": "The catalogue opens when the studio is off or slow.",
+   "files": [
+    "packages/asset-cdn",
+    "services/games-cdn",
+    "services/api/src/catalog/browse-media.ts",
+    "services/api/src/catalog/private-tile-capability.ts"
+   ],
+   "roles": [
+    "service",
+    "app"
+   ],
+   "size": 4,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3632": {
+   "title": "Item cards for 11 Synty packs",
+   "scope": "resources",
+   "outcome": "A maker and an agent find these pieces in the catalogue.",
+   "files": [
+    "scripts/assets/preprocess_3d.py",
+    "scripts/assets/import_synty.py"
+   ],
+   "roles": [
+    "3d",
+    "assets"
+   ],
+   "size": 4,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3758": {
+   "title": "Task pictures: the best available picture for every task",
+   "scope": "review",
+   "outcome": "A person recognises each task by its picture.",
+   "files": [
+    "services/api/src/tasks/list.ts",
+    "services/api/src/pictures",
+    "apps/web/src/features/worker-builds/task-media-path.ts",
+    "apps/web/src/features/worker-builds/task-overview.ts"
+   ],
+   "roles": [
+    "ui",
+    "service"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4008": {
+   "title": "Rooms: six rare ways to lose a seat",
+   "scope": "games",
+   "outcome": "Two devices of one person, or a pause at a bad moment, do not break a match.",
+   "files": [
+    "services/rooms/src/game-room.ts",
+    "services/rooms/src/seats.ts",
+    "services/rooms/src/kept-seats.ts"
+   ],
+   "roles": [
+    "multiplayer"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4787": {
+   "title": "MCP server for outside agents, over the app's own API",
+   "scope": "install",
+   "outcome": "A chat client works with the app without our command line.",
+   "files": [
+    "services/api/src/mcp/routes.ts",
+    "services/api/src/app/agent-routes.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5223": {
+   "title": "Move an existing copy to its maker's own GitHub account",
+   "scope": "sharing",
+   "outcome": "A maker takes over an existing copy in their own GitHub account.",
+   "files": [
+    "services/commit/src/ops/transfer-repository.ts"
+   ],
+   "roles": [
+    "service",
+    "app"
+   ],
+   "size": 4,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3937": {
+   "title": "Rooms: one lobby for all online games",
+   "scope": "games",
+   "outcome": "Every online game has the same lobby.",
+   "files": [
+    "apps/web/src/features/room/RoomEntry.tsx",
+    "apps/web/src/features/room/RoomControls.tsx",
+    "apps/web/src/features/room/PhaseScreens.tsx",
+    "packages/contracts/src/game-multiplayer.ts",
+    "packages/sdk/src/net/index.ts"
+   ],
+   "roles": [
+    "multiplayer",
+    "ui"
+   ],
+   "size": 5,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4132": {
+   "title": "App: deploy every merge by itself, with a short check, an automatic way back, and tests on the PC (NUC as fallback)",
+   "scope": "reliability",
+   "outcome": "A merged repair reaches players within 20 minutes, and a bad version goes back by itself.",
+   "files": [
+    "ops/bin/ogm-qa-short.ts",
+    "ops/bin/ogm-app-deploy",
+    "ops/bin/ogm-qa-release-check.ts"
+   ],
+   "roles": [
+    "tooling",
+    "service"
+   ],
+   "size": 5,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/4142": {
+   "title": "One multiplayer module for all games: OGM owns rooms and transport, engine shims translate, games only adapt",
+   "scope": "engine",
+   "outcome": "A game gets online play from one shared module instead of its own network code.",
+   "files": [
+    "packages/multiplayer/src/session.ts",
+    "packages/contracts/src/game-multiplayer.ts",
+    "packages/sdk/src/net/index.ts"
+   ],
+   "roles": [
+    "multiplayer",
+    "service"
+   ],
+   "size": 5,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/3771": {
+   "title": "Site recording: a real online match",
+   "scope": "trailer-site",
+   "outcome": "A visitor sees people playing together online.",
+   "files": [
+    "apps/site/screenshots.json",
+    "apps/site/public/captures"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4137": {
+   "title": "Research: record matches on the server in a short rolling window, to replay bugs exactly",
+   "scope": "engine",
+   "outcome": "A bug in a match can be replayed exactly.",
+   "files": [
+    "services/rooms/src/game-room.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": [
+    "creator decides"
+   ]
+  },
+  "core/4406": {
+   "title": "App music: the fade can be cut short",
+   "scope": "reliability",
+   "outcome": "Music ends softly when the app is hidden.",
+   "files": [
+    "apps/web/src/lib/sound/context.ts"
+   ],
+   "roles": [
+    "audio",
+    "qa"
+   ],
+   "size": 1,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4484": {
+   "title": "Editor: a Colour row for a kind of figure",
+   "scope": "editor",
+   "outcome": "A colour set by the chat can also be changed and reset by hand.",
+   "files": [
+    "apps/web/src/features/editor/properties/LookRow.tsx",
+    "apps/web/src/features/editor/properties/ThingProperties.tsx"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4962": {
+   "title": "A switch for unreleased work in a public repository",
+   "scope": "sharing",
+   "outcome": "An owner decides whether unreleased work may be public.",
+   "files": [
+    "apps/web/src/features/game-menu/family/SettingsPages.tsx"
+   ],
+   "roles": [
+    "ui",
+    "app"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5086": {
+   "title": "Coordination: messages between agents",
+   "scope": "aiur",
+   "outcome": "Agents reach each other when the usual channel is down.",
+   "files": [
+    "AGENTS.md"
+   ],
+   "roles": [
+    "tooling"
+   ],
+   "size": 1,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/5144": {
+   "title": "Task conversation: a withdrawn older line stays on screen",
+   "scope": "review",
+   "outcome": "A line that was taken back disappears from the conversation.",
+   "files": [
+    "apps/web/src/features/worker-builds/useTicketHistory.ts"
+   ],
+   "roles": [
+    "app"
+   ],
+   "size": 1,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/1805": {
+   "title": "Map layout graphs for the map library",
+   "scope": "resources",
+   "outcome": "An agent finds maps by number of rooms, loops or secrets.",
+   "files": [
+    "scripts/maps/layout_fields.py",
+    "packages/gm-cli/src/commands/maps"
+   ],
+   "roles": [
+    "setting"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3633": {
+   "title": "Animation cards for the knockdown and recovery pack",
+   "scope": "resources",
+   "outcome": "A maker and an agent find these pieces in the catalogue.",
+   "files": [
+    "scripts/assets/preprocess_3d.py"
+   ],
+   "roles": [
+    "assets"
+   ],
+   "size": 2,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3769": {
+   "title": "Site recording: making a game by talking",
+   "scope": "trailer-site",
+   "outcome": "A visitor sees a game being made by talking.",
+   "files": [
+    "apps/site/screenshots.json",
+    "apps/site/public/captures"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/4003": {
+   "title": "Design canvas: one source of truth, apply open creator notes",
+   "scope": "tooling",
+   "outcome": "There is one place for approved designs.",
+   "files": [
+    "packages/gm-verify/test/host-shell-tokens.test.ts",
+    "scripts/design/look-alikes.mjs",
+    "skills/gm-glass/SKILL.md"
+   ],
+   "roles": [
+    "tooling",
+    "design"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4191": {
+   "title": "L\u00d6VE preset: take over two fixes from the games",
+   "scope": "engine",
+   "outcome": "The next L\u00d6VE game runs without these two fixes of its own.",
+   "files": [
+    "packages/sdk/src/shim-emscripten/love/stage.ts",
+    "packages/sdk/src/shim-emscripten/love/archive.ts",
+    "packages/sdk/src/shim-emscripten/love/patches.ts",
+    "packages/sdk/src/shim-emscripten/love/ogm-boot"
+   ],
+   "roles": [
+    "import-game"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4444": {
+   "title": "The chat sees the game: a picture with the message",
+   "scope": "voice-chat",
+   "outcome": "The agent sees the scene a message is about.",
+   "files": [
+    "packages/contracts/src/bridge.ts",
+    "packages/host/src/bridge-inbound.ts",
+    "packages/sdk/src/core/boot.ts",
+    "packages/sdk/src/core/editor-picture.ts",
+    "apps/web/src/features/editor/chat-context/picture.ts",
+    "apps/web/src/features/build-chat/GameConversation.tsx"
+   ],
+   "roles": [
+    "app"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4585": {
+   "title": "Look into a free database of rigged characters",
+   "scope": "resources",
+   "outcome": "Agents know whether these characters are usable on a phone.",
+   "files": [
+    "skills/gm-core/references/external-resources.md",
+    "skills/gm-assets/SKILL.md"
+   ],
+   "roles": [
+    "3d",
+    "assets"
+   ],
+   "size": 2,
+   "where": "pc",
+   "holds": []
+  },
+  "core/5115": {
+   "title": "Place, play, lose, again: one shared test run",
+   "scope": "engine",
+   "outcome": "An agent writes a test fight without repeating the phases.",
+   "files": [
+    "packages/sdk/src/core/test-run.ts",
+    "templates/game-2d/src/arena.ts",
+    "templates/game-3d/src/arena.ts",
+    "docs/reference/editor-arena.md"
+   ],
+   "roles": [
+    "gameplay"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5210": {
+   "title": "Draw something and give it to the agent (later)",
+   "scope": "voice-chat",
+   "outcome": "A maker draws something and sends it to the agent.",
+   "files": [
+    "apps/web/src/features/build-chat/DrawingPad.tsx"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 2,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/1383": {
+   "title": "External games: pick the next game to import after play-testing",
+   "scope": "engine",
+   "outcome": "The creator has chosen the next imported game, so a worker can import it with gm-import-game.",
+   "files": [
+    "docs/research/2026-12-10-external-games-play-originals.md",
+    "docs/reference/external-game-import.md"
+   ],
+   "roles": [
+    "import-game"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": [
+    "parked core/3280",
+    "creator decides"
+   ]
+  },
+  "core/3631": {
+   "title": "Item cards for 12 old Kenney sprite and sample collections",
+   "scope": "resources",
+   "outcome": "A maker and an agent find these pieces in the catalogue.",
+   "files": [
+    "scripts/assets/pixel_drops.py",
+    "scripts/assets/audit.py"
+   ],
+   "roles": [
+    "sprite",
+    "assets"
+   ],
+   "size": 3,
+   "where": "nuc",
+   "holds": []
+  },
+  "core/3730": {
+   "title": "Games that need threads can't start on the public address",
+   "scope": "engine",
+   "outcome": "A game that needs threads starts for players.",
+   "files": [
+    "services/games-cdn/src/index.ts",
+    "services/games-host/src/server.ts"
+   ],
+   "roles": [
+    "service"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4471": {
+   "title": "Imported L\u00d6VE games: test switches, slow motion, lines, placing",
+   "scope": "engine",
+   "outcome": "A maker tests and slows down an imported L\u00d6VE game from the editor.",
+   "files": [
+    "packages/sdk/src/external/boot-module.ts",
+    "packages/sdk/src/shim-emscripten/love/ogm-boot",
+    "packages/sdk/src/shim-emscripten/love/design.ts"
+   ],
+   "roles": [
+    "import-game"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4483": {
+   "title": "The chat shows what cannot be saved yet",
+   "scope": "voice-chat",
+   "outcome": "\"Make the goblins twice as big\" is seen at once, while a task makes it real.",
+   "files": [
+    "packages/contracts/src/bridge.ts",
+    "packages/host/src/bridge-inbound.ts",
+    "packages/sdk/src/looks/three.ts",
+    "packages/sdk/src/looks/phaser.ts",
+    "packages/contracts/src/editor-change.ts",
+    "apps/web/src/features/editor/chat-change/decide.ts"
+   ],
+   "roles": [
+    "app"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/5076": {
+   "title": "Home page: the trailer fills the first screen",
+   "scope": "trailer-site",
+   "outcome": "A visitor sees the film first.",
+   "files": [
+    "apps/site/src/page",
+    "apps/site/src/site.css"
+   ],
+   "roles": [
+    "ui"
+   ],
+   "size": 3,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/1389": {
+   "title": "Private commercial game data for imported games",
+   "scope": "engine",
+   "outcome": "-",
+   "files": [
+    "docs/reference/owned-game-data.md",
+    "docs/reference/shim-openrct2.md"
+   ],
+   "roles": [
+    "import-game"
+   ],
+   "size": 4,
+   "where": "nuc",
+   "holds": [
+    "creator decides"
+   ]
+  },
+  "core/4186": {
+   "title": "Shim standard: what a new engine family had to work around",
+   "scope": "engine",
+   "outcome": "An agent connects a new engine without reaching into our source.",
+   "files": [
+    "packages/sdk/src/shim-core/index.ts",
+    "packages/sdk/src/shim-core/external.ts",
+    "packages/sdk/src/shim-emscripten/prebuilt-audio.ts",
+    "packages/sdk/src/external/storage.ts",
+    "packages/sdk-conformance/src/cli.ts",
+    "docs/reference/shim-standard.md"
+   ],
+   "roles": [
+    "import-game"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  },
+  "core/4447": {
+   "title": "Editor sound: volume and loop of a track",
+   "scope": "editor",
+   "outcome": "A maker fixes a song that is too loud or jumps at its loop, without code.",
+   "files": [
+    "packages/design-log/src/validate.ts",
+    "apps/web/src/features/editor/asset-slots.ts",
+    "apps/web/src/features/editor/slots/sound/SoundCard.tsx",
+    "apps/web/src/features/editor/slots/sound/TrackTuning.tsx",
+    "apps/web/src/components/glass/GlassLoop.tsx",
+    "apps/web/src/lib/sound/join.ts",
+    "packages/sdk/src/audio/music.ts",
+    "packages/sdk/src/audio/index.ts",
+    "packages/sdk/src/audio/context.ts",
+    "packages/sdk/src/audio/native.ts"
+   ],
+   "roles": [
+    "audio",
+    "ui"
+   ],
+   "size": 4,
+   "where": "cloud",
+   "holds": []
+  }
+ }
+}

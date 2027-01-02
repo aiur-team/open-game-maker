@@ -1,0 +1,2969 @@
+{
+ "revision": "2027-01-02.0328",
+ "tickets": [
+  {
+   "id": "core/5232",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "design"
+    ]
+   }
+  },
+  {
+   "id": "core/4433",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5150",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "design"
+    ]
+   }
+  },
+  {
+   "id": "core/3402",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "ui",
+     "controls",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/4467",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3440",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4446",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "combat",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/5215",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "ui",
+     "audio",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5225",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "ui",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5230",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "app",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3695",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "gameplay"
+    ]
+   }
+  },
+  {
+   "id": "core/5211",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "service",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5213",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "ui",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/5227",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "ui",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5151",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "app",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/3653",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3803",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4566",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4885",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/5174",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "ui",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5205",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "app",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/5207",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "audio",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/1124",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4482",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/4844",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "controls"
+    ]
+   }
+  },
+  {
+   "id": "core/5031",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "ui",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5195",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "app",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/5217",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "design"
+    ]
+   }
+  },
+  {
+   "id": "core/5222",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "service",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5224",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/5228",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3256",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3455",
+   "kind": "catalog",
+   "roles": {
+    "explicit": [
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/3947",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4470",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4872",
+   "kind": "catalog",
+   "roles": {
+    "explicit": [
+     "service",
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4964",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "service",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5067",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5123",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "ui",
+     "app",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/5135",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "app",
+     "service",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4461",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "ui",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/4896",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "qa",
+     "controls"
+    ]
+   }
+  },
+  {
+   "id": "core/4047",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "tooling",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4981",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "app",
+     "service",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4438",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "design"
+    ]
+   }
+  },
+  {
+   "id": "core/1476",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/3464",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3454",
+   "kind": "catalog",
+   "roles": {
+    "explicit": [
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/3476",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4709",
+   "kind": "install",
+   "roles": {
+    "explicit": [
+     "tooling",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4699",
+   "kind": "install",
+   "roles": {
+    "explicit": [
+     "service",
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4468",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4916",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "service",
+     "app",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/1429",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/1504",
+   "kind": "catalog",
+   "roles": {
+    "explicit": [
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/2957",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "qa",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/3356",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3721",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/3895",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/3977",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4231",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4428",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "audio",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4475",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4478",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4690",
+   "kind": "install",
+   "roles": {
+    "explicit": [
+     "service",
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4794",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4815",
+   "kind": "catalog",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4977",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "app",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5033",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5181",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/2488",
+   "kind": "catalog",
+   "roles": {
+    "explicit": [
+     "qa",
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/3258",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3313",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "service",
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/3357",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "ui",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3649",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/3682",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/3723",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/4268",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "qa",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4335",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4760",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4861",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "ui",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/4894",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "tooling",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4899",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "controls"
+    ]
+   }
+  },
+  {
+   "id": "core/4986",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4989",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "qa",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4993",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "app",
+     "controls"
+    ]
+   }
+  },
+  {
+   "id": "core/5097",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "controls"
+    ]
+   }
+  },
+  {
+   "id": "core/5161",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "app",
+     "service",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/5173",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "3d",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5212",
+   "kind": "make",
+   "roles": {
+    "explicit": [
+     "ui",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/5229",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "app",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5233",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/2882",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/34",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "app",
+     "ui",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/3648",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "assets",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/3736",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "multiplayer",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/3881",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "multiplayer"
+    ]
+   }
+  },
+  {
+   "id": "core/4363",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4868",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service",
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4915",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4987",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4992",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "ui",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5035",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "app",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/5052",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5216",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "design"
+    ]
+   }
+  },
+  {
+   "id": "core/5220",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "service",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5221",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "app",
+     "service",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/5226",
+   "kind": "settings",
+   "roles": {
+    "explicit": [
+     "ui",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3308",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service",
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/3772",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4030",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "ui",
+     "app",
+     "service",
+     "import-game"
+    ]
+   }
+  },
+  {
+   "id": "core/4902",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4912",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "service",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5063",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "service",
+     "app",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/5196",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/5219",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "app",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4996",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "service",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5032",
+   "kind": "trailer-site",
+   "roles": {
+    "explicit": [
+     "ui",
+     "audio"
+    ]
+   }
+  },
+  {
+   "id": "core/4431",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "controls",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3630",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "3d",
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/3033",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3522",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3634",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "audio",
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/3832",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3981",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4042",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "vfx"
+    ]
+   }
+  },
+  {
+   "id": "core/4051",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4311",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4432",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4466",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4514",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4821",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4904",
+   "kind": "install",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4924",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4925",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5010",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/5060",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3005",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/340",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/3516",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "setting"
+    ]
+   }
+  },
+  {
+   "id": "core/3676",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/3779",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/3830",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/3922",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/3940",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "assets",
+     "audio"
+    ]
+   }
+  },
+  {
+   "id": "core/4009",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "app",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4414",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "controls"
+    ]
+   }
+  },
+  {
+   "id": "core/4583",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/4816",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4830",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4963",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "service",
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/4970",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "controls"
+    ]
+   }
+  },
+  {
+   "id": "core/5074",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5079",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "multiplayer",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/5214",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "qa",
+     "controls"
+    ]
+   }
+  },
+  {
+   "id": "core/5231",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "app",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/3647",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "service",
+     "import-game"
+    ]
+   }
+  },
+  {
+   "id": "core/3692",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/4189",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "controls"
+    ]
+   }
+  },
+  {
+   "id": "core/4439",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/4852",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "service",
+     "ui",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5055",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/5218",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "3d",
+     "gameplay"
+    ]
+   }
+  },
+  {
+   "id": "core/3456",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "service",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/3632",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "3d",
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/3758",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "ui",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4008",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "multiplayer"
+    ]
+   }
+  },
+  {
+   "id": "core/4787",
+   "kind": "install",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/5223",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "service",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/3937",
+   "kind": "games",
+   "roles": {
+    "explicit": [
+     "multiplayer",
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4132",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "tooling",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4142",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "multiplayer",
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/3771",
+   "kind": "trailer-site",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4137",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4406",
+   "kind": "reliability",
+   "roles": {
+    "explicit": [
+     "audio",
+     "qa"
+    ]
+   }
+  },
+  {
+   "id": "core/4484",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4962",
+   "kind": "sharing",
+   "roles": {
+    "explicit": [
+     "ui",
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5086",
+   "kind": "aiur",
+   "roles": {
+    "explicit": [
+     "tooling"
+    ]
+   }
+  },
+  {
+   "id": "core/5144",
+   "kind": "review",
+   "roles": {
+    "explicit": [
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/1805",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "setting"
+    ]
+   }
+  },
+  {
+   "id": "core/3633",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/3769",
+   "kind": "trailer-site",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/4003",
+   "kind": "tooling",
+   "roles": {
+    "explicit": [
+     "tooling",
+     "design"
+    ]
+   }
+  },
+  {
+   "id": "core/4191",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "import-game"
+    ]
+   }
+  },
+  {
+   "id": "core/4444",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/4585",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "3d",
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/5115",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "gameplay"
+    ]
+   }
+  },
+  {
+   "id": "core/5210",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/1383",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "import-game"
+    ]
+   }
+  },
+  {
+   "id": "core/3631",
+   "kind": "resources",
+   "roles": {
+    "explicit": [
+     "sprite",
+     "assets"
+    ]
+   }
+  },
+  {
+   "id": "core/3730",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "service"
+    ]
+   }
+  },
+  {
+   "id": "core/4471",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "import-game"
+    ]
+   }
+  },
+  {
+   "id": "core/4483",
+   "kind": "voice-chat",
+   "roles": {
+    "explicit": [
+     "app"
+    ]
+   }
+  },
+  {
+   "id": "core/5076",
+   "kind": "trailer-site",
+   "roles": {
+    "explicit": [
+     "ui"
+    ]
+   }
+  },
+  {
+   "id": "core/1389",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "import-game"
+    ]
+   }
+  },
+  {
+   "id": "core/4186",
+   "kind": "engine",
+   "roles": {
+    "explicit": [
+     "import-game"
+    ]
+   }
+  },
+  {
+   "id": "core/4447",
+   "kind": "editor",
+   "roles": {
+    "explicit": [
+     "audio",
+     "ui"
+    ]
+   }
+  }
+ ],
+ "gates": [
+  {
+   "key": "gate-app-release-with-5202"
+  },
+  {
+   "key": "gate-creator-decides"
+  },
+  {
+   "key": "gate-its-child-tickets-close-first"
+  },
+  {
+   "key": "gate-parked-core-1414"
+  },
+  {
+   "key": "gate-parked-core-3280"
+  },
+  {
+   "key": "gate-people-and-budget-pull-requests-merged"
+  },
+  {
+   "key": "gate-games-ticket"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "depends_on",
+   "from": "core/5151",
+   "to": "core/5150"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/1124",
+   "to": "core/5211"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/1124",
+   "to": "core/5213"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5228",
+   "to": "core/3402"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5228",
+   "to": "core/5151"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5228",
+   "to": "core/5215"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5228",
+   "to": "core/5230"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/3256",
+   "to": "core/3440"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/3476",
+   "to": "core/3464"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/4468",
+   "to": "core/1476"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/4690",
+   "to": "core/4699"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/3258",
+   "to": "core/3464"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/3258",
+   "to": "core/3476"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5212",
+   "to": "core/5232"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/34",
+   "to": "core/5232"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5216",
+   "to": "core/3402"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5221",
+   "to": "core/5232"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5226",
+   "to": "core/5225"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5226",
+   "to": "core/5227"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5219",
+   "to": "core/4709"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5219",
+   "to": "core/5232"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/3692",
+   "to": "core/4468"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/3456",
+   "to": "core/3454"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/3632",
+   "to": "core/3630"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5223",
+   "to": "core/4916"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/3769",
+   "to": "core/5032"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/4471",
+   "to": "core/4431"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/4483",
+   "to": "core/4438"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/5076",
+   "to": "core/5032"
+  },
+  {
+   "kind": "depends_on",
+   "from": "core/4447",
+   "to": "core/4438"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/1476",
+   "to": "core/3895"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/1476",
+   "to": "core/4439"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/1476",
+   "to": "core/4981"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/2488",
+   "to": "core/3769"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/2488",
+   "to": "core/3771"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/2882",
+   "to": "core/4794"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/2882",
+   "to": "core/4868"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3256",
+   "to": "core/3440"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3258",
+   "to": "core/3464"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3258",
+   "to": "core/3476"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3258",
+   "to": "core/4987"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3258",
+   "to": "core/4989"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3308",
+   "to": "core/3648"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3308",
+   "to": "core/3649"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3308",
+   "to": "core/4433"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3308",
+   "to": "core/4894"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3308",
+   "to": "core/4904"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3308",
+   "to": "core/4977"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3308",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3308",
+   "to": "core/5224"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3440",
+   "to": "core/4231"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3440",
+   "to": "core/4268"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3440",
+   "to": "core/4986"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3440",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3440",
+   "to": "core/5233"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3454",
+   "to": "core/3456"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3464",
+   "to": "core/3476"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3464",
+   "to": "core/4987"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3464",
+   "to": "core/4989"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3476",
+   "to": "core/4987"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3476",
+   "to": "core/4989"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3522",
+   "to": "core/4231"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3522",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3630",
+   "to": "core/3632"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3630",
+   "to": "core/3633"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3632",
+   "to": "core/3633"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3648",
+   "to": "core/3649"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3648",
+   "to": "core/4433"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3648",
+   "to": "core/4904"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3648",
+   "to": "core/4977"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3648",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3648",
+   "to": "core/5224"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3649",
+   "to": "core/3830"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3649",
+   "to": "core/4433"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3649",
+   "to": "core/4904"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3649",
+   "to": "core/4977"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3649",
+   "to": "core/5224"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3653",
+   "to": "core/5181"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3682",
+   "to": "core/5211"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3692",
+   "to": "core/4446"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3695",
+   "to": "core/4444"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3695",
+   "to": "core/5173"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3723",
+   "to": "core/4468"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3723",
+   "to": "core/5067"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3736",
+   "to": "core/3881"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3736",
+   "to": "core/4008"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3736",
+   "to": "core/4137"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3769",
+   "to": "core/3771"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3772",
+   "to": "core/4186"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3803",
+   "to": "core/3832"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3895",
+   "to": "core/4981"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3937",
+   "to": "core/4142"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/3940",
+   "to": "core/4964"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4008",
+   "to": "core/4137"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4009",
+   "to": "core/4916"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4030",
+   "to": "core/5227"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4042",
+   "to": "core/4585"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4042",
+   "to": "core/5196"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4132",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4191",
+   "to": "core/4471"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4231",
+   "to": "core/4268"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4231",
+   "to": "core/4986"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4231",
+   "to": "core/5060"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4231",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4231",
+   "to": "core/5233"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4268",
+   "to": "core/4986"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4268",
+   "to": "core/5060"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4268",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4268",
+   "to": "core/5233"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4433",
+   "to": "core/4904"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4433",
+   "to": "core/4977"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4433",
+   "to": "core/5224"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4439",
+   "to": "core/4446"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4439",
+   "to": "core/4816"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4444",
+   "to": "core/4461"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4444",
+   "to": "core/4483"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4444",
+   "to": "core/5031"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4444",
+   "to": "core/5074"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4446",
+   "to": "core/4468"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4446",
+   "to": "core/4484"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4447",
+   "to": "core/5215"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4461",
+   "to": "core/4482"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4461",
+   "to": "core/5031"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4461",
+   "to": "core/5074"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4468",
+   "to": "core/5067"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4478",
+   "to": "core/4483"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4482",
+   "to": "core/5151"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4583",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4585",
+   "to": "core/5196"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4690",
+   "to": "core/4699"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4760",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4794",
+   "to": "core/4868"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4815",
+   "to": "core/4816"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4815",
+   "to": "core/4821"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4815",
+   "to": "core/4861"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4815",
+   "to": "core/4912"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4815",
+   "to": "core/4992"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4815",
+   "to": "core/5123"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4815",
+   "to": "core/5226"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4816",
+   "to": "core/4821"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4816",
+   "to": "core/4861"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4816",
+   "to": "core/4912"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4816",
+   "to": "core/4992"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4816",
+   "to": "core/5123"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4816",
+   "to": "core/5226"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4821",
+   "to": "core/4861"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4821",
+   "to": "core/4912"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4821",
+   "to": "core/4992"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4821",
+   "to": "core/5123"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4821",
+   "to": "core/5226"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4861",
+   "to": "core/4912"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4861",
+   "to": "core/4992"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4861",
+   "to": "core/5063"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4861",
+   "to": "core/5123"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4861",
+   "to": "core/5226"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4868",
+   "to": "core/4902"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4894",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4896",
+   "to": "core/4902"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4899",
+   "to": "core/4970"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4899",
+   "to": "core/4993"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4899",
+   "to": "core/5227"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4904",
+   "to": "core/4977"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4904",
+   "to": "core/5224"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4912",
+   "to": "core/4992"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4912",
+   "to": "core/4996"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4912",
+   "to": "core/5123"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4912",
+   "to": "core/5161"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4912",
+   "to": "core/5226"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4970",
+   "to": "core/4993"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4977",
+   "to": "core/5052"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4977",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4977",
+   "to": "core/5224"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4981",
+   "to": "core/5211"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4986",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4986",
+   "to": "core/5233"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4987",
+   "to": "core/4989"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4987",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4992",
+   "to": "core/5123"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4992",
+   "to": "core/5226"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/4996",
+   "to": "core/5161"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/5031",
+   "to": "core/5074"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/5031",
+   "to": "core/5205"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/5052",
+   "to": "core/5079"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/5079",
+   "to": "core/5224"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/5079",
+   "to": "core/5233"
+  },
+  {
+   "kind": "serializes_with",
+   "from": "core/5123",
+   "to": "core/5226"
+  },
+  {
+   "kind": "gates",
+   "from": "core/5150",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/5225",
+   "to": "gate-people-and-budget-pull-requests-merged"
+  },
+  {
+   "kind": "gates",
+   "from": "core/5227",
+   "to": "gate-people-and-budget-pull-requests-merged"
+  },
+  {
+   "kind": "gates",
+   "from": "core/5224",
+   "to": "gate-app-release-with-5202"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4438",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/3464",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/1429",
+   "to": "gate-parked-core-1414"
+  },
+  {
+   "kind": "gates",
+   "from": "core/1429",
+   "to": "gate-its-child-tickets-close-first"
+  },
+  {
+   "kind": "gates",
+   "from": "core/1504",
+   "to": "gate-its-child-tickets-close-first"
+  },
+  {
+   "kind": "gates",
+   "from": "core/5181",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4992",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4051",
+   "to": "gate-its-child-tickets-close-first"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4821",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/3940",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4137",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/1383",
+   "to": "gate-parked-core-3280"
+  },
+  {
+   "kind": "gates",
+   "from": "core/1383",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/1389",
+   "to": "gate-creator-decides"
+  },
+  {
+   "kind": "gates",
+   "from": "core/3313",
+   "to": "gate-games-ticket"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4047",
+   "to": "gate-games-ticket"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4439",
+   "to": "gate-games-ticket"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4466",
+   "to": "gate-games-ticket"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4468",
+   "to": "gate-games-ticket"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4470",
+   "to": "gate-games-ticket"
+  },
+  {
+   "kind": "gates",
+   "from": "core/4478",
+   "to": "gate-games-ticket"
+  },
+  {
+   "kind": "gates",
+   "from": "core/5174",
+   "to": "gate-games-ticket"
+  },
+  {
+   "kind": "gates",
+   "from": "core/5228",
+   "to": "gate-games-ticket"
+  }
+ ]
+}
