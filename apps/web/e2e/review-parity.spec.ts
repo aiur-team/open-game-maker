@@ -208,7 +208,8 @@ test('a prototype card shows the play link, the clip, works now, limitations and
   await expect(card.getByText('Works now:')).toBeVisible();
   await expect(card.getByText('The gate opens at full moon; Phone controls')).toBeVisible();
   await expect(card.getByText('Known limitations:')).toBeVisible();
-  await expect(card.getByText('Weigh in on:')).toBeVisible();
+  await expect(card.getByText('Weigh in on: Which colour is the gate? Recommended: Silver')).toBeVisible();
+  await expect(card.getByText('gate-colour')).toHaveCount(0);
   // A prototype round carries its build; nothing claims its media is missing.
   await expect(card.getByText('No media; asking the agent…')).toHaveCount(0);
   await capture(page, testInfo, 'parity-prototype');
