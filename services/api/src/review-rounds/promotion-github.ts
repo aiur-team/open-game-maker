@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { reviewRepoPath } from './github.js';
 import { landing, mergeHead, readPull, type PullDetail } from './landing.js';
+import type { PlayCheck } from './nobody-plays.js';
 import type { Promotion } from './promotion-store.js';
 
 // The GitHub side of a creator-edit promotion (#3326): mark its PR ready, merge it once it is green, file repairs.
@@ -15,6 +16,7 @@ export type PromotionContext = {
   deps: AppDeps;
   github: GitHubRequest;
   gm: GmRun;
+  plays: PlayCheck;
   now: () => number;
   runs: Map<string, { code?: number }>;
 };

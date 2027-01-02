@@ -20,6 +20,7 @@ import {
   type PromotionContext,
 } from './promotion-github.js';
 import { advanceFirstBuild, createFirstBuilds, LOOK_AGAIN, LOOK_MS, stopFirstBuild } from './first-build.js';
+import { playCheck, waitForPlayers, type PlayCheck } from './nobody-plays.js';
 import { enqueueApproved, openPromotions, STOPPED, writePromotion, type Promotion } from './promotion-store.js';
 
 export type { GitHubRequest, GmRun } from './promotion-github.js';
@@ -79,6 +80,9 @@ async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
     recordStage(ctx, game, row.ticket, 'cdn_verified', new Date(ctx.now()).toISOString(), done.version);
     return { step: 'promoting', version: done.version };
   }
+  const waits = await waitForPlayers(ctx, row, game);
+  if (waits) return waits;
+  if (row.waitsFor) writePromotion(ctx.deps.db, { ...row, waitsFor: undefined });
   const result = await ctx.gm(['publish', game.slug!, '--sha', row.mergeSha!, '--json'], PUBLISH_TIMEOUT_MS);
   if (result.code === LOOK_AGAIN) return null;
   const out = lastJson(result.stdout);
@@ -157,22 +161,29 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
   }
 }
 
-export const promotionsWithToken = (deps: AppDeps, token: string, gmCommand?: string, firstBuilds = false) =>
+export const promotionsWithToken = (
+  deps: AppDeps,
+  token: string,
+  { gm, plays, firstBuilds }: { gm?: string; plays?: string; firstBuilds?: boolean },
+) =>
   createPromotions(deps, {
     github: createReviewGitHubRequest(token, globalThis.fetch),
-    gm: gmRunner(gmCommand),
+    gm: gmRunner(gm),
+    plays: playCheck(plays),
     firstBuilds,
   });
 
 export function createPromotions(
   deps: AppDeps,
   // `firstBuilds`: also merge and publish finished first builds (OGM_LAND_FIRST_BUILDS).
-  io: { github: GitHubRequest; gm?: GmRun; now?: () => number; firstBuilds?: boolean },
+  // Without `plays` nobody can say who plays a listed game, so its edits wait.
+  io: { github: GitHubRequest; gm?: GmRun; plays?: PlayCheck; now?: () => number; firstBuilds?: boolean },
 ) {
   const ctx: PromotionContext = {
     deps,
     github: io.github,
     gm: io.gm ?? gmRunner(),
+    plays: io.plays ?? playCheck(),
     now: io.now ?? Date.now,
     runs: new Map(),
   };
@@ -191,9 +202,9 @@ export function createPromotions(
           writePromotion(deps.db, { ...row, stepAt: new Date(ctx.now()).toISOString() });
           continue;
         }
-        // Each look at a merge that waits is several GitHub reads, so it is taken once a minute.
+        // Each look at a merge that waits is several GitHub reads, and one at who plays runs a program: once a minute.
         const key = `${row.gameId}:${row.ticket}`;
-        if (row.step === 'merging') {
+        if (row.step === 'merging' || (row.step === 'publishing' && row.waitsFor)) {
           if (ctx.now() - (looked.get(key) ?? -Infinity) < LOOK_MS) continue;
           looked.set(key, ctx.now());
         } else looked.delete(key);

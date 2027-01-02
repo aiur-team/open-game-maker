@@ -7,7 +7,8 @@ import { expect, it, vi } from 'vitest';
 import { ensureMainBranch } from '../src/design/store.js';
 import type { TurnaroundStageEvent } from '../src/qa/edit-turnaround.js';
 import { createPromotions, type GitHubRequest, type GmRun } from '../src/review-rounds/promotion.js';
-import { enqueuePromotion, readPromotion } from '../src/review-rounds/promotion-store.js';
+import { STILL_WAITS_MS, type PlayCheck } from '../src/review-rounds/nobody-plays.js';
+import { enqueuePromotion, promotionStatus, readPromotion } from '../src/review-rounds/promotion-store.js';
 import { postRound } from '../src/review-rounds/store.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
@@ -17,6 +18,8 @@ const owner = 'u_33260000-0000-4000-8000-000000000001';
 const gameId = 'g_33260000-0000-4000-8000-000000000002';
 const now = '2026-12-20T05:00:00.000Z';
 const sha = 'a'.repeat(40);
+
+const nobody = async () => 'nobody' as const;
 
 function setup() {
   const deps = makeDeps();
@@ -193,7 +196,7 @@ it('promotes an approved creator edit through merge, CDN publish and prod, and t
   const { github, ready } = fakeGitHub();
   const gm = fakeGm({ code: 0, buildId: 'build_1' });
   expect(enqueuePromotion(deps.db, round, now)).toBe(true);
-  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  const run = createPromotions(deps, { plays: nobody, github, gm, now: () => Date.parse(now) });
 
   await run();
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'merging', pr: 112 });
@@ -228,7 +231,7 @@ it('keeps the previous version live and files one repair ticket when the publish
   const { deps } = setup();
   const { github, issues, comments } = fakeGitHub();
   const gm = fakeGm({ code: 1, buildId: 'build_1' });
-  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  const run = createPromotions(deps, { plays: nobody, github, gm, now: () => Date.parse(now) });
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
   for (let pass = 0; pass < 4; pass++) await run();
 
@@ -256,7 +259,7 @@ it('refuses a release the CDN did not verify', async () => {
   seedRelease(deps, 'build_1', false);
   const { github } = fakeGitHub();
   const gm = fakeGm({ code: 0, buildId: 'build_1' });
-  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  const run = createPromotions(deps, { plays: nobody, github, gm, now: () => Date.parse(now) });
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
   for (let pass = 0; pass < 4; pass++) await run();
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'failed', error: 'cdn_not_verified' });
@@ -271,7 +274,7 @@ it('starts one promotion for a double approve', async () => {
   const gm = fakeGm({ code: 0, buildId: 'build_1' });
   expect(enqueuePromotion(deps.db, round, now)).toBe(true);
   expect(enqueuePromotion(deps.db, round, '2026-12-20T05:01:00.000Z')).toBe(false);
-  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  const run = createPromotions(deps, { plays: nobody, github, gm, now: () => Date.parse(now) });
   await Promise.all([run(), run()]);
   for (let pass = 0; pass < 4; pass++) await run();
   expect(enqueuePromotion(deps.db, round, now)).toBe(false);
@@ -298,7 +301,7 @@ it('retries a failing gm promote, since prod may have flipped, and fails it only
       : { code: 1, stdout: '' },
   );
   let clock = Date.parse(now);
-  const run = createPromotions(deps, { github, gm, now: () => clock });
+  const run = createPromotions(deps, { plays: nobody, github, gm, now: () => clock });
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
   for (let pass = 0; pass < 5; pass++) await run();
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'promoting' });
@@ -318,7 +321,7 @@ it('promotes a release already published from the merge commit without publishin
     .run();
   const { github } = fakeGitHub();
   const gm = fakeGm({ code: 1, buildId: 'none' });
-  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  const run = createPromotions(deps, { plays: nobody, github, gm, now: () => Date.parse(now) });
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
   for (let pass = 0; pass < 4; pass++) await run();
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'live', version: '1.1.0' });
@@ -333,7 +336,12 @@ it('fails a promotion stuck on a GitHub error after an hour and files the repair
     return base(method, path, body);
   });
   let clock = Date.parse(now);
-  const run = createPromotions(deps, { github, gm: fakeGm({ code: 0, buildId: 'x' }), now: () => clock });
+  const run = createPromotions(deps, {
+    plays: nobody,
+    github,
+    gm: fakeGm({ code: 0, buildId: 'x' }),
+    now: () => clock,
+  });
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
   await run();
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'queued' });
@@ -371,6 +379,7 @@ it.each([
     .run();
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
   const run = createPromotions(deps, {
+    plays: nobody,
     github,
     gm: fakeGm({ code: 0, buildId: 'x' }),
     now: () => Date.parse(now),
@@ -384,9 +393,14 @@ it('queues recent approvals by itself, never ones from before the window', async
   const { deps } = setup();
   approvedRound(deps, '12');
   const github = vi.fn<GitHubRequest>(async () => []);
-  await createPromotions(deps, { github, gm: vi.fn<GmRun>(), now: () => Date.parse(now) + 3 * 60 * 60_000 })();
+  await createPromotions(deps, {
+    plays: nobody,
+    github,
+    gm: vi.fn<GmRun>(),
+    now: () => Date.parse(now) + 3 * 60 * 60_000,
+  })();
   expect(readPromotion(deps.db, gameId, '12')).toBeUndefined();
-  await createPromotions(deps, { github, gm: vi.fn<GmRun>(), now: () => Date.parse(now) + 60_000 })();
+  await createPromotions(deps, { plays: nobody, github, gm: vi.fn<GmRun>(), now: () => Date.parse(now) + 60_000 })();
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'queued' });
 });
 
@@ -395,7 +409,12 @@ it('merges an approved edit itself once its check is green, and waits while a ho
   const state: { labels?: string[]; required?: string | null } = { required: null };
   const { github, merged } = fakeGitHub(state);
   let clock = Date.parse(now);
-  const run = createPromotions(deps, { github, gm: fakeGm({ code: 1, buildId: 'x' }), now: () => clock });
+  const run = createPromotions(deps, {
+    plays: nobody,
+    github,
+    gm: fakeGm({ code: 1, buildId: 'x' }),
+    now: () => clock,
+  });
   const later = async (ms = 61_000) => {
     clock += ms;
     await run();
@@ -423,11 +442,54 @@ it("looks again when the host ran another publish of the game meanwhile, and rea
   deps.db.update(schema.games).set({ githubPath: '', githubRepo: 'demo' }).run();
   const { github } = fakeGitHub();
   const gm = fakeGm({ code: 75, buildId: 'x' });
-  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  const run = createPromotions(deps, { plays: nobody, github, gm, now: () => Date.parse(now) });
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
   for (let pass = 0; pass < 4; pass++) await run();
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'publishing' });
   expect(gm).toHaveBeenCalledTimes(2);
   const { owner: home, name } = deps.config.instanceRepo;
   expect(github.mock.calls.some(([, path]) => path === `/repos/${home}/${name}/issues/12`)).toBe(true);
+});
+
+it('waits while somebody plays or nobody can say, and publishes once nobody plays (#5324)', async () => {
+  const { deps } = setup();
+  seedRelease(deps, 'build_1', true);
+  const { github } = fakeGitHub();
+  const gm = fakeGm({ code: 0, buildId: 'build_1' });
+  const plays = vi.fn<PlayCheck>(async () => 'somebody');
+  const log = vi.fn<typeof deps.log>();
+  deps.log = log;
+  const said = () => log.mock.calls.filter(([line]) => line.event === 'promotion_still_waits').length;
+  let clock = Date.parse(now);
+  const run = createPromotions(deps, { github, gm, plays, now: () => clock });
+  const later = async (ms: number) => ((clock += ms), await run());
+  enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
+  for (let pass = 0; pass < 3; pass++) await later(61_000);
+  const waiting = () => promotionStatus(readPromotion(deps.db, gameId, '12'));
+  expect(waiting()).toEqual({ step: 'publishing', waitsFor: 'somebody' });
+
+  plays.mockRejectedValue(new Error('no answer'));
+  await later(61_000);
+  expect(waiting()).toEqual({ step: 'publishing', waitsFor: 'unknown' });
+  expect(said()).toBe(0);
+  for (let pass = 0; pass < 2; pass++) await later(STILL_WAITS_MS);
+  expect(said()).toBe(1);
+  expect(gm).not.toHaveBeenCalled();
+
+  plays.mockResolvedValue('nobody');
+  await later(61_000);
+  expect(waiting()).toEqual({ step: 'promoting', version: '1.1.0' });
+});
+
+it('does not ask who plays a game that only its maker can open', async () => {
+  const { deps } = setup();
+  seedRelease(deps, 'build_1', true);
+  deps.db.update(schema.games).set({ visibility: 'private' }).run();
+  const plays = vi.fn<PlayCheck>();
+  const io = { github: fakeGitHub().github, gm: fakeGm({ code: 0, buildId: 'build_1' }), plays };
+  const run = createPromotions(deps, { ...io, now: () => Date.parse(now) });
+  enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
+  for (let pass = 0; pass < 4; pass++) await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'live' });
+  expect(plays).not.toHaveBeenCalled();
 });

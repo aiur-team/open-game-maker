@@ -25,6 +25,10 @@ export type Promotion = {
   failedStep?: PromotionStep;
   error?: string;
   repairTicket?: number;
+  /** Before it is published: what keeps it waiting, since when, and that the operator has heard of it (#5324). */
+  waitsFor?: 'somebody' | 'unknown';
+  waitsSince?: string;
+  saidWaiting?: true;
 };
 
 const PREFIX = 'creator-promotion:';
@@ -126,6 +130,7 @@ export function promotionStatus(promotion: Promotion | undefined) {
         step: promotion.step,
         ...(promotion.version ? { version: promotion.version } : {}),
         ...(promotion.failedStep ? { failedStep: promotion.failedStep } : {}),
+        ...(promotion.step === 'publishing' && promotion.waitsFor ? { waitsFor: promotion.waitsFor } : {}),
       }
     : undefined;
 }

@@ -244,6 +244,14 @@ players, and a game that is already listed is left alone. An approved edit is me
   the API's own slice. It is called with gm's path and arguments and keeps stdout for gm. Exit 75 says that another publish
   of the game ran while it waited: the API looks again. Empty: the API runs `gm` itself.
 
+An approved edit of a listed game is published only while nobody plays it (#5324). `OGM_PLAY_CHECK_COMMAND` in `api.env`
+names the host program that knows: **the same one the host's own release script asks**, so the two never disagree. It is
+called with the game's id and short name. Exit 0 says nobody plays, 75 that somebody does, and anything else, or no answer
+within a minute, that it can't tell. On everything but 0 the edit waits, the card says so, and the API asks again every
+minute. After two hours the log says `promotion_still_waits` and `OGM_ASSET_CDN_ATTENTION` gets one line; the edit goes on
+waiting. Empty counts as "can't tell", so set it before you release this, or no approved edit of a listed game goes out.
+First builds of new games don't ask.
+
 ## Status
 
 ```
