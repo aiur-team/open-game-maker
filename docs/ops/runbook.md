@@ -129,6 +129,17 @@ The first task the patched launcher starts leaves `agent-rules.json.launcher` be
 shows New tasks only when that mark is there, so the page never offers rules that nothing follows. Remove the mark if you put an
 unpatched launcher back.
 
+**The rules and Build quality.** The rules win. The launcher starts a worker with its model and effort, and a worker can't
+change either for itself. Build quality (Budget) is each maker's own choice and the launcher never reads it: an agent sees
+it with `gm energy`, only on a job with a bundle from the app, and it then decides what the agent does, such as leaving out
+optional work or asking before paid generation. So "Best" does not raise a rule's effort, and "Save" does not lower it.
+From strongest to weakest: `CODEX_MODEL`, `OGM_CLAUDE_MODEL` or `OGM_CLAUDE_EFFORT` set for that one start, then the
+rule, then the launcher's own default. `CODEX_EFFORT` counts only with `CODEX_MODEL` or on a `role:ui` or `role:design`
+ticket.
+
+**The rules and Stop agents.** Agent plans > Stop (Budget) is checked by the fleet tick before each start, not by the
+launcher: it needs [its own patch](../../ops/patches/fleet-tick-cost-stop.patch), and a launcher run by hand still starts.
+
 ### App work while Aiur is paused
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
