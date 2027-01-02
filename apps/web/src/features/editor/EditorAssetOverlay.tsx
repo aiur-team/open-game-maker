@@ -38,10 +38,12 @@ export function useCloseWhenAssetSlotUnavailable(opener: HTMLButtonElement | und
 export function EditorAssetOverlay({
   opener,
   host,
+  beside,
   onClose,
   children,
 }: {
   opener?: HTMLButtonElement;
+  beside?: boolean;
   host: HTMLElement;
   onClose(): void;
   children: ReactNode;
@@ -91,6 +93,7 @@ export function EditorAssetOverlay({
     <div
       ref={overlayRef}
       className="editor-asset-browser-overlay"
+      data-beside={beside || undefined}
       data-editor-asset-overlay
       data-controller-focus-scope
       onKeyDown={dismissOnEscape}
@@ -99,10 +102,10 @@ export function EditorAssetOverlay({
         ref={backRef}
         size="sm"
         className="editor-asset-browser-back"
-        aria-label="Back to the editor"
+        aria-label={beside ? 'Close the catalogue' : 'Back to the editor'}
         onClick={dismiss}
       >
-        <CatalogueIcon name="back" size={18} />
+        <CatalogueIcon name={beside ? 'close' : 'back'} size={18} />
       </GlassOrb>
       {children}
     </div>,

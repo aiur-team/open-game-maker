@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { GameManifest, PlayerSettings } from '@ogm/contracts/browser';
+import type { ControllerLayout, GameManifest, PlayerSettings } from '@ogm/contracts/browser';
 
 import { Icon } from '../../components/Icon';
 import { GlassRow, GlassSegmented } from '../../components/glass';
@@ -32,6 +32,7 @@ export function OnScreenControls({
   material,
   inputs,
   game,
+  makerLayout,
   groupClassName,
 }: {
   settings: PlayerSettings;
@@ -40,6 +41,8 @@ export function OnScreenControls({
   /** The game's inputs; with them and the game the player designs this game's on-screen controller (core #3402). */
   inputs?: GameManifest['inputs'];
   game?: Game;
+  /** The layout the maker of the game gives every player; the player's own goes on top. */
+  makerLayout?: ControllerLayout;
   /** Joins the rows into one box; the designer sits below it, so the box keeps its rounded foot and gap. */
   groupClassName?: string;
 }) {
@@ -100,6 +103,7 @@ export function OnScreenControls({
     <DesignedControls
       inputs={inputs}
       game={game}
+      makerLayout={makerLayout}
       settings={settings}
       onChange={onChange}
       material={material}
@@ -113,6 +117,7 @@ export function OnScreenControls({
 function DesignedControls({
   inputs,
   game,
+  makerLayout,
   settings,
   onChange,
   material,
@@ -121,6 +126,7 @@ function DesignedControls({
 }: {
   inputs: GameManifest['inputs'];
   game: Game;
+  makerLayout?: ControllerLayout;
   settings: PlayerSettings;
   onChange(patch: Partial<PlayerSettings>): void;
   material?: 'card';
@@ -133,6 +139,7 @@ function DesignedControls({
     inputs,
     gameId: game.id,
     value: settings.controllerLayout,
+    base: makerLayout,
     onChange: (controllerLayout) => onChange({ controllerLayout }),
     frame,
     side: settings.touchSide,

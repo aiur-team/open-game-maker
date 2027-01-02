@@ -32,34 +32,24 @@ type PanelNavProps = {
 /**
  * The subcategories and what the open one shows: the bottom drawer on an upright phone, otherwise the right panel.
  * Copied from V2CellarArena.dc.html line 23 and its Landscape and Desktop. Never both, so there are at most three navs.
+ * Closed it is gone, with no bar in its place (Kevin, 2027-01-02, #5150): its category's tile in the top bar opens it.
  */
 export function PanelNav(props: PanelNavProps) {
   const { size } = useEditorShell();
-  if (size === 'portrait') return <Drawer {...props} />;
-  return props.collapsed ? <Strip {...props} /> : <RightPanel {...props} />;
+  const { collapsed } = props;
+  /* The keys and a controller go on from the tile that opens it again. */
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (wasOpen.current && collapsed && document.activeElement === document.body)
+      document.querySelector<HTMLElement>('.ev .catnav .ctile[aria-pressed="true"]')?.focus();
+    wasOpen.current = !collapsed;
+  }, [collapsed]);
+  if (collapsed) return null;
+  return size === 'portrait' ? <Drawer {...props} /> : <RightPanel {...props} />;
 }
 
-function Drawer({ collapsed, onCollapse, children, bare, finds, headed, ...panel }: PanelNavProps) {
-  const height = usePanelHeight({
-    folded: collapsed,
-    onFold: () => onCollapse(true),
-    onOpen: () => onCollapse(false),
-  });
-  if (collapsed)
-    return (
-      <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...height}>
-        <Chips {...panel} onOpen={() => onCollapse(false)}>
-          <GlassBoardButton
-            className="gb round"
-            aria-label="Expand the panel"
-            aria-expanded={false}
-            onClick={() => onCollapse(false)}
-          >
-            <EditorIcon name="up" size={18} />
-          </GlassBoardButton>
-        </Chips>
-      </section>
-    );
+function Drawer({ onCollapse, children, bare, finds, headed, ...panel }: PanelNavProps) {
+  const height = usePanelHeight({ onFold: () => onCollapse(true) });
   return (
     <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...height}>
       <div className="grab" aria-hidden="true" />
@@ -131,54 +121,6 @@ function useLowPanel() {
   return { scroll, isLow };
 }
 
-/** The right panel folded to its icons (V2NavCollapsedLandscape). */
-function Strip({ group, gear, onCollapse }: PanelNavProps) {
-  const { category, subcategory, settings, open, openSettings } = useEditorShell();
-  if (!category) return null;
-  const picked = group ?? subcategory?.id;
-  return (
-    <nav className="pane strong strip" data-editor-nav="right" aria-label="Subcategories">
-      <div className="icons">
-        {category.subcategories.map(({ id, label, icon }) => (
-          <GlassBoardButton
-            key={id}
-            className="pick"
-            aria-label={label}
-            aria-pressed={settings === undefined && id === picked}
-            onClick={() => {
-              open(category.id, id);
-              onCollapse(false);
-            }}
-          >
-            <EditorIcon name={icon ?? category.icon} />
-          </GlassBoardButton>
-        ))}
-      </div>
-      {gear ? (
-        <GlassBoardButton
-          className="pick"
-          aria-label="Settings"
-          aria-pressed={settings !== undefined}
-          onClick={() => {
-            openSettings(gear);
-            onCollapse(false);
-          }}
-        >
-          <EditorIcon name="gear" />
-        </GlassBoardButton>
-      ) : null}
-      <GlassBoardButton
-        className="navx"
-        aria-label="Show the panel"
-        aria-expanded={false}
-        onClick={() => onCollapse(false)}
-      >
-        <EditorIcon name="left" size={18} />
-      </GlassBoardButton>
-    </nav>
-  );
-}
-
 /** Where a thing's properties have the panel, its name does too. */
 function Head({ bare, ...header }: Parameters<typeof Header>[0] & { bare?: boolean }) {
   const { thing } = useEditorShell();
@@ -213,17 +155,7 @@ function Header({ trail, toolsRef, onCollapse }: Pick<PanelNavProps, 'trail' | '
   );
 }
 
-function Chips({
-  group,
-  gear,
-  chipsRef,
-  onOpen,
-  children,
-}: Pick<PanelNavProps, 'group' | 'gear' | 'chipsRef'> & {
-  /** Set while the drawer is folded: any chip opens it. */
-  onOpen?(): void;
-  children?: ReactNode;
-}) {
+function Chips({ group, gear, chipsRef }: Pick<PanelNavProps, 'group' | 'gear' | 'chipsRef'>) {
   const { category, subcategory, settings, open, openSettings } = useEditorShell();
   if (!category) return null;
   const opened = settings ? undefined : category.subcategories.find(({ id }) => id === group);
@@ -239,7 +171,6 @@ function Chips({
             onClick={() => {
               if (opened) open(category.id, opened.id, id);
               else open(category.id, id);
-              onOpen?.();
             }}
           >
             {label}
@@ -252,15 +183,11 @@ function Chips({
           className="gb round"
           aria-label="Settings"
           aria-pressed={settings !== undefined}
-          onClick={() => {
-            openSettings(settings && !onOpen ? undefined : gear);
-            onOpen?.();
-          }}
+          onClick={() => openSettings(settings ? undefined : gear)}
         >
           <EditorIcon name="gear" size={18} />
         </GlassBoardButton>
       ) : null}
-      {children}
     </div>
   );
 }

@@ -55,6 +55,8 @@ export function RequestWorkRows({
   gameCovers,
   taskImages,
   creatorId,
+  label = scope === 'all' ? 'Working' : 'Tasks',
+  openTask,
 }: {
   workers: readonly WorkerBuild[];
   pastTasks: readonly PastTicket[];
@@ -65,8 +67,15 @@ export function RequestWorkRows({
   gameCovers: ReadonlyMap<string, string | null | undefined>;
   taskImages: ReadonlyMap<string, TaskImage>;
   creatorId?: string;
+  /** Names a list that is one part of a game's tasks. */
+  label?: string;
+  /** Opens a ticket's task in another place than its window; false when it has none there. */
+  openTask?(ticket: string): boolean;
 }) {
   const [conversation, setConversation] = useState<ConversationTarget>();
+  const open = (target: ConversationTarget) => {
+    if (!openTask?.(target.ticket)) setConversation(target);
+  };
   const chatKey = `${context?.gameId}:${context?.ticket}`;
   const shown = workers
     .map((worker) => ({ worker, task: workerTask(worker) }))
@@ -119,7 +128,7 @@ export function RequestWorkRows({
         detail={detail(task, worker.last, worker.listed?.gameTitle)}
         waiting={scope === 'all' ? 0 : requests.length}
         target={opens(task, worker)}
-        onOpen={setConversation}
+        onOpen={open}
       />
     ),
   }));
@@ -129,7 +138,7 @@ export function RequestWorkRows({
         <GlassTaskRows rows={rows} />
       ) : rows.length || past.length ? (
         <GlassTaskSection
-          label={scope === 'all' ? 'Working' : 'Tasks'}
+          label={label}
           count={rows.length}
           past={{
             label: 'Past Tasks',
@@ -143,7 +152,7 @@ export function RequestWorkRows({
                   look={pastLooks[index]}
                   detail={detail(task, task.note)}
                   creatorId={creatorId}
-                  onOpen={setConversation}
+                  onOpen={open}
                 />
               ),
             })),

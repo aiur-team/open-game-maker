@@ -60,9 +60,12 @@ export type Game = {
   /** How long the app takes to give the game's state, and how much longer its whole recording takes per second of play. */
   stateMs?: number;
   recordingMs?: number;
+  /** So many random numbers more per new round: another stream of the same game. */
+  shift?: number;
 };
 
 export let clock = 0;
+export const startClock = (): void => void (clock = 0);
 
 /** A game in a virtual clock: its picture moves by itself in bursts, and its rounds end. */
 function fakeWorld(seed: number, game: Game) {
@@ -219,6 +222,8 @@ export function fakePlayer(seed: number, game: Game) {
     }).map(([name, press]) => ({ name, press }));
   const textBox = async () => Boolean(game.textBox) && clock >= w.roundEnd && !box;
   return {
+    world,
+    hold,
     item: { id: 'touch-phone-chromium', way: 'touch', browser: game.browser ?? 'chromium', width: 390, height: 844 },
     plan: { then: ['host:b'], keys: [], pad: [] },
     page: {
@@ -248,6 +253,7 @@ export function fakePlayer(seed: number, game: Game) {
     async again() {
       await wait(game.restartMs);
       box = false;
+      for (let draw = 0; draw < (game.shift ?? 0); draw += 1) rand();
       [w.rounds, w.pushes] = [w.rounds + 1, 0];
       w.roundEnd = clock + (game.laterRoundMs ?? game.roundMs);
       [w.cards, w.faded, state.hp] = [game.cards && rand() < 0.2 ? game.cards : 0, false, 100];
