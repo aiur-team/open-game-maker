@@ -226,6 +226,73 @@ test('reloading in the middle of play comes back to the run the player left (#52
   expect((await sdkState(page))?.paused).toBe(true);
 });
 
+for (const run of ['silent', 'asks-in-restore', 'asks-on-step'] as const) {
+  test(`a game that names its run comes back under one pause menu (${run}, #5229)`, async ({ page }) => {
+    await page.addInitScript((value) => Object.assign(window, { __run: value }), run);
+    await openPlaying(page);
+    await setHidden(page, true);
+    await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
+    const left = (await sdkState(page))!;
+    await expectAwaySnapshot(page, left.counter, 30_000);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await returnToPausedGame(page, left.counter);
+    await page.waitForTimeout(1_000);
+    expect((await sdkState(page))?.counter).toBe(left.counter);
+
+    const menu = page.getByRole('dialog', { name: 'Paused' });
+    await menu.getByRole('button', { name: 'Resume' }).click();
+    await page.waitForTimeout(1_500);
+    await expect(menu).toBeHidden();
+    const resumed = (await sdkState(page))!;
+    expect(resumed.counter).toBeGreaterThan(left.counter);
+    await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThan(resumed.counter);
+  });
+}
+
+test('a player can pause again right after going on with a run (#5229)', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { __run: 'silent' }));
+  await openPlaying(page);
+  await setHidden(page, true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+  const menu = page.getByRole('dialog', { name: 'Paused' });
+  await menu.getByRole('button', { name: 'Resume' }).click();
+  await expect(menu).toBeHidden();
+  // This game's page has no host script to pass Escape on, so the app's own page takes the key.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeVisible();
+});
+
+for (const outOfSight of [false, true]) {
+  test(`a run too old to give back opens the title without a menu (out of sight: ${outOfSight}, #5229)`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => Object.assign(window, { __run: 'silent' }));
+    await openPlaying(page);
+    await setHidden(page, true);
+    await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
+    const left = (await sdkState(page))!;
+    await expectAwaySnapshot(page, left.counter, 30_000);
+    if (outOfSight)
+      await page.addInitScript(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      });
+    await page.addInitScript((key) => {
+      if (window !== window.top) return;
+      const note = JSON.parse(sessionStorage.getItem(key)!) as { at: number };
+      sessionStorage.setItem(key, JSON.stringify({ ...note, at: note.at - 3_600_000 }));
+    }, awayKey);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    if (outOfSight) await loadInBackground(page, 0);
+    await setHidden(page, false);
+    await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThan(0);
+    await expect(page.getByRole('dialog', { name: 'Paused' })).toBeHidden();
+  });
+}
+
 async function expectAwaySnapshot(page: Page, counter: number, timeout = 15_000): Promise<void> {
   // An older save or empty pause marker can be present before the SDK's current save reaches the shell.
   await expect

@@ -292,18 +292,30 @@ export function createWorkerStartedAt(dir: string): (ref: WorkRef, since?: strin
 // A run that died without its closing row stops counting once its log has been silent for this long.
 const SILENT_MS = 60 * 60_000;
 
-/** Whether a run of the ticket is still going: the launcher writes a run's row when it ends (#5211). */
+/** When each of the ticket's unfinished runs last wrote to its log: the launcher writes a run's row when it ends. */
+async function openRunWrites(dir: string, ref: WorkRef): Promise<number[]> {
+  const times: number[] = [];
+  for (const { folder } of await ticketFolders(dir, ref)) {
+    const files = await readdir(folder).catch(() => [] as string[]);
+    const table = (await readText(join(folder, 'runs.tsv'))) ?? '';
+    const last = runsOf(files, table).at(-1);
+    if (!last || last.end) continue;
+    const info = await lstat(join(folder, last.file)).catch(() => undefined);
+    if (info) times.push(info.mtimeMs);
+  }
+  return times;
+}
+
+/** Whether a run of the ticket is still going (#5211). */
 export function createWorkerBusy(dir: string, now = Date.now): (ref: WorkRef) => Promise<boolean> {
+  return async (ref) => (await openRunWrites(dir, ref)).some((at) => now() - at < SILENT_MS);
+}
+
+/** When the run that is still going last wrote to its log (#5195): the worker's last sign of life. */
+export function createWorkerActiveAt(dir: string): (ref: WorkRef) => Promise<string | undefined> {
   return async (ref) => {
-    for (const { folder } of await ticketFolders(dir, ref)) {
-      const files = await readdir(folder).catch(() => [] as string[]);
-      const table = (await readText(join(folder, 'runs.tsv'))) ?? '';
-      const last = runsOf(files, table).at(-1);
-      if (!last || last.end) continue;
-      const info = await lstat(join(folder, last.file)).catch(() => undefined);
-      if (info && now() - info.mtimeMs < SILENT_MS) return true;
-    }
-    return false;
+    const times = await openRunWrites(dir, ref);
+    return times.length > 0 ? new Date(Math.max(...times)).toISOString() : undefined;
   };
 }
 

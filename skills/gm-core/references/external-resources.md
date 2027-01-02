@@ -20,7 +20,9 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - **Before adopting:** recheck licence and activity on the repo; a new dependency under 1,000 stars needs the exception
   named in the PR (AGENTS.md). No account, purchase or provider key without the Executor (spend and licence rules hold).
   `?` means the licence was not recorded.
-- **Adding one:** one line in its section: link, what it does, licence, status, date, the skill or ticket using it.
+- **Adding one:** edit [resources.json](resources.json), never the lists below, then run `node scripts/resources-page.mjs`.
+  Besides link, what it does, licence, status and date, a tool we can use needs its roles and the words a game maker
+  would say; `gm skills search <words>` and the text an agent starts with find it by those.
 - Asset packs (sprites, models, sounds) are not listed here: search them with `gm assets search` and `gm packs`.
 
 ## Game Maker tool locations
@@ -107,6 +109,8 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - **Skills:** gm-verify, gm-qa, gm-playtest, gm-3d, gm-performance.
 - **Reach for:** Playwright through `gm qa drive` for a solo journey, `gm qa reach` for keyboard-only and touch-only input checks, or `gm qa multiplayer` for two accounts. Use `gm look shell --mp4` for local gameplay capture, pixelmatch and LPIPS for look diffs, axe-core for accessibility and web-vitals for performance. Use ffmpeg for review MP4s and gifenc for standalone share GIFs.
 - **Cost and rights:** all free and local.
+
+<!-- Generated from resources.json by `node scripts/resources-page.mjs`: edit that file. -->
 
 ## Pixel art & sprites (37)
 
@@ -355,7 +359,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [Gruvbox](https://github.com/morhetz/gruvbox) — Retro colour palette formerly used for the app · MIT · **rejected (Kevin prefers brighter prototype palette)** · 2026-11-13
 - [Maple Mono](https://github.com/subframe7536/maple-font) — Code font · OFL · **rejected (no game use)** · 2026-12-14
 
-## Motion, animation, video & trailers (76)
+## Motion, animation, video & trailers (77)
 
 - [100STYLE dataset](https://www.ianxmason.com/100style/) — 100 walk-style mocap BVHs · CC BY 4.0 · **in-use** · 2026-11-21 · used by gm-sprite-forge
 - [100style-retarget (orangeduck)](https://github.com/orangeduck/100style-retarget) — 100STYLE retargeted to Geno skeleton · ? · **in-use** · 2026-11-21 · used by gm-sprite-forge
@@ -471,7 +475,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [LDtk](https://github.com/deepnight/ldtk) — Level editor with editor-neutral map JSON · MIT · **reference-only** · 2026-10-24
 - RPG Maker — Fixed tileset/sheet format conventions prior art · ? · **reference-only** · 2026-11-01
 
-## Agent skills & agent tooling (53)
+## Agent skills & agent tooling (54)
 
 - [agent-sprite-forge (Sprite Forge)](https://github.com/0x0funky/agent-sprite-forge) — 2D sprite and code-art skills with scripts (two of its five are in the pack) · MIT · **in-use** · 2026-11-08 · used by gm-sprite-forge
 - [anthropics/skills](https://github.com/anthropics/skills) — Anthropic skills incl. frontend-design · Apache-2.0 · **in-use** · 2026-10-21 · used by skill evals (internal), gm-verify, gm-vfx, gm-props-procedural, gm-ui-hud
