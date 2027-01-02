@@ -50,6 +50,8 @@ export type RoomStore = {
   matchAway?: Omit<Extract<RoomServerMessage, { t: 'match.away' }>, 't'>;
   /** The seats whose input this page's match waits for now, as its game says (#3881). */
   matchWaiting?: readonly number[];
+  /** The room has answered nothing for a while although the connection is open: this page's own line is the slow one. */
+  quiet?: boolean;
   serverOffsetMs?: number;
   /** The match that ran in the room when this page last came in, '' for none. */
   epochAtWelcome?: string;
@@ -81,6 +83,7 @@ export function createRoomStore(): RoomStoreApi {
     connection(status) {
       set({
         status,
+        quiet: undefined,
         ...(status === 'connecting' ? { rejection: undefined, ended: undefined } : {}),
         ...(status === 'waiting' ? { matchPause: undefined, matchAway: undefined } : {}),
       });

@@ -216,8 +216,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (options.runtime === undefined) throw new Error('rooms runtime options are required');
     this.runtime = options.runtime;
     this.timings = roomTimings({ ...options.runtime.timings, ...options.timings });
-    const silentMs = this.timings.seatSilentSec * 1_000;
-    this.silence = new SilentSeats(Math.max(shortWaitMs(this.timings), silentMs), silentMs);
+    this.silence = new SilentSeats(this.timings);
     const maxPlayers = Math.min(Math.max(Math.floor(options.maxPlayers), 1), LIMITS.maxPlayersCeiling);
     this.minPlayers = Math.min(Math.max(options.minPlayers ?? 1, 1), maxPlayers);
     this.autoDispose = false;
@@ -489,6 +488,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       const back = this.seatFor(client);
       if (back?.connected) this.cancelRejoinTimer(back.seat);
     }
+    this.endLateness(client);
     switch (message.t) {
       case 'net.ready': {
         const seat = this.seatFor(client);
@@ -629,7 +629,11 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
     if (this.state.epoch === '') return;
     if (Date.now() < this.state.startAt) return this.cancelStart('seat-offline');
-    if (!this.pauseOnDisconnect || seat.forfeited) return;
+    if (this.pauseOnDisconnect && !seat.forfeited) this.pauseForLost(seat);
+  }
+
+  /** No tick runs without his input, so the match stops in a pause that says whom it waits for (#3881). */
+  private pauseForLost(seat: SeatState): void {
     if (!this.matchAwayHolds.has(seat.userId)) {
       this.matchAwayHolds.set(seat.userId, Date.now());
       this.matchLostUsers.add(seat.userId);
@@ -851,6 +855,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (this.matchAwayHolds.delete(userId) && this.state.pausedAt !== 0) this.armMatchAckTimeout();
     if (this.state.matchPausedBy === '' || this.matchAwayHolds.size > 0 || this.matchMenuPause) return;
     this.matchResumeRequested = true;
+  }
+
+  /** Heard again. Somebody who has left the page meanwhile is still away. */
+  private endLateness(client: Client): void {
+    const { sub } = clientGrant(client);
+    if (!this.silence.backInTime(sub) || !this.matchLostUsers.delete(sub)) return;
+    this.endAbsence(sub);
+    this.stopOrResumeWhenReady();
   }
 
   /** He looks at the page again. */
@@ -1188,6 +1200,12 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         .map((seat) => seat.userId);
       const gone = this.authorityMode === 'per-seat' ? this.silence.overdue(seated, running, serverTime) : [];
       for (const peer of [...this.clients]) if (gone.includes(clientGrant(peer).sub)) peer.leave(4004);
+      // An SDK from before the common stop would take the pause as a jump of its clock, so there the match only waits.
+      const stops = running && this.pauseOnDisconnect && this.matchPages().every((peer) => peer.userData?.barrier);
+      if (!stops || this.authorityMode !== 'per-seat') return;
+      const late = this.silence.overdueForPause(seated, serverTime);
+      for (const userId of late) this.pauseForLost(seatOfUser(this.state, userId)!);
+      if (late.length > 0) this.updateAwayVote();
     }, 1_000);
   }
 

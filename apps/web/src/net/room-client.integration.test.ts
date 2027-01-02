@@ -37,6 +37,7 @@ const timings = {
   playerReconnectSec: 0.2,
   seatReconnectSec: 0.2,
   seatSilentSec: 10,
+  seatLateSec: 30,
   idleDisposeSec: 1,
   lobbyIdleSec: 30,
   callbackTimeoutMs: 50,

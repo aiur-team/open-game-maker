@@ -62,6 +62,8 @@ export type RoomClientOptions = {
 const encoder = new TextEncoder();
 const reconnectDelays = [0, 500, 1_000, 2_000, 4_000];
 const receivedLimit = 2_000;
+/** This many pings in a row without a word from the room, and the line has gone quiet (#3881). */
+const quietAfterPings = 2;
 
 export class RoomClient {
   readonly store: RoomStoreApi;
@@ -81,6 +83,8 @@ export class RoomClient {
   private pingTimer?: ReturnType<typeof setTimeout>;
   private readonly pause: MatchPause;
   private bestPingRtt?: number;
+  /** Counted in pings, not in time: a page that slept wakes up with one late timer, not with a dead line. */
+  private unansweredPings = 0;
   private pingPhaseUnsubscribe?: () => void;
   private refreshInFlight?: { operationId: number; promise: Promise<void> };
   private consentedLeave = false;
@@ -191,6 +195,7 @@ export class RoomClient {
     if (!this.isCurrent(operationId)) return;
     this.detachRoom();
     this.room = room;
+    this.unansweredPings = 0;
     this.pause.connected();
     this.welcomed = connected && this.store.getState().you !== undefined;
     if (room.reconnection !== undefined) room.reconnection.enabled = false;
@@ -241,6 +246,8 @@ export class RoomClient {
   }
 
   private receive(type: string, payload: unknown): void {
+    this.unansweredPings = 0;
+    if (this.store.getState().quiet) this.store.setState({ quiet: undefined });
     const candidate =
       payload !== null && typeof payload === 'object'
         ? { t: type, ...(payload as Record<string, unknown>) }
@@ -395,6 +402,8 @@ export class RoomClient {
     const delay = this.pingInterval(this.store.getState().phase);
     this.pingTimer = setTimeout(() => {
       this.pingTimer = undefined;
+      if (this.unansweredPings >= quietAfterPings && this.room) this.store.setState({ quiet: true });
+      this.unansweredPings += 1;
       this.send({ t: 'ping', c: this.now() });
       this.schedulePing();
     }, delay);
