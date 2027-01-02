@@ -175,9 +175,10 @@ describe('WatcherSync, told only which revision was saved', () => {
     expect(sync.doc).toEqual(doc(5));
   });
 
-  it('asks once when the player may not read the design, without calling it out of sync', async () => {
+  // 403: they may not read it. 404: production keeps no drafts (#3723).
+  it.each([403, 404])('asks once when the design answers %i, without calling it out of sync', async (status) => {
     const fetchSnapshot = vi.fn(async (): Promise<DesignSnapshot> => {
-      throw Object.assign(new Error('not_allowed'), { status: 403 });
+      throw Object.assign(new Error('not_allowed'), { status });
     });
     const bridge = { send: vi.fn() };
     const store = createRoomStore();

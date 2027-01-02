@@ -27,7 +27,7 @@ export class WatcherSync {
   private fetchInFlight?: { generation: number; promise: Promise<void> };
   private gapTimer?: ReturnType<typeof setTimeout>;
   private generation = 0;
-  /** This player may not read the branch's revisions, so nothing more is asked for until the next welcome. */
+  /** This player may not read the branch's revisions, or production doesn't have them (#3723), so nothing more is asked for until the next welcome. */
   private refused = false;
 
   constructor(options: WatcherSyncOptions) {
@@ -128,7 +128,7 @@ export class WatcherSync {
         return generation === this.generation ? snapshot : undefined;
       } catch (error) {
         // Not a fault, and no "Catching up…": somebody without edit access stays where they are.
-        if ((error as { status?: number }).status === 403) {
+        if ([403, 404].includes((error as { status?: number }).status ?? 0)) {
           this.refused = generation === this.generation;
           return undefined;
         }
