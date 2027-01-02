@@ -801,7 +801,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       sendSettings();
     },
     setEditorMusicMuted: (muted, defaults) => {
-      currentSettings = { ...(currentSettings ?? defaults), controllerLayout: undefined }; // shows what players get
+      currentSettings = { ...(currentSettings ?? defaults), mute: defaults.mute, controllerLayout: undefined }; // shows what players get
       editorMusicMuted = muted;
       sendSettings();
     },

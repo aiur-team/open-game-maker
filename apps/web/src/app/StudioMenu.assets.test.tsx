@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   MemoryRouter,
   Outlet,
@@ -15,6 +15,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { AllowlistScreen } from '../routes/game/allowlist/AllowlistScreen';
 import { AssetScopeSheet } from '../routes/game/asset-scope/AssetScopeSheet';
+import { loadSettings, saveSettings } from '../features/editor/hud/settings';
+import { isMuted } from '../lib/sound/context';
 import { GameMenuProvider, useGameMenuControls } from './GameMenu';
 import { StudioMenu } from './StudioMenu';
 
@@ -159,4 +161,20 @@ it.each([
   openEditor(editor);
   press('Menu');
   expect([...document.querySelectorAll('.mf-tile')].map((tile) => tile.textContent)).toEqual(tiles);
+});
+
+it('mutes the game and its songs with the app, and shows a Mute that was set in the Play menu', () => {
+  openEditor(editor);
+  press('Menu');
+  fireEvent.click(grid().getByRole('button', { name: 'Sound' }));
+  const both = () => [isMuted(), loadSettings().mute];
+  expect(both()).toEqual([false, false]);
+  fireEvent.click(grid().getByRole('button', { name: 'Mute' }));
+  expect(both()).toEqual([true, true]);
+  fireEvent.click(grid().getByRole('button', { name: 'Mute' }));
+  expect(both()).toEqual([false, false]);
+  act(() => void saveSettings({ ...loadSettings(), mute: true }));
+  expect(grid().getByRole('button', { name: 'Mute' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(grid().getByRole('button', { name: 'Mute' }));
+  expect(both()).toEqual([false, false]);
 });

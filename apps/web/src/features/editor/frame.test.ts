@@ -385,8 +385,8 @@ describe('game frame adapter', () => {
     const updated = { ...settings, volume: 0.5 };
     controller.setSettings(updated);
     expect(frame.setSettings).toHaveBeenLastCalledWith({ ...updated, musicVolume: 0 });
-    controller.setEditorMusicMuted!(false, settings);
-    expect(frame.setSettings).toHaveBeenLastCalledWith(updated);
+    controller.setEditorMusicMuted!(false, { ...settings, mute: true });
+    expect(frame.setSettings).toHaveBeenLastCalledWith({ ...updated, mute: true });
     controller.dispose();
   });
 
