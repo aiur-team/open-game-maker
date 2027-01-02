@@ -34,7 +34,7 @@
 }
 
 /* There it goes left of the browser's buttons: three beside each other in Chromium, the sound in the top corner in
-   Safari (#5383). */
+   Safari (core 5383). */
 .ogm-trailer:has(video[controls]) {
   container: ogm-trailer / size;
 }
