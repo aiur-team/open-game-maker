@@ -30,6 +30,7 @@ export function describeScopeFailure(cause: unknown): { status: ScopeStatus; err
     if (cause.status === 401 && 'error' in cause.body && cause.body.error === 'fresh_sign_in_required')
       return { status: 'reauthenticate', error: '' };
   }
+  // A limit (402) is its own state: trying again before the reset cannot change it.
   if (cause instanceof ApiError && cause.status === 402)
     return {
       status: 'limited',
