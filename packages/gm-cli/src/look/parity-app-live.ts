@@ -12,6 +12,7 @@ import { inlineCssImages } from './parity-inline-images.js';
 import { answerFixture } from './parity-app-answer.js';
 import { appMocks, arriveAt, fixtureFrame, fixtureHead, fixtureLocale, openTab } from './parity-app-fixtures.js';
 export { serveApp } from './parity-app-serve.js';
+import { watchQuiet } from './parity-quiet.js';
 import type { Rect } from './score.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -26,9 +27,7 @@ export function trackAppRequests(page: Page, errors: Set<string>, frame?: string
   const okResponses = new WeakSet<object>();
   let nextOrder = 0;
   const key = (method: string, url: string) => `${method} ${url}`;
-  page.on('request', (request) => {
-    order.set(request, ++nextOrder);
-  });
+  page.on('request', (request) => void order.set(request, ++nextOrder));
   page.on('requestfailed', (request) => {
     const path = new URL(request.url()).pathname;
     // The app may drop the stand-in game's frame and make a new one.
@@ -99,6 +98,7 @@ export async function captureApp(
       socket.close();
     });
     const page = await openTab(context, fixture);
+    const quiet = watchQuiet(page);
     const pending: Promise<void>[] = [];
     const finishRequests = trackAppRequests(page, errors, fixtureFrame(fixture));
     page.on('pageerror', (error) => errors.add(`app error: ${error.message}`));
@@ -129,7 +129,7 @@ export async function captureApp(
           { timeout: 10_000 },
         );
       }
-      await page.waitForLoadState('networkidle', { timeout: 10_000 });
+      await quiet(10_000);
       await page.evaluate(async () => {
         await document.fonts.ready;
       });
