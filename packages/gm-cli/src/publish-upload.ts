@@ -27,6 +27,7 @@ import { publishAssetManifests, publishRepoFiles } from './publish-inventory.js'
 import { publishChildEnv } from './publish-sandbox.js';
 import { assertPublishCheckout } from './publish-worktree.js';
 import { stagePublishMetadata } from './stage-game-manifest.js';
+import { tellUndeclaredPlay } from './undeclared-play.js';
 
 /** The id of a game that the signed-in user may open, by its slug. */
 export async function gameId(ctx: GmContext, slug: string): Promise<string> {
@@ -141,7 +142,7 @@ function pack(folder: string, env: NodeJS.ProcessEnv): Buffer {
 }
 
 /** Builds the game in this folder as the players would get it, and packs it. */
-function buildHere(ctx: GmContext, game: string): { commit: string; archive: Buffer } {
+async function buildHere(ctx: GmContext, game: string): Promise<{ commit: string; archive: Buffer }> {
   assertPublishCheckout(game);
   if (!existsSync(join(game, 'package.json')) || !existsSync(join(game, 'manifest.json')))
     throw new UsageError(`no game in ${game}`, "run it in the game's folder or pass --checkout <folder>");
@@ -151,9 +152,7 @@ function buildHere(ctx: GmContext, game: string): { commit: string; archive: Buf
     scripts?: Record<string, string>;
   };
   rmSync(join(game, 'dist'), { recursive: true, force: true });
-  /* A game in a repository of its own has its lockfile beside it. */
-  const standalone = existsSync(join(game, 'pnpm-lock.yaml'));
-  run('pnpm', publishBuildArgs(scripts?.build ?? '', standalone, false), game, env);
+  run('pnpm', publishBuildArgs(scripts?.build ?? ''), game, env);
   if (commitOf(ctx, game, env) !== commit) throw new CommandError('the commit changed while the game was built');
   const files = mkdtempSync(join(tmpdir(), 'gm-upload-'));
   try {
@@ -161,6 +160,7 @@ function buildHere(ctx: GmContext, game: string): { commit: string; archive: Buf
     stagePublishMetadata(game, files, [...publishRepoFiles, ...publishAssetManifests], true);
     const wrong = checkPublishDist(files);
     if (wrong.length) throw new CommandError(wrong.join('\n'));
+    await tellUndeclaredPlay(join(files, 'manifest.json'), ctx.err);
     return { commit, archive: pack(files, env) };
   } finally {
     rmSync(files, { recursive: true, force: true });
@@ -187,7 +187,7 @@ async function publishUpload(
   const preview = () =>
     upload.preview && say(`preview, for the game's editors only: ${requireCredential(ctx).app}${upload.preview}`);
   if (flags.build === undefined) {
-    const { commit, archive } = buildHere(ctx, resolve(ctx.cwd, flags.checkout ?? '.'));
+    const { commit, archive } = await buildHere(ctx, resolve(ctx.cwd, flags.checkout ?? '.'));
     const size = `${(archive.length / 2 ** 20).toFixed(1)} MB`;
     if (flags.look) {
       ctx.out(ctx.json ? JSON.stringify({ commit, bytes: archive.length }) : `built ${commit}, ${size}; not uploaded`);

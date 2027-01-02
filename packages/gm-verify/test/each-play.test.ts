@@ -57,6 +57,11 @@ describe('each control by itself (#4896)', () => {
       expect(await padVerdict(seed, lives, { ...alive, b: 'cools' })).toBe(proves('move.left, move.right, a, b'));
   });
 
+  it('proves a jump that is over soon after the button is let go', async () => {
+    for (let seed = 1; seed <= 10; seed += 1)
+      expect(await padVerdict(seed, lives, { ...alive, b: 'hops' })).toBe(proves('move.left, move.right, a, b'));
+  });
+
   it('fails a button that is on the screen and cannot be pressed, and one that is never there', async () => {
     expect(await padVerdict(1, lives, { ...alive, b: 'covered' })).toMatch(/^fail: "b" cannot be pressed in play/u);
     expect(await padVerdict(1, lives, { ...alive, b: 'absent' })).toBe(

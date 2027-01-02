@@ -76,8 +76,10 @@ it.each(['', '  Add trees\n  '])('sends staged assets immediately with draft %j'
   tagPine(composer);
   fireEvent.click(draft ? enterComposerText(draft) : screen.getByRole('button', { name: 'Send tagged assets' }));
   expect(composer.value).toBe('');
-  const sent = [...screen.getByText(/Asset IDs:/u).parentElement!.children].map(({ textContent }) => textContent);
-  expect(sent.join('\n\n')).toBe(message);
+  /* In the conversation it is a tag, and the words alone. */
+  expect(screen.getByText('pine')).toBeVisible();
+  expect(screen.queryByText(/Asset IDs:/u)).toBeNull();
+  if (draft) expect(screen.getByText('Add trees')).toBeVisible();
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(`${messages}?branch=main`, expect.objectContaining({ method: 'POST' })),
   );

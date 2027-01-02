@@ -232,6 +232,9 @@ test('starts over from a save the game throws on, and keeps that save for good',
   await expect.poll(() => before?.isDetached() ?? true, { timeout: 30_000 }).toBe(true);
   await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
   await expect.poll(game.onScreen, { timeout: 60_000 }).toBeLessThan(saved - 0.25);
+  // A game paused before its first step has nothing to save, so play a little first (#5353).
+  const start = await game.onScreen();
+  await game.walk((at) => at > start + 0.25);
   await game.pause();
   await expect.poll(() => game.version(), { timeout: 30_000 }).toBeGreaterThan(game.stored());
   // The new save names the old one, and the server never prunes a revision that a later one names.

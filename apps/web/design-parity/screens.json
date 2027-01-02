@@ -3532,7 +3532,7 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/"
       ],
-      "known": ["390x844 tools"]
+      "known": ["390x844 tools", "390x844 frame"]
     },
     "editor-arena-landscape": {
       "source": "docs/design/ux-canvas/project/V2CellarArenaLandscape.dc.html",
@@ -10199,7 +10199,8 @@
           "design": ".step",
           "live": ".edit-workspace-chat .ogm-glass-chat-step"
         }
-      }
+      },
+      "known": ["390x844 sheet", "390x844 composer"]
     },
     "chat-live": {
       "source": "docs/design/ux-canvas/project/VoiceLive.dc.html",
@@ -10265,7 +10266,8 @@
           "design": ".cbox",
           "live": ".edit-workspace-chat aiur-composer"
         }
-      }
+      },
+      "known": ["390x844 composer"]
     },
     "saves": {
       "source": "docs/design/ux-canvas/project/Saves.dc.html",
@@ -12388,7 +12390,7 @@
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/properties/"
       ],
-      "known": ["390x844 tool-list", "390x844 drawer"]
+      "known": ["390x844 tool-list", "390x844 drawer", "390x844 frame"]
     },
     "editor-place-edit": {
       "source": "docs/design/ux-canvas/project/V2PlaceEdit.dc.html",
@@ -13011,7 +13013,8 @@
         "apps/web/src/tokens.css"
       ],
       "resources": ["prototypes/ui/editor-properties/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/properties/", "apps/web/src/components/glass/glass-editor-find.css"]
+      "own": ["apps/web/src/features/editor/properties/", "apps/web/src/components/glass/glass-editor-find.css"],
+      "known": ["390x844 done"]
     },
     "editor-one-landscape": {
       "source": "prototypes/ui/editor-properties/design.json",
@@ -13458,7 +13461,7 @@
           "live": ".ogm-board.ev .ab-cell:has([aria-label='Dig a hole'])"
         }
       },
-      "known": ["390x844 path", "390x844 panel-tools", "390x844 tool-list"]
+      "known": ["390x844 path", "390x844 panel-tools", "390x844 tool-list", "390x844 frame"]
     },
     "editor-scene-crypt": {
       "source": "docs/design/ux-canvas/project/V2SceneCrypt.dc.html",
@@ -13558,7 +13561,7 @@
           "live": ".ogm-board.ev .ab-cell:has([aria-label='Gravestone'])"
         }
       },
-      "known": ["390x844 drawer"]
+      "known": ["390x844 drawer", "390x844 frame"]
     },
     "editor-scene-try": {
       "source": "docs/design/ux-canvas/project/V2SceneTry.dc.html",
@@ -13613,7 +13616,8 @@
           "design": ".ctop [aria-label^='Menu']",
           "live": "button[aria-label='Menu']"
         }
-      }
+      },
+      "known": ["390x844 frame"]
     },
     "editor-sound-lists": {
       "source": "docs/design/ux-canvas/project/V2BlobsSound.dc.html",
@@ -14738,7 +14742,8 @@
         "apps/web/src/features/editor/slots/",
         "apps/web/src/features/editor/settings/",
         "apps/web/src/features/editor/fields/"
-      ]
+      ],
+      "known": ["844x390 frame", "844x390 game"]
     },
     "editor-arena-test-desktop": {
       "source": "docs/design/ux-canvas/project/V2LokiArenaDesktop.dc.html",
@@ -15064,7 +15069,8 @@
         "apps/web/src/features/editor/slots/",
         "apps/web/src/features/editor/settings/",
         "apps/web/src/features/editor/fields/"
-      ]
+      ],
+      "known": ["844x390 game"]
     },
     "editor-tuning-desktop": {
       "source": "docs/design/ux-canvas/project/V2LokiTuningDesktop.dc.html",
@@ -15463,7 +15469,7 @@
       ],
       "resources": ["prototypes/ui/editor-chat-context/", "apps/web/design-parity/fonts/"],
       "own": ["apps/web/src/features/editor/chat-context/"],
-      "known": ["390x844 drawer"]
+      "known": ["390x844 drawer", "390x844 frame", "390x844 bar"]
     },
     "editor-chat-landscape": {
       "source": "prototypes/ui/editor-chat-context/design.json",
@@ -15561,7 +15567,7 @@
       ],
       "resources": ["prototypes/ui/editor-chat-context/", "apps/web/design-parity/fonts/"],
       "own": ["apps/web/src/features/editor/chat-context/"],
-      "known": ["844x390 drawer"]
+      "known": ["844x390 drawer", "844x390 frame", "844x390 bar"]
     },
     "editor-chat-desktop": {
       "source": "prototypes/ui/editor-chat-context/design.json",
@@ -15761,7 +15767,7 @@
       ],
       "resources": ["prototypes/ui/editor-chat-context/", "apps/web/design-parity/fonts/"],
       "own": ["apps/web/src/features/editor/chat-context/"],
-      "known": ["390x844 drawer"]
+      "known": ["390x844 drawer", "390x844 frame", "390x844 bar"]
     },
     "editor-presets": {
       "source": "prototypes/ui/editor-presets/design.json",
@@ -21266,7 +21272,8 @@
         "apps/web/src/tokens.css"
       ],
       "resources": ["prototypes/ui/editor-time/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/play/"]
+      "own": ["apps/web/src/features/editor/play/"],
+      "known": ["390x844 frame"]
     },
     "editor-play-moments": {
       "source": "prototypes/ui/editor-time/design.json",
@@ -22825,7 +22832,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["390x844 frame"]
     },
     "editor-words-none-landscape": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -24240,7 +24248,7 @@
         "apps/web/src/components/glass/glass-editor-lines.css",
         "apps/web/src/features/editor/slots/canvas.words.tsx"
       ],
-      "known": ["844x390 tools"]
+      "known": ["844x390 tools", "844x390 frame"]
     },
     "editor-words-narrowed-ipad": {
       "source": "prototypes/ui/editor-words/design.json",

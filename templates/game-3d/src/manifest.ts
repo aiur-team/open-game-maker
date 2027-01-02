@@ -67,6 +67,20 @@ export const manifest: GameManifest = {
       },
     },
   },
+  /* It opens in play. With a title, say how the game starts instead: start: { tap, keys, pad } (docs: input check). */
+  playArea: { directToPlay: true },
+  /* Every key and what it does. The game, the app's controls menu and the release check read this one list. */
+  controlBindings: {
+    KeyW: 'move.up',
+    ArrowUp: 'move.up',
+    KeyS: 'move.down',
+    ArrowDown: 'move.down',
+    KeyA: 'move.left',
+    ArrowLeft: 'move.left',
+    KeyD: 'move.right',
+    ArrowRight: 'move.right',
+    Space: 'jump',
+  },
   presentation: { orientation: 'landscape', minLogical: { w: 640, h: 360 }, fit: 'responsive' },
   view: 'fixed',
   dimension: '3d',
