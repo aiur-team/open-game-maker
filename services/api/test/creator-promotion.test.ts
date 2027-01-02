@@ -149,6 +149,7 @@ function fakeGitHub(state: { labels?: string[]; required?: string | null } = {})
         merge_commit_sha: isMerged ? 'c'.repeat(40) : null,
       };
     }
+    if (method === 'GET' && path.includes('/files?')) return [{ filename: 'games/demo/src/game.ts' }];
     if (method === 'GET' && path.includes('/check-runs')) {
       const conclusion = state.required === undefined ? 'success' : state.required;
       return {
@@ -362,18 +363,38 @@ it('merges an approved edit itself once its check is green, and waits while a ho
   const { github, merged } = fakeGitHub(state);
   let clock = Date.parse(now);
   const run = createPromotions(deps, { github, gm: fakeGm({ code: 1, buildId: 'x' }), now: () => clock });
+  const later = async (ms = 61_000) => {
+    clock += ms;
+    await run();
+  };
   enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
-  for (let pass = 0; pass < 3; pass++) await run();
+  for (let pass = 0; pass < 3; pass++) await later();
   state.required = 'failure';
-  await run();
+  await later();
   state.required = 'success';
   state.labels = ['hold:release'];
-  clock += 3 * 60 * 60_000; // Longer than a merge may take: a hold is not a failure.
-  await run();
+  await later(3 * 60 * 60_000); // Longer than a merge may take: a hold is not a failure.
   expect(merged.size).toBe(0);
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'merging' });
+  state.labels = ['agent:rework'];
+  await later();
+  expect(merged.size).toBe(0);
   state.labels = [];
-  await run();
+  await later();
   expect([...merged]).toEqual(['112']);
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'publishing' });
+});
+
+it("looks again when the host ran another publish of the game meanwhile, and reads a standalone game's ticket in the instance repository", async () => {
+  const { deps } = setup();
+  deps.db.update(schema.games).set({ githubPath: '', githubRepo: 'demo' }).run();
+  const { github } = fakeGitHub();
+  const gm = fakeGm({ code: 75, buildId: 'x' });
+  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
+  for (let pass = 0; pass < 4; pass++) await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'publishing' });
+  expect(gm).toHaveBeenCalledTimes(2);
+  const { owner: home, name } = deps.config.instanceRepo;
+  expect(github.mock.calls.some(([, path]) => path === `/repos/${home}/${name}/issues/12`)).toBe(true);
 });

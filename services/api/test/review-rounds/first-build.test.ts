@@ -63,6 +63,7 @@ function world() {
   const state = {
     pull,
     labels: ['agent:ci-wait', 'game:forest'],
+    files: ['games/forest/src/game.ts', 'pnpm-lock.yaml'],
     checks: { required: 'success', 'ogm/boundary': 'success' } as Record<string, string | null>,
     refuse: undefined as Error | undefined,
   };
@@ -77,6 +78,8 @@ function world() {
       return { merged: true };
     }
     if (path.endsWith('/pulls/112')) return { ...pull };
+    if (path.includes('/files?')) return state.files.map((filename) => ({ filename }));
+    if (path.includes('/compare/')) return { status: 'diverged' };
     if (path.includes(`/commits/${pull.head.sha}/check-runs`))
       return {
         check_runs: Object.entries(state.checks).map(([name, conclusion], id) => ({
@@ -139,20 +142,25 @@ it('takes a finished first build to its maker as the game, and no player gets an
   );
 });
 
-it.each<[string, (state: ReturnType<typeof world>['state']) => void]>([
+it.each<[string, (state: ReturnType<typeof world>['state'], deps: ReturnType<typeof makeDeps>) => void]>([
   ['a red check', ({ checks }) => (checks.required = 'failure')],
   ['a check still running', ({ checks }) => (checks.extra = null)],
   ['no required check at all', ({ checks }) => delete checks.required],
   ['a change outside its own folder', ({ checks }) => (checks['ogm/boundary'] = 'failure')],
+  ["another game's folder", (state) => (state.files = ['games/other/src/game.ts'])],
   ['a draft', ({ pull }) => (pull.draft = true)],
   ['a conflict', ({ pull }) => (pull.mergeable = false)],
   ['a hold on the ticket', ({ labels }) => labels.push('hold:release')],
   ['a hold on the pull request', ({ pull }) => pull.labels.push({ name: 'hold-for-look' })],
   ['a worker still on it', (state) => (state.labels = ['agent:in-progress'])],
+  [
+    'a worker still on it whose push the fleet labelled',
+    (_state, deps) => (deps.registry.workerBusy = async () => true),
+  ],
   ['a parked ticket', (state) => (state.labels = ['agent:parked'])],
 ])('leaves it alone with %s', async (_name, change) => {
   const { deps, state, merges, gm, pass } = world();
-  change(state);
+  change(state, deps);
   await pass(4);
   expect(merges).toEqual([]);
   expect(gm).not.toHaveBeenCalled();
@@ -179,6 +187,46 @@ it('leaves a listed game alone: its builds can reach players', async () => {
   deps.db.update(schema.games).set({ visibility: 'listed' }).run();
   await pass(3);
   expect(merges).toEqual([]);
+});
+
+it('publishes nothing of a game its maker listed after the merge', async () => {
+  const { deps, gm, pass } = world();
+  await pass();
+  deps.db.update(schema.games).set({ visibility: 'listed' }).run();
+  await pass(3);
+  expect(gm).not.toHaveBeenCalled();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'failed', error: 'game_is_listed' });
+});
+
+it('does not take a publish of an older main that ended after the merge for the game', async () => {
+  const { deps, gm, pass } = world();
+  await pass();
+  addBuild(deps, 'build_old', 'f'.repeat(40), '2027-01-02T02:12:00.000Z');
+  await pass();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'publishing' });
+  expect(gm).toHaveBeenCalledTimes(1);
+  await pass();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'drafted' });
+});
+
+it('looks again after the host ran another publish of the game', async () => {
+  const { deps, gm, pass } = world();
+  gm.mockResolvedValueOnce({ code: 75, stdout: '' });
+  await pass(5);
+  expect(gm).toHaveBeenCalledTimes(2);
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'drafted' });
+});
+
+it('takes the repair of a failed publish for the game', async () => {
+  const { deps, gm, clock, pass } = world();
+  gm.mockResolvedValue({ code: 1, stdout: '' });
+  await pass(4);
+  clock.now += 20 * 60_000;
+  await pass(4);
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'failed' });
+  addBuild(deps, 'build_repair', mergeSha, '2027-01-02T04:00:00.000Z');
+  await pass();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'drafted' });
 });
 
 it('uses the build another publisher made after the merge instead of publishing again', async () => {
@@ -223,8 +271,9 @@ it('gives up on a merge GitHub keeps refusing, and lands it after its worker pus
   expect(repairs).toHaveLength(1);
   state.refuse = undefined;
   state.pull.head = { sha: 'e'.repeat(40) };
-  state.labels = ['agent:ci-wait'];
-  await pass(3);
+  state.labels.push('agent:ci-wait');
+  await pass(4);
+  expect(state.labels).not.toContain('agent:error');
   expect(merges).toHaveLength(1);
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'drafted' });
 });

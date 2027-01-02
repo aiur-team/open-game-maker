@@ -11,7 +11,13 @@ import type { Promotion } from './promotion-store.js';
 
 export type GitHubRequest = (method: string, path: string, body?: unknown) => Promise<unknown>;
 export type GmRun = (args: string[], timeoutMs: number) => Promise<{ code: number; stdout: string }>;
-export type PromotionContext = { deps: AppDeps; github: GitHubRequest; gm: GmRun; now: () => number };
+export type PromotionContext = {
+  deps: AppDeps;
+  github: GitHubRequest;
+  gm: GmRun;
+  now: () => number;
+  runs: Map<string, { code?: number }>;
+};
 
 /** A step that cannot succeed: the promotion stops here and keeps the previous version live. */
 export class StepFailure extends Error {}
@@ -43,7 +49,7 @@ export async function findPull(ctx: PromotionContext, repo: string, owner: strin
 }
 
 /** Whether the PR head carries the commit the creator approved. */
-async function contains(ctx: PromotionContext, repo: string, sha: string, head: string): Promise<boolean> {
+export async function contains(ctx: PromotionContext, repo: string, sha: string, head: string): Promise<boolean> {
   if (!/^[a-f0-9]{40}$/u.test(sha) || sha === head) return true;
   // GitHub answers 404 for a commit the branch never received.
   const value = (await ctx.github('GET', `${reviewRepoPath(repo)}/compare/${sha}...${head}`).catch((error: Error) => {

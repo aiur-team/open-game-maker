@@ -19,7 +19,7 @@ import {
   type GmRun,
   type PromotionContext,
 } from './promotion-github.js';
-import { advanceFirstBuild, createFirstBuilds, stopFirstBuild } from './first-build.js';
+import { advanceFirstBuild, createFirstBuilds, LOOK_AGAIN, LOOK_MS, stopFirstBuild } from './first-build.js';
 import { enqueueApproved, openPromotions, writePromotion, type Promotion } from './promotion-store.js';
 
 export type { GitHubRequest, GmRun } from './promotion-github.js';
@@ -73,13 +73,14 @@ function existingRelease(ctx: PromotionContext, game: GameRow, sha: string) {
     );
 }
 
-async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion>> {
+async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion> | null> {
   const done = existingRelease(ctx, game, row.mergeSha!);
   if (done) {
     recordStage(ctx, game, row.ticket, 'cdn_verified', new Date(ctx.now()).toISOString(), done.version);
     return { step: 'promoting', version: done.version };
   }
   const result = await ctx.gm(['publish', game.slug!, '--sha', row.mergeSha!, '--json'], PUBLISH_TIMEOUT_MS);
+  if (result.code === LOOK_AGAIN) return null;
   const out = lastJson(result.stdout);
   // A skipped or pending release is not a published one.
   if (result.code !== 0 || out?.state !== 'done' || out.publishResult || typeof out.buildId !== 'string')
@@ -110,7 +111,7 @@ function advance(ctx: PromotionContext, row: Promotion, game: GameRow, repo: str
 }
 
 async function repair(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string): Promise<void> {
-  if (row.kind) await stopFirstBuild(ctx, row, repo);
+  if (row.kind) await stopFirstBuild(ctx, row, game);
   writePromotion(ctx.deps.db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
 }
 
@@ -144,7 +145,14 @@ export const promotionsWithToken = (deps: AppDeps, token: string, gmCommand?: st
   });
 
 export function createPromotions(deps: AppDeps, io: { github: GitHubRequest; gm?: GmRun; now?: () => number }) {
-  const ctx: PromotionContext = { deps, github: io.github, gm: io.gm ?? gmRunner(), now: io.now ?? Date.now };
+  const ctx: PromotionContext = {
+    deps,
+    github: io.github,
+    gm: io.gm ?? gmRunner(),
+    now: io.now ?? Date.now,
+    runs: new Map(),
+  };
+  const looked = new Map<string, number>();
   const queueFirstBuilds = createFirstBuilds(ctx);
   let running = false;
   return async (): Promise<void> => {
@@ -154,6 +162,12 @@ export function createPromotions(deps: AppDeps, io: { github: GitHubRequest; gm?
       enqueueApproved(deps.db, ctx.now());
       await queueFirstBuilds();
       for (const row of openPromotions(deps.db)) {
+        // Each look at a merge that waits is several GitHub reads, so it is taken once a minute.
+        const key = `${row.gameId}:${row.ticket}`;
+        if (row.step === 'merging') {
+          if (ctx.now() - (looked.get(key) ?? -Infinity) < LOOK_MS) continue;
+          looked.set(key, ctx.now());
+        } else looked.delete(key);
         await step(ctx, row).catch((error: unknown) => {
           // A transient GitHub error leaves the step to retry on the next pass.
           deps.log({

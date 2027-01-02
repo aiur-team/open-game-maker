@@ -219,13 +219,14 @@ fi
 
 When the worker of a new game's first playable has ended and its pull request is ready, the studio API merges it and
 publishes it to the game's own draft (#5211). It looks once a minute and merges only the exact head it checked: `required`
-and, in a shared repository, `ogm/boundary` passed, no other check is red or running, no conflict, and no `hold*` label on
-the pull request or its ticket. The maker then opens the built game and gets "Your game is playable". Nothing goes to
+and, in a shared repository, `ogm/boundary` passed, every changed file is the game's own, no other check is red or
+running, no conflict, no run of its worker going on, and no `hold*` label on the pull request or its ticket. The maker then opens the built game and gets "Your game is playable". Nothing goes to
 players, and a game that is already listed is left alone. An approved edit is merged by the same rule.
 
 - To stop one: put a `hold` label on the pull request. Taking it off lets the merge go on.
 - A merge GitHub refuses for an hour, or a publish that fails twice 20 minutes apart, files one repair ticket and the task
-  says Stopped (`agent:error`). After a failed merge a new push with `agent:ci-wait` is tried again.
+  says Stopped (`agent:error`). After a failed merge a new push with `agent:ci-wait` is tried again; after a failed
+  publish, a build somebody publishes with the merge in it counts.
 - `OGM_PUBLISH_COMMAND` in `api.env` names a host program that runs `gm` for these publishes, so the build doesn't run in
   the API's own slice. It is called with gm's path and arguments and keeps stdout for gm. Exit 75 says that another publish
   of the game ran while it waited: the API looks again. Empty: the API runs `gm` itself.
