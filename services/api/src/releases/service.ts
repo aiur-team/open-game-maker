@@ -35,7 +35,7 @@ import {
   skipSupersededCandidates,
 } from './release-check-store.js';
 import { requireInputCheck } from '../input-checks/gate.js';
-import { requireChecks, requirePlayable, requireReleaseJob } from './release-requirements.js';
+import { isOvertaken, requireChecks, requirePlayable, requireReleaseJob } from './release-requirements.js';
 import { requireReleaseArtifact, requireWayBack, uploadReleaseArtifact } from './artifact.js';
 import {
   releaseGateFlags,
@@ -414,8 +414,8 @@ export async function publish(deps: AppDeps, runtime: ReleaseRuntime, input: Pub
   if (gated && !input.mode && !input.requireListed && branch.latestBuildId !== build.id)
     skipSupersededCandidates(deps, branch.id, build.id);
   requireReleaseCheck(deps, build.id, gated ? branch.headRev : undefined);
-  if ((input.requireListed || input.mode) && branch.latestBuildId !== build.id)
-    throw new ReleaseError('build_superseded', 409);
+  const overtaken = branch.latestBuildId !== build.id || isOvertaken(deps, build, input);
+  if ((input.requireListed || input.mode) && overtaken) throw new ReleaseError('build_superseded', 409);
   if (input.mode === 'automatic' && build.jobId) requireReleaseJob(deps, input.gameId, build.jobId, true);
   await requireReleaseArtifact(deps, build);
   const paidApisAtValidation = input.mode ? paidApisDuringGameplay(deps.db) : undefined;

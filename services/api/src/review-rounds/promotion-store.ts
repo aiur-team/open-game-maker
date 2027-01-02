@@ -22,6 +22,8 @@ export type Promotion = {
   mergeSha?: string;
   mergedAt?: string;
   retryAt?: string;
+  /** While its publish runs: the live build that this edit was compared with, '' for none (release-requirements.ts). */
+  overBuild?: string;
   version?: string;
   failedStep?: PromotionStep;
   error?: string;
@@ -158,6 +160,21 @@ export function approvedEdit(db: Db, gameId: string, buildId: string): Promotion
   );
 }
 
+/** The approved edit of this commit whose `gm publish` runs now, and not one that somebody runs by hand later. */
+export const runningEdit = (db: Db, gameId: string, mergeSha: string): Promotion | undefined =>
+  allPromotions(db).find(
+    (row) => row.gameId === gameId && row.mergeSha === mergeSha && row.step === 'publishing' && !row.retryAt,
+  );
+
+/** The build of the game's live version, '' for none. */
+export const liveBuildId = (db: Db, gameId: string): string =>
+  db
+    .select({ buildId: schema.releases.buildId })
+    .from(schema.games)
+    .innerJoin(schema.releases, eq(schema.releases.id, schema.games.publishedReleaseId))
+    .where(eq(schema.games.id, gameId))
+    .get()?.buildId ?? '';
+
 /** Changes of the chat whose record says that they stopped after their merge. */
 export const stoppedChanges = (db: Db): Promotion[] =>
   allPromotions(db).filter(
@@ -170,7 +187,14 @@ export function retryPromotion(db: Db, gameId: string, ticket: string, at: strin
   const row = readPromotion(db, gameId, ticket);
   if (!row || row.kind || row.step !== 'failed' || !row.failedStep || FINAL.includes(row.error)) return false;
   /* Its repair ticket stays open and hears of it if this fails too. */
-  const again = { step: row.failedStep, stepAt: at, failedStep: undefined, error: undefined, retryAt: undefined };
+  const again = {
+    step: row.failedStep,
+    stepAt: at,
+    failedStep: undefined,
+    error: undefined,
+    retryAt: undefined,
+    overBuild: undefined,
+  };
   writePromotion(db, { ...row, ...again, repairTicket: undefined });
   return true;
 }

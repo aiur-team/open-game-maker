@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -209,6 +209,7 @@ it('publishes an edit over an older build that only got a save since the merge',
 it('goes on waiting for players while GitHub does not answer', async () => {
   const { deps, gm, github, release, edit } = beside(new Error('github_review_http_503'));
   release();
+  writePromotion(deps.db, { ...edit()!, overBuild: 'from a publish that an API restart ended' });
   let clock = Date.parse(now);
   const run = createPromotions(deps, { github, gm, plays: async () => 'somebody', now: () => clock });
   for (let pass = 0; pass < 4; pass++) {
@@ -216,6 +217,7 @@ it('goes on waiting for players while GitHub does not answer', async () => {
     await run();
   }
   expect(edit()).toMatchObject({ step: 'publishing', waitsFor: 'somebody' });
+  expect(edit()).not.toHaveProperty('overBuild');
 });
 
 it('calls no edit live that the game went back from, so its build stays held (#5324)', async () => {
@@ -231,4 +233,49 @@ it('calls no edit live that the game went back from, so its build stays held (#5
     .values({ ...deps.db.select().from(schema.builds).get()!, ...build })
     .run();
   expect(approvedEdit(deps.db, gameId, 'build_2')).toBeDefined();
+});
+
+it.each([
+  ['ahead', { step: 'live', version: '1.1.0' }, ['publish', 'promote']],
+  ['behind', { step: 'publishing', retryAt: expect.any(String) }, ['publish', 'publish']],
+])(
+  'compares again when a version went out during its build, which is then not released: %s',
+  async (is, ends, runs) => {
+    const { deps, github, release, edit } = beside(is);
+    const gm = vi.fn<GmRun>(async (args) => {
+      if (args[0] !== 'publish') return { code: 0, stdout: '{}' };
+      /* The release refuses the first build; the second one still waits for its check. */
+      const isFirst = edit()!.overBuild === '';
+      release();
+      return { code: isFirst ? 1 : 75, stdout: '{}' };
+    });
+    const run = createPromotions(deps, { github, gm, plays: async () => 'nobody', now: () => Date.parse(now) });
+    for (let pass = 0; pass < 3; pass++) await run();
+    expect(edit()).toMatchObject(ends);
+    expect(gm.mock.calls.map(([args]) => args[0])).toEqual(runs);
+  },
+);
+
+it('compares again for a private game too, and takes no build of its own for another one', async () => {
+  const { deps, github, release, edit } = beside('behind');
+  deps.db.update(schema.games).set({ visibility: 'private' }).run();
+  const skipped = { code: 0, stdout: JSON.stringify({ state: 'done', buildId: 'b', publishResult: 'skipped' }) };
+  const gm = vi.fn<GmRun>(async () => (release(), skipped));
+  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  await run();
+  expect(edit()).toMatchObject({ step: 'publishing' });
+  await run();
+  expect(edit()).toMatchObject({ step: 'drafted' });
+
+  /* The edit's own build went live, and its files cannot be verified. */
+  const own = beside('behind');
+  rmSync(join(own.deps.config.gamesRoot, gameId, 'build_1', '.ogm-cdn-manifest'));
+  own.deps.db
+    .update(schema.builds)
+    .set({ gitSha: 'a'.repeat(40) })
+    .run();
+  const published = { code: 0, stdout: JSON.stringify({ state: 'done', buildId: 'build_1' }) };
+  const io = { github: own.github, gm: async () => (own.release(), published), plays: async () => 'nobody' as const };
+  await createPromotions(own.deps, { ...io, now: () => Date.parse(now) })();
+  expect(own.edit()).toMatchObject({ step: 'failed', error: 'cdn_not_verified' });
 });

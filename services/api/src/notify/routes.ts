@@ -9,7 +9,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
-import { deliver, deliverStored } from './deliver.js';
+import { deliver, deliverStored, reachPhones } from './deliver.js';
 import { deleteSubscription, listNotifications, markRead, replayNotifications, upsertSubscription } from './store.js';
 import { createStreamHub, formatSseFrame, type SSEWriter, type StreamHub } from './stream.js';
 import { loadOrCreateVapid } from './vapid.js';
@@ -21,6 +21,7 @@ type NotifyRuntime = {
   stream: StreamHub;
   deliver: (trigger: z.output<typeof NotificationTrigger>) => Promise<{ delivered: number }>;
   deliverStored: (notification: Notification, options?: { retryFailures?: boolean }) => Promise<void>;
+  reachPhones: (notification: Notification) => Promise<boolean>;
 };
 
 const STREAM_RETRY_MS = 30_000;
@@ -50,6 +51,8 @@ export function setup(deps: AppDeps): void {
     deliver: deliverTrigger,
     deliverStored: (notification, options) =>
       deliverStored({ sqlite: deps.sqlite, stream, push: webpush, log: deps.log }, notification, options),
+    reachPhones: (notification) =>
+      reachPhones({ sqlite: deps.sqlite, stream, push: webpush, log: deps.log }, notification),
   });
   deps.events.on('notify', (trigger) => {
     void deliverTrigger(trigger).catch((error: unknown) => {
