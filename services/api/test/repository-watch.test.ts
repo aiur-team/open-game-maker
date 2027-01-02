@@ -13,22 +13,23 @@ const second = { game: 'g_00000000-0000-4000-8000-000000000009', owner: 'u_00000
 const OWNER = 'u_00000000-0000-4000-8000-000000000011';
 afterEach(() => void vi.unstubAllGlobals());
 
-/** Two games in one repository, and one in another that stays private. */
+/** Two games in one repository, one in another that stays private, and one that is a folder of the instance's. */
 function studio() {
   const { deps } = setup();
   setUpNotices(deps);
   const first = deps.db.select().from(games).get()!;
-  const place = { githubOwner: 'Example', githubRepo: 'Shared' };
+  const place = { githubOwner: 'Example', githubRepo: 'Shared', githubPath: '' };
   deps.db
     .update(games)
     .set({ title: 'Lantern', ownerId: OWNER, ...place })
     .run();
-  const more = { ...first, createdAt: now, ownerId: second.owner };
+  const more = { ...first, createdAt: now, ownerId: second.owner, githubPath: '' };
   deps.db
     .insert(games)
     .values([
       { ...more, id: second.game, slug: 'harbour', title: 'Harbour', githubOwner: 'example', githubRepo: 'shared' },
       { ...more, id: 'g_other', slug: 'other', title: 'Other', githubOwner: 'example', githubRepo: 'other' },
+      { ...more, id: 'g_zoo', slug: 'zoo', githubOwner: 'example', githubRepo: 'folders', githubPath: 'games/zoo' },
     ])
     .run();
   ensureMainBranch(deps.sqlite, second.game);
@@ -71,18 +72,18 @@ it('follows a repository that was made public on GitHub, and tells each owner on
   version('Only in the studio', null);
   await look();
   expect(asked).toHaveLength(2);
-  expect(recorded()).toEqual(['private', 'private', 'private']);
+  expect(recorded()).toEqual(['private', 'private', 'private', 'private']);
 
   says(() => Response.json({ visibility: 'public' }));
   await look();
   /* By slug: castle-game and harbour share the repository. */
-  expect(recorded()).toEqual(['public', 'public', 'private']);
+  expect(recorded()).toEqual(['public', 'public', 'private', 'private']);
   const lantern = [
     'Lantern is public on GitHub now',
     'Everyone can read its unreleased versions: Night mode, Boss rush.',
   ];
   expect(told(OWNER)).toEqual([lantern]);
-  expect(told(second.owner)).toEqual([['Harbour is public on GitHub now', '']]);
+  expect(told(second.owner)).toEqual([['Harbour is public on GitHub now', 'Everyone can read its files.']]);
   expect(artifactEpoch(deps.db, 'game', ids.game)).not.toBe('');
 
   await look();
@@ -102,7 +103,7 @@ it.each([
   const { says, look, recorded, told } = studio();
   says(answer);
   await look();
-  expect(recorded()).toEqual(['private', 'private', 'private']);
+  expect(recorded()).toEqual(['private', 'private', 'private', 'private']);
   expect(told(OWNER)).toEqual([]);
 });
 

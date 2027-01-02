@@ -710,9 +710,7 @@ Shared blob entries require independent per-game authorization throughout the st
 For an externally registered daemon, install the trusted repository workspace hooks described in
 [New Game planning](../reference/new-game-request.md#automatic-planning). Install the deployed `gm-design-loop`
 skill in feature workspaces through those hooks. Give the daemon a tracker label prefix other than `game`, which
-identifies the game on its tickets. Its trusted `before_run` must also run the push guard at the top of `before_run` in
-`renderDaemonFiles().hooks`: without it an agent can push to a repository that was made public on GitHub. The guard
-needs `gh` in the worker, signed in for that repository. Its trusted `before_remove` must also run
+identifies the game on its tickets. Its trusted `before_remove` must also run
 the whole-repository build/upload block from `renderDaemonFiles().hooks` before revoking the repository grant; configure
 the daemon hook secret, internal API URL, asset stager, and asset/blob stores outside the workspace. Keep
 the host's `~/.config/ogm` directory denied in the worker and build sandbox profiles. Registration does not rewrite

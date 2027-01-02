@@ -1,4 +1,4 @@
-import type { Notification } from '@ogm/contracts';
+import { ROOT_GAME_PATH, type Notification } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 
@@ -10,6 +10,8 @@ import { insertNotification } from '../notify/store.js';
 import { versionsInGit } from '../operator/unreleased-work.js';
 
 const { games } = schema;
+/** Who can read the shared repository of an instance is its operator's choice, not news to a game's owner. */
+const known = and(eq(games.repoVisibility, 'private'), eq(games.githubPath, ROOT_GAME_PATH));
 const EVERY_MS = 5 * 60_000;
 /** What a notification holds at most. */
 const TITLE = 120;
@@ -17,7 +19,7 @@ const BODY = 400;
 const repository = sql<string>`lower(${games.githubOwner} || '/' || ${games.githubRepo})`;
 
 function readable(names: string[]): string {
-  if (!names.length) return '';
+  if (!names.length) return 'Everyone can read its files.';
   const text = (shown: number) => {
     const rest = names.length - shown;
     return `Everyone can read its unreleased versions: ${names.slice(0, shown).join(', ')}${rest ? ` and ${rest} more` : ''}.`;
@@ -34,7 +36,7 @@ function recordPublic({ db, sqlite }: AppDeps, key: string): Notification[] {
       const turned = tx
         .select()
         .from(games)
-        .where(and(sql`${repository} = ${key}`, eq(games.repoVisibility, 'private')))
+        .where(and(sql`${repository} = ${key}`, known))
         .all();
       return turned.map((game) => {
         tx.update(games).set({ repoVisibility: 'public' }).where(eq(games.id, game.id)).run();
@@ -60,7 +62,7 @@ export function repositoryWatcher(deps: AppDeps) {
     const places = deps.db
       .select({ key: repository, owner: games.githubOwner, name: games.githubRepo })
       .from(games)
-      .where(and(eq(games.repoVisibility, 'private'), isNotNull(games.githubOwner), isNotNull(games.githubRepo)))
+      .where(and(known, isNotNull(games.githubOwner), isNotNull(games.githubRepo)))
       .groupBy(repository)
       .all();
     let unknown = 0;
