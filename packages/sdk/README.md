@@ -84,7 +84,8 @@ an ordinary saved value: seen at once, undone in one press, in the published gam
 Groups are `enemy`, `player`, `friend`, `pickup` and `scenery`. The value is `{ "group:enemy": { "tint": "#2f6bff" } }`;
 `kind:scout` wins over its group, and `setLook` (`@ogm/contracts/looks`) makes the next value. The SDK takes the value
 out of the design before the game's schema reads it, so the game has nothing to add there, and a colour alone never
-calls `applyDesign`. Each figure needs one line where it is made:
+calls `applyDesign`. The editor has the same value as Colour on a placed thing, where a kind here has the id of its card
+or prefab, or its asset in `assets`. Each figure needs one line where it is made:
 
 - three.js, `@gm/sdk/looks/three`: `bindLook(runtime.looks, root, { kind: 'scout', group: 'enemy' }, { skip: ['club'] })`.
   `skip` names parts that keep their colours. The figure gets its own materials, so bind before keeping references to
@@ -389,6 +390,19 @@ setTest(values) { cheats.safe = values['test.safe'] === true; cheats.still = val
 - "Clear all" sends `edit` with an empty layout, or `play` with one while the fight runs.
 - `testRun` of `@gm/sdk/core` does the phases and reports each try, so the chat can tell how often the person lost:
   [example](../../docs/reference/editor-arena.md#one-test-run).
+
+**Waves.** Declare `editor: { waves: true }` and the properties of a placed enemy get a "Wave" row, 1 to 20; each
+placement then has its `wave`, absent for the first. `arenaWaves(layout)` of `@gm/sdk/core` gives the ids of each wave in
+order, and a wave nobody is in is skipped:
+
+```ts
+arenaWaves([{ id: 'a', wave: 3 }, { id: 'b' }, { id: 'c', wave: 3 }]); // [['b'], ['a', 'c']]
+```
+
+- While editing (`edit`) show every wave, so each thing can be moved.
+- `play` starts with the first wave. The next comes about a second after the last enemy of this one is down. `reset`
+  starts at the first again.
+- A wave's spot that is taken by then becomes the nearest free one.
 
 ### Opening saved scenes
 

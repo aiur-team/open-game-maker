@@ -61,6 +61,31 @@
     width: 44px;
   }
 }
+/* A row of colours (prototypes/ui/editor-chat-shows, `.colours`): each has 48 pixels, and less only where the name
+   leaves no room. */
+.ev .set .ogm-dev-control:has(> .ogm-dev-swatches) {
+  min-height: 56px;
+}
+.ev .set .ogm-dev-swatches {
+  box-sizing: border-box;
+  flex: 1 1 192px;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0 6px;
+  gap: 0;
+}
+.ev .set .ogm-dev-swatches:has(> :nth-child(5)) {
+  flex-basis: 240px;
+}
+.ev .set .ogm-dev-swatches > button {
+  position: relative;
+  margin: 9px 3px;
+}
+.ev .set .ogm-dev-swatches > button::before {
+  position: absolute;
+  inset: -11px;
+  content: '';
+}
 /* What a locked thing keeps. */
 .ev .set .fixed {
   display: contents;

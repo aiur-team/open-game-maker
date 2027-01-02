@@ -19,3 +19,4 @@ export { reportParts, type PartBounds, type PartMap } from './parts.js';
 export { testRun, type TestRun, type TestRunParts } from './test-run.js';
 export { createPool, type Pool, type PoolOptions } from './pool.js';
 export { fitIntegerPixels } from './integer-pixels.js';
+export { arenaWaves } from '@ogm/contracts/browser';

@@ -20,6 +20,14 @@ const lookSchema = z.strictObject({
 });
 export type Look = z.infer<typeof lookSchema>;
 
+/** The colours the editor offers by hand, as drawn in prototypes/ui/editor-chat-shows. The chat may set any other. */
+export const LOOK_COLOURS = [
+  { label: 'Red', tint: '#d03030' },
+  { label: 'Blue', tint: '#2f6bff' },
+  { label: 'Green', tint: '#3fa34d' },
+  { label: 'Gold', tint: '#e0b030' },
+] as const;
+
 const lookKeySchema = z.union([
   z.templateLiteral(['group:', lookGroupSchema]),
   z.templateLiteral(['kind:', lookKindIdSchema]),
