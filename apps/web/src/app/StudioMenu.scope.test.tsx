@@ -470,3 +470,9 @@ it('keeps game scope for a verified collaborator and clears it when edit access 
   fireEvent.click(screen.getByRole('button', { name: 'Revoke edit' }));
   expect(screen.getByRole('dialog', { name: 'Tasks' })).toHaveAttribute('data-task-scope', 'all');
 });
+
+it('opens the report from a link in the editor (#4981)', () => {
+  show('/g/g_00000000-0000-4000-8000-000000000001?mode=edit&menu=bug');
+  expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'What went wrong?' })).toBeVisible();
+});

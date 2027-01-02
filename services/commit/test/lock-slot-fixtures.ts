@@ -39,7 +39,7 @@ export const lock: AssetsLock = {
 
 export function setup(
   files: Record<string, unknown>,
-  options: { visibility?: 'private' | 'public'; verdict?: boolean } = {},
+  options: { visibility?: 'private' | 'public'; verdict?: boolean; path?: string } = {},
 ) {
   const request = vi.fn(async (route: string, args: Record<string, unknown> = {}) => {
     if (route.includes('/git/ref/')) return { data: { object: { sha: 'base' } } };
@@ -62,7 +62,7 @@ export function setup(
         owner: 'owner',
         name: 'repo',
         visibility: options.visibility ?? 'private',
-        path: 'games/sample',
+        path: options.path ?? 'games/sample',
         slug: 'sample',
       }),
     },

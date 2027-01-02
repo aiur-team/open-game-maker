@@ -78,3 +78,29 @@ export function logoImage(file: File): Promise<LogoImage> {
 /** A turn still being taken or drawn. */
 export const inFlight = (turn: { status: string; batch?: { status: string } }) =>
   turn.status === 'sending' || turn.batch?.status === 'pending';
+
+export const imageNoun = { logo: 'Logo', background: 'Background' } as const;
+
+/** Why an image was not made, in the maker's words. */
+export function failureLine(reason: string | undefined, kind: 'logo' | 'background') {
+  const lines: Record<string, string> = {
+    not_configured: `${imageNoun[kind]} images are not set up on this server.`,
+    paused_by_admin: 'New images are paused by an admin. Try again later.',
+    service_unavailable: 'The image service is unavailable right now.',
+    hourly_limit: 'You reached the hourly image limit. Try again later.',
+    daily_limit: 'The daily image limit has been reached. Try again later.',
+    timed_out: `The ${kind} took too long.`,
+    invalid_image: `The ${kind} came back unusable.`,
+    storage_unavailable: `The ${kind} could not be saved.`,
+    not_queued: 'The request could not be started.',
+    not_completed: 'The request could not be completed.',
+    invalid_response: 'The image service sent an invalid reply.',
+    generation_failed: `The ${kind} could not be made.`,
+    connection: 'Could not reach the image service. Check your connection.',
+    photo_lost: 'Your photo was not sent. Attach it again.',
+    not_allowed: 'Your account cannot make images. Ask an administrator for access.',
+    rate_limited: 'Too many requests. Try again later.',
+    sign_in: 'Sign in again to make images.',
+  };
+  return (reason && Object.hasOwn(lines, reason) ? lines[reason] : lines.generation_failed)!;
+}

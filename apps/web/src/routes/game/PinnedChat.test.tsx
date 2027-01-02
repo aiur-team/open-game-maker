@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
@@ -39,6 +40,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const Queries = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+);
 const shell = <div className="ogm-board cat ev">Navs</div>;
 const chat = (submitDraft = vi.fn(() => Promise.resolve())) => (
   <AiurComposer jobId="edit" placeholder="Ask for a change" submitDraft={submitDraft} />
@@ -180,7 +184,9 @@ it.each([
 ])('names the game over its own chat: %s', (_, flag, head) => {
   vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', flag);
   const conversation = { gameId: 'game', branchId: 'main', title: 'Goblin Cellar', onAdmitted: vi.fn() };
-  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
+  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />, {
+    wrapper: Queries,
+  });
   expect(within(sheet()).queryByRole('heading')).toBeNull();
   fireEvent.click(screen.getByRole('textbox', { name: 'Message' }));
   expect(within(sheet()).getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
@@ -189,7 +195,9 @@ it.each([
 
 it('words the shell’s bar as the boards do', () => {
   const conversation = { gameId: 'game', branchId: 'main', title: 'Game', onAdmitted: vi.fn(), reading: 'inline' };
-  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
+  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />, {
+    wrapper: Queries,
+  });
   expect(placeholder).toHaveBeenLastCalledWith('Ask for a change');
 });
 
