@@ -15,6 +15,10 @@ type Inputs = GameManifest['inputs'];
 type ControlSet = NonNullable<Inputs['controls']>[string];
 type SetButton = ControlSet['buttons'][number];
 
+/** A screen shape, as the host picks places: landscape only when wider than tall. */
+export type Shape = 'portrait' | 'landscape';
+export const shapeOf = (frame: Frame): Shape => (frame.width > frame.height ? 'landscape' : 'portrait');
+
 /** Where Edit starts a design from scratch. */
 export const CUSTOM = 'custom';
 
@@ -36,11 +40,18 @@ export function playingControls(design: Design, inputs: Inputs): { sticks: Desig
 
 /**
  * The layout the host plays from a design: a gameplay set of the controls that have an action, each pinned where it
- * was placed (the same in portrait and landscape), at its size, with its icon or blank, and a floating stick's area.
+ * was placed in this screen shape, at its size, with its icon or blank, and a floating stick's area. The other shape
+ * keeps where `previous` put each control (with this size and icon), or the host's own place when it has none.
  * A button keeps the game's own behaviour, label and drag stick for that action; the game's tap on its second stick
  * stays when that stick is second here too. The design rides along so the editor opens it as it was left.
  */
-export function layoutFromDesign(design: Design, source: string, inputs: Inputs): ControllerLayout {
+export function layoutFromDesign(
+  design: Design,
+  source: string,
+  inputs: Inputs,
+  shape: Shape,
+  previous?: ControllerLayout,
+): ControllerLayout {
   const own = inputs.controls?.gameplay;
   const { sticks, buttons } = playingControls(design, inputs);
   const [first, second] = sticks;
@@ -84,13 +95,13 @@ export function layoutFromDesign(design: Design, source: string, inputs: Inputs)
       icon: control.icon ?? 'none',
     };
   });
-  return {
-    version: 1,
-    set,
-    portrait: places,
-    landscape: { ...places },
-    design: { source, ...design },
-  };
+  const other = shape === 'portrait' ? 'landscape' : 'portrait';
+  const kept: Record<string, ControlPlace> = {};
+  for (const [key, { zone, ...place }] of Object.entries(places)) {
+    const there = previous?.[other]?.[key];
+    if (there) kept[key] = { ...place, x: there.x, y: there.y, ...(zone && there.zone && { zone: there.zone }) };
+  }
+  return { version: 1, set, [shape]: places, [other]: kept, design: { source, ...design } };
 }
 
 /** A design saved with a layout, as the editor left it. */
@@ -98,6 +109,38 @@ export function savedDesign(layout: ControllerLayout | undefined): { design: Des
   if (!layout?.design) return undefined;
   const { source, ...design } = layout.design;
   return { design, source };
+}
+
+/**
+ * A saved design seated on this screen shape: each playing control where play draws it here (its place in this shape,
+ * else the host's own spot), and a set's handle moved with its members, so the canvas shows what this shape plays.
+ */
+export function seatDesign(
+  design: Design,
+  layout: ControllerLayout | undefined,
+  inputs: Inputs,
+  frame: Frame,
+  side?: 'left' | 'right',
+): Design {
+  const places = layout?.[shapeOf(frame)] ?? {};
+  const key = (control: DesignControl) => `${control.type}:${control.action}`;
+  const { sticks, buttons } = playingControls(design, inputs);
+  const playing = new Set([...sticks, ...buttons]);
+  const measure = () => new Map(designFromHost(inputs, layout, frame, true, side).controls.map((c) => [key(c), c]));
+  const drawn = [...playing].some((control) => !places[key(control)]) ? measure() : undefined;
+  const shift = new Map<string, { x: number; y: number }>();
+  const controls = design.controls.map((control) => {
+    const at = playing.has(control) ? (places[key(control)] ?? drawn?.get(key(control))) : undefined;
+    if (!at) return control;
+    if (control.group && !shift.has(control.group))
+      shift.set(control.group, { x: at.x - control.x, y: at.y - control.y });
+    return { ...control, x: at.x, y: at.y, ...(control.float && at.zone && { zone: at.zone }) };
+  });
+  const groups = design.groups.map((group) => {
+    const by = shift.get(group.id);
+    return by ? { ...group, x: between(group.x + by.x, 0, 1), y: between(group.y + by.y, 0, 1) } : group;
+  });
+  return { ...design, controls, groups };
 }
 
 /** A control the host drew, measured on its layer: what it is and where, as fractions of the layer. */

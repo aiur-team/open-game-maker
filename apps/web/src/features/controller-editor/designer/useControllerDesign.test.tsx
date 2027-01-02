@@ -51,9 +51,26 @@ it('opens on this game with its own controls and their actions when nothing is s
 it('opens a saved design as it was left, with Edit on what it was made from', () => {
   let saved = addPreset(EMPTY_DESIGN, 'single', 0.3, 0.3, frame);
   saved = editControl(saved, saved.controls[0]!.id, { action: 'block' });
-  const { hook } = mount(layoutFromDesign(saved, 'g-other', inputs));
+  const { hook } = mount(layoutFromDesign(saved, 'g-other', inputs, 'portrait'));
   expect(hook.result.current.source).toBe('g-other');
   expect(hook.result.current.seed).toEqual(saved);
+});
+
+it('opens and saves in the screen shape it is in, leaving the other shape where it was', () => {
+  let saved = addPreset(EMPTY_DESIGN, 'single', 0.3, 0.3, frame);
+  saved = editControl(saved, saved.controls[0]!.id, { action: 'block' });
+  const layout = layoutFromDesign(saved, CUSTOM, inputs, 'portrait');
+  layout.landscape = { 'button:block': { ...layout.portrait!['button:block']!, x: 0.7, y: 0.6 } };
+  const onChange = vi.fn();
+  const wide = { width: 844, height: 390 };
+  const hook = renderHook(() =>
+    useControllerDesign({ inputs, gameId: 'g-here', value: layout, onChange, frame: wide }),
+  );
+  expect(hook.result.current.seed.controls[0]).toMatchObject({ x: 0.7, y: 0.6 });
+  act(() => hook.result.current.save(editControl(hook.result.current.seed, saved.controls[0]!.id, { x: 0.5 })));
+  const next = onChange.mock.lastCall![0] as ControllerLayout;
+  expect(next.landscape!['button:block']).toMatchObject({ x: 0.5, y: 0.6 });
+  expect(next.portrait!['button:block']).toMatchObject({ x: 0.3, y: 0.3 });
 });
 
 it('starts Custom empty and saves it; picking this game again goes back to its own controls', async () => {
@@ -118,7 +135,7 @@ it('opens a layout saved elsewhere, and its own saves never reopen the canvas', 
   act(() => hook.result.current.save(addPreset(EMPTY_DESIGN, 'single', 0.5, 0.5, frame)));
   hook.rerender({ value: onChange.mock.lastCall![0] as ControllerLayout });
   expect(hook.result.current.seedKey).toBe(key);
-  const elsewhere = layoutFromDesign(addPreset(EMPTY_DESIGN, 'diamond', 0.5, 0.5, frame), CUSTOM, inputs);
+  const elsewhere = layoutFromDesign(addPreset(EMPTY_DESIGN, 'diamond', 0.5, 0.5, frame), CUSTOM, inputs, 'portrait');
   hook.rerender({ value: elsewhere });
   expect(hook.result.current.seedKey).not.toBe(key);
   expect(hook.result.current.source).toBe(CUSTOM);
