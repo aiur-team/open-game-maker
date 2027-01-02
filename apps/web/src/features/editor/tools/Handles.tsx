@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
+import { useEditorSize } from '../shell/size';
 import type { PagePoint } from '../canvas-view';
 import type { Held } from './placed-things';
 import { usePress, type Drag } from './press';
@@ -95,8 +96,12 @@ const REST_DEGREES = 30;
  * The handle on the ring: it rests on the ring's front toward its right end, and goes around the ring with the finger, and the
  * thing turns with it (Kevin, 2027-01-01, #5174). The angle is taken in the ring's own proportions, so a flat ring
  * turns as evenly as a round one.
+ *
+ * On a phone only left and right count: "dragging the handle left should rotate left" (the creator, 2027-01-02, #5150).
+ * The ring is a few pixels high there, so a finger just over its middle would go around the back, the other way.
  */
 export function TurnHandle({ turn }: { turn(): Held<number> }) {
+  const isPhone = useEditorSize() !== 'desktop';
   const orbit = useRef<HTMLDivElement>(null);
   const [by, setBy] = useState(0);
   const take = () => {
@@ -123,6 +128,19 @@ export function TurnHandle({ turn }: { turn(): Held<number> }) {
       const [rx, ry] = [Math.max(1, (ring?.width ?? 2) / 2), Math.max(1, (ring?.height ?? 2) / 2)];
       const angle = (at: PagePoint) => (Math.atan2((at.y - y) / ry, (at.x - x) / rx) * 180) / Math.PI;
       const held = take();
+      if (isPhone) {
+        /* From the front to an end of the ring is a quarter turn, as around it, and it goes on past the end. */
+        const perPixel = 90 / rx;
+        let at = from.x;
+        return {
+          move({ x }) {
+            held.add((at - x) * perPixel);
+            at = x;
+          },
+          end: held.drop,
+          cancel: held.cancel,
+        };
+      }
       let last = angle(from);
       return {
         move(at) {

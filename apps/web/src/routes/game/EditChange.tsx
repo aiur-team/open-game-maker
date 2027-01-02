@@ -15,20 +15,24 @@ import {
 import { ticketRounds } from '../../features/worker-builds/ticket-rounds';
 import { useTaskRead, useTaskWorkflow } from '../../features/worker-builds/useTaskReads';
 import { useSession } from '../../lib/api/session';
+import { EditRelease, useChangeRelease } from './EditRelease';
 
 const WORKING = new Set<MemberJob['stage']>(['building', 'final_tests', 'fixing']);
 const chat = () => {};
 
 /**
  * The creator's change while the editor's chat is folded (EditorReviewLoop.dc.html): its open request, which is the one
- * the task's chat holds, else how far the work is.
+ * the task's chat holds, else how far the work is, or how far an approved change is on its way to players.
  */
 export function EditChange({
+  gameId,
   job,
   folded,
   onReviewOpen,
 }: {
-  job: MemberJob;
+  gameId: string;
+  /** The work that goes on; without it only a change on its way to players shows. */
+  job?: MemberJob;
   /** Whether the creator folded the request; it stays so after the chat was open. */
   folded: RefObject<boolean>;
   /** An unfolded request takes the message bar's place. */
@@ -36,7 +40,7 @@ export function EditChange({
 }) {
   const { data: session } = useSession();
   const creatorId = session?.user?.id;
-  const ticket = job.aiurIssueNumber == null ? undefined : String(job.aiurIssueNumber);
+  const ticket = job?.aiurIssueNumber == null ? undefined : String(job.aiurIssueNumber);
   const layout = useTicketReviewLayout('chat', chat);
   const { setDock, barBusy, requestCount, collapsed } = layout;
   const reviewing = requestCount > 0;
@@ -58,31 +62,49 @@ export function EditChange({
     },
     [setDock, barBusy, folded],
   );
-  const working = WORKING.has(job.stage);
-  const task = ticket === undefined ? undefined : { gameId: job.gameId, ticket };
+  const working = job && WORKING.has(job.stage) ? job : undefined;
+  const task = ticket === undefined ? undefined : { gameId, ticket };
   const { stages, etaSeconds } = useTaskWorkflow(useTaskRead(working ? task : undefined, creatorId));
-  const { data: past } = useQuery(ticketRounds(job.gameId, ticket ?? '', working && ticket ? creatorId : undefined));
+  const { data: past } = useQuery(ticketRounds(gameId, ticket ?? '', working && ticket ? creatorId : undefined));
   const reworked = past?.rounds.some(({ verdict }) => verdict === 'needs_work');
+  const release = useChangeRelease(gameId, creatorId);
+  /* Its worker ends a while after the last thumbs up. Other work, or a round asked since, is what the creator waits for. */
+  const sent = past?.rounds.find(({ id }) => id === release?.roundId)?.postedAt ?? '';
+  const ending =
+    working?.id === release?.jobId && !past?.rounds.some(({ postedAt }) => sent && (postedAt ?? '') > sent);
+  const released = release && (!working || ending) ? release : undefined;
   return (
     <ReviewLayoutContext value={layout}>
-      <GlassEditorChange zone={EDITOR_FOCUS_ZONES.change} reviewing={reviewing} open={open} dockRef={dockRef}>
-        {working && (
-          <GlassEditorWorking
-            title={job.plan.title}
-            stage={
-              job.stage === 'building' ? `${reworked ? 'Reworking' : 'Building'} the preview` : (job.stageText ?? '')
-            }
-            percent={job.progressPercent}
-            time={timeLeft({ stages, etaSeconds })}
-          />
+      <GlassEditorChange
+        zone={EDITOR_FOCUS_ZONES.change}
+        reviewing={reviewing}
+        open={open}
+        pressable={!!released && ['live', 'drafted', 'failed'].includes(released.step)}
+        dockRef={dockRef}
+      >
+        {released ? (
+          <EditRelease gameId={gameId} change={released} />
+        ) : (
+          working && (
+            <GlassEditorWorking
+              title={working.plan.title}
+              stage={
+                working.stage === 'building'
+                  ? `${reworked ? 'Reworking' : 'Building'} the preview`
+                  : (working.stageText ?? '')
+              }
+              percent={working.progressPercent}
+              time={timeLeft({ stages, etaSeconds })}
+            />
+          )
         )}
       </GlassEditorChange>
       {/* Its earlier requests show in the task's chat. */}
-      {ticket !== undefined && (
+      {job && ticket !== undefined && (
         <div hidden>
           <ConversationReviews
             key={JSON.stringify([creatorId, job.id])}
-            gameId={job.gameId}
+            gameId={gameId}
             ticket={ticket}
             creatorId={creatorId}
             jobId={job.id}
