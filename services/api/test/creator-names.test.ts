@@ -39,8 +39,8 @@ it('changes nothing without the setting, and nothing at all when one ID is wrong
   const { db, shown } = world();
   const before = shown();
   expect(setCreatorNames(db, readCreatorNames(undefined))).toBe(0);
-  expect(() => setCreatorNames(db, { accounts: { owner: 'Captain Reed' }, games: { g_3: 'Pip' } })).toThrow(
-    'no game g_3',
+  expect(() => setCreatorNames(db, { accounts: { owner: 'Captain Reed' }, games: { Pip: 'g_2' } })).toThrow(
+    /^no game has the ID of entry 2$/u,
   );
   expect(shown()).toEqual(before);
 });

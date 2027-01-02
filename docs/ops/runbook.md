@@ -1989,11 +1989,12 @@ ogm-disk-watch.timer`. Test: `ops/test/disk-watch.sh`.
 
 ### Set creator names
 
-`node services/api/dist/operator/set-creators.js` writes the display names in `OGM_CREATOR_NAMES` to the database. Put the
-setting in `api.env`, never in the repository:
-`{"accounts":{"<account id>":"<name>"},"games":{"<game id>":"<name>"}}`. A game without a name of its own shows its owner's.
-Stop the API, back up the database, run the command with `OGM_DATA_DIR` and the setting, and start the API again. It writes
-all names or, when an ID is unknown, none. Without the setting it changes nothing. Names written before stay as they are.
+`set-creators` writes the display names in `OGM_CREATOR_NAMES` to the database. Put the setting in `api.env`, never in the
+repository: `OGM_CREATOR_NAMES={"accounts":{"<account id>":"<name>"},"games":{"<game id>":"<name>"}}`. A game without a name of
+its own shows its owner's. Stop the API, back up the database, run
+`node --env-file=$HOME/.config/ogm/env/api.env services/api/dist/operator/set-creators.js`, and start the API again. Don't
+source the file in a shell, which takes the quotes out of the JSON. The command writes all names or, when an ID is unknown,
+none. Without the setting it changes nothing. Names written before stay as they are.
 
 ### Coordinate web and API releases
 

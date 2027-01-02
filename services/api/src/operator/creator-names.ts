@@ -22,19 +22,22 @@ export function readCreatorNames(setting: string | undefined): CreatorNames {
   return names.data;
 }
 
-/** Writes all names or none, so that a mistyped ID changes nothing. Returns how many it wrote. */
+/**
+ * Writes all names or none, so that a mistyped ID changes nothing. Returns how many it wrote. An error says which
+ * entry is wrong and not what it holds, which may be a name in the wrong place.
+ */
 export function setCreatorNames(db: Db, { accounts, games }: CreatorNames): number {
   return db.transaction((tx) => {
     let written = 0;
     for (const [id, name] of Object.entries(accounts)) {
       const set = { name, nameSetupRequired: false, updatedAt: new Date() };
       const { changes } = tx.update(schema.user).set(set).where(eq(schema.user.id, id)).run();
-      if (!changes) throw new Error(`no account ${id}`);
+      if (!changes) throw new Error(`no account has the ID of entry ${written + 1}`);
       written += 1;
     }
     for (const [id, creatorName] of Object.entries(games)) {
       if (!tx.update(schema.games).set({ creatorName }).where(eq(schema.games.id, id)).run().changes)
-        throw new Error(`no game ${id}`);
+        throw new Error(`no game has the ID of entry ${written + 1}`);
       written += 1;
     }
     return written;
