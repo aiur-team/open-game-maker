@@ -336,7 +336,9 @@ describe('coming back to a game that names its run', () => {
     });
     expect(releaseAway).toHaveBeenCalledOnce();
     releaseAway.mockClear();
-    await expect(start(blobs, { buildId: 'b', save, at: Date.now() - 60_000 }, releaseAway)).resolves.toEqual(save);
+    const recent = { ...save, data: { profile, local: { seed: 5 } } };
+    const away = { buildId: 'b', save: recent, at: Date.now() - 60_000 };
+    await expect(start(blobs, away, releaseAway)).resolves.toEqual(recent);
     expect(releaseAway).not.toHaveBeenCalled();
   });
 

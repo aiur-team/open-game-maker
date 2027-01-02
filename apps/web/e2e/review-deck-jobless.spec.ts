@@ -115,11 +115,16 @@ test('shows a jobless Command’s still, clip and sample on their cards', async 
   await capture(page, testInfo, 'jobless-clip');
   /* On a small phone held sideways the picture is lower than the bar and the orb: the orb stays in it. */
   const size = page.viewportSize()!;
-  await page.setViewportSize({ width: 667, height: 375 });
-  await expect(async () => {
-    const low = (await viewer.getByRole('button', { name: 'Full screen' }).boundingBox())!;
-    expect(low.y).toBeGreaterThanOrEqual((await clip.boundingBox())!.y);
-  }).toPass();
+  for (const width of [360, 667]) {
+    await page.setViewportSize({ width, height: 375 });
+    await expect(async () => {
+      const low = (await viewer.getByRole('button', { name: 'Full screen' }).boundingBox())!;
+      const frame = (await clip.boundingBox())!;
+      expect(low.y).toBeGreaterThanOrEqual(frame.y);
+      /* Chromium's three buttons take the last 144 px, Safari's sound button the corner (#5383). */
+      expect(low.x + low.width).toBeLessThanOrEqual(frame.x + frame.width - 144);
+    }).toPass();
+  }
   await capture(page, testInfo, 'jobless-clip-low');
   await page.setViewportSize(size);
 

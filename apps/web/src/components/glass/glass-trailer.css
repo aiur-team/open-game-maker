@@ -33,6 +33,18 @@
   bottom: clamp(10px, calc(100% - var(--ogm-orb-sm) - 2px), 80px);
 }
 
+/* There it goes left of the browser's buttons: three beside each other in Chromium, the sound in the top corner in
+   Safari (core 5383). */
+.ogm-trailer:has(video[controls]) {
+  container: ogm-trailer / size;
+}
+
+@container ogm-trailer (max-height: 139px) and (min-width: 310px) {
+  .ogm-trailer-fs-trigger.ogm-trailer-fs-trigger {
+    right: 150px;
+  }
+}
+
 /* The orb is 40px; a finger gets 44px. */
 .ogm-trailer-fs-trigger::before {
   content: '';

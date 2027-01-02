@@ -6,6 +6,11 @@ const stored = new Map<string, string>();
 const origins = new WeakMap<SaveData<unknown>, string>();
 /** When the player left the run in a save read from a note: written again it stays as old as it is (#5229). */
 const leftAt = new WeakMap<SaveData<unknown>, number>();
+/** The longest the player was away (ms) before a page loaded and read this save from the note. */
+const awayFor = new WeakMap<SaveData<unknown>, number>();
+
+/** By away key: the save (its fingerprint) whose run a start left out as over. Every later note says so too (#5378). */
+const overRuns = new Map<string, string>();
 
 /** By away key: the player tries a failed start again, so the note is for the next frame, not for the one that goes. */
 export const leavesAgain = new Set<string>();
@@ -23,6 +28,10 @@ export type AwaySnapshot = {
    * without the pause menu. A game that never says counts as in menus (#4945).
    */
   inPlay?: boolean;
+  /** How long the player had been away from `save` when a page read it: `at` counts anew once they saw that page. */
+  awayFor?: number;
+  /** The save (its fingerprint) whose run was over at an earlier start. It need not be in the note. */
+  over?: string;
   /** The stored save (its fingerprint) that `save` goes on from. Without it the origin of `save` is unknown. */
   after?: string;
 };
@@ -40,6 +49,7 @@ export function scopedAway(
     ...(save ? { save } : {}),
     ...(save && origins.has(save) ? { after: origins.get(save) } : {}),
     ...(save && leftAt.has(save) ? { at: leftAt.get(save) } : {}),
+    ...(save && awayFor.has(save) ? { awayFor: awayFor.get(save) } : {}),
     ...(inPlay === true ? {} : { inPlay: false }),
   };
 }
@@ -56,9 +66,11 @@ export function readAway(
   try {
     const playerId = typeof playerOrScope === 'string' ? playerOrScope : undefined;
     scope ??= typeof playerOrScope === 'object' ? playerOrScope : undefined;
-    const value: unknown = JSON.parse(sessionStorage.getItem(storageKey(gameId, playerId)) ?? 'null');
+    const key = storageKey(gameId, playerId);
+    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
     if (typeof value !== 'object' || value === null) return undefined;
     const snapshot = value as Partial<AwaySnapshot>;
+    if (typeof snapshot.over === 'string') overRuns.set(key, snapshot.over);
     // A save from another build may not restore; the player then starts this build paused instead.
     const left = {
       ...(typeof snapshot.at === 'number' ? { at: snapshot.at } : {}),
@@ -70,16 +82,30 @@ export function readAway(
     if (!snapshot.save) return { buildId, ...left };
     const after = typeof snapshot.after === 'string' ? { after: snapshot.after } : {};
     if (after.after !== undefined) origins.set(snapshot.save, after.after);
-    if (left.at !== undefined) leftAt.set(snapshot.save, left.at);
+    if (left.at !== undefined) {
+      leftAt.set(snapshot.save, left.at);
+      awayFor.set(snapshot.save, Math.max(snapshot.awayFor ?? 0, Date.now() - left.at));
+    }
     return { buildId, save: snapshot.save, ...after, ...left };
   } catch {
     return undefined;
   }
 }
 
+/**
+ * When the player left the run in a note, for a game whose run is over after `windowMs`. Undefined, an unknown time,
+ * when it was over at an earlier load: that page could not say so, as the game had not named its run yet (#5368).
+ */
+export function runLeftAt({ save, at = Date.now() }: AwaySnapshot, windowMs: number): number | undefined {
+  return save && (awayFor.get(save) ?? 0) > windowMs ? undefined : at;
+}
+
 export function writeAway(key: string, snapshot: AwaySnapshot): void {
   try {
-    const { save, ...marker } = { ...snapshot, at: snapshot.at ?? Date.now() };
+    // Not with a save the game wrote or the player loaded: it can read the same as the old one, and is meant.
+    const old = !snapshot.save || awayFor.has(snapshot.save);
+    const over = old && overRuns.has(key) ? { over: overRuns.get(key) } : {};
+    const { save, ...marker } = { ...snapshot, ...over, at: snapshot.at ?? Date.now() };
     const safe = save && isSaveBytes(save.data) ? marker : { ...marker, ...(save ? { save } : {}) };
     sessionStorage.setItem(key, JSON.stringify(safe));
   } catch {
@@ -121,6 +147,12 @@ export function rememberStored(key: string, save: SaveData<unknown> | undefined)
   else stored.set(key, print);
 }
 
+/** The same for a save just stored here or loaded by the player. Whatever it holds is wanted, also an old run. */
+export function rememberPersisted(key: string, save: SaveData<unknown>): void {
+  rememberStored(key, save);
+  overRuns.delete(key);
+}
+
 /** Marks a save just taken from the running game as the successor of the stored one. */
 export function markSuccessor(key: string, save: SaveData<unknown>): void {
   const print = stored.get(key);
@@ -135,3 +167,11 @@ export const sameSave = (one: SaveData<unknown>, other: SaveData<unknown>): bool
 /** Whether the away save went on from exactly this stored save, so it may follow it. */
 export const wentOnFrom = (away: AwaySnapshot, save: SaveData<unknown>): boolean =>
   away.after !== undefined && away.after === fingerprint(save);
+
+export const runIsOver = (key: string, save: SaveData<unknown>): boolean =>
+  overRuns.has(key) && overRuns.get(key) === fingerprint(save);
+
+export function rememberOver(key: string, save: SaveData<unknown>): void {
+  const print = fingerprint(save);
+  if (print !== undefined) overRuns.set(key, print);
+}

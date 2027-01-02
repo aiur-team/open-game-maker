@@ -32,7 +32,7 @@ function love.run(...)
         if love.focus then love.focus(true) end
       end
       if message == 'quit' and love.quit then love.quit() end
-      if message == 'bridge' and paused then design.redraw() end
+      if message == 'redraw' and paused then design.redraw() end
       return
     end
     return frame(...)
