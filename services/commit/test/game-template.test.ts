@@ -154,7 +154,18 @@ function instanceRequest(
   });
 }
 
-const templates = withGameTemplates(new GameRepoTemplateSource(), new DefaultTemplateSource());
+const source = new GameRepoTemplateSource();
+const asked: (string | undefined)[] = [];
+// The pin names no real commit, so the starter of this checkout stands in for the one of `sha`.
+const templates = withGameTemplates(
+  {
+    render: (templateRef, context, coreSha) => {
+      asked.push(coreSha);
+      return source.render(templateRef, context);
+    },
+  },
+  new DefaultTemplateSource(),
+);
 
 describe('create_game with the game-repo template', () => {
   it.each(['2d', '3d', 'multiplayer'] as const)(
@@ -172,6 +183,8 @@ describe('create_game with the game-repo template', () => {
         contextWith(request, { templates }),
       );
       expect(result).toEqual({ ok: true, sha: 'commit-main-1' });
+      // A starter of another commit may not fit the packages the game gets (#5211).
+      expect(asked.at(-1)).toBe(sha);
 
       const tree = calls.find((call) => call.route.endsWith('/git/trees'))!.parameters.tree as {
         path: string;

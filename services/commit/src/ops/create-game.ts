@@ -8,7 +8,7 @@ import { excludedFromCopy, gameFolderExists } from './game-folder.js';
 import { forkBuildFiles } from './fork-files.js';
 import { readForkSource } from './fork-source.js';
 import { createCommit, createTree, createTreeFromFiles, type ContentFile, type TreeEntry } from './git-data.js';
-import { instanceGameFiles } from './instance-game-files.js';
+import { instanceCoreSha, instanceGameFiles } from './instance-game-files.js';
 import type { ExtractCommitOp } from './operation-types.js';
 
 type CommitData = { tree: { sha: string } };
@@ -288,13 +288,14 @@ async function createGameAttempt(
   let tree: string;
   let updatesRootLock: boolean;
   if (op.from === undefined) {
-    const rendered = await context.templates.render(op.templateRef, {
-      gameId: op.gameId,
-      owner: repository.owner,
-      visibility: op.visibility,
-    });
+    const instance = { request: github.request, repository, sha: head.data.object.sha };
+    const rendered = await context.templates.render(
+      op.templateRef,
+      { gameId: op.gameId, owner: repository.owner, visibility: op.visibility },
+      await instanceCoreSha(instance),
+    );
     const files = await instanceGameFiles(
-      { request: github.request, repository, sha: head.data.object.sha },
+      instance,
       folder,
       op.slug,
       rendered.files.filter((file) => !repoLevel(file.path)),
