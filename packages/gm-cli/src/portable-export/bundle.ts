@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 import { gameManifestSchema, MINI_SAVE_MAX_BYTES, portableBundleSchema, PROFILES, type Profile } from '@ogm/contracts';
 import { creditsFromLock } from '@ogm/contracts/credits';
@@ -14,56 +14,12 @@ import { assertNoSymlinks } from '../commands/build/assets/files.js';
 import { readGameCodeCredits } from '../credits.js';
 import { readLock } from '../lock.js';
 import { localAssetReferences, readPortableAssets } from './assets.js';
+import { childPath, maybeRead, privateGameSource } from './source.js';
 import { buildExportAssets, checkExportProfile, checkExportRights } from './checks.js';
 
 const GBA_SRAM_BYTES = 32_768;
-const ignoredDirectories = new Set(['.git', '.gm', 'assets-local', 'dist', 'export', 'node_modules']);
-
-function childPath(root: string, path: string) {
-  const candidate = resolve(root, path);
-  const local = relative(root, candidate);
-  if (!local || local === '..' || local.startsWith(`..${sep}`) || isAbsolute(local) || isAbsolute(path)) {
-    throw new Error(`Portable source must be inside the game: ${path}`);
-  }
-  return candidate;
-}
-
 async function readJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, 'utf8')) as unknown;
-}
-
-async function maybeRead(path: string): Promise<Buffer | undefined> {
-  try {
-    return await readFile(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    return undefined;
-  }
-}
-
-async function privateGameSource(cwd: string, temporary: string) {
-  const game = join(temporary, 'source');
-  await mkdir(game);
-  // TMPDIR can be below the gamebuilder checkout. Each source entry is copied independently.
-  const ownTemporary = relative(cwd, temporary).split(sep)[0];
-  for (const entry of await readdir(cwd, { withFileTypes: true })) {
-    if (ignoredDirectories.has(entry.name) || entry.name === ownTemporary || entry.name.startsWith('.env')) continue;
-    await cp(join(cwd, entry.name), join(game, entry.name), {
-      recursive: true,
-      filter: (path) => {
-        const local = relative(cwd, path).split(sep).join('/');
-        return !ignoredDirectories.has(basename(path)) && local !== 'public/a' && local !== 'public/assets';
-      },
-    });
-  }
-  const settings = join(cwd, '.gm/game.json');
-  await assertNoSymlinks(cwd, settings);
-  const gameSettings = await maybeRead(settings);
-  if (gameSettings) {
-    await mkdir(join(game, '.gm'));
-    await writeFile(join(game, '.gm/game.json'), gameSettings);
-  }
-  return game;
 }
 
 async function portableScript(

@@ -455,7 +455,7 @@ const OWNED_FOLDER: Record<string, string> = {
   'asset-scope.ts': 'resolves the overlay itself',
   'check-game-location.ts': 'resolves the overlay itself',
   'command-playables.ts': 'asks only whether gm runs inside a game',
-  'commands/check/index.ts': 'the creative ticket gate, not checked on an overlay (#3111)',
+  'commands/check/index.ts': 'the creative ticket gate names the game by its folder; its files come from the overlay',
   'commands/live-build/index.ts': 'the host serves the live build from the registered folder',
   'commands/look/check.ts': 'the boundary for stills: queued captures lie at the fork root',
   'commands/look/scope.ts': 'the boundary for stills: queued captures lie at the fork root',
@@ -463,7 +463,6 @@ const OWNED_FOLDER: Record<string, string> = {
   'commands/publish/index.ts': 'the registered folder; publish resolves the overlay from the commit',
   'commands/review/changed.ts': 'the registered folder names the game under review',
   'commands/review/post.ts': 'the registered folder names the game under review',
-  'commands/trailer/index.ts': 'not checked on an overlay (#3111)',
   'decision-inventory.ts': 'resolves the overlay itself',
   'outbox.ts': 'defines it',
 };

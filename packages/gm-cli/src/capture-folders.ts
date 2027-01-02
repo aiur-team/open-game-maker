@@ -17,6 +17,15 @@ export function captureFolders(
   return {
     folder: overlay ?? cwd,
     workspace: overlay ? dirname(overlay) : cwd,
-    out: resolve(overlay && resolve(cwd, out) === resolve(cwd, defaultOut) ? overlay : cwd, out),
+    out: inGame(cwd, overlay, out, defaultOut),
   };
+}
+
+/** A folder of the game, such as its build: in `ogm/` when it is the default one, else where the caller says. */
+export function gameFolder(cwd: string, path: string, defaultPath: string): string {
+  return inGame(cwd, overlayFolder(cwd), path, defaultPath);
+}
+
+function inGame(cwd: string, overlay: string | null, path: string, defaultPath: string): string {
+  return resolve(overlay && resolve(cwd, path) === resolve(cwd, defaultPath) ? overlay : cwd, path);
 }

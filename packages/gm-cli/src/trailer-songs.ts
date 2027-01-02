@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 
+import { assetFolders } from './asset-game-paths.js';
 import type { GmContext } from './command.js';
 import { readLock } from './lock.js';
 import { resolveEntry } from './resolve.js';
@@ -30,7 +31,11 @@ export async function songFinder(
   const lock = await readLock(game).catch(() => null);
   for (const entry of lock?.assets ?? []) {
     if (!wanted.includes(entry.sha256)) continue;
-    const found = await resolveEntry(entry, { cwd: game, assetsRoot: ctx.assetsRoot, blobRoot: ctx.blobRoot });
+    const found = await resolveEntry(entry, {
+      cwd: assetFolders(game).files,
+      assetsRoot: ctx.assetsRoot,
+      blobRoot: ctx.blobRoot,
+    });
     if (found.ok) locked.set(entry.sha256, found.primary);
   }
   return (sha256) =>
