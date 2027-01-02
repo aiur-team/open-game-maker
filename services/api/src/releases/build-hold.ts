@@ -7,7 +7,8 @@ import { withPublishLock } from './publish-lock.js';
 
 /*
  * A build that waits for its input check or its release can be held (#4868): it is played all the same, and no version
- * is made of it until somebody releases it. The hold belongs to the waiting row in `publish_checks` and ends with it.
+ * is made of it until somebody releases it. The hold belongs to the waiting row in `publish_checks`, and counts only
+ * while that row waits. Whoever releases the build publishes it `evenHeld`, so a try that fails leaves it held.
  */
 
 export type Hold = { by: string; at: string };
@@ -56,10 +57,11 @@ export function holdBuild(deps: AppDeps, build: { id: string; gameId: string }, 
   });
 }
 
-/** Ends the hold, if there is one: the build goes on waiting as any other, and the next turn releases it. */
+/** Forgets every hold of the build: if it still waits, it does so as any other, and the next turn releases it. */
 export function endHold(deps: AppDeps, build: { id: string; gameId: string }, by: string): void {
-  if (!holdOf(deps, build.id)) return;
-  const end = deps.sqlite.prepare('DELETE FROM app_meta WHERE key = ?');
-  for (const { id } of waitingPublishes(deps, build.id)) end.run(holdKey(id));
+  const { changes } = deps.sqlite
+    .prepare("DELETE FROM app_meta WHERE key IN (SELECT 'release-hold:' || id FROM publish_checks WHERE build_id = ?)")
+    .run(build.id);
+  if (!changes) return;
   deps.log({ event: 'build_hold_ended', gameId: build.gameId, buildId: build.id, by });
 }

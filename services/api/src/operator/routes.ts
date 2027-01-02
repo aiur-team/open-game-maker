@@ -487,7 +487,10 @@ const routes = new Hono<ApiBindings>()
       /* `gm publish --hold`: its version waits for somebody who has looked at it (#4868). */
       const holder = c.req.header('x-gm-hold');
       if (holder && !checkId) return c.json({ error: { code: 'checks_required' } }, 422);
-      if (holder) holdPublish(deps, checkId, holder.slice(0, 120));
+      if (holder) {
+        const { by } = holdPublish(deps, checkId, holder.slice(0, 120));
+        deps.log({ event: 'build_held', gameId: game.id, checkId, by });
+      }
       const result = await publishArchive(deps, game, gitSha, archive, requestId, checkId, binding);
       if (result.state === 'refused') {
         deps.log({ event: 'build_upload_refused', jobId: result.jobId, gameId: game.id, reason: result.reason });

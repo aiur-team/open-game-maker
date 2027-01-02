@@ -412,6 +412,8 @@ export async function publish(
     mode?: PublishMode;
     expectedReleaseId?: string | null;
     activeJobId?: string;
+    /** Somebody decided about the held build (#4868). */
+    evenHeld?: boolean;
   },
 ): Promise<Release> {
   const { build, game } = requireMainBuild(deps, input.gameId, input.buildId);
@@ -448,7 +450,7 @@ export async function publish(
   await requirePlayable(deps, build, input.mode);
   await uploadReleaseArtifact(deps, build);
   return withPublishLock(deps, input.gameId, async () => {
-    requireNotHeld(deps, build.id);
+    if (!input.evenHeld) requireNotHeld(deps, build.id);
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
     const { prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId, input.changelog);

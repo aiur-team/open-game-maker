@@ -12,10 +12,16 @@ export const command: GmCommand = {
     const [id] = args;
     if (!id || args.length > 1) throw new UsageError('gm build release takes one build id', 'gm build pending');
     const path = `${encodeURIComponent(id)}/release`;
-    const answer = await askBuilds<{ publishResult: string; errors: string[] }>(studioHost(ctx), path, whoAsks());
-    const { publishResult, errors } = answer;
+    const answer = await askBuilds<{ publishResult: string; held?: boolean; errors: string[] }>(
+      studioHost(ctx),
+      path,
+      whoAsks(),
+    );
+    const { publishResult, held, errors } = answer;
     if (ctx.json) printJson(ctx, answer);
     else if (publishResult === 'published') ctx.out(`released ${id}`);
+    else if (held)
+      for (const line of [`${id} could not be released now and stays held; try again`, ...errors]) ctx.err(line);
     else if (publishResult === 'pending') ctx.out(`${id} is no longer held and waits for its release check`);
     else for (const line of [`${id} was not released: ${publishResult}`, ...errors]) ctx.err(line);
     return publishResult === 'published' ? EXIT.ok : publishResult === 'pending' ? EXIT.host : EXIT.failed;

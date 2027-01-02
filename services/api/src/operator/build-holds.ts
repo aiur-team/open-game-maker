@@ -62,13 +62,16 @@ async function releaseHeld(deps: AppDeps, build: typeof builds.$inferSelect, by:
     throw new ReleaseError('build_superseded', 409);
   }
   requireInputCheck(deps, build);
-  endHold(deps, build, by);
   /* Where the release check is on, it makes the version itself. */
-  if (!releaseCheckEnabled(deps)) await settleWaitingRelease(deps, releaseRuntimeFor(deps), build.gameId, build.id);
+  const byCheck = releaseCheckEnabled(deps);
+  if (!byCheck) await settleWaitingRelease(deps, releaseRuntimeFor(deps), build.gameId, build.id, true);
+  const held = !byCheck && holdOf(deps, build.id) !== undefined;
+  if (!held) endHold(deps, build, by);
   const status = inputCheckStatus(deps, build.id);
   const rows = deps.db.select().from(publishChecks).where(eq(publishChecks.buildId, build.id)).all();
   return {
     buildId: build.id,
+    held,
     publishResult: rows.at(-1)?.publishResult ?? null,
     errors: 'errors' in status ? status.errors : [],
   };

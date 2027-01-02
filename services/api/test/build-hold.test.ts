@@ -12,10 +12,13 @@ import { switchBranchBuild } from '../src/design/reapply.js';
 import { resolveBranch } from '../src/design/store.js';
 import { inputCheckTurn } from '../src/input-checks/run.js';
 import { settleWaitingRelease } from '../src/input-checks/waiting.js';
+import { playersVersion } from '../src/promotions/players.js';
+import { recordReleaseCheck } from '../src/releases/release-check-store.js';
+import { applyReleaseCheck } from '../src/releases/release-check.js';
 import { setReleaseRuntime } from '../src/releases/routes.js';
 import { publish as release } from '../src/releases/service.js';
 import { manifest } from './builds/fixtures.js';
-import { INTERNAL_TOKEN, makeApp } from './helpers.js';
+import { asUser, INTERNAL_TOKEN, makeApp } from './helpers.js';
 import { designDoc, gravityControl, ids, insertBuild, publish, setup } from './release-fixtures.js';
 
 const passes = (): InputResult[] => INPUT_CASE_IDS.map((id) => ({ id, verdict: 'pass', reason: 'ok' }));
@@ -55,14 +58,22 @@ async function world() {
     return { status: answer.status, body: (await answer.json()) as Record<string, unknown> };
   };
   return {
-    ...{ deps, runtime, source, app, add, wait, ask },
+    ...{ deps, runtime, app, ask },
     hold: () => ask(`${ids.build}/hold`, 'kim'),
     release: () => ask(`${ids.build}/release`, 'kim'),
-    turn: (results = passes()) =>
+    replace: () => {
+      add(ids.build2);
+      const main = resolveBranch(deps.sqlite, ids.game, 'main');
+      return switchBranchBuild(deps.sqlite, source, main, ids.build2, { actor: 'x', token: 0 });
+    },
+    turn: (results = passes(), meanwhile: () => Promise<unknown> = async () => {}) =>
       inputCheckTurn(
         deps,
         (gameId, buildId) => settleWaitingRelease(deps, runtime, gameId, buildId),
-        async () => results,
+        async () => {
+          await meanwhile();
+          return results;
+        },
       ),
     versions: () => deps.db.select().from(schema.releases).all().length,
     result: () =>
@@ -111,9 +122,7 @@ it('does not release a held build that a newer one replaced', async () => {
   const at = await world();
   await at.hold();
   await at.turn();
-  at.add(ids.build2);
-  const main = resolveBranch(at.deps.sqlite, ids.game, 'main');
-  await switchBranchBuild(at.deps.sqlite, at.source, main, ids.build2, { actor: 'x', token: 0 });
+  await at.replace();
   expect(await at.release()).toMatchObject({ status: 409, body: { error: 'build_superseded' } });
   expect([at.versions(), at.result()]).toEqual([0, 'skipped']);
 });
@@ -156,6 +165,66 @@ it('ends the hold when somebody presses Publish', async () => {
   await at.hold();
   await at.turn();
   expect((await publish(at.app, ids.build)).status).toBe(201);
+  await at.turn();
+  expect([at.versions(), at.result()]).toEqual([1, 'published']);
+});
+
+it('stays held when a press on Publish is refused', async () => {
+  const at = await world();
+  await at.hold();
+  await at.turn();
+  const answer = await at.app.request(`/api/v1/games/${ids.game}/publish`, {
+    method: 'POST',
+    headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+    body: JSON.stringify({ buildId: ids.build, rev: 7 }),
+  });
+  expect([answer.status, await answer.json()]).toMatchObject([409, { error: 'design_superseded' }]);
+  await at.turn();
+  expect([at.versions(), at.result()]).toEqual([0, 'pending']);
+});
+
+it('can be released again after a failure that passes', async () => {
+  const at = await world();
+  await at.hold();
+  await at.turn();
+  vi.spyOn(at.runtime.commit, 'execute').mockRejectedValueOnce(new Error('no answer'));
+  expect(await at.release()).toMatchObject({ status: 200, body: { held: true, publishResult: 'pending' } });
+  expect(at.versions()).toBe(0);
+  expect(await at.release()).toMatchObject({ body: { held: false, publishResult: 'published' } });
+});
+
+it('ends by itself when a newer build takes its place', async () => {
+  const at = await world();
+  await at.hold();
+  await at.turn();
+  await at.replace();
+  await at.turn();
+  expect([at.versions(), at.result()]).toEqual([0, 'skipped']);
+});
+
+it('is held also when that is asked while its input check plays, and goes to production only after the release', async () => {
+  const at = await world();
+  const { config } = at.deps;
+  Object.assign(config, { identitySource: 'prod', prodApiUrl: 'http://prod.test', promotionToken: 'x' });
+  await at.turn(passes(), at.hold);
+  expect([at.versions(), at.result()]).toEqual([0, 'pending']);
+  expect(playersVersion(at.deps, ids.game)).toEqual({ state: 'here' });
+  await at.release();
+  expect(at.versions()).toBe(1);
+  expect(playersVersion(at.deps, ids.game)).toEqual({ state: 'saving' });
+});
+
+it('waits for the release check too, where that one makes the versions', async () => {
+  const at = await world();
+  Object.assign(at.deps.config, { gameReleaseCheck: true, artifactReleaseGate: true });
+  recordReleaseCheck(at.deps, ids.build, 'pending');
+  await at.hold();
+  await at.turn();
+  const check = { gameId: ids.game, buildId: ids.build, result: 'passed' as const, designRev: 0 };
+  expect(await applyReleaseCheck(at.deps, at.runtime, check)).toMatchObject({ publishResult: 'pending' });
+  expect(at.versions()).toBe(0);
+  expect(await at.release()).toMatchObject({ body: { held: false, publishResult: 'pending' } });
+  expect(await applyReleaseCheck(at.deps, at.runtime, check)).toMatchObject({ publishResult: 'published' });
   expect(at.versions()).toBe(1);
 });
 

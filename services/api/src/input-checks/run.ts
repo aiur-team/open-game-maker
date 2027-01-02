@@ -189,14 +189,16 @@ export function inputCheckStatus(deps: AppDeps, buildId: string) {
 /** Releases that still wait although their build was played: the API stopped in between, or making one threw. */
 function leftWaiting(deps: AppDeps): { gameId: string; buildId: string }[] {
   return deps.sqlite
-    .prepare<[], { gameId: string; buildId: string }>(
-      `SELECT DISTINCT p.game_id AS gameId, p.build_id AS buildId FROM publish_checks p
-       JOIN builds b ON b.id = p.build_id WHERE p.publish_result = 'pending'`,
+    .prepare<[], { gameId: string; buildId: string; newest: 0 | 1 | null }>(
+      `SELECT DISTINCT p.game_id AS gameId, p.build_id AS buildId, br.latest_build_id = b.id AS newest
+       FROM publish_checks p JOIN builds b ON b.id = p.build_id JOIN branches br ON br.id = b.branch_id
+       WHERE p.publish_result = 'pending'`,
     )
     .all()
-    .filter(({ buildId }) => {
+    .filter(({ buildId, newest }) => {
       const proof = proofOf(deps, 'check', buildId);
-      return proof && !(proof.passed && holdOf(deps, buildId));
+      /* A held build that passed waits for a person, until a newer one takes its place. */
+      return proof && !(proof.passed && newest && holdOf(deps, buildId));
     });
 }
 
