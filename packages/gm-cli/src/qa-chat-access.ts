@@ -121,6 +121,19 @@ export async function resolveOpenTask(
   throw new Error('the task must be an unfinished job of the QA maker');
 }
 
+export const UNFINISHED_GAME = '/api/v1/new-game/unfinished';
+
+/** End the New Game an earlier check left unfinished, or this one meets the offer to continue it. */
+export async function endQaUnfinishedGame(origin: string, qa: QaSession, request: typeof fetch = fetch): Promise<void> {
+  const response = await request(`${origin}${UNFINISHED_GAME}`, {
+    method: 'DELETE',
+    headers: { cookie: `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}` },
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`ending the unfinished New Game returned HTTP ${response.status}`);
+}
+
 /** Release the draft that New Game Talk opened for the check. */
 export async function closeQaDraft(
   origin: string,

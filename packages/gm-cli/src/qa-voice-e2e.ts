@@ -393,8 +393,24 @@ export async function openNewGameChat(page: Page, context: Context, origin: stri
       body: JSON.stringify({ draftId, jobId: `draft:${draftId}`, status: 'open' }),
     });
   });
-  await page.goto(`${origin}/new?step=talk`, { waitUntil: 'load', timeout: 60_000 });
-  await page.locator('.talk-host aiur-composer').waitFor({ timeout: 20_000 });
+  const openTalk = async () => {
+    await page.goto(`${origin}/new?step=talk`, { waitUntil: 'load', timeout: 60_000 });
+    await page.locator('.talk-host aiur-composer').waitFor({ timeout: 20_000 });
+  };
+  await openTalk();
+  // Another browser's run leaves an unfinished New Game, which the app offers to continue (#5135): begin a new one.
+  const offer = page.getByRole('dialog', { name: 'Continue your new game?', exact: true });
+  await until(async () => intercepted || (await offer.isVisible()), 10_000);
+  if (!intercepted && (await offer.isVisible())) {
+    const ended = page.waitForResponse(
+      (response) => response.request().method() === 'DELETE' && response.url().endsWith('/api/v1/new-game/unfinished'),
+      { timeout: 20_000 },
+    );
+    const [answer] = await Promise.all([ended, offer.getByRole('button', { name: 'Start over', exact: true }).tap()]);
+    if (!answer.ok()) throw new StepFailed(`Start over answered ${answer.status()}`);
+    await openTalk();
+    await until(() => intercepted, 10_000);
+  }
   if (!intercepted) throw new StepFailed('New Game did not request its QA draft fixture');
 }
 

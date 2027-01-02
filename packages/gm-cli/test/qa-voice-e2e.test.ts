@@ -135,6 +135,7 @@ it('routes New Game draft creation to the seeded QA fixture and blocks a second 
       await handler!(request);
     }),
     locator: () => ({ waitFor: vi.fn(async () => {}) }),
+    getByRole: () => ({ isVisible: async () => false }),
   };
   await openNewGameChat(
     page as unknown as Parameters<typeof openNewGameChat>[0],

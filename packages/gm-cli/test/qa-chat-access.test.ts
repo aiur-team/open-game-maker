@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   closeQaDraft,
+  endQaUnfinishedGame,
   latestTerminalJob,
   requireChatAvailable,
   requireQaChatIdentity,
@@ -128,6 +129,15 @@ describe('unfinished task', () => {
       `${origin}/api/v1/games/qa-game/conversation/messages?branch=main`,
     ]);
   });
+});
+
+it('ends the New Game an earlier check left, and reports when it could not', async () => {
+  const request = response({ error: 'forbidden' }, 403);
+  await expect(endQaUnfinishedGame(origin, qa, request)).rejects.toThrow('returned HTTP 403');
+  expect(request).toHaveBeenCalledWith(
+    `${origin}/api/v1/new-game/unfinished`,
+    expect.objectContaining({ method: 'DELETE', headers: { cookie: 'session=test-cookie' }, redirect: 'error' }),
+  );
 });
 
 it('reports a New Game draft it could not close', async () => {
