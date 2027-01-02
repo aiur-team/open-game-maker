@@ -26,7 +26,7 @@ const menuButton = () =>
 
 /** A card that reached the menu opens its list for a moment, under the menu button. Less motion: it only says so. */
 export function MenuArrivals() {
-  const { tasks, arrivals } = useHandedTasks();
+  const { tasks, arrivals, latest } = useHandedTasks();
   const [answered, setAnswered] = useState(arrivals);
   const [open, setOpen] = useState(false);
   if (answered !== arrivals) {
@@ -42,13 +42,14 @@ export function MenuArrivals() {
       { duration: prefersStill() ? 1 : 450, easing: SPRING },
     );
   }, [arrivals]);
-  const newest = tasks.at(-1);
   return (
     <>
       <span className="sr" role="status">
-        {newest ? `${newest.title} is in the menu’s tasks` : ''}
+        {latest && `${latest} is in the menu’s tasks`}
       </span>
-      {open && newest && createPortal(<ArrivalList key={arrivals} onClose={() => setOpen(false)} />, document.body)}
+      {open &&
+        tasks.length > 0 &&
+        createPortal(<ArrivalList key={arrivals} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }

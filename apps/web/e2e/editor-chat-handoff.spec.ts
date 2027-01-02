@@ -92,6 +92,19 @@ for (const size of [
   });
 }
 
+test('a task that starts while the chat is folded opens from the list under the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let state = 'queued';
+  const { chat, say, badge, list } = await openChat(page, [], () => state);
+  await say('Build a goblin king boss.');
+  await expect(chat.getByText('Build a goblin king boss.')).toBeVisible();
+  await chat.getByRole('button', { name: 'Minimise' }).click();
+  await expect(badge).toHaveCount(0);
+  state = king.state;
+  await list.getByRole('button', { name: /Goblin king boss/ }).click();
+  await expect(chat.getByRole('heading', { name: king.plan.title })).toBeVisible();
+});
+
 test('a task that was running before the editor opened stays where it is', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await watch(page);
@@ -124,7 +137,7 @@ const watch = (page: Page) =>
     }).observe(document, { childList: true, subtree: true });
   });
 
-async function openChat(page: Page, before: string[] = []) {
+async function openChat(page: Page, before: string[] = [], state = () => king.state as string) {
   const turns = before.map((message, index) => turn(message, `request_${index + 1}`, index + 1));
   await openShell(page, 'Goblin Cellar', {
     routes: async () => {
@@ -139,7 +152,9 @@ async function openChat(page: Page, before: string[] = []) {
         return route.fulfill({ headers, json: { messages, nextAfter: messages.length } });
       });
       for (const job of [king, music])
-        await page.route(`**/api/v1/jobs/${job.id}`, (route) => route.fulfill({ headers, json: job }));
+        await page.route(`**/api/v1/jobs/${job.id}`, (route) =>
+          route.fulfill({ headers, json: { ...job, state: state() } }),
+        );
       await page.route('**/api/v1/me/tasks', (route) => route.fulfill({ json: { tasks: [] } }));
     },
   });

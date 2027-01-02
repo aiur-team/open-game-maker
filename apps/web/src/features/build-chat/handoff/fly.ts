@@ -21,7 +21,9 @@ const menuButton = () =>
  */
 export function handOver(row: HTMLElement, { onArrive, onGone }: { onArrive(): void; onGone(): void }): () => void {
   const card = row.querySelector<HTMLElement>('.ogm-handoff-card');
-  if (!card || !card.getClientRects().length || document.hidden || !card.animate) {
+  /* Folded away, or under a page that covers the editor. */
+  const isSeen = card?.getClientRects().length && getComputedStyle(card).visibility !== 'hidden' && !document.hidden;
+  if (!card?.animate || !isSeen) {
     onArrive();
     onGone();
     return () => {};

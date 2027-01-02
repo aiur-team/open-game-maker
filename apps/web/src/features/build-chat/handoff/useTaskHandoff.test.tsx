@@ -1,4 +1,5 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render as draw, screen } from '@testing-library/react';
 import type { MemberJob } from '@ogm/contracts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -8,6 +9,13 @@ import { buildChatJob } from '../test-fixtures';
 import { useHandedTasks } from './handed-tasks';
 import { useTaskHandoff } from './useTaskHandoff';
 
+const open = vi.hoisted(() => ({ work: [] as object[] }));
+vi.mock('../../worker-builds/useOpenWork', () => ({ useOpenWork: () => ({ work: open.work, error: false }) }));
+vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
+
+const client = new QueryClient();
+const render = (ui: React.ReactElement) =>
+  draw(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
 const at = '2027-01-02T08:00:00.000Z';
 const job = (id: string, over: Partial<MemberJob> = {}): MemberJob => ({
   ...buildChatJob(),
@@ -23,7 +31,7 @@ const turn = (seq: number, title: string, over: Partial<GameConversationTurn> = 
 
 function Chat({ turns, jobs = [], on = true, isRead = true }: ChatProps) {
   const work = new Map(jobs.map((item) => [item.id, item]));
-  const handed = useTaskHandoff({ on, gameId: 'g_1', turns, work, isRead, onOpenJob: () => {} });
+  const handed = useTaskHandoff({ on, gameId: 'g_1', viewerId: 'u1', turns, work, isRead, onOpenJob: () => {} });
   return (
     <>
       {turns.map((item) => (
@@ -45,7 +53,8 @@ const list = () => document.querySelector('.ogm-handoff-card-menu');
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
-  useHandedTasks.setState({ tasks: [], arrivals: 0 });
+  useHandedTasks.setState({ tasks: [], arrivals: 0, latest: '' });
+  open.work = [];
   /* jsdom lays nothing out and animates nothing. */
   Element.prototype.getClientRects = () => [{}] as unknown as DOMRectList;
   Element.prototype.animate = vi.fn() as never;
@@ -97,6 +106,50 @@ it('hands over nothing that the chat already had when it was read', () => {
   act(() => void vi.advanceTimersByTime(3000));
   expect(badge()).toBe('');
   expect(screen.getByTestId('r_1')).toHaveTextContent('in the menu');
+});
+
+it('hands over what this page sent before the history was read', () => {
+  const sent = turn(1, 'Goblin king boss', { jobId: null, reply: null, delivery: 'sending' });
+  const view = render(<Chat turns={[sent]} isRead={false} />);
+  view.rerender(<Chat turns={[turn(1, 'Goblin king boss')]} jobs={[job('j_1')]} isRead={false} />);
+  expect(screen.getByRole('button', { name: /Goblin king boss/ })).toBeVisible();
+  view.rerender(<Chat turns={[turn(1, 'Goblin king boss')]} jobs={[job('j_1')]} />);
+  act(() => void vi.advanceTimersByTime(1600));
+  expect(badge()).toBe('1');
+});
+
+it('flies nothing while a page covers the editor, and still counts', () => {
+  const covered = (turns: GameConversationTurn[]) => (
+    <div style={{ visibility: 'hidden' }}>
+      <Chat turns={turns} jobs={[job('j_1')]} />
+    </div>
+  );
+  const view = render(covered([]));
+  view.rerender(covered([turn(1, 'Goblin king boss')]));
+  expect(badge()).toBe('1');
+  expect(document.querySelector('.is-flying')).toBeNull();
+});
+
+it('counts a task filed as a ticket until it leaves the open work, and names the last to arrive', () => {
+  const filed = (seq: number, title: string) =>
+    turn(seq, title, { jobId: null, ticket: { state: 'working', number: seq, url: null } });
+  const row = (number: string) => ({ gameId: 'g_1', kind: 'ticket', number });
+  const view = render(<Chat turns={[]} />);
+  const both = [filed(1, 'Goblin king boss'), turn(2, 'Menu music')];
+  view.rerender(<Chat turns={both} jobs={[job('j_2', { state: 'queued' })]} />);
+  act(() => void vi.advanceTimersByTime(1600));
+  /* Not in the list yet: it was filed a moment ago. */
+  expect(badge()).toBe('1');
+  view.rerender(<Chat turns={both} jobs={[job('j_2')]} />);
+  act(() => void vi.advanceTimersByTime(1600));
+  expect(badge()).toBe('2');
+  open.work = [row('1')];
+  view.rerender(<Chat turns={both} jobs={[job('j_2')]} />);
+  expect(badge()).toBe('2');
+  open.work = [];
+  view.rerender(<Chat turns={both} jobs={[job('j_2')]} />);
+  expect(badge()).toBe('1');
+  expect(screen.getByRole('status')).toHaveTextContent('Menu music is in the menu’s tasks');
 });
 
 it('leaves a chat outside the editor, and a turn without a task, as they are', () => {

@@ -154,7 +154,7 @@ export function GameConversation({
     startGameConversationVoice(sessionId, { send: sendVoice, observe, spoken: changes.spoken }, callbacks, queries);
   const work = useChatWork(turns, viewerId);
   const isRead = !loading && !historyError;
-  const handed = useTaskHandoff({ on: handsToMenu, gameId, turns, work, isRead, onOpenJob });
+  const handed = useTaskHandoff({ on: handsToMenu, gameId, viewerId, turns, work, isRead, onOpenJob });
   const working = workingLine(turns, work);
   const stepFor = (line: WorkingLine) => (
     <GlassChatStep

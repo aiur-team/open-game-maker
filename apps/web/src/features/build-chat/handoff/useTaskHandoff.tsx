@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { MemberJob } from '@ogm/contracts';
 
 import { GlassHandoffCard } from '../../../components/glass';
+import { useSession } from '../../../lib/api/session';
+import { useOpenWork } from '../../worker-builds/useOpenWork';
 import { startedTitle } from '../chat-work';
 import type { GameConversationTurn } from '../game-conversation-turns';
 import { handOver } from './fly';
@@ -11,6 +13,7 @@ type Input = {
   /** Only the editor's own chat hands its tasks to the menu. */
   on: boolean;
   gameId: string;
+  viewerId: string;
   turns: readonly GameConversationTurn[];
   work: ReadonlyMap<string, MemberJob | null | undefined>;
   /** The chat's history is read, so a task that is not in it yet is a new one. */
@@ -22,14 +25,20 @@ type Input = {
  * A request that becomes its own task stands in the chat as a card and then goes into the menu (#5217). Returns what
  * stands at a turn: the card, nothing once it has gone, or `undefined` for a turn without such a task.
  */
-export function useTaskHandoff({ on, gameId, turns, work, isRead, onOpenJob }: Input) {
+export function useTaskHandoff({ on, gameId, viewerId, turns, work, isRead, onOpenJob }: Input) {
   const [known, setKnown] = useState<ReadonlySet<string>>();
   const [arrived, setArrived] = useState<ReadonlySet<string>>(new Set());
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  /* What this page sent is new, also when the history is read later than that. */
+  const sent = useRef(new Set<string>());
+  for (const { requestId, delivery } of turns) if (delivery === 'sending') sent.current.add(requestId);
   useEffect(() => {
-    if (!known && isRead)
-      setKnown(new Set(turns.filter(({ jobId, ticket }) => jobId || ticket).map(({ requestId }) => requestId)));
+    if (known || !isRead) return;
+    const old = turns.filter(({ jobId, ticket, requestId }) => (jobId || ticket) && !sent.current.has(requestId));
+    setKnown(new Set(old.map(({ requestId }) => requestId)));
   }, [known, isRead, turns]);
+  const isNew = ({ requestId }: GameConversationTurn) =>
+    sent.current.has(requestId) || Boolean(known && !known.has(requestId));
 
   const taskOf = (turn: GameConversationTurn): HandedTask | undefined => {
     const job = turn.jobId ? work.get(turn.jobId) : undefined;
@@ -42,8 +51,15 @@ export function useTaskHandoff({ on, gameId, turns, work, isRead, onOpenJob }: I
       ...(jobId && onOpenJob ? { open: () => onOpenJob(jobId) } : {}),
     };
   };
-  const inFlight = turns.flatMap((turn) => {
-    const task = arrived.has(turn.requestId) && !isSettled(turn) ? taskOf(turn) : undefined;
+  const filed = turns.flatMap(({ requestId, jobId, ticket }) =>
+    arrived.has(requestId) && !jobId && ticket?.number ? [String(ticket.number)] : [],
+  );
+  const closed = useClosedTickets(gameId, viewerId, filed);
+  /* In the order they arrived. */
+  const inFlight = [...arrived].flatMap((id) => {
+    const turn = turns.find(({ requestId }) => requestId === id);
+    const isClosed = turn && !turn.jobId && closed.has(String(turn.ticket?.number));
+    const task = turn && !isClosed ? taskOf(turn) : undefined;
     return task ? [task] : [];
   });
   const shown = useRef(inFlight);
@@ -59,13 +75,13 @@ export function useTaskHandoff({ on, gameId, turns, work, isRead, onOpenJob }: I
   return (turn: GameConversationTurn): ReactNode | undefined => {
     const task = taskOf(turn);
     if (!task) return undefined;
-    if (!known || known.has(turn.requestId) || gone.has(turn.requestId)) return null;
+    if (!isNew(turn) || gone.has(turn.requestId)) return null;
     return (
       <HandedCard
         task={task}
         onArrive={() => {
           setArrived((ids) => new Set(ids).add(turn.requestId));
-          useHandedTasks.setState(({ arrivals }) => ({ arrivals: arrivals + 1 }));
+          useHandedTasks.setState(({ arrivals }) => ({ arrivals: arrivals + 1, latest: task.title }));
         }}
         onGone={() => setGone((ids) => new Set(ids).add(turn.requestId))}
       />
@@ -73,9 +89,15 @@ export function useTaskHandoff({ on, gameId, turns, work, isRead, onOpenJob }: I
   };
 }
 
-/** A task filed as a ticket has no job to end: it is out of flight once its work was answered. */
-const isSettled = ({ jobId, ticket }: GameConversationTurn) =>
-  !jobId && Boolean(ticket && ticket.state !== 'working' && ticket.state !== 'review');
+/** A task filed as a ticket has no job to end: it is out of flight once it has left the game's open work. */
+function useClosedTickets(gameId: string, viewerId: string, filed: readonly string[]): ReadonlySet<string> {
+  const session = useSession().data?.session?.id;
+  const { work, error } = useOpenWork(viewerId, session, filed.length > 0);
+  const listed = useRef(new Set<string>());
+  const open = new Set(work.flatMap((item) => (item.gameId === gameId && item.kind === 'ticket' ? [item.number] : [])));
+  for (const number of filed) if (open.has(number)) listed.current.add(number);
+  return new Set(error ? [] : filed.filter((number) => listed.current.has(number) && !open.has(number)));
+}
 
 function HandedCard({ task, onArrive, onGone }: { task: HandedTask; onArrive(): void; onGone(): void }) {
   const row = useRef<HTMLDivElement>(null);
