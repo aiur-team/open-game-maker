@@ -16,6 +16,13 @@ export function comeBackWindowMs(manifest: object): number {
   return Number(validFor.slice(0, -1)) * UNIT_MS[validFor.at(-1) as keyof typeof UNIT_MS];
 }
 
+/** Whether a save handed to a game that names its run still has one: then the player comes back to the middle of play. */
+export function holdsRun(manifest: object, save: SaveData<unknown> | undefined): boolean {
+  const data = save?.data;
+  if (isSaveBytes(data) || typeof data !== 'object' || data === null) return false;
+  return comeBackOf(manifest)?.run?.some((field) => (data as Record<string, unknown>)[field] != null) ?? false;
+}
+
 /**
  * The save a start hands to a game that names its run: whole while it is recent, else without the run, so the game
  * opens at its title and keeps what the player earned. An unknown save time counts as old.

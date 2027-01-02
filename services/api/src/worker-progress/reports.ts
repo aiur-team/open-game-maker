@@ -75,10 +75,13 @@ export function listMissing(db: Db, now = Date.now()): Missing[] {
   return [...open.values()].filter((item) => now - Date.parse(item.at) < LIST_FOR_MS);
 }
 
-/** When the ticket's current run started, by its history; undefined while it waits or once it is closed. */
-export function startedAt(db: Db, ref: WorkRef): string | undefined {
+/**
+ * When the ticket's current run started, by its history; undefined while it waits or once it is closed. `launchedAt` is
+ * the launcher's own time, which is earlier when nobody had read the ticket yet.
+ */
+export function startedAt(db: Db, ref: WorkRef): { at: string; launchedAt?: string } | undefined {
   const last = db
-    .select({ kind: schema.workEvents.kind, at: schema.workEvents.at })
+    .select({ kind: schema.workEvents.kind, at: schema.workEvents.at, detail: schema.workEvents.detail })
     .from(schema.workEvents)
     .where(
       and(
@@ -90,7 +93,9 @@ export function startedAt(db: Db, ref: WorkRef): string | undefined {
     .orderBy(asc(schema.workEvents.id))
     .all()
     .at(-1);
-  return last?.kind === 'ticket.started' ? last.at : undefined;
+  if (last?.kind !== 'ticket.started') return undefined;
+  const { launchedAt } = JSON.parse(last.detail) as { launchedAt?: string };
+  return { at: last.at, ...(launchedAt ? { launchedAt } : {}) };
 }
 
 /**

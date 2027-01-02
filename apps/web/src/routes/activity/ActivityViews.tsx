@@ -34,6 +34,8 @@ export type ActivityEntry = {
   old?: boolean;
   image?: string;
   note?: string | null;
+  /** When its worker was last active, while it tells no step. */
+  active?: string;
   issueUrl?: string | null;
   start?: number;
   end?: number;
@@ -275,7 +277,7 @@ export function ActivityWorkViews({
                 <div className="activity-work-item" key={entry.key}>
                   <GlassWorkCard
                     title={entry.title}
-                    detail={entry.note ?? entry.gameTitle}
+                    detail={entry.note ?? entry.active ?? entry.gameTitle}
                     image={entry.image}
                     fallbackKey={entry.ticket ?? entry.key}
                     fallbackLook={looks[index]}
@@ -382,7 +384,8 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                       </div>
                     </td>
                     <td>
-                      <ActivityStatus entry={entry} />
+                      {/* The row has no note, and its title stays in place: the state itself says it. */}
+                      <ActivityStatus entry={entry.active ? { ...entry, status: entry.active } : entry} />
                     </td>
                     {/* No agent per ticket in the Activity read yet; the board leaves the cell empty too. */}
                     <td />

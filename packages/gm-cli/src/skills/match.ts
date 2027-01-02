@@ -1,4 +1,4 @@
-export const KINDS = ['role', 'skill', 'concept', 'mechanic', 'page'] as const;
+export const KINDS = ['role', 'skill', 'concept', 'mechanic', 'resource', 'page'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** One line of `gm skills search`. */
@@ -49,6 +49,31 @@ export function hasAny(text: string, words: string[]): boolean {
   return terms(words).some((term) => read.some((token) => isHit(term, token)));
 }
 
+/* `reflect` and `reflection` are forms of one word; `type` and `typeface` are two. */
+const isForm = (term: string, token: string) => isHit(term, token) && token.length - term.length <= 3;
+
+/* This many other words may stand between two of a phrase. */
+const GAP = 2;
+
+/**
+ * How many telling words a phrase has, when the text says them in this order and close together: `fill in the rest` in
+ * "you fill in the rest". Otherwise 0.
+ */
+export function phraseIn(text: string, phrase: string): number {
+  const read = tokens(text);
+  const wanted = terms([phrase]);
+  const says = (term: string, token: string) => isForm(term, token) || isForm(token, term);
+  const from = (start: number) => {
+    let at = start;
+    return wanted.slice(1).every((term) => {
+      const next = read.findIndex((token, place) => place > at && place <= at + 1 + GAP && says(term, token));
+      at = next;
+      return next > 0;
+    });
+  };
+  return read.some((token, start) => says(wanted[0]!, token) && from(start)) ? wanted.length : 0;
+}
+
 /**
  * The entries that have any of the words, those with the most of them first. `aside` is text about the entry's subject,
  * not the entry: it finds the entry, but does not count as having the word.
@@ -80,7 +105,7 @@ export function matching<T, H extends Hit>(
 }
 
 /**
- * Roles, skills, concepts, mechanics, then pages. What has fewer of the words than the best hit comes after everything that
+ * Roles, skills, concepts, mechanics, resources, then pages. What has fewer of the words than the best hit comes after everything that
  * has as many, in the same order, so one shared word ("time") does not hide what the question means.
  */
 export function inOrder<H extends Hit>(hits: (H & Scored)[]): (H & Scored)[] {

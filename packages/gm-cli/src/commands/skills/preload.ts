@@ -23,12 +23,13 @@ export const command: GmCommand = {
       .split(',')
       .map((label) => label.trim())
       .filter(Boolean);
+    let title = '';
     if (ticket !== undefined) {
       const read = await readTicket((command) => workRead(ctx, 'gh', command), ticket);
       if (!read) throw new CommandError(`#${ticket} is a pull request, not a ticket`);
-      labels = read.labels;
+      ({ labels, title } = read);
     }
-    printPreload(ctx, { labels, ticket, maxBytes: flags['max-bytes'] as number | undefined });
+    printPreload(ctx, { labels, ticket, title, maxBytes: flags['max-bytes'] as number | undefined });
     return EXIT.ok;
   },
 };

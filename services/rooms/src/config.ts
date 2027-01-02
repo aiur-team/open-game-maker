@@ -20,7 +20,7 @@ export type RoomsServiceConfig = {
   apiInternalUrl: string;
   gamesOrigin: string;
   version: string;
-  timings: RoomTimings;
+  timings: Partial<RoomTimings>;
   endedFetch?: typeof fetch;
 };
 

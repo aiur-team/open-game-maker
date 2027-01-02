@@ -153,6 +153,8 @@ export interface Registry {
   workRunner: import('@ogm/contracts').WorkRunner | null;
   /** Whether a worker on this host is still at a ticket, by its run logs; null without them. */
   workerBusy: ((ref: import('@ogm/contracts').WorkRef) => Promise<boolean>) | null;
+  /** When a ticket's worker last did something, by its run logs on this host; null without them. */
+  workerActiveAt: ((ref: import('@ogm/contracts').WorkRef) => Promise<string | undefined>) | null;
   // Swaps a ticket's `phase:`/`model:` labels when the creator approves its rung from a review card (#1124).
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   // Sets the `model:` labels a creator picks for one ticket in its chat's Ticket tab (#2158).
@@ -200,6 +202,7 @@ export function createRegistry(): Registry {
     issueStateWriter: null,
     workRunner: null,
     workerBusy: null,
+    workerActiveAt: null,
     fidelityWriter: null,
     ticketModelWriter: null,
     reviewRepoReadable: null,
