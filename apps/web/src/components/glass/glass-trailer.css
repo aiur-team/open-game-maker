@@ -27,6 +27,19 @@
   height: var(--ogm-orb-sm);
 }
 
+/* Above the browser's own bar, which is 72px high in Chromium and lower in Safari, so its menu stays free to press. */
+.ogm-trailer:has(video[controls]) .ogm-trailer-fs-trigger {
+  bottom: 80px;
+}
+
+/* The orb is 40px; a finger gets 44px. */
+.ogm-trailer-fs-trigger::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+}
+
 /* Left of the full-screen button and level with it: clear of the picture's middle, the X and the Coming soon badge. */
 .ogm-trailer-loading {
   position: absolute;
