@@ -222,7 +222,6 @@ export const CHAT_FIXTURES: Record<string, AppFixture> = {
     },
     async arrive(page) {
       await page.locator('.ogm-board.ev').waitFor(timeout);
-      await page.locator('.edit-workspace-chat aiur-composer textarea').click(timeout);
       await page.getByRole('dialog', { name: 'Out of Minerals' }).waitFor(timeout);
       await overPicture(page, VALLEY, '.res,.res *,.studio-menu-button,.studio-menu-button *');
       await rest(page);
