@@ -1,5 +1,6 @@
 import type { Patch } from '@ogm/contracts/bridge';
 import type { GameManifest, SaveData } from '@ogm/contracts/game';
+import type { ActionFrame } from '@ogm/contracts/input';
 import type { Browser, BrowserContext, Frame, Page } from 'playwright';
 import { labelled } from '@ogm/gm-verify';
 
@@ -47,6 +48,7 @@ export class BrowserSession implements Session {
       url.searchParams.set('game', origins.games[options.build]);
       url.searchParams.set('build', options.build);
       url.searchParams.set('caps', options.capabilities.join(','));
+      if (options.scenario) url.searchParams.set('scenario', options.scenario);
       await page.goto(url.href);
       await page.waitForFunction(() => window.__conf?.manifest !== null || window.__conf?.failure !== null, null, {
         timeout: READY_TIMEOUT_MS,
@@ -99,6 +101,10 @@ export class BrowserSession implements Session {
 
   async setSeed(seed: number): Promise<void> {
     await this.request('test.setSeed', { seed });
+  }
+
+  async press(actions: ActionFrame['actions']): Promise<void> {
+    await this.request('test.inject', { playerIndex: 0, tick: 0, source: 'keyboard', actions });
   }
 
   async text(): Promise<GameText> {
@@ -170,6 +176,17 @@ export class BrowserSession implements Session {
   async still(path: string): Promise<{ colours: number }> {
     const png = await this.page.screenshot({ path });
     return { colours: await this.page.evaluate((png) => window.__conf.colours(png), png.toString('base64')) };
+  }
+
+  async picture(): Promise<string> {
+    return (await this.page.screenshot()).toString('base64');
+  }
+
+  async changedPixels(before: string, after: string): Promise<number> {
+    return this.page.evaluate(([before, after]) => window.__conf.changedPixels(before, after), [
+      before,
+      after,
+    ] as const);
   }
 
   async globals(): Promise<string[]> {

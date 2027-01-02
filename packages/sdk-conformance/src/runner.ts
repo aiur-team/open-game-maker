@@ -17,6 +17,7 @@ import {
 } from '@ogm/gm-verify';
 import { type Browser } from 'playwright';
 
+import { CHECKS, EDITOR_CHECKS } from './checks/index.js';
 import { BUILD_KINDS, buildKinds, readBundle } from './build.js';
 import { SAFE_INSETS, STILL_VIEWPORTS } from './checks/c07-stills.js';
 import { message } from './checks/util.js';
@@ -34,6 +35,9 @@ export type RunOptions = {
   /** A previous run's out dir: `manifest.json`, `design/`, `save.json`. */
   previousDir?: string;
   softwareGl?: boolean;
+  /** Also check what the game promises the editor; `only` limits that to one control. */
+  editor?: boolean;
+  only?: string;
   browser?: 'chromium' | 'webkit';
   /** `$XDG_RUNTIME_DIR`, for the host-wide capture semaphore shared with gm-verify. */
   runtimeDir?: string;
@@ -133,8 +137,10 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
         saveFixture,
         publishedBundle: await readBundle(builds.published),
         outDir,
+        editor: options.editor,
+        only: options.only,
       };
-      return runChecks(ctx);
+      return runChecks(ctx, options.editor ? EDITOR_CHECKS : CHECKS);
     })();
   } catch (error) {
     checks = bootFailedResults(message(error));

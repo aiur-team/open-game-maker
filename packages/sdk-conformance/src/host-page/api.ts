@@ -21,6 +21,8 @@ export interface ConfApi {
   scan(n: number): Promise<TargetHit[]>;
   /** Distinct colours in a sample of a base64 PNG. */
   colours(png: string): Promise<number>;
+  /** Pixels of two base64 PNGs of one size that clearly differ. */
+  changedPixels(before: string, after: string): Promise<number>;
 }
 
 export const HOST_HTML =

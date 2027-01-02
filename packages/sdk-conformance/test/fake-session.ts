@@ -15,8 +15,11 @@ import type {
   TargetHit,
 } from '../src/types.js';
 
-type Design = { globals: { 'player.speed': number }; entities: Record<string, { id: string; prefab: string }> };
-type State = { x: number; score: number; entities: string[] };
+type Design = {
+  globals: { 'player.speed': number; [id: string]: unknown };
+  entities: Record<string, { id: string; prefab: string }>;
+};
+type State = { x: number; score: number; entities: string[]; rules?: Record<string, unknown> };
 
 /** One deliberately broken behaviour per check; the default script is a conformant game. */
 export type FakeScript = {
@@ -63,6 +66,18 @@ export type FakeScript = {
   suspendWithoutAck?: boolean;
   suspendWithoutSave?: boolean;
   missingStep?: string;
+  /** C17: this control is accepted and read by nothing. */
+  deadControl?: string;
+  /** C17: the state repeats the settings, and nothing acts on them. */
+  printsSettings?: boolean;
+  /** C17: this control does something only in this scenario. */
+  onlyIn?: string;
+  /** C17: a spark somewhere else in each picture. */
+  sparks?: boolean;
+  /** C2: a change in the running game starts the scene over. */
+  wrongApplies?: boolean;
+  /** C2: the design wants `rules.low` to stay below `rules.high`. */
+  refusesCrossing?: boolean;
 };
 
 export const SPEED: ControlDecl = {
@@ -72,6 +87,16 @@ export const SPEED: ControlDecl = {
   path: '/globals/player.speed',
   widget: { kind: 'slider', min: 1, max: 10 },
   default: 4,
+};
+
+/** A rule of the fake game, whose state shows every global that is not the player's speed. */
+export const TARGETING: ControlDecl = {
+  id: 'rules.targeting',
+  label: 'Targeting',
+  scope: 'global',
+  path: '/globals/rules.targeting',
+  widget: { kind: 'toggle' },
+  default: false,
 };
 
 export const MANIFEST: GameManifest = {
@@ -98,6 +123,13 @@ export const DESIGN: Design = {
   entities: { platform_01: { id: 'platform_01', prefab: 'platform' } },
 };
 
+/** The design the game boots with: a default for each of its global controls. */
+function fakeDesign(script: FakeScript): Design {
+  const design = structuredClone(DESIGN);
+  for (const { id, scope, default: value } of script.controls ?? []) if (scope === 'global') design.globals[id] = value;
+  return design;
+}
+
 let sessionsCreated = 0;
 
 export class FakeSession implements Session {
@@ -106,7 +138,7 @@ export class FakeSession implements Session {
   readonly scans: number[] = [];
   private tick = 0;
   private paused = false;
-  private design: Design = structuredClone(DESIGN);
+  private design: Design;
   private state: State = { x: 0, score: 0, entities: ['platform_01'] };
   private readonly written: SaveData<unknown>[] = [];
   private readonly salt = (sessionsCreated += 1);
@@ -116,10 +148,22 @@ export class FakeSession implements Session {
     readonly options: OpenOptions,
   ) {
     this.manifest = { ...MANIFEST, ...script.manifest };
+    this.design = fakeDesign(script);
+    this.showRules();
     if (script.requires && !options.capabilities.includes(script.requires)) {
       throw new Error(`boot failed: ${script.requires} is missing`);
     }
     if (script.bootSave) this.written.push({ saveSchemaVersion: 1, data: structuredClone(this.state) });
+  }
+
+  /** The state has every global that the game reads, except the player's speed, which shows in `x`. */
+  private showRules(): void {
+    if (this.script.onlyIn !== undefined && this.script.onlyIn !== this.options.scenario) return;
+    const read = Object.entries(this.design.globals).filter(
+      ([id]) => id !== 'player.speed' && id !== this.script.deadControl,
+    );
+    const used = read.map(([id, value]) => [id, this.script.printsSettings ? value : { used: value }]);
+    if (used.length > 0) this.state.rules = structuredClone(Object.fromEntries(used));
   }
 
   private lastTap = '';
@@ -143,6 +187,17 @@ export class FakeSession implements Session {
 
   async setSeed(): Promise<void> {}
 
+  async press(): Promise<void> {}
+
+  async picture(): Promise<string> {
+    return JSON.stringify({ x: this.state.x, spark: this.script.sparks ? Math.random() : 0 });
+  }
+
+  async changedPixels(before: string, after: string): Promise<number> {
+    const [left, right] = [JSON.parse(before), JSON.parse(after)];
+    return (left.x === right.x ? 0 : 400) + (left.spark === right.spark ? 0 : 60);
+  }
+
   async text(): Promise<GameText> {
     if (this.options.build === 'published' && !this.script.publishedAnswersTest) {
       throw new Error('published builds refuse test requests');
@@ -156,9 +211,14 @@ export class FakeSession implements Session {
     if (this.script.applyLeaks) this.state.score += 1;
     const empty = Object.values(this.design.globals).some((value) => value === null || String(value) === '');
     if (this.script.refusesEmptySlot && empty) throw new Error('design refused');
+    this.showRules();
+    const rules = this.design.globals;
+    if (this.script.refusesCrossing && Number(rules['rules.low']) + 1 > Number(rules['rules.high']))
+      throw new Error('low must stay below high');
     const ids = Object.keys(this.design.entities);
     this.state.entities = this.script.placementSticks ? [...new Set([...this.state.entities, ...ids])] : ids;
-    return patches.some((patch) => patch.path[0] === 'entities') ? 'restart-scene' : 'live';
+    const isScene = this.script.wrongApplies || patches.some((patch) => patch.path[0] === 'entities');
+    return isScene ? 'restart-scene' : 'live';
   }
 
   async restore(save: SaveData<unknown>): Promise<void> {
@@ -231,7 +291,7 @@ export function fakeGame(script: FakeScript = {}): GameSource {
     dir: '/fake',
     manifest: { ...MANIFEST, ...script.manifest },
     controls: script.controls ?? [SPEED],
-    design: structuredClone(DESIGN) as unknown as Record<string, unknown>,
+    design: fakeDesign(script) as unknown as Record<string, unknown>,
     entityIds: Object.keys(DESIGN.entities),
     hasMigrateOverride: false,
   };

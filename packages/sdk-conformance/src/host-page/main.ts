@@ -26,6 +26,7 @@ const frame = createGameFrame({
   build,
   mode: 'test',
   playerIndex: 0,
+  ...(params.get('scenario') && { params: { scenario: params.get('scenario')! } }),
   capabilities: (params.get('caps') ?? '').split(',').filter(Boolean),
   role: () => 'owner',
   readyTimeoutMs: 60_000,
@@ -45,6 +46,16 @@ frame.on('host.back', ({ enabled }) => {
 frame.on('design.applied', ({ rev, result }) => applied.push({ rev, result }));
 frame.on('editor.picked', ({ targets }) => picked.push(targets));
 frame.on('editor.placement', (placement) => placements.push(placement));
+
+/** How far one colour channel must move; less is how a renderer rounds. */
+const CLEAR_CHANGE = 12;
+
+async function pixelsOf(png: string): Promise<Uint8ClampedArray> {
+  const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+  const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+  context.drawImage(bitmap, 0, 0);
+  return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+}
 
 /** Messages are handled in order, so any answered request means everything sent before it was handled. */
 async function barrier(): Promise<void> {
@@ -95,11 +106,7 @@ const api: ConfApi = {
     return cells.flatMap((cell, index) => picked[index]!.map((target) => ({ id: target.id, ...cell })));
   },
   async colours(png) {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext('2d')!;
-    context.drawImage(bitmap, 0, 0);
-    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    const pixels = await pixelsOf(png);
     const seen = new Set<number>();
     const step = Math.max(1, Math.floor(pixels.length / 4 / 4096));
     for (let pixel = 0; pixel < pixels.length / 4; pixel += step) {
@@ -107,6 +114,15 @@ const api: ConfApi = {
       seen.add((pixels[offset]! << 16) | (pixels[offset + 1]! << 8) | pixels[offset + 2]!);
     }
     return seen.size;
+  },
+  async changedPixels(before, after) {
+    const [left, right] = [await pixelsOf(before), await pixelsOf(after)];
+    let changed = 0;
+    for (let at = 0; at < left.length; at += 4) {
+      const by = [0, 1, 2].map((channel) => Math.abs(left[at + channel]! - right[at + channel]!));
+      if (Math.max(...by) > CLEAR_CHANGE) changed += 1;
+    }
+    return changed;
   },
 };
 

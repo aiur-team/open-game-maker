@@ -13,6 +13,7 @@ import { c11Palette } from './c11-palette.js';
 import { c12Back } from './c12-back.js';
 import { c13Offline } from './c13-offline.js';
 import { c14Suspend } from './c14-suspend.js';
+import { c17EditorEffect } from './c17-editor-effect.js';
 
 /** SDK and portable profile checks in report order. */
 export const CHECKS: Check[] = [
@@ -31,3 +32,6 @@ export const CHECKS: Check[] = [
   c13Offline,
   c14Suspend,
 ];
+
+/** Also with `--editor`: what the game promises the editor (#3772). */
+export const EDITOR_CHECKS: Check[] = [...CHECKS, c17EditorEffect];

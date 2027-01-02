@@ -67,6 +67,31 @@ describe('C2 controls-round-trip', () => {
     });
   });
 
+  const number = (id: string, value: number, max: number, below?: ControlDecl['below']): ControlDecl => ({
+    ...{ id, label: id, scope: 'global', path: `/globals/${id}`, default: value, ...(below && { below }) },
+    widget: { kind: 'slider', min: 1, max, step: 1 },
+  });
+
+  it('takes the other value along where two belong together', async () => {
+    const controls = [number('rules.low', 3, 7, { control: 'rules.high', by: 1 }), number('rules.high', 5, 9)];
+    const result = await c02Controls.run(fakeContext({ controls, refusesCrossing: true }));
+    expect(result).toMatchObject({ status: 'pass', detail: '6 control values applied and reverted byte-equal' });
+  });
+
+  it('fails a control that says it applies live and starts over, when it checks for the editor', async () => {
+    const wrong = fakeContext({ wrongApplies: true });
+    expect(await c02Controls.run(wrong)).toMatchObject({ status: 'pass' });
+    expect(await c02Controls.run({ ...wrong, editor: true })).toMatchObject({
+      status: 'fail',
+      detail: 'control player.speed says it applies live, but it restarts the scene',
+    });
+    const honest = fakeContext({
+      wrongApplies: true,
+      controls: [{ ...number('rules.size', 2, 4), applies: 'restart' }],
+    });
+    expect(await c02Controls.run({ ...honest, editor: true })).toMatchObject({ status: 'pass' });
+  });
+
   it('is unchecked, not passed, when there are no controls', async () => {
     expect((await c02Controls.run(fakeContext({ controls: [] }))).status).toBe('unchecked');
   });

@@ -1,6 +1,6 @@
 import type { Patch } from '@ogm/contracts/bridge';
 import type { ControlDecl, GameManifest, SaveData } from '@ogm/contracts/game';
-import type { Insets } from '@ogm/contracts/input';
+import type { ActionFrame, Insets } from '@ogm/contracts/input';
 
 export const CHECK_IDS = [
   'C1',
@@ -18,7 +18,9 @@ export const CHECK_IDS = [
   'C13',
   'C14',
 ] as const;
-export type CheckId = (typeof CHECK_IDS)[number] | 'C0';
+/** Only with `--editor`. C15 and C16 are the second half of #3772. */
+export const EDITOR_CHECK_IDS = ['C17'] as const;
+export type CheckId = (typeof CHECK_IDS)[number] | (typeof EDITOR_CHECK_IDS)[number] | 'C0';
 export type CheckStatus = 'pass' | 'fail' | 'unchecked';
 
 export type CheckResult = {
@@ -40,6 +42,8 @@ export type OpenOptions = {
   capabilities: string[];
   viewport: ViewportSize;
   safe: Insets;
+  /** One of the manifest's `scenarios` to start in; without one the game starts as for a new player. */
+  scenario?: string;
 };
 
 /** One mounted game, driven only through the host frame and the D-HOOKS `test.*` bridge messages. */
@@ -47,6 +51,8 @@ export interface Session {
   readonly manifest: GameManifest;
   advanceTime(ms: number): Promise<void>;
   setSeed(seed: number): Promise<void>;
+  /** What the player does, from the next step on, until the next call. */
+  press(actions: ActionFrame['actions']): Promise<void>;
   text(): Promise<GameText>;
   /** Rejects with the game's `error` message when the apply fails. */
   applyDesign(doc: unknown, patches: Patch[]): Promise<'live' | 'restart-scene'>;
@@ -72,6 +78,10 @@ export interface Session {
   scan(n: number): Promise<TargetHit[]>;
   /** Screenshot to `path`; returns the number of distinct colours in a sample of its pixels. */
   still(path: string): Promise<{ colours: number }>;
+  /** The picture now, for `changedPixels`. */
+  picture(): Promise<string>;
+  /** How many pixels of two pictures clearly differ. */
+  changedPixels(before: string, after: string): Promise<number>;
   /** Names of the D-HOOKS window globals present in the game's window. */
   globals(): Promise<string[]>;
   close(): Promise<void>;
@@ -85,6 +95,8 @@ export type GameSource = {
   design: Record<string, unknown>;
   /** Entity ids across `design/*.json`. */
   entityIds: string[];
+  /** `design/editor-check.json`: why the editor check sees nothing of a control. */
+  noEffectSeen?: Record<string, string>;
   hasMigrateOverride: boolean;
 };
 
@@ -104,10 +116,16 @@ export type CheckContext = {
   /** Every JavaScript file of the published build. */
   publishedBundle: { path: string; text: string }[];
   outDir: string;
+  /** `--editor`: also hold the game to what it promises the editor. */
+  editor?: boolean;
+  /** `--only <control>` */
+  only?: string;
 };
 
 export type Check = {
-  id: (typeof CHECK_IDS)[number];
+  id: Exclude<CheckId, 'C0'>;
   name: string;
+  /** How long it may take, where the usual limit is too short. */
+  timeoutMs?(ctx: CheckContext): number;
   run(ctx: CheckContext): Promise<Omit<CheckResult, 'id' | 'name'>>;
 };
