@@ -61,6 +61,17 @@ type SlotList = Pick<
   'gameId' | 'migratesFrom' | 'saveApi' | 'saveSchema' | 'toast' | 'slotsRef' | 'listGeneration' | 'setSlots'
 >;
 
+/** Says when a save is stored on this device. One that the cloud refused, too large or not valid, is, and still fails. */
+async function sayWhenStored(storing: Promise<unknown>, stored: () => void): Promise<void> {
+  try {
+    await storing;
+  } catch (error) {
+    if (error instanceof Error && ['save quota', 'save invalid'].includes(error.message)) stored();
+    throw error;
+  }
+  stored();
+}
+
 async function rereadSlots(list: SlotList, active: () => boolean): Promise<void> {
   const request = ++list.listGeneration.current;
   const result = await list.saveApi.list(list.gameId, listQuery(list.saveSchema, list.migratesFrom));
@@ -125,12 +136,12 @@ export function useAutomaticSaveWrites({
           if (expectedHead !== undefined && currentHead > expectedHead) return;
           try {
             const write = frameSaveWrite(saveApi, frame, generation);
-            await storeSaveWrite(gameId, 'auto', payload, currentSlots, write, context);
+            const storing = storeSaveWrite(gameId, 'auto', payload, currentSlots, write, context);
+            await sayWhenStored(storing, () => onSavePersisted?.(payload));
             if (autoCapture && expectedHead !== undefined) {
               // Our own acknowledged checkpoint advances the head for the next queued checkpoint.
               autoCapture.expectedAutoHead = currentHead + 1;
             }
-            onSavePersisted?.(payload);
           } finally {
             // A write whose response was lost may still have landed: reread the heads either way.
             if (active) {

@@ -35,7 +35,7 @@ type Input = {
 };
 
 /** What Try again reads once more. */
-const RETRY_KEYS = [
+export const TASK_LIST_KEYS = [
   'tasks',
   'open-work',
   'game-workers',
@@ -132,7 +132,7 @@ export function useTaskListData(input: Input) {
       error: input.error || Boolean(needsOther && (otherWorkers.unread || otherReviews.error)),
       incomplete: input.incomplete || Boolean(needsOther && (otherWorkers.loading || otherReviews.loading)),
       onRetry: () => {
-        for (const key of RETRY_KEYS) void client.invalidateQueries({ queryKey: [key] });
+        for (const key of TASK_LIST_KEYS) void client.invalidateQueries({ queryKey: [key] });
       },
     },
   };

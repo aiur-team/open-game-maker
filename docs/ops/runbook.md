@@ -1077,7 +1077,8 @@ test game. The Versions page shows what players have.
 Set it up once, when the API runs on Railway:
 
 1. `systemctl --user enable --now ogm-prod-tunnel` opens this host's way to production's private routes: a port of its own
-   that ends there over SSH, with the key from [the setup](#set-up-railway).
+   that ends there over SSH, with the key from [the setup](#set-up-railway). It asks production for an answer once a minute
+   and connects anew after three misses in a row; `journalctl --user -u ogm-prod-tunnel` then says so.
 2. In `api.env`: `OGM_PROD_API_URL=http://127.0.0.1:14300`, `OGM_IDENTITY_SOURCE=prod` and an `OGM_PROMOTION_TOKEN`, which
    `ogm-railway-env sync` sends to Railway too. Then restart the API here and deploy there.
 
