@@ -17,7 +17,7 @@ import type { TaskScope, TaskContext } from './taskScopes';
 import type { ReviewCard } from './model';
 import { reviewAge } from './review-age';
 import { taskCardGame, taskCardTicket } from './taskScopes';
-import type { TaskImage } from './taskImages';
+import { taskStill, type TaskImage } from './taskImages';
 import { useTaskImages } from './useTaskImages';
 
 type Task = { key: string; gameId: string; ticket: string; title: string };
@@ -105,14 +105,9 @@ export function RequestWorkRows({
         ];
   const detail = (task: Task, note?: string, gameTitle?: string) =>
     scope === 'all' ? (gameTitles.get(task.gameId) ?? gameTitle) : note;
-  const images = active.map(({ task, requests }) => {
-    const image = taskImages.get(task.key);
-    return (
-      (image && !image.clip ? image.url : undefined) ??
-      requests.find((card) => card.image && card.imageKind !== 'clip')?.image ??
-      gameCovers.get(task.gameId)
-    );
-  });
+  const images = active.map(
+    ({ task, requests }) => taskStill(taskImages.get(task.key), requests) ?? gameCovers.get(task.gameId),
+  );
   const looks = placeholderLooks(active.map(({ task }, index) => (images[index] ? undefined : task.ticket)));
   const pastLooks = placeholderLooks(past.map((task) => (gameCovers.get(task.gameId) ? undefined : task.ticket)));
   const rows = active.map(({ worker, task, requests }, index) => ({

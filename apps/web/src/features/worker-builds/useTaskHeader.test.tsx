@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   stills: [] as object[],
   tasks: [] as object[],
   games: [] as object[],
+  media: [] as object[],
 }));
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'owner' }, session: { id: 's' } } }),
@@ -28,10 +29,16 @@ const cover = { image: 'https://media.example.test/cover.png' };
 beforeEach(() => {
   state.rounds = [];
   state.stills = [];
+  state.media = [];
   state.games = [{ id: 'game', coverUrl: cover.image, logoInArt: true }];
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ rounds: state.rounds, stills: state.stills, pending: 0 })),
+    vi.fn(async () =>
+      Response.json(
+        { rounds: state.rounds, stills: state.stills, media: state.media, pending: 0 },
+        { headers: { 'x-ogm-user-id': 'owner' } },
+      ),
+    ),
   );
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -144,4 +151,26 @@ it('counts only the requests that wait outside the task', () => {
   // A job still waiting for its task has no requests of its own.
   expect(count(undefined, 'owner')).toBe(3);
   expect(count(task, 'someone else')).toBe(0);
+});
+
+it('shows what the creator chose before anything newer, to those who may see the task’s reviews', async () => {
+  state.media = [{ kind: 'image', blobId: blob('c'), capturedAt: '2026-12-20T09:00:00Z', from: 'chosen' }];
+  const newer = detail('2026-12-20T10:00:00Z');
+  const chosen = picture({ detail: newer });
+  await waitFor(() => expect(chosen.current.image).toContain('c'.repeat(64)));
+  /* Nothing newer shows first, only to be swapped. */
+  const seen: unknown[] = [];
+  const { unmount } = renderHook(
+    () =>
+      seen.push(
+        useTaskPicture(task, 'owner', { read: useTaskRead(task, 'owner'), detail: newer, rows: [], canRead: true })
+          .image,
+      ),
+    { wrapper },
+  );
+  await waitFor(() => expect(seen.at(-1)).toContain('c'.repeat(64)));
+  expect(seen.filter((image) => image && !String(image).includes('c'.repeat(64)))).toEqual([]);
+  unmount();
+  const player = picture({ detail: newer, canRead: false });
+  await waitFor(() => expect(player.current.image).toContain('a'.repeat(64)));
 });
