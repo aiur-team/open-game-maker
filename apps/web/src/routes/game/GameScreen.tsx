@@ -1031,10 +1031,6 @@ export function GameScreen({
   useEffect(() => {
     setLastSaveAt(undefined);
   }, [branch, gameId]);
-  const { pendingBuild, confirmBuild } = useReadyBuild({
-    ...{ gameId, branch, jobBranch, jobs: jobs.data?.jobs },
-    ...{ asks: mode === 'edit' && !otherBuild, activeSnapshot, editing, setAdopted },
-  });
   const prepareFrame = () => {
     const container = containerRef.current;
     const generation = ++snapshotGeneration.current;
@@ -1428,6 +1424,11 @@ export function GameScreen({
     frameRef,
     editing,
     setAdopted,
+  });
+  const { pendingBuild, confirmBuild } = useReadyBuild({
+    ...{ gameId, branch, jobBranch, jobs: jobs.data?.jobs },
+    ...{ asks: mode === 'edit' && !otherBuild, activeSnapshot, setAdopted },
+    ...{ editing, isStarting: editStartup === 'saving' },
   });
   const lastEdit = useLastEdit(sessionStore, gameId, branch);
 

@@ -38,3 +38,24 @@ it('asks nothing about a thing that only its maker placed', () => {
   expect(report).toMatchObject({ carried: [key], conflicts: [], needsChoice: [], dropped: [] });
   expect(rebased.entries[key]?.value).toBe(2);
 });
+
+/* The card said "1 change no longer fits" about an enemy that its maker had taken away (#5277). */
+it('says nothing of the edits of a thing that its maker took away', () => {
+  const thing = { id: ids.entity, prefab: 'enemy', level: 'level_1', origin: 'build' as const, props: {} };
+  const had = { ...baseDoc, entities: { [ids.entity]: thing } };
+  const entry = { key, controlId: 'enemy.speed', targetId: ids.entity, value: 2, baseValueAtEdit: 1 };
+  const run = (entityOps: WorkingSet['entityOps'], from: DesignDoc) =>
+    reapply({
+      from: { buildId: ids.build, baseDoc: from, manifest },
+      to: { buildId: 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ', baseDoc, manifest },
+      workingSet: {
+        ...{ gameId: ids.game, branchId: ids.branch, buildId: ids.build, headRev: 2, entityOps },
+        entries: { [key]: { ...entry, txId: ids.tx, rev: 2, status: 'carried' } },
+      },
+      targetControls: [],
+    });
+  const taken = run({ [ids.entity]: { kind: 'delete', entityId: ids.entity, txId: ids.tx } }, had);
+  expect(taken).toMatchObject({ report: { dropped: [] }, gone: [key] });
+  expect(run({}, baseDoc)).toMatchObject({ report: { dropped: [] }, gone: [key] });
+  expect(run({}, had)).toMatchObject({ report: { dropped: [{ key, reason: 'target_removed' }] }, gone: [] });
+});

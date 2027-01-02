@@ -32,6 +32,8 @@ export type ReapplyResult = {
   rebased: WorkingSet;
   switchPatches: Patch[];
   switchInverse: Patch[];
+  /** Edits of things that the creator took away later. They are lost with the thing, not with the build. */
+  gone: OverrideKey[];
 };
 
 function controlsFrom(manifest: GameManifest): Map<string, ControlDecl> {
@@ -86,6 +88,7 @@ export function reapply(input: ReapplyInput): ReapplyResult {
   const controls = controlsFrom(input.to.manifest);
   const aliases = input.to.manifest.overrides.aliases;
   const retired = new Set(input.to.manifest.overrides.retired);
+  const isNewBuild = input.from.buildId !== input.to.buildId;
   const migrate = new Set(input.to.manifest.overrides.migrate ?? []);
   const targetControls = new Set(input.targetControls);
   const { entries, entityOps } = keepTakenBack(
@@ -108,6 +111,7 @@ export function reapply(input: ReapplyInput): ReapplyResult {
     conflicts: [],
     dropped: [],
   };
+  const gone: OverrideKey[] = [];
   const rebasedEntries = {} as Record<OverrideKey, OverrideEntry>;
 
   for (const original of Object.values(entries).sort((left, right) => left.key.localeCompare(right.key))) {
@@ -127,7 +131,10 @@ export function reapply(input: ReapplyInput): ReapplyResult {
       rebasedEntityOps[entry.targetId]?.kind === 'create' ||
       (input.to.baseDoc.entities[entry.targetId] !== undefined && rebasedEntityOps[entry.targetId]?.kind !== 'delete');
     if (!targetExists) {
-      drop(report, entry, 'target_removed');
+      const before = entityOps[original.targetId]?.kind;
+      const was = before === undefined ? input.from.baseDoc.entities[original.targetId] : before === 'create';
+      if (was) drop(report, entry, 'target_removed');
+      else gone.push(entry.key);
       continue;
     }
     const control = controls.get(controlId);
@@ -137,7 +144,7 @@ export function reapply(input: ReapplyInput): ReapplyResult {
     }
 
     const builder = baseValue(input.to.baseDoc, controlId, entry.targetId) ?? null;
-    if (migrate.has(original.controlId) || migrate.has(controlId)) {
+    if (isNewBuild && (migrate.has(original.controlId) || migrate.has(controlId))) {
       report.needsChoice.push({ key, mine: entry.value, allowed: control.default });
       rebasedEntries[key] = cleanEntry(entry, {
         baseValueAtEdit: builder,
@@ -223,5 +230,6 @@ export function reapply(input: ReapplyInput): ReapplyResult {
     },
     switchPatches: patches,
     switchInverse: inverse,
+    gone,
   };
 }

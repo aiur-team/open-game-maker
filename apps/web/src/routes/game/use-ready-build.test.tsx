@@ -31,10 +31,12 @@ const report = { ...none, conflicts: [{ key: 'speed@global', mine: 1, builder: 2
 const jobs = [{ id: 'j', branchId: 'main', state: 'done', updatedAt: '2027-01-02T00:00:00Z' }] as never;
 const adopted = { gameId: 'g', branch: 'main', snapshot: answered };
 
-const loseLease = vi.fn();
+const own = { sessionId: 'editor', token: 3 };
+const editor = { saved: 'saved', readOnly: false, lease: own };
 const props = {
   ...{ gameId: 'g', branch: 'main', jobBranch: 'main', asks: true, activeSnapshot: old, jobs, setAdopted: vi.fn() },
-  editing: { current: { getState: () => ({ loseLease }) } } as never,
+  editing: { current: { getState: () => editor } } as never,
+  isStarting: false,
 };
 const open = (changes: Partial<Parameters<typeof useReadyBuild>[0]> = {}) => {
   const hook = renderHook((now: typeof changes) => useReadyBuild({ ...props, ...now }), { initialProps: changes });
@@ -45,17 +47,17 @@ const pick = [{ key: 'speed@global', choice: 'use_builder' as const }];
 beforeEach(() => {
   vi.resetAllMocks();
   taken.byOther = false;
+  Object.assign(editor, { saved: 'saved', readOnly: false });
   api.getDesignSnapshot.mockResolvedValueOnce(next).mockResolvedValue(answered);
   api.getOptionalReapply.mockResolvedValue({ available: true, value: report });
 });
 
-it('asks the maker first, sends the pick with a lease and then opens the build', async () => {
+it('asks the maker first, sends the pick with the lease of the editor and then opens the build', async () => {
   const { result, setAdopted } = open();
   await waitFor(() => expect(result.current.pendingBuild?.report).toEqual(report));
   expect(setAdopted).not.toHaveBeenCalled();
   await act(() => result.current.confirmBuild(pick));
-  expect(api.submitReapply).toHaveBeenCalledWith('g', 'main', 'new', lease, pick);
-  expect(loseLease).toHaveBeenCalled();
+  expect(api.submitReapply).toHaveBeenCalledWith('g', 'main', 'new', own, pick);
   expect(setAdopted).toHaveBeenCalledWith(adopted);
   expect(result.current.pendingBuild).toBeUndefined();
 });
@@ -83,6 +85,7 @@ it('opens the build and keeps the question when somebody else is editing', async
   const { result, setAdopted } = open();
   await waitFor(() => expect(result.current.pendingBuild).toBeDefined());
   taken.byOther = true;
+  editor.readOnly = true;
   await act(() => result.current.confirmBuild(pick));
   expect(api.submitReapply).not.toHaveBeenCalled();
   expect(setAdopted).toHaveBeenCalledWith(adopted);
@@ -123,11 +126,39 @@ it('takes the card of a build away when a newer one needs no answer', async () =
   expect(result.current.pendingBuild).toBeUndefined();
 });
 
-it('says nothing of a thing that its maker had taken away', async () => {
-  const dropped = [{ key: 'enemy.speed@e_gone', reason: 'target_removed' }];
-  api.getOptionalReapply.mockResolvedValue({ available: true, value: { ...none, dropped } });
-  const { setAdopted } = open();
+it('waits for the edits that the editor still has to save', async () => {
+  const { result } = open();
+  await waitFor(() => expect(result.current.pendingBuild).toBeDefined());
+  editor.saved = 'retrying';
+  const confirmed = act(() => result.current.confirmBuild(pick));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(api.submitReapply).not.toHaveBeenCalled();
+  editor.saved = 'saved';
+  await confirmed;
+  expect(api.submitReapply).toHaveBeenCalledWith('g', 'main', 'new', own, pick);
+});
+
+it('waits for an editor that is on its way, and takes a lease of its own without one', async () => {
+  const { result, rerender } = open({ editing: { current: undefined }, isStarting: true });
+  await waitFor(() => expect(result.current.pendingBuild).toBeDefined());
+  const confirmed = result.current.confirmBuild(pick);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(api.submitReapply).not.toHaveBeenCalled();
+  rerender({ editing: { current: undefined }, isStarting: false });
+  await act(() => confirmed);
+  expect(api.submitReapply).toHaveBeenCalledWith('g', 'main', 'new', lease, pick);
+});
+
+it('opens the build in Play when its maker leaves the editor without an answer, and asks when they come back', async () => {
+  api.getDesignSnapshot.mockReset();
+  api.getDesignSnapshot.mockResolvedValue(next);
+  const { result, rerender, setAdopted } = open();
+  await waitFor(() => expect(result.current.pendingBuild).toBeDefined());
+  rerender({ asks: false });
   await waitFor(() => expect(setAdopted).toHaveBeenCalledWith({ ...adopted, snapshot: next }));
+  expect(result.current.pendingBuild).toBeUndefined();
+  rerender({ activeSnapshot: next });
+  await waitFor(() => expect(result.current.pendingBuild?.report).toEqual(report));
 });
 
 it.each([

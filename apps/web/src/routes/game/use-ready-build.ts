@@ -14,6 +14,7 @@ import { hasChoice, inspectBuildChange, readyBuildSignal } from '../../features/
 import type { EditorSessionState } from '../../features/editor/session';
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
+import { isUnsaved } from './launch-snapshot';
 import { LeaseTaken, withLease } from './merge/use-merge';
 
 type Options = {
@@ -26,24 +27,36 @@ type Options = {
   jobs: Awaited<ReturnType<typeof listJobs>>['jobs'] | undefined;
   /** Holds the editor's session while it runs. */
   editing: RefObject<StoreApi<EditorSessionState> | undefined>;
+  /** The session is on its way. */
+  isStarting: boolean;
   setAdopted: Dispatch<SetStateAction<{ gameId: string; branch: string; snapshot: DesignSnapshot } | undefined>>;
 };
 type PendingBuild = { snapshot: DesignSnapshot; report: ReapplyReport };
 
 /** Takes a finished build into the page, once its maker has said what becomes of their changes. */
 export function useReadyBuild(options: Options) {
-  const { gameId, branch, jobBranch, asks, activeSnapshot, jobs, editing, setAdopted } = options;
+  const { gameId, branch, jobBranch, asks, activeSnapshot, jobs, setAdopted } = options;
   const [pendingBuild, setPendingBuild] = useState<PendingBuild>();
   const inspectedBuild = useRef<string | undefined>(undefined);
   const inspectedJob = useRef<string | undefined>(undefined);
   /** The builds whose questions this page has read. */
   const asked = useRef(new Set<string>());
+  const now = useRef(options);
+  now.current = options;
   useEffect(() => {
     inspectedBuild.current = undefined;
     inspectedJob.current = undefined;
     asked.current.clear();
     setPendingBuild(undefined);
   }, [branch, gameId]);
+  /* Play opens the build without an answer. The server keeps the questions for the next time. */
+  const isLeft = !asks && pendingBuild !== undefined;
+  useEffect(() => {
+    if (!isLeft) return;
+    inspectedJob.current = inspectedBuild.current = undefined;
+    asked.current.clear();
+    setPendingBuild(undefined);
+  }, [isLeft]);
   useEffect(() => {
     if (activeSnapshot === undefined || gameId === '') return;
     const signal = readyBuildSignal(jobs ?? [], jobBranch);
@@ -61,7 +74,7 @@ export function useReadyBuild(options: Options) {
     void getDesignSnapshot(gameId, branch)
       .then(async (next) => {
         if (!active) return;
-        const read = () => readReport(gameId, branch, next, asks, activeSnapshot);
+        const read = () => readReport(gameId, branch, next, asks);
         if (next.buildId === activeSnapshot.buildId) {
           const waiting = isUnasked ? await read() : undefined;
           if (active && waiting?.available && hasChoice(waiting.value))
@@ -90,8 +103,9 @@ export function useReadyBuild(options: Options) {
     const { buildId } = pendingBuild.snapshot;
     try {
       if (answers.length) {
-        await withLease(gameId, branch, (lease) => submitReapply(gameId, branch, buildId, lease, answers));
-        endSession(editing);
+        const lease = await editorLease(now);
+        const send = (held: Lease) => submitReapply(gameId, branch, buildId, held, answers);
+        await (lease ? send(lease) : withLease(gameId, branch, send));
       }
     } catch (error) {
       const isTaken = error instanceof LeaseTaken || (error instanceof ApiError && error.status === 423);
@@ -99,12 +113,11 @@ export function useReadyBuild(options: Options) {
       else if (!(error instanceof ApiError && error.status === 409)) throw error;
       else {
         /* Something else was changed meanwhile, and with it what there is to choose. */
-        const now = await getOptionalReapply(gameId, branch, buildId);
-        if (now.available && hasChoice(now.value)) {
-          setPendingBuild({ ...pendingBuild, report: { ...now.value, dropped: pendingBuild.report.dropped } });
+        const left = await getOptionalReapply(gameId, branch, buildId);
+        if (left.available && hasChoice(left.value)) {
+          setPendingBuild({ ...pendingBuild, report: { ...left.value, dropped: pendingBuild.report.dropped } });
           throw error;
         }
-        endSession(editing);
       }
     }
     setAdopted({ gameId, branch, snapshot: await getDesignSnapshot(gameId, branch) });
@@ -113,29 +126,27 @@ export function useReadyBuild(options: Options) {
   return { pendingBuild, confirmBuild };
 }
 
-/** The answers took the lease of the editor behind the card. It starts again with the answered design. */
-function endSession(editing: Options['editing']): void {
-  void editing.current?.getState().loseLease();
+type Lease = { sessionId: string; token: number };
+const PATIENCE_MS = 15_000;
+
+/**
+ * The lease of the open editor, once its edits are saved: another one would end the session, and what it has not saved.
+ * None without an editor that can save.
+ */
+async function editorLease(now: RefObject<Options>): Promise<Lease | undefined> {
+  for (const end = Date.now() + PATIENCE_MS; ; await new Promise((resolve) => setTimeout(resolve, 100))) {
+    const { editing, isStarting } = now.current;
+    const session = editing.current?.getState();
+    if (session ? !isUnsaved(session) : !isStarting) return session?.readOnly ? undefined : session?.lease;
+    if (Date.now() > end) throw new Error('The editor still has edits to save.');
+  }
 }
 
 /** A build whose changes can't be compared opens as it is: a page that never gets there would be worse. */
-async function readReport(
-  gameId: string,
-  branch: string,
-  next: DesignSnapshot,
-  asks: boolean,
-  { doc: before }: DesignSnapshot,
-) {
+async function readReport(gameId: string, branch: string, next: DesignSnapshot, asks: boolean) {
   if (!asks) return { available: false as const };
   try {
-    const report = await getOptionalReapply(gameId, branch, next.buildId);
-    if (!report.available) return report;
-    /* A thing that its maker had taken away was not lost with the build. */
-    const dropped = report.value.dropped.filter(({ key, reason }) => {
-      const target = key.slice(key.lastIndexOf('@') + 1);
-      return reason !== 'target_removed' || before.entities[target] !== undefined;
-    });
-    return { ...report, value: { ...report.value, dropped } };
+    return await getOptionalReapply(gameId, branch, next.buildId);
   } catch (error) {
     if (error instanceof ApiError && error.status < 500 && error.status !== 409) return { available: false as const };
     throw error;

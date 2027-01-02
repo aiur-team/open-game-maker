@@ -10,6 +10,11 @@ const key = 'combat.damage@global';
 test.use({ serviceWorkers: 'block' });
 
 async function openWithBuild(page: Page, landed = false) {
+  const sessions: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'POST' || !request.url().endsWith('/branches/main/lease')) return;
+    sessions.push((request.postDataJSON() as { sessionId: string }).sessionId);
+  });
   let answered: unknown;
   let arrived = landed;
   const toBuildId = landed ? buildId : nextBuild;
@@ -42,7 +47,7 @@ async function openWithBuild(page: Page, landed = false) {
     },
   });
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
-  return { land: () => (arrived = true), answer: () => answered };
+  return { land: () => (arrived = true), answer: () => answered, sessions };
 }
 
 type Build = Awaited<ReturnType<typeof openWithBuild>>;
@@ -53,16 +58,13 @@ async function takeNew(page: Page, build: Build) {
   const damage = card.getByRole('group', { name: 'Damage' });
   await expect(damage.getByRole('button', { name: 'Yours: 2×' })).toHaveAttribute('aria-pressed', 'true');
   await damage.getByRole('button', { name: 'New: 1.5×' }).click();
-  let leases = 0;
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && /\/branches\/main\/lease$/u.test(request.url())) leases += 1;
-  });
   await card.getByRole('button', { name: 'Open the new version' }).click();
   await expect(card).toBeHidden();
   expect(build.answer()).toMatchObject({ answers: [{ key, choice: 'use_builder' }] });
-  /* One lease for the answers, and one for the editor behind the card, which starts again with them. */
-  await expect.poll(() => leases, { timeout: 30_000 }).toBe(2);
+  /* The editor behind the card goes on: nobody took its lease away. */
+  await expect(page.getByText('This window can no longer save', { exact: false })).toHaveCount(0);
   await expect(page.getByText('Read only', { exact: false })).toHaveCount(0);
+  expect(build.answer()).toMatchObject({ sessionId: build.sessions[0] });
 }
 
 /* The app asked an address that no server had, so a new build came without a word about the maker's changes (#5277). */

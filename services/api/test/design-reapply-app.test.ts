@@ -38,6 +38,14 @@ async function hold(sessionId: string) {
   return { sessionId, token: lease.lease.token };
 }
 
+function edit(deps: Awaited<ReturnType<typeof setup>>['deps'], changed: string) {
+  const branch = resolveBranch(deps.sqlite, ids.game, 'main');
+  const on = { gameId: ids.game, branchId: branch.id, baseRev: branch.headRev, baseBuildId: ids.to };
+  const patch = { op: 'add' as const, path: ['globals', changed], value: 5 };
+  const entry = { actor: 'system', leaseToken: 0, kind: 'system' as const, label: 'Edit', commands: [], inverse: [] };
+  appendTransaction(deps.sqlite, { ...on, ...entry, patches: [patch] });
+}
+
 const question = async () => {
   const report = await getOptionalReapply(ids.game, 'main', ids.to);
   return report.available && needsReview(report.value);
@@ -64,11 +72,7 @@ it.each([
   ['goes when its maker sets that value', 'world.gravity', false],
 ])('a question nobody has answered yet %s', async (_what, changed, asksStill) => {
   const { deps } = await arrived(7, 20);
-  const branch = resolveBranch(deps.sqlite, ids.game, 'main');
-  const edit = { gameId: ids.game, branchId: branch.id, baseRev: branch.headRev, baseBuildId: ids.to };
-  const patch = { op: 'add' as const, path: ['globals', changed], value: 5 };
-  const entry = { actor: 'system', leaseToken: 0, kind: 'system' as const, label: 'Edit', commands: [], inverse: [] };
-  appendTransaction(deps.sqlite, { ...edit, ...entry, patches: [patch] });
+  edit(deps, changed);
   expect(await question()).toBe(asksStill);
 });
 
@@ -79,4 +83,22 @@ it('an answer that did not get through can be sent again', async () => {
   expect(await question()).toBe(true);
   await submitReapply(ids.game, 'main', ids.to, await hold('browser-two'), answers);
   expect(await question()).toBe(false);
+});
+
+it('a question nobody has answered yet comes again with the next build', async () => {
+  const { deps } = await arrived(7, 20);
+  writeBuild(deps.config.gamesRoot, ids.failed, 4, manifest({ max: 20, default: 4, seq: 15 }));
+  const branch = resolveBranch(deps.sqlite, ids.game, 'main');
+  const lease = { actor: 'system', token: 0 };
+  await switchBranchBuild(deps.sqlite, getDesignRuntime(deps).source, branch, ids.failed, lease);
+  const asked = await getOptionalReapply(ids.game, 'main', ids.failed);
+  const conflicts = [{ key: 'world.gravity@global', mine: 7, builder: 4 }];
+  expect(asked).toMatchObject({ value: { conflicts, carried: [] } });
+});
+
+it('a stored report that nobody can read does not stop an edit', async () => {
+  const { deps } = await arrived(7, 20);
+  deps.sqlite.prepare("UPDATE reapply_reports SET report_json = '{}'").run();
+  edit(deps, 'world.wind');
+  expect(deps.sqlite.prepare('SELECT COUNT(*) FROM reapply_reports').pluck().get()).toBe(0);
 });

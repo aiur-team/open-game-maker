@@ -25,6 +25,8 @@ export type EditorSessionState = EditSteps & {
   buildId: string;
   saved: SavedState;
   readOnly: boolean;
+  /** What its saves are made with. Nobody else's save can go between them. */
+  lease?: { sessionId: string; token: number };
   /** Changes when a rejected asset edit is replaced with the saved design. */
   assetRecoveryGeneration: number;
   ephemeral: boolean;
@@ -103,6 +105,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     buildId: options.snapshot.buildId,
     saved: options.ephemeral ? 'not-saved' : 'saved',
     readOnly: false,
+    lease: options.ephemeral ? undefined : { sessionId: options.sessionId, token: options.leaseToken },
     assetRecoveryGeneration: 0,
     ephemeral: !!options.ephemeral,
     previewBaseline: options.ephemeral ? structuredClone(options.snapshot.doc) : undefined,
