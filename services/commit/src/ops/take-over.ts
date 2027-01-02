@@ -9,7 +9,7 @@ import { repositoriesOf } from './bring-offer.js';
 import type { OperationContext } from './context.js';
 import { takeoverMessage } from './exchange-messages.js';
 import { sharedWith, sideAt, unrelated, type Repositories, type Shared } from './exchanged.js';
-import { allOf, knownAt, newsIn } from './known-states.js';
+import { knownAt, newsIn } from './known-states.js';
 import { travels } from './merge-files.js';
 import { digestOf, offerContents, type State } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
@@ -70,7 +70,7 @@ export async function takeOver(op: TakeOver, context: OperationContext): Promise
   const own = { request: (await context.app.forOwner(copy.owner)).request, repository: copy };
   const parents = both.shared.map(({ here }) => here);
   const known = await knownAt(own, parents, true);
-  const [state, ...others] = allOf(known) as [State, ...State[]];
+  const [state, ...others] = known.last as [State, ...State[]];
   const after = await sideAt(request, original, op.sha);
   const changed = newsIn(known, after.state).filter(travels);
   const contents = await offerContents({ before: { ...own, state }, known: others, after, changed });

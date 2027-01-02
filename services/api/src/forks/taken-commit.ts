@@ -57,12 +57,13 @@ export async function planCommittedOffer(
       deps.log({ event: 'offer_take_failed', gameId, copyId: sourceGameId, reason: reasonOf(result) });
     throw refusal;
   }
-  const { design, others = [], saved } = result.comparison!;
-  const known = [design, ...others].map((doc) => DesignDocSchema.parse(JSON.parse(doc)));
+  const { design, others = [], own = [], saved } = result.comparison!;
+  const parsed = (docs: string[]) => docs.map((doc) => DesignDocSchema.parse(JSON.parse(doc)));
+  const known = { last: parsed([design, ...others]), own: parsed(own) };
   const { source } = getDesignRuntime(deps);
   const sides = offer.design
-    ? { copyId: gameId, originalId: sourceGameId, into: 'copy' as const }
-    : { copyId: sourceGameId, originalId: gameId, into: 'original' as const };
+    ? { copyId: gameId, originalId: sourceGameId, release: { branchId: sourceBranchId, rev: toRev } }
+    : { copyId: sourceGameId, originalId: gameId };
   const input = {
     gameId,
     targetBranchId,

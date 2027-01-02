@@ -14,8 +14,8 @@ import { findCommit } from './stored-commit.js';
 type Target = { request: GitHubRequest; repository: GameRepository };
 
 /**
- * What a copy and its original had of each other before a merge. What one of these states has already is no news, and
- * something is unchanged only when all of them have it: so nothing that one of the two changed is lost unasked.
+ * What a copy and its original had of each other before a merge. What one of the `last` states has is no news, and
+ * something is unchanged only when all states have it: so nothing that one of the two changed is lost unasked.
  */
 export type Known = {
   /** The last state that both have. Two when an offer and a takeover crossed: they differ where each holds another one. */
@@ -50,7 +50,7 @@ async function joinFile(path: string, states: State[], second: boolean): Promise
     try {
       const [from, mine, theirs] = [base, one, other].map((text) => text && (JSON.parse(text) as unknown));
       return `${JSON.stringify(
-        mergeJson([from], mine, theirs, (_, ours, its) => (second ? its : ours)),
+        mergeJson({ last: [from], own: [] }, mine, theirs, (_, ours, its) => (second ? its : ours)),
         null,
         2,
       )}\n`;
@@ -94,7 +94,7 @@ async function join(target: Target, base: State, one: State, other: State, secon
     entries,
     text: async (entry) => texts.get(entry.sha) ?? (from.get(entry.sha) ?? one).text(entry),
     design: {
-      doc: mergeJson([docs[0]], docs[1], docs[2], settle) as DesignDoc,
+      doc: mergeJson({ last: [docs[0]], own: [] }, docs[1], docs[2], settle) as DesignDoc,
       paths: [...new Set(paths.flat())],
     },
   };
@@ -145,7 +145,7 @@ const itemsIn = (paths: string[]) => [...new Set(paths.filter(isEditorSave).map(
 
 /** The files in which a state holds something new. A scene, preset or fight counts as a whole. */
 export function newsIn(known: Known, offered: State): string[] {
-  const changes = allOf(known).map((state) => changedPaths(state.entries, offered.entries));
+  const changes = known.last.map((state) => changedPaths(state.entries, offered.entries));
   const items = inAll(changes.map(itemsIn));
   const files = inAll(changes.map((paths) => paths.filter((path) => !isEditorSave(path))));
   const saves = new Set(changes.flat().filter((path) => isEditorSave(path) && items.includes(savedItem(path)!)));

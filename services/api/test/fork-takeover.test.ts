@@ -39,17 +39,18 @@ afterEach(() => {
 async function world({
   shared = 4,
   others = [],
+  own = [],
   saved = [],
-}: { shared?: number; others?: number[]; saved?: SavedClash[] } = {}) {
+}: { shared?: number; others?: number[]; own?: number[]; saved?: SavedClash[] } = {}) {
   const context = await ownRepositories();
   const { deps, forkId, answers, operations, app, commit } = context;
   const { source } = getDesignRuntime(deps);
   const { doc } = await snapshotAt(deps.sqlite, source, ids.main);
-  const [design, ...more] = [shared, ...others].map((gravity) =>
-    JSON.stringify({ ...doc, globals: { ...doc.globals, 'world.gravity': gravity } } satisfies DesignDoc),
-  );
+  const withGravity = (gravity: number) =>
+    JSON.stringify({ ...doc, globals: { ...doc.globals, 'world.gravity': gravity } } satisfies DesignDoc);
+  const known = { design: withGravity(shared), others: others.map(withGravity), own: own.map(withGravity) };
   answers.take_over = { ok: true, sha: TAKEN, contents };
-  answers.compare_offer = { ok: true, sha: TAKEN, comparison: { design: design!, others: more, saved } };
+  answers.compare_offer = { ok: true, sha: TAKEN, comparison: { ...known, saved } };
   const url = `/api/v1/games/${forkId}/takeover`;
   const read = async (userId = forker.userId) => {
     const response = await app.request(url, { headers: asUser(userId) });
@@ -122,8 +123,8 @@ it('asks about each value and file of code that both changed, and keeps what its
 });
 
 it('asks about a value that the copy’s maker offered and the original has otherwise, and not about one that was known', async () => {
-  /* The copy offered its 4, the original's owner kept 9.8. */
-  const declined = await world({ shared: 4, others: [7] });
+  /* The copy offered its 4, the original's owner went back to the 9.8 that both had before. */
+  const declined = await world({ shared: 4, own: [9.8] });
   expect((await declined.take()).body.plan.conflicts).toMatchObject([
     { path: '/globals/world.gravity', ours: { after: 9.8 }, theirs: { after: 4 } },
   ]);
@@ -131,20 +132,50 @@ it('asks about a value that the copy’s maker offered and the original has othe
   expect((await known.take()).body.plan).toMatchObject({ conflicts: [], auto: [] });
 });
 
-it('compares scenery with what was taken over last, not with how the copy started', async () => {
+it('compares scenery with what was exchanged last and is in the release, not with how the copy started', async () => {
   const { deps, forkId, take, land, mergeIntoMain } = await world();
   const { source } = getDesignRuntime(deps);
-  const sides = { copyId: forkId, originalId: ids.game, into: 'copy' as const };
-  const start = await snapshotAt(deps.sqlite, source, resolveBranch(deps.sqlite, forkId, 'main').id, 0);
-  expect(await sceneryKnown(deps.sqlite, source, sides)).toEqual([start.doc]);
+  const sides = { copyId: forkId, originalId: ids.game };
+  const at = async (branchId: string, rev: number) => (await snapshotAt(deps.sqlite, source, branchId, rev)).doc;
+  const copyMain = resolveBranch(deps.sqlite, forkId, 'main');
+  const start = await at(copyMain.id, 0);
   const { plan } = (await take()).body;
   await land(plan);
   /* Not before it is in Main. */
-  expect(await sceneryKnown(deps.sqlite, source, sides)).toEqual([start.doc]);
+  expect(await sceneryKnown(deps.sqlite, source, sides)).toEqual({ last: [start], own: [] });
   await mergeIntoMain(plan);
-  const released = await snapshotAt(deps.sqlite, source, ids.main, plan.sourceHeadRev);
-  for (const into of ['copy', 'original'] as const)
-    expect(await sceneryKnown(deps.sqlite, source, { ...sides, into })).toEqual([released.doc]);
+  const release = { branchId: ids.main, rev: plan.sourceHeadRev };
+  const released = await at(ids.main, release.rev);
+  for (const to of [{}, { release }])
+    expect(await sceneryKnown(deps.sqlite, source, { ...sides, ...to })).toEqual({ last: [released], own: [] });
+
+  /* An offer that the original took after that release: the takeover lacks it, whichever of the two came first. */
+  const main = resolveBranch(deps.sqlite, ids.game, 'main');
+  const values = { id: 'b_took', gameId: ids.game, name: 'took', gitRef: 'x', createdBy: ids.user, createdAt: now };
+  deps.db
+    .insert(schema.branches)
+    .values({ ...values, status: 'merged' })
+    .run();
+  const [takeover] = deps.db.select().from(schema.forkOffers).all();
+  const sent = { ...takeover!, id: 'offer_back', sourceGameId: forkId, sourceBranchId: copyMain.id, toRev: 0 };
+  deps.db
+    .insert(schema.forkOffers)
+    .values({ ...sent, targetGameId: ids.game, targetBranchId: 'b_took' })
+    .run();
+  const landedRev = release.rev + 1;
+  const [tx] = deps.db.select().from(schema.designTransactions).all();
+  const landed = { ...tx!, id: 'tx_took', gameId: ids.game, branchId: main.id, rev: landedRev };
+  deps.db.insert(schema.designTransactions).values(landed).run();
+  const [merged] = deps.db.select().from(schema.mergePlans).all();
+  const took = { ...merged!, id: 'merge_took', gameId: ids.game, sourceBranchId: 'b_took', targetBranchId: main.id };
+  deps.db
+    .insert(schema.mergePlans)
+    .values({ ...took, landedTxId: 'tx_took', status: 'landed' })
+    .run();
+  expect(await sceneryKnown(deps.sqlite, source, { ...sides, release })).toEqual({ last: [released], own: [] });
+  const later = { branchId: main.id, rev: landedRev };
+  const both = await sceneryKnown(deps.sqlite, source, { ...sides, release: later });
+  expect(both).toEqual({ last: [start, released], own: [released] });
 });
 
 it('leaves nothing in the copy when the released design can’t be read', async () => {

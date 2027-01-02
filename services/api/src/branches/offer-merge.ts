@@ -1,6 +1,14 @@
 import type { DesignDoc, MergeConflict, MergePlan, SavedClash } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
-import { apply, applyResolutions, docDelta, externalSideDelta, lastKnown, planMerge } from '@ogm/design-log';
+import {
+  apply,
+  applyResolutions,
+  docDelta,
+  externalSideDelta,
+  lastKnown,
+  planMerge,
+  type KnownDesigns,
+} from '@ogm/design-log';
 
 import type { BaseDocSource } from '../design/base-doc.js';
 import { snapshotAt } from '../design/snapshot.js';
@@ -133,9 +141,9 @@ export async function prepareTakenPlan(
     sourceBuildId: string;
     offeredCommit: string;
     /** The designs that both have of each other. */
-    known: DesignDoc[];
+    known: KnownDesigns;
     /** The same for the scenery in them. */
-    scenery: DesignDoc[];
+    scenery: KnownDesigns;
     saved: SavedClash[];
     /** What is offered, when it isn't the source version's design at `toRev`. */
     end?: DesignDoc;

@@ -7,9 +7,9 @@ import { changedPaths, readGameFolder, type FileChange } from './game-folder.js'
 import { holds } from '../source/commit-place.js';
 import { createCommit, createTree } from './git-data.js';
 import { madeFrom, tookOver } from './exchange-messages.js';
-import { allOf, knownAt } from './known-states.js';
+import { knownAt } from './known-states.js';
 import { mergeFiles, type Keep, type MergedFiles } from './merge-files.js';
-import { designOf, digestOf } from './offer-contents.js';
+import { designOf, digestOf, type State } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { refused } from '../result.js';
 import { findCommit, offeredHere, refAt } from './stored-commit.js';
@@ -177,7 +177,9 @@ async function compareIn(
   const verdict = await checkTaken(context, change, { sha: taken.sha, onto: op.from });
   if (!verdict.allowed) return { ok: false, verdict };
   const { known, saved } = taken.merged;
-  const states = allOf(known).map(async (state) => JSON.stringify(await designOf(request, repository, state)));
-  const [design, ...others] = await Promise.all(states);
-  return { ok: true, sha: op.sha, comparison: { design: design!, ...(others.length ? { others } : {}), saved } };
+  const designs = (states: State[]) =>
+    Promise.all(states.map(async (state) => JSON.stringify(await designOf(request, repository, state))));
+  const [[design, ...others], own] = [await designs(known.last), await designs(known.own)];
+  const more = { ...(others.length ? { others } : {}), ...(own.length ? { own } : {}) };
+  return { ok: true, sha: op.sha, comparison: { design: design!, ...more, saved } };
 }

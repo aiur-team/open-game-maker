@@ -1,47 +1,55 @@
-import type { DesignDoc } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
+import type { KnownDesigns } from '@ogm/design-log';
 
 import type { BaseDocSource } from '../design/base-doc.js';
 import { snapshotAt } from '../design/snapshot.js';
 import { resolveBranch } from '../design/store.js';
 
-type Sent = { branchId: string; rev: number; sentAt: string; landedAt: string };
+/** A place in a game's design: what it holds came before. */
+type Place = { branchId: string; rev: number };
+type Sent = Place & { landedRev: number; landedBranchId: string };
 
-/** The last thing that one game gave the other and that is in the other's Main. */
-function lastLanded(sqlite: Sqlite, from: string, to: string): Sent | undefined {
+/** The last thing that one game gave the other and that is in the other's Main, or in a state of it. */
+function lastLanded(sqlite: Sqlite, from: string, to: string, within?: Place): Sent | undefined {
   return sqlite
-    .prepare<[string, string], Sent>(
-      `SELECT sent.source_branch_id AS branchId, sent.to_rev AS rev, sent.created_at AS sentAt, landed.created_at AS landedAt
+    .prepare<[string, string, string | null, string | null, number], Sent>(
+      `SELECT sent.source_branch_id AS branchId, sent.to_rev AS rev, landed.rev AS landedRev, main.id AS landedBranchId
        FROM fork_offers sent
        JOIN merge_plans plan ON plan.source_branch_id = sent.target_branch_id
        JOIN branches main ON main.id = plan.target_branch_id AND main.name = 'main'
        JOIN design_transactions landed ON landed.id = plan.landed_tx_id
        WHERE sent.source_game_id = ? AND sent.target_game_id = ? AND sent.offered_commit IS NOT NULL
-         AND plan.rolled_back_tx_id IS NULL
-       ORDER BY landed.created_at DESC, plan.id DESC LIMIT 1`,
+         AND plan.rolled_back_tx_id IS NULL AND (? IS NULL OR (main.id = ? AND landed.rev <= ?))
+       ORDER BY landed.rev DESC LIMIT 1`,
     )
-    .get(from, to);
+    .get(from, to, within?.branchId ?? null, within?.branchId ?? null, within?.rev ?? 0);
 }
+
+/** Whether one that was sent held the other already. */
+const held = (sent: Sent, other: Sent) => sent.branchId === other.landedBranchId && other.landedRev <= sent.rev;
 
 /**
  * The designs by which scenery is compared. A repository holds scenery as the studio wrote it, not as values, so the
  * studio looks up itself what a copy and its original gave each other last; without any, it is how the copy started.
+ * For a takeover, `release` is the state of the original that is taken over: it may lack an offer that was taken since.
  */
 export async function sceneryKnown(
   sqlite: Sqlite,
   source: BaseDocSource,
-  { copyId, originalId, into }: { copyId: string; originalId: string; into: 'copy' | 'original' },
-): Promise<DesignDoc[]> {
-  const offer = lastLanded(sqlite, copyId, originalId);
+  { copyId, originalId, release }: { copyId: string; originalId: string; release?: Place },
+): Promise<KnownDesigns> {
+  const offer = lastLanded(sqlite, copyId, originalId, release);
   const takeover = lastLanded(sqlite, originalId, copyId);
-  const docOf = async ({ branchId, rev }: Sent) => (await snapshotAt(sqlite, source, branchId, rev)).doc;
-  const start = async () => (await snapshotAt(sqlite, source, resolveBranch(sqlite, copyId, 'main').id, 0)).doc;
-  /* One that was sent after the other had arrived knew of it. */
-  const offerCounts = offer && !(takeover && takeover.sentAt >= offer.landedAt);
-  const takeoverCounts = takeover && !(offer && offer.sentAt >= takeover.landedAt);
-  /* For a takeover, what the copy's maker gave away is still theirs: so what was there before it counts too. */
-  if (into === 'copy')
-    return [...(offerCounts ? [await docOf(offer)] : []), takeover ? await docOf(takeover) : await start()];
-  const known = [...(takeoverCounts ? [takeover] : []), ...(offerCounts ? [offer] : [])];
-  return known.length ? Promise.all(known.map(docOf)) : [await start()];
+  const docOf = async ({ branchId, rev }: Place) => (await snapshotAt(sqlite, source, branchId, rev)).doc;
+  const start: Place = { branchId: resolveBranch(sqlite, copyId, 'main').id, rev: 0 };
+  const last = [
+    ...(offer && !(takeover && held(takeover, offer)) ? [offer] : []),
+    ...(takeover && !(offer && held(offer, takeover)) ? [takeover] : []),
+  ];
+  /* What the copy's maker gave away is still theirs, so for a takeover what was there before it counts too. */
+  const own = release && offer && last.includes(offer) ? [takeover ?? start] : [];
+  return {
+    last: await Promise.all((last.length ? last : [start]).map(docOf)),
+    own: await Promise.all(own.map(docOf)),
+  };
 }

@@ -93,9 +93,12 @@ it('asks the maker before what the original’s owner turned down goes from the 
   await land(kept.ok ? kept.sha : '');
   original.commit({ 'src/own.js': null, 'src/more.js': 'more\n' });
 
-  const { met } = await merge({ taken: [offered] }, ['scene/well'], 7);
-  expect(met.saved).toMatchObject([{ kind: 'scene', id: 'well', here: 'changed', offered: 'changed' }]);
-  expect(met).toMatchObject({ design: JSON.stringify(design(7)), others: [JSON.stringify(design(9))] });
+  const { met } = await merge({ taken: [offered] }, ['scene/well', 'code/src/own.js'], 7);
+  expect(met.saved).toMatchObject([
+    { kind: 'scene', id: 'well', here: 'changed', offered: 'changed' },
+    { kind: 'code', id: 'src/own.js', here: 'changed', offered: 'deleted' },
+  ]);
+  expect(met).toMatchObject({ design: JSON.stringify(design(7)), own: [JSON.stringify(design(9))] });
   expect(copy.text('main', WELL)).toBe('{"rev":7}\n');
   expect(has(copy, 'src/own.js')).toBe(true);
 });
@@ -116,4 +119,30 @@ it('joins asset choices that crossed, one by one', async () => {
   const { met } = await merge({ taken: [offered], takeovers: [first.sha, start.sha] });
   expect(met.saved).toEqual([]);
   expect(JSON.parse(copy.text('main', CHOICES))).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'mine' }]);
+});
+
+it.each([
+  ['keeps', true],
+  ['gives up', false],
+])('asks about a line that the original put back, and its maker %s it', async (_what, keeps) => {
+  const { original, copy, brought, take, land, merge } = crossed();
+  copy.commit({ [GAME]: lines([3, 'mine']) });
+  const offered = await brought(9);
+  await land(await take(offered));
+  original.commit({ [GAME]: lines([12, 'theirs']) });
+  const { met } = await merge({ taken: [offered] }, keeps ? [`code/${GAME}`] : []);
+  expect(met.saved).toMatchObject([{ kind: 'code', id: GAME }]);
+  expect(copy.text('main', GAME)).toBe(keeps ? lines([3, 'mine'], [12, 'theirs']) : lines([12, 'theirs']));
+});
+
+it('asks nothing when the original left the offered line alone, and brings its credits', async () => {
+  const { original, copy, brought, take, land, merge } = crossed();
+  copy.commit({ [GAME]: lines([3, 'mine']), 'CREDITS.md': 'one\n' });
+  const offered = await brought(9);
+  await land(await take(offered));
+  original.commit({ [GAME]: lines([3, 'mine'], [12, 'theirs']), 'CREDITS.md': 'one\ntwo\n' });
+  const { met } = await merge({ taken: [offered] });
+  expect(met.saved).toEqual([]);
+  expect(copy.text('main', GAME)).toBe(lines([3, 'mine'], [12, 'theirs']));
+  expect(copy.text('main', 'CREDITS.md')).toBe('one\ntwo\n');
 });
