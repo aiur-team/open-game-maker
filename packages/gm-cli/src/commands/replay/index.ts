@@ -5,6 +5,7 @@ import { parseReplay } from '@gm/host';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
+import { overlayFolder } from '../../outbox.js';
 
 export const command: GmCommand = {
   name: 'replay',
@@ -12,7 +13,7 @@ export const command: GmCommand = {
   usage: '<file> [--dist <build directory>]',
   example: 'replay assets-local/reports/session.json --dist games/blobs/dist',
   flags: {
-    dist: { type: 'string', help: 'built game directory (default dist beside the replay file)' },
+    dist: { type: 'string', help: 'built game directory (default dist beside the replay file, then in the overlay)' },
   },
   async run(ctx, args, flags) {
     if (args.length !== 1)
@@ -28,7 +29,10 @@ export const command: GmCommand = {
       throw new UsageError(`invalid replay file: ${cause}`, 'gm replay <file>');
     }
     if (!replay.meta.replayable) throw new CommandError('replay is marked non-replayable');
-    const dist = resolve(ctx.cwd, typeof flags.dist === 'string' ? flags.dist : resolve(dirname(file), 'dist'));
+    const beside = resolve(dirname(file), 'dist');
+    const overlay = existsSync(resolve(beside, 'index.html')) ? null : overlayFolder(ctx.cwd);
+    const standard = overlay ? resolve(overlay, 'dist') : beside;
+    const dist = resolve(ctx.cwd, typeof flags.dist === 'string' ? flags.dist : standard);
     if (!existsSync(resolve(dist, 'index.html')))
       throw new UsageError(
         `no built game in ${relative(ctx.cwd, dist) || '.'}`,

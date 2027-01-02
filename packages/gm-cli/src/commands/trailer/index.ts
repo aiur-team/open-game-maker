@@ -7,7 +7,7 @@ import { gameMenusSchema } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson, servedPublicDir } from '../../context.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { lockedSongs, songFinder } from '../../trailer-songs.js';
 
 function decimalFlag(value: unknown): number | undefined {
@@ -80,7 +80,7 @@ export const command: GmCommand = {
       throw new UsageError('--dir and --song only apply to --check', 'gm trailer <game> --check --dir public/media/');
     const root = workspaceRoot(ctx.cwd);
     const candidate = join(root, 'games', name);
-    const game = existsSync(join(candidate, 'gm.manifest.json')) ? candidate : gameDir(ctx.cwd, root);
+    const game = existsSync(join(candidate, 'gm.manifest.json')) ? candidate : gameMetadataDir(ctx.cwd, root);
     let manifest: { id?: string; menus?: unknown };
     try {
       manifest = JSON.parse(readFileSync(join(game, 'gm.manifest.json'), 'utf8')) as typeof manifest;
