@@ -64,10 +64,7 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
       if (awaiting && Date.now() < awaiting.expiresAt) return { status: 'pending' as const };
       return undefined;
     }
-    if (
-      !userHasOwnerRights(deps.db, game, row.ownerId) ||
-      (awaiting && (row.title !== awaiting.title || Date.parse(row.createdAt) > awaiting.expiresAt))
-    )
+    if (!userHasOwnerRights(deps.db, game, row.ownerId) || (awaiting && Date.parse(row.createdAt) > awaiting.expiresAt))
       return undefined;
     const request =
       index === null && row.status === 'pending' ? await settleLogoOptions(deps, row).catch(() => row) : row;

@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import type { AgreedScope } from '@ogm/contracts';
-import { GlassPane, GlassTag } from '../../components/glass';
+import { GlassLogoOffer, GlassPane, GlassTag } from '../../components/glass';
 import { apiMediaProps } from '../../lib/api/origin';
 import { fetchFontAssets, type FontSelection } from './font-catalog';
 import { fontFaceStyle, fontStyle, fontWeightRange } from './font-style';
 import { useFontPreview } from './useFontPreview';
+import type { LogoOffer } from './useRenamedLogo';
 import './finished-card.css';
 
 export type CardArt = { logo?: string; background?: string };
@@ -24,11 +25,14 @@ export function cardLine({ tagline, summary }: Pick<AgreedScope, 'tagline' | 'su
 export function FinishedCard({
   scope,
   art,
+  offer,
   font,
   picks,
 }: {
   scope: AgreedScope;
   art: CardArt;
+  /** A logo with the game's new name, when the one on the card says another. */
+  offer?: LogoOffer;
   font?: FontSelection;
   picks: string[];
 }) {
@@ -40,12 +44,24 @@ export function FinishedCard({
   });
   const face = fonts.data?.find(({ id }) => id === font?.assetId);
   const family = useFontPreview(face?.previews.source, fontWeightRange(face), fontFaceStyle(face));
+  const logo = offer?.taken ? offer.url : art.logo;
   return (
     <GlassPane className="finished-card" role="region" aria-label={scope.title}>
       {(art.logo || art.background) && (
         <div className="finished-card-art">
           {art.background && <img {...apiMediaProps(art.background)} alt="" />}
-          {art.logo && <img className="finished-card-logo" {...apiMediaProps(art.logo)} alt="" />}
+          {logo && <img className="finished-card-logo" {...apiMediaProps(logo)} alt="" />}
+          {offer && art.logo && (
+            <GlassLogoOffer
+              old={art.logo}
+              renamed={offer.url}
+              background={art.background}
+              working={offer.working}
+              taken={offer.taken}
+              onMake={offer.make}
+              onTake={offer.take}
+            />
+          )}
         </div>
       )}
       <div className="finished-card-text">

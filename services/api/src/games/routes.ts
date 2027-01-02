@@ -170,9 +170,7 @@ const routes = new Hono<ApiBindings>()
         const game = createGameRow(deps.db, {
           ownerId: principal.userId,
           title: body.title,
-          ...(body.logo
-            ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
-            : {}),
+          ...(body.logo ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.logo) ?? undefined } : {}),
           repoVisibility: body.repoVisibility,
         });
         if (body.draftId) attachDraftAtCreate(deps.db, body.draftId, principal.userId, game.id);
@@ -442,8 +440,7 @@ const routes = new Hono<ApiBindings>()
         ? assignSlug(deps.db, title, { gameId: game.id, slug: game.slug })
         : game.slug;
     deps.db.transaction((tx) => {
-      const logoChange =
-        logo === undefined ? {} : { newGameLogo: chooseGameLogo(deps, game.ownerId, title ?? game.title, logo) };
+      const logoChange = logo === undefined ? {} : { newGameLogo: chooseGameLogo(deps, game.ownerId, logo) };
       tx.update(schema.games)
         .set({ ...changes, slug, ...logoChange })
         .where(eq(schema.games.id, game.id))

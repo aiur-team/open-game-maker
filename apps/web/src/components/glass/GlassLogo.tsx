@@ -1,6 +1,7 @@
 import type { HTMLAttributes } from 'react';
 
 import { apiMediaProps } from '../../lib/api/origin';
+import { Icon } from '../Icon';
 import { CatalogueIcon } from './CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane } from './Glass';
 import './logo.css';
@@ -104,5 +105,66 @@ export function GlassLogoLoading() {
     <span className="ogm-logo-loading" aria-hidden="true">
       <CatalogueIcon name="ai" size={28} />
     </span>
+  );
+}
+
+/**
+ * On a game's picture after a rename: one button for a logo with the new name, then the old and the new one to take
+ * (small-states boards logo-offer, logo-pick and logo-cog).
+ */
+export function GlassLogoOffer({
+  old,
+  renamed,
+  background,
+  working,
+  taken,
+  onMake,
+  onTake,
+}: {
+  old: string;
+  renamed?: string;
+  background?: string;
+  working: boolean;
+  taken: boolean;
+  onMake(): void;
+  onTake(taken: boolean): void;
+}) {
+  return (
+    <>
+      <span className="sr" role="status">
+        {renamed ? 'The new logo is ready' : working ? 'Making the logo' : ''}
+      </span>
+      {!renamed ? (
+        <>
+          {working && <ImageWorking />}
+          <GlassButton
+            className="ogm-logo-offer"
+            tone="glassy"
+            size="sm"
+            aria-busy={working}
+            aria-disabled={working || undefined}
+            onClick={onMake}
+          >
+            <Icon name="sparkle" size={18} />
+            New logo
+          </GlassButton>
+        </>
+      ) : (
+        <div className="ogm-logo-pair" role="group" aria-label="Logo">
+          {[old, renamed].map((logo, index) => (
+            <GlassButton
+              key={index}
+              shape="card"
+              aria-label={index ? 'New logo' : 'Old logo'}
+              aria-pressed={taken === (index === 1)}
+              onClick={() => onTake(index === 1)}
+            >
+              {background && <img className="ogm-logo-pair-background" {...apiMediaProps(background)} alt="" />}
+              <img {...apiMediaProps(logo)} alt="" />
+            </GlassButton>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

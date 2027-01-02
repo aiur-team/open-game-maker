@@ -25,7 +25,7 @@ import {
   GlassWorkCard,
   GlassStatus,
 } from '../../../components/glass';
-import { ImageWorkingDemo, LogoPreviewsDemo } from './logo-demos';
+import { ImageWorkingDemo, LogoOfferDemo, LogoPreviewsDemo } from './logo-demos';
 import type { Collection, Entry } from './catalogue';
 
 const sampleAssets = {
@@ -379,6 +379,13 @@ export const NEW_GAME_COLLECTION: Collection = {
       "Hold an image's place while it generates; the working line is the agent's chat reply meanwhile.",
       'flat',
       () => <ImageWorkingDemo />,
+    ),
+    entry(
+      'glass-logo-offer',
+      ['GlassLogoOffer'],
+      "On a renamed game's picture: make a logo with the new name, then take the old or the new one.",
+      'flat',
+      () => <LogoOfferDemo />,
     ),
   ],
 };

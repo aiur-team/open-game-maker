@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { AgreedScope } from '@ogm/contracts';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { cardLine, FinishedCard } from './FinishedCard';
+import type { LogoOffer } from './useRenamedLogo';
 
 afterEach(cleanup);
 
@@ -13,10 +14,10 @@ const scope = {
   summary: 'A lone hero goes down.',
 } as AgreedScope;
 
-const show = (art: { logo?: string; background?: string }) =>
+const show = (art: { logo?: string; background?: string }, offer?: LogoOffer) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <FinishedCard scope={scope} art={art} picks={['Action', 'RPG']} />
+      <FinishedCard scope={scope} art={art} offer={offer} picks={['Action', 'RPG']} />
     </QueryClientProvider>,
   );
 
@@ -45,4 +46,18 @@ it('shows the picture made in the steps before, the name, the line and the picks
 it('leaves no empty picture when the logo and background steps were skipped', () => {
   show({});
   expect(screen.getByRole('region', { name: 'Goblin Cellar' }).querySelector('.finished-card-art')).toBeNull();
+});
+
+it('offers a logo with the new name on the picture, then the old and the new one to take', () => {
+  const offer = { working: false, url: undefined, taken: false, make: vi.fn(), take: vi.fn() };
+  show({ logo: '/old.webp' }, offer);
+  fireEvent.click(screen.getByRole('button', { name: 'New logo' }));
+  expect(offer.make).toHaveBeenCalledOnce();
+
+  cleanup();
+  show({ logo: '/old.webp' }, { ...offer, url: '/new.webp', taken: true });
+  expect(document.querySelector('.finished-card-logo')).toHaveAttribute('src', expect.stringContaining('/new.webp'));
+  expect(screen.getByRole('button', { name: 'New logo' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Old logo' }));
+  expect(offer.take).toHaveBeenCalledWith(false);
 });

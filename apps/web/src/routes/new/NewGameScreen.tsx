@@ -264,6 +264,7 @@ export function NewGameScreen({
             scopeChoices={activeScopeChoices}
             lookLabel={lookLabel}
             art={logo.art}
+            renamedLogo={logo.renamed}
             canAnswerCommands={canAnswerCommands}
             onFinish={finish}
             onSession={(sessionId) => void (testState.sessionId = sessionId)}

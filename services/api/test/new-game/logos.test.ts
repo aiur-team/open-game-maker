@@ -289,6 +289,9 @@ describe('New Game logos', () => {
 
     const exact = await create(requestKey);
     expect((await exact()).logoUrl).toContain(`${requestKey}-0.png`);
+    // Its name can change afterwards: the maker keeps the logo (#5212).
+    const renamed = { title: 'Goblin Feast', repoVisibility: 'private', logo: { requestId: requestKey, index: 0 } };
+    expect(await (await post(games, renamed)).json()).toMatchObject({ title: 'Goblin Feast' });
 
     const lateKey = randomUUID();
     const late = await create(lateKey);
@@ -297,12 +300,12 @@ describe('New Game logos', () => {
     await finishGeneration(workspace, lateKey);
     expect((await late()).logoUrl).toContain(`${lateKey}-0.png`);
 
-    const wrongTitleKey = randomUUID();
-    const wrongTitle = await create(wrongTitleKey);
-    expect((await post(wizard, { ...input, requestKey: wrongTitleKey, title: 'Another title' })).status).toBe(202);
-    await finishGeneration(workspace, wrongTitleKey);
-    expect(await wrongTitle()).toMatchObject({ logoStatus: 'failed' });
-    expect((await wrongTitle()).logoUrl).toBeUndefined();
+    // The logo was asked for before the game got its name.
+    const renamedKey = randomUUID();
+    const lateRenamed = await create(renamedKey);
+    expect((await post(wizard, { ...input, requestKey: renamedKey, title: 'Another title' })).status).toBe(202);
+    await finishGeneration(workspace, renamedKey);
+    expect((await lateRenamed()).logoUrl).toContain(`${renamedKey}-0.png`);
 
     const wrongOwnerKey = randomUUID();
     const wrongOwner = await create(wrongOwnerKey);
@@ -388,7 +391,7 @@ describe('New Game logos', () => {
     expect((await get(logoUrl)).status).toBe(200);
   });
 
-  it.each(['already pending', 'matching', 'wrong owner', 'wrong title', 'late'] as const)(
+  it.each(['already pending', 'matching', 'renamed', 'wrong owner', 'late'] as const)(
     'resolves only a matching fallback reservation after a failed refinement (%s)',
     async (scenario) => {
       const { deps, get, post } = await setup();
@@ -407,7 +410,7 @@ describe('New Game logos', () => {
       const detail = () => get(`${games}/${id}`).then((result) => result.json());
       expect(await detail()).toMatchObject({ logoStatus: 'pending' });
 
-      const fallbackTitle = scenario === 'wrong title' ? 'Another title' : title;
+      const fallbackTitle = scenario === 'renamed' ? 'Another title' : title;
       const fallbackOwner = scenario === 'wrong owner' ? stranger : owner;
       expect((await post(wizard, { title: fallbackTitle, requestKey: fallbackRequestId }, fallbackOwner)).status).toBe(
         202,
@@ -419,7 +422,7 @@ describe('New Game logos', () => {
           .where(eq(schema.newGameLogoRequests.id, fallbackRequestId))
           .run();
       }
-      const matches = scenario === 'matching' || scenario === 'already pending';
+      const matches = scenario !== 'wrong owner' && scenario !== 'late';
       if (matches) expect(await detail()).toMatchObject({ logoStatus: 'pending' });
       await finishGeneration(workspace, fallbackRequestId);
 

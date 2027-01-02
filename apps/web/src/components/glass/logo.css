@@ -182,3 +182,58 @@
   min-width: 0;
   padding-inline: 0;
 }
+
+/* After a rename (small-states boards): the offer and the two logos stand on the game's picture. */
+.ogm-glass-button.ogm-logo-offer,
+.ogm-logo-pair {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+}
+
+.ogm-logo-pair {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--ogm-component-logo-pair-fill);
+  box-shadow: var(--ogm-component-logo-pair-shadow);
+}
+
+.ogm-logo-pair > .ogm-glass-button {
+  position: relative;
+  width: 84px;
+  min-width: 0;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 11px;
+  background: var(--ogm-component-logo-pair-plate);
+  box-shadow: none;
+}
+
+.ogm-logo-pair > .ogm-glass-button::before {
+  display: none;
+}
+
+.ogm-logo-pair > .ogm-glass-button[aria-pressed='true'] {
+  border-color: var(--ogm-component-logo-pair-selected);
+}
+
+.ogm-logo-pair img {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  object-fit: contain;
+}
+
+.ogm-logo-pair .ogm-logo-pair-background {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
