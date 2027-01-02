@@ -258,3 +258,54 @@ describe('controller layout icons and floating areas', () => {
     ).toBe(false);
   });
 });
+
+/* The creator, 2027-01-02 (#3402): "a user can customize on top of a game but the game maker sets defaults via editor". */
+describe('the layout the maker gives every player', () => {
+  const maker: ControllerLayout = {
+    version: 1,
+    portrait: { 'button:block': { x: 0.25, y: 0.1, size: 1.5 } },
+    landscape: { 'button:block': { x: 0.75, y: 0.2, size: 1.5 }, 'button:attack': { x: 0.9, y: 0.6 } },
+  };
+  const design = (globals: Record<string, unknown>) => ({
+    doc: { schemaVersion: 1, globals, entities: {} },
+    patches: [
+      { op: 'replace' as const, path: ['globals', 'host.controller'], value: globals['host.controller'] },
+      { op: 'replace' as const, path: ['globals', 'hero.hearts'], value: 5 },
+    ],
+  });
+  const own: ControllerLayout = { version: 1, portrait: { 'button:block': { x: 0.5, y: 0.5, size: 0.8 } } };
+  const block = ({ control }: ReturnType<typeof mount>) => pinned(control('[data-action="block"]'));
+
+  it('shows it to a player without a layout, and the game’s own again once the maker takes it back', () => {
+    const view = mount();
+    view.overlay.placement.forGame('design.apply', design({ 'host.controller': maker }));
+    expect(block(view)).toMatchObject({ left: '25%', top: '10%', scale: '1.5', important: 'important' });
+    view.overlay.placement.forGame('design.apply', design({ 'host.controller': null }));
+    expect(block(view).important).toBe('');
+  });
+
+  it('keeps a player’s own where the player made one, upright and sideways each by itself', () => {
+    const [upright, sideways] = [mount('portrait'), mount('landscape')];
+    for (const { overlay } of [upright, sideways]) {
+      overlay.setControllerLayout(own);
+      overlay.placement.forGame('design.apply', design({ 'host.controller': maker }));
+    }
+    expect(block(upright)).toMatchObject({ left: '50%', top: '50%', scale: '0.8' });
+    /* The maker's place, in the size the player chose. */
+    expect(block(sideways)).toMatchObject({ left: '75%', top: '20%', scale: '0.8' });
+  });
+
+  it('turns it round for a player with the buttons on the left', () => {
+    const view = mount();
+    view.overlay.placement.forGame('design.apply', design({ 'host.controller': maker }));
+    view.overlay.setTouchSide('left');
+    expect(block(view).left).toBe('75%');
+  });
+
+  it('never gives it to the game', () => {
+    const { overlay } = mount();
+    const sent = overlay.placement.forGame('design.apply', design({ 'host.controller': maker, 'hero.hearts': 5 }));
+    expect(sent.doc).toEqual({ schemaVersion: 1, globals: { 'hero.hearts': 5 }, entities: {} });
+    expect(sent.patches.map(({ path }) => path[1])).toEqual(['hero.hearts']);
+  });
+});
