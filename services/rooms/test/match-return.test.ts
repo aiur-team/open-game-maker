@@ -101,6 +101,18 @@ describe('a player whose connection breaks', () => {
     expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
   });
 
+  it('has the whole minute of a match that starts without him', async () => {
+    const room = await newLobby();
+    const host = await enter(room, 'owner');
+    await drops(room, await enter(room, 'guest'));
+    await passes(20);
+    await startMatch(room, host);
+    await passes(55);
+    expect(seatOf(room, 'guest')).toMatchObject({ forfeited: false });
+    await passes(6);
+    expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
+  });
+
   it('comes back when he had left the page before, so that his game never reached the common stop', async () => {
     const { room, host, guest, epoch } = await newMatch();
     answers(host, guest);

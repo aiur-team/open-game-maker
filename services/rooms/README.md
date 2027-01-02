@@ -89,7 +89,7 @@ A `net.recovery.request` that a page has repeated is not passed on while the pag
 
 ## Disconnects: pause, rejoin, forfeit
 
-Every seat has a window, the creator's included: 60 s in a running match, 30 s in a lobby.
+Every seat has a window, the creator's included: 60 s in a running match, 30 s in a lobby. A window that is open when a match begins starts over.
 
 | Moment | Room |
 | --- | --- |

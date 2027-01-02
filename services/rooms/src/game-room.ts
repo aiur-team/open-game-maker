@@ -635,6 +635,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.rejoinTimers.set(seat.seat, this.clock.setTimeout(expired, waitMs));
   }
 
+  /** The windows that are open when a match begins or ends start over, with the time there is from now on (#4008). */
+  private restartRejoinWindows(waitMs: number): void {
+    for (const number of [...this.rejoinTimers.keys()]) {
+      this.cancelRejoinTimer(number);
+      this.armRejoinTimer(this.state.seats[number]!, waitMs);
+    }
+  }
+
   /** Goes on without the missing players once everybody who is there wants to, and tells the pages what has changed. */
   private updateAwayVote(): void {
     const { goOnWithout, news } = this.awayVote.update();
@@ -1030,6 +1038,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       peer.send('net.start', startPayload(this.state, this.authorityMode, this.seatFor(peer)?.seat));
     this.played.chosen(client);
     this.settlePages();
+    this.restartRejoinWindows(this.startLeadMs + this.timings.seatReconnectSec * 1_000);
     this.startTickTimer();
     if (preEpochPauser) {
       this.clock.setTimeout(
@@ -1105,7 +1114,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.played.release();
     this.clearMatchPause();
     this.broadcast('net.epoch.end', { epoch: this.state.epoch, tick });
-    // An offline seat keeps its window: the next match would otherwise wait for it without end.
+    // An offline seat keeps a window: the next match would otherwise wait for it without end.
     releaseForfeited(this.state, this.teamsPolicy);
     syncMembersFromSeats(this.state);
     this.backToLobby();
