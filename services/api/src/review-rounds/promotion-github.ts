@@ -7,7 +7,7 @@ import { reviewRepoPath } from './github.js';
 import { landing, mergeHead, readPull, ticketRepo, type PullDetail } from './landing.js';
 import type { PlayCheck } from './nobody-plays.js';
 import type { Promotion } from './promotion-store.js';
-import { latestRoundForTicket } from './store.js';
+import { latestRoundForTicket, type ReviewRound } from './store.js';
 
 // The GitHub side of a creator-edit promotion (#3326): mark its PR ready, merge it once it is green, file repairs.
 
@@ -80,15 +80,20 @@ export async function requestMerge(ctx: PromotionContext, row: Promotion, game: 
   return { step: 'merging', pr: pull.number } satisfies Partial<Promotion>;
 }
 
+/** A thumbs up, also one with a note and no further round: that is saved as work to do, which its commit answers. */
+export const isSettled = (round: Pick<ReviewRound, 'verdict' | 'reReview' | 'changedPerNotesSha'>) =>
+  round.verdict === 'approved' || (round.reReview === false && round.changedPerNotesSha !== null);
+
 export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
   let pull = await readPull(ctx, repo, row.pr!);
   // A change from the chat whose worker asks about something more waits for that answer too (#4981).
   const newest = row.jobId && !row.kind ? latestRoundForTicket(ctx.deps.db, row.gameId, row.ticket) : undefined;
+  // The worker may be busy with what was sent back, so this is no time the checks need.
+  if (newest && newest.id !== row.roundId && !isSettled(newest) && pull.state === 'open') return {};
   const state = await landing(ctx, game, repo, row.ticket, pull);
   // A hold stops the clock too: lifting it lets the merge go on.
   if (state === 'held') return {};
   if (state === 'ready') {
-    if (newest && newest.id !== row.roundId && newest.verdict !== 'approved') return {};
     // Somebody may have pushed something else since the approval.
     if (!(await contains(ctx, repo, row.sha, pull.head.sha))) throw new StepFailure('pr_lacks_approved_commit');
     pull = await mergeHead(ctx, repo, pull);

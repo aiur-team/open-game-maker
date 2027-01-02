@@ -1,10 +1,10 @@
 import { ReviewTrack, gameSourcePrefix } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { and, eq, gte, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, eq, gte, isNull, ne, notInArray, sql } from 'drizzle-orm';
 
 import { reviewRepoPath } from './github.js';
 import { ticketRepo } from './landing.js';
-import type { PromotionContext } from './promotion-github.js';
+import { isSettled, type PromotionContext } from './promotion-github.js';
 import { addPromotion, dropPromotion, readPromotion } from './promotion-store.js';
 import { latestRoundForTicket, type ReviewRound } from './store.js';
 
@@ -49,18 +49,20 @@ function approvedRounds({ deps, now }: PromotionContext) {
 
 /** The newest round of each track of the ticket; undefined while one of its steps still waits for a thumbs up. */
 function settledTracks({ deps }: PromotionContext, { gameId, ticket }: ReviewRound): ReviewRound[] | undefined {
-  const { reviewRounds } = schema;
+  const { reviewRounds, olderReviewFeedback } = schema;
+  const ofTicket = and(eq(reviewRounds.gameId, gameId), eq(reviewRounds.ticket, ticket));
   const rounds = deps.db
-    .select()
+    .select({ round: reviewRounds, later: olderReviewFeedback.verdict })
     .from(reviewRounds)
-    .where(and(eq(reviewRounds.gameId, gameId), eq(reviewRounds.ticket, ticket)))
+    .leftJoin(olderReviewFeedback, eq(olderReviewFeedback.roundId, reviewRounds.id))
+    // The review of a build that is out already is no step of the work.
+    .where(and(ofTicket, ne(reviewRounds.track, 'prototype-publish')))
     .all()
+    // Where two tracks wait at once, the answer to the one that is not the ticket's newest is kept beside its round.
+    .map(({ round, later }) => ({ ...round, verdict: round.verdict ?? later }))
     .sort((a, b) => a.postedAt.localeCompare(b.postedAt) || a.round - b.round);
   const steps = new Map(rounds.map((round) => [`${round.track} ${round.phase}`, round]));
-  // A thumbs up with a note and no further round is saved as work to do, which its commit then answers.
-  const settled = (round: ReviewRound) =>
-    round.verdict === 'approved' || (round.reReview === false && round.changedPerNotesSha !== null);
-  if (![...steps.values()].every(settled)) return undefined;
+  if (![...steps.values()].every(isSettled)) return undefined;
   return [...new Map(rounds.map((round) => [round.track, round])).values()];
 }
 

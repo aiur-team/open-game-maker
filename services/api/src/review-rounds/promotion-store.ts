@@ -108,6 +108,11 @@ export function writePromotion(db: Db, promotion: Promotion): void {
 /** The `error` of a promotion whose request the creator stopped: there is nothing to repair. */
 export const STOPPED = 'stopped';
 
+/** The `error` of an edit that was released, and then the game went back to a version without it. */
+export const TAKEN_BACK = 'taken_back';
+/** Nobody has to repair these, and trying again changes nothing. */
+const FINAL: readonly (string | undefined)[] = [STOPPED, TAKEN_BACK];
+
 const allPromotions = (db: Db): Promotion[] =>
   db
     .select()
@@ -127,7 +132,7 @@ export function newestChange(db: Db, gameId: string, now: number): Promotion | u
     .filter((row) => row.gameId === gameId && !row.kind && row.jobId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   if (!newest || newest.error === STOPPED) return undefined;
-  const ended = newest.step === 'live' || newest.step === 'drafted';
+  const ended = ['live', 'drafted'].includes(newest.step) || newest.error === TAKEN_BACK;
   return ended && now - Date.parse(newest.stepAt) > SHOWN_LIVE_MS ? undefined : newest;
 }
 
@@ -137,7 +142,7 @@ export function openPromotions(db: Db): Promotion[] {
     (row) =>
       row.step !== 'live' &&
       row.step !== 'drafted' &&
-      !(row.step === 'failed' && (row.repairTicket || row.error === STOPPED)),
+      !(row.step === 'failed' && (row.repairTicket || FINAL.includes(row.error))),
   );
 }
 
@@ -163,7 +168,7 @@ export const stoppedChanges = (db: Db): Promotion[] =>
 /** An edit whose promotion stopped goes on where it stopped (#4981); false when there is nothing to go on with. */
 export function retryPromotion(db: Db, gameId: string, ticket: string, at: string): boolean {
   const row = readPromotion(db, gameId, ticket);
-  if (!row || row.kind || row.step !== 'failed' || !row.failedStep || row.error === STOPPED) return false;
+  if (!row || row.kind || row.step !== 'failed' || !row.failedStep || FINAL.includes(row.error)) return false;
   /* Its repair ticket stays open and hears of it if this fails too. */
   const again = { step: row.failedStep, stepAt: at, failedStep: undefined, error: undefined, retryAt: undefined };
   writePromotion(db, { ...row, ...again, repairTicket: undefined });
@@ -173,7 +178,7 @@ export function retryPromotion(db: Db, gameId: string, ticket: string, at: strin
 // Reasons the card has words for. Others can hold text of GitHub or of an error.
 const REASONS = new Set([
   ...['no_pr', 'pr_closed', 'pr_lacks_approved_commit', 'merge_timeout', 'publish_failed', 'cdn_not_verified'],
-  ...['promote_failed', STOPPED],
+  ...['promote_failed', STOPPED, TAKEN_BACK],
 ]);
 
 /** What the review card shows. A first build goes to no player, so its card says nothing about going live. */
@@ -187,7 +192,7 @@ export function promotionStatus(promotion: Promotion | undefined) {
         ...(promotion.step === 'failed'
           ? {
               reason: REASONS.has(promotion.error ?? '') ? promotion.error : 'other',
-              mayRetry: promotion.error !== STOPPED,
+              mayRetry: !FINAL.includes(promotion.error),
             }
           : {}),
         ...(isWaiting(promotion) ? { waitsFor: promotion.waitsFor } : {}),

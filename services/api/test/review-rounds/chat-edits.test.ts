@@ -10,6 +10,7 @@ import {
   retryPromotion,
   writePromotion,
 } from '../../src/review-rounds/promotion-store.js';
+import { recordOlderFeedback } from '../../src/review-rounds/older-feedback.js';
 import { postRound } from '../../src/review-rounds/store.js';
 import { fakeGitHub, fakeGm, gameId, nobody, now, owner, seedRelease, setup, sha } from '../creator-promotion-world.js';
 import { asUser, installUsers, makeApp } from '../helpers.js';
@@ -380,4 +381,57 @@ it.each([
   expect(promotion(world)).toMatchObject({ step });
   /* One look for each live version. */
   expect(request.mock.calls.length).toBeLessThanOrEqual(1);
+});
+
+it('counts an answer to either of two tracks that wait at once, and no review of a build that is out', async () => {
+  const world = setup();
+  const { deps } = world;
+  chatJob(world);
+  const hud = round(world, 'build', 1, null, 'hud');
+  round(world, 'build', 2);
+  round(world, 'build', 3, null, 'prototype-publish');
+  const run = createPromotions(deps, { plays: nobody, github: github().github, gm: fakeGm({ code: 1, buildId: '' }) });
+  const at = new Date().toISOString();
+  deps.db.update(schema.reviewRounds).set({ verdictAt: at }).where(eq(schema.reviewRounds.verdict, 'approved')).run();
+  await run();
+  expect(promotion(world)).toBeUndefined();
+  /* The ticket's newest round is the road's, so this answer is kept beside its round. */
+  expect(recordOlderFeedback(deps.db, gameId, hud, { verdict: 'approved' })).toBe(true);
+  await run();
+  expect(promotion(world)).toMatchObject({ step: 'merging' });
+});
+
+it.each([
+  ['was sent back, for as long as that takes', { verdict: 'needs_work', reReview: true } as const, undefined],
+  ['got a note that its commit answered', { verdict: 'needs_work', reReview: false, changedPerNotesSha: sha }, true],
+])('before the merge, a newer round that %s', async (_, answer, merges) => {
+  const world = setup();
+  chatJob(world);
+  const id = round(world, 'build');
+  let at = Date.parse(now);
+  const gm = fakeGm({ code: 75, buildId: '' });
+  const run = createPromotions(world.deps, { plays: nobody, github: github().github, gm, now: () => at });
+  await run();
+  const more = round(world, 'build', 2, null, 'hud');
+  world.deps.db
+    .update(schema.reviewRounds)
+    .set({ ...answer, verdictAt: now, verdictSource: 'command' })
+    .where(eq(schema.reviewRounds.id, more))
+    .run();
+  for (let pass = 0; pass < 3; pass++) {
+    at += 50 * 60_000;
+    await run();
+  }
+  expect(promotion(world)).toMatchObject({ step: merges ? 'publishing' : 'merging', roundId: id });
+});
+
+it('does not say live when somebody went back from the change, and files no repair', async () => {
+  const world = setup();
+  stopped(world, 'promoting', 'b'.repeat(40));
+  expect(retryPromotion(world.deps.db, gameId, '12', now)).toBe(true);
+  const io = { github: compared('behind'), gm: fakeGm({ code: 0, buildId: '' }), now: () => Date.parse(now) };
+  const run = createPromotions(world.deps, io);
+  for (let pass = 0; pass < 3; pass++) await run();
+  expect(promotionStatus(promotion(world))).toMatchObject({ step: 'failed', reason: 'taken_back', mayRetry: false });
+  expect(promotion(world)).not.toHaveProperty('repairTicket');
 });

@@ -17,6 +17,7 @@ export type ChangeRelease = {
   version?: string;
   liveAt?: string;
   failedStep?: Step;
+  reason?: string;
   mayRetry?: boolean;
   waitsFor?: keyof typeof PROMOTION_WAITS;
   playersHave?: string;
@@ -81,13 +82,14 @@ export function EditRelease({ gameId, change }: { gameId: string; change: Change
   if (step === 'failed') {
     const at = change.failedStep ?? 'publishing';
     /* When the last step stops, nobody here knows which version players got. */
+    const why = change.reason === 'taken_back' ? 'The game went back to another version.' : STOPPED[at];
     const still = at !== 'promoting' && change.playersHave ? ` Prod still runs v${change.playersHave}.` : '';
     const report = new URLSearchParams(search);
     report.set('menu', 'bug');
     return (
       <GlassEditorNotLive
         title={title}
-        reason={retry.isError ? 'It could not start again. Try again in a moment.' : `${STOPPED[at]}${still}`}
+        reason={retry.isError ? 'It could not start again. Try again in a moment.' : `${why}${still}`}
         retrying={retry.isPending}
         onRetry={change.mayRetry ? () => retry.mutate() : undefined}
         reportTo={`?${report}`}

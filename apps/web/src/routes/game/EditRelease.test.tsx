@@ -103,6 +103,13 @@ it('names no version when the last step stopped, and offers no second try to som
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
+it('says that the game went back to another version, which no second try changes', async () => {
+  change = { ...sent, step: 'failed', failedStep: 'promoting', reason: 'taken_back', mayRetry: false };
+  show();
+  expect(await screen.findByRole('alert')).toHaveTextContent(/^The game went back to another version\.$/);
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
 it('keeps the card of a change whose worker still ends, and gives the place to other work', async () => {
   change = { ...sent };
   const view = show({ stage: 'building', aiurIssueNumber: 57 });
