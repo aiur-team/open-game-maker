@@ -254,7 +254,8 @@ function useSaveOnLeave(): void {
     return () => {
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', gone);
-      saveUnsaved();
+      // Nobody listens any more when the page goes right after this.
+      gone();
     };
   }, []);
 }

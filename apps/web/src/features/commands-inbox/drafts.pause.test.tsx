@@ -74,7 +74,7 @@ it('saves at once when the page goes, and when the card closes', async () => {
   type('Blue, please');
   unmount();
   await pass(0);
-  expect(puts.at(-1)).toEqual({ note: 'Blue, please' });
+  expect(puts.at(-1)).toEqual({ note: 'Blue, please', keepalive: true });
   await pass(1_000);
   expect(puts).toHaveLength(2);
 });
