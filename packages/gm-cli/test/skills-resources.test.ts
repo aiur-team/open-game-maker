@@ -134,6 +134,9 @@ describe('what a game maker asks for', () => {
   it('says nothing about tools when none fits the title or the roles', async () => {
     expect(await startText('The chest opens twice', ['area:play', 'role:gameplay'])).not.toContain('Tools that fit');
     expect(await startText('Add rain to the pixel town', ['area:sound', 'role:audio'])).not.toContain('Tools that fit');
+    /* One word of a phrase, or a word that only starts like it, is not the phrase. */
+    const chance = 'A reload can lose 30 seconds of a run, and the file type is refused with no sign of why';
+    expect(toolsOf(await startText(chance, ['area:unsure']))).toEqual([]);
   });
 });
 

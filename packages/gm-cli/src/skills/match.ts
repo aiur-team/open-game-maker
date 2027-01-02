@@ -49,11 +49,14 @@ export function hasAny(text: string, words: string[]): boolean {
   return terms(words).some((term) => read.some((token) => isHit(term, token)));
 }
 
+/* `reflect` and `reflection` are forms of one word; `type` and `typeface` are two. */
+const isForm = (term: string, token: string) => isHit(term, token) && token.length - term.length <= 3;
+
 /** How many telling words a phrase has, when the text has all of them: `fill in the rest` in "you fill in the rest". */
 export function phraseIn(text: string, phrase: string): number {
   const read = tokens(text);
   const wanted = terms([phrase]);
-  return wanted.every((term) => read.some((token) => isHit(term, token) || isHit(token, term))) ? wanted.length : 0;
+  return wanted.every((term) => read.some((token) => isForm(term, token) || isForm(token, term))) ? wanted.length : 0;
 }
 
 /**

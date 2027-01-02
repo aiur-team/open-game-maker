@@ -33,7 +33,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:sprite", "role:app"],
-          "words": ["photo of my drawing", "paper drawing", "scan"]
+          "words": ["photo of my drawing", "paper drawing", "scan a drawing"]
         },
         {
           "name": "OpenCV.js",
@@ -42,7 +42,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:sprite", "role:app"],
-          "words": ["find shapes in a photo", "computer vision", "scan"]
+          "words": ["find shapes in a photo", "computer vision", "scan a drawing"]
         },
         {
           "name": "rembg",
@@ -335,7 +335,7 @@
           "date": "2026-11-19",
           "note": "used by gm-sprite-forge, gm-3d",
           "roles": ["role:3d", "role:sprite"],
-          "words": ["3d model", "render a model to sprites", "prop", "mesh"],
+          "words": ["3d model", "render a model to sprites", "build a prop", "mesh"],
           "style": "3d"
         },
         {
@@ -395,7 +395,7 @@
           "date": "2026-11-20",
           "note": "used by gm-sprite-forge",
           "roles": ["role:3d"],
-          "words": ["picture to 3d model", "plants", "foliage", "props"],
+          "words": ["picture to 3d model", "plants", "foliage", "foliage props"],
           "style": "3d"
         },
         {
@@ -407,7 +407,7 @@
           "date": "2026-10-21",
           "note": "used by gm-3d",
           "roles": ["role:3d"],
-          "words": ["3d game", "3d scene", "low poly"],
+          "words": ["three.js scene", "3d scene", "low poly"],
           "engine": "browser",
           "style": "3d"
         },
@@ -420,7 +420,7 @@
           "date": "2026-11-20",
           "note": "used by gm-sprite-forge",
           "roles": ["role:3d"],
-          "words": ["picture to 3d model", "trees", "characters"],
+          "words": ["picture to 3d model", "tree model", "character model"],
           "style": "3d"
         },
         {
@@ -466,7 +466,7 @@
           "status": "available",
           "date": "2026-10-24",
           "roles": ["role:3d", "role:setting"],
-          "words": ["stone texture", "wood texture", "ground texture", "sky light", "material"],
+          "words": ["stone texture", "wood texture", "ground texture", "sky light", "stone material"],
           "style": "3d"
         },
         {
@@ -568,7 +568,7 @@
           "status": "available",
           "date": "2026-11-24",
           "roles": ["role:3d"],
-          "words": ["human body", "realistic person", "clothes"],
+          "words": ["human body", "realistic person", "clothes for a person"],
           "style": "3d"
         },
         {
@@ -591,7 +591,7 @@
           "date": "2026-11-06",
           "note": "tried in #546 (`docs/research/sand3d-props.md`)",
           "roles": ["role:3d"],
-          "words": ["prop with moving parts", "build a prop from code", "lever", "hinge", "joint"],
+          "words": ["prop with moving parts", "build a prop from code", "lever", "hinge", "moving joint"],
           "style": "3d"
         },
         {
@@ -649,7 +649,7 @@
           "date": "2026-11-20",
           "note": "used by gm-sprite-forge",
           "roles": ["role:3d"],
-          "words": ["picture to 3d model", "machine", "weapon model"],
+          "words": ["picture to 3d model", "machine model", "weapon model"],
           "style": "3d"
         },
         {
@@ -671,7 +671,7 @@
           "status": "available",
           "date": "2026-12-31",
           "roles": ["role:3d", "role:gameplay"],
-          "words": ["camera follows", "orbit camera", "zoom", "camera goes through walls"],
+          "words": ["camera follows", "orbit camera", "camera zoom", "camera goes through walls"],
           "engine": "browser",
           "style": "3d"
         },
@@ -683,7 +683,7 @@
           "status": "available",
           "date": "2026-12-31",
           "roles": ["role:3d", "role:setting"],
-          "words": ["trees", "forest", "generate a tree"],
+          "words": ["generate a tree", "tree generator", "forest of trees", "make a forest"],
           "engine": "browser",
           "style": "3d"
         },
@@ -948,7 +948,7 @@
           "date": "2026-11-24",
           "note": "used by gm-vfx, Dusk Helm (arena), Goblin Cellar (fire)",
           "roles": ["role:vfx", "role:3d"],
-          "words": ["explosion", "sparks", "fire", "magic spell", "smoke", "slash", "particles"],
+          "words": ["explosion", "sparks", "fire effect", "magic spell", "smoke", "slash effect", "particles"],
           "engine": "browser"
         },
         {
@@ -960,7 +960,7 @@
           "date": "2026-11-24",
           "note": "used by gm-vfx (`scripts/effekseer.sh`)",
           "roles": ["role:vfx"],
-          "words": ["explosion", "sparks", "fire", "magic spell", "smoke", "particles", "make an effect"]
+          "words": ["explosion", "sparks", "fire effect", "magic spell", "smoke", "particles", "particle effect"]
         },
         {
           "name": "pixelfx",
@@ -976,7 +976,7 @@
             "splash",
             "explosion",
             "sparks",
-            "fire",
+            "fire effect",
             "smoke",
             "hit spark",
             "pickup burst",
@@ -1009,7 +1009,7 @@
           "date": "2026-12-22",
           "note": "used by open-games #2122",
           "roles": ["role:vfx", "role:3d"],
-          "words": ["explosion", "beam", "vortex", "sword slash", "magic", "shield"],
+          "words": ["explosion", "laser beam", "vortex", "sword slash", "magic effect", "shield effect"],
           "engine": "browser",
           "style": "3d"
         },
@@ -1022,7 +1022,7 @@
           "date": "2026-10-24",
           "note": "used by gm-vfx",
           "roles": ["role:vfx", "role:3d"],
-          "words": ["glow", "bloom", "blur", "vignette", "film look", "outline"],
+          "words": ["glow", "bloom", "blurred background", "vignette", "film look", "outline around the enemy"],
           "engine": "browser",
           "style": "3d"
         },
@@ -1034,7 +1034,7 @@
           "status": "available",
           "date": "2026-11-29",
           "roles": ["role:vfx", "role:sprite"],
-          "words": ["rain", "snow", "weather", "fog", "night", "day and night", "wet", "rust", "dissolve"],
+          "words": ["rain", "snow", "weather", "fog", "day and night", "wet street", "rust", "dissolve"],
           "engine": "browser",
           "style": "pixel"
         },
@@ -1077,7 +1077,7 @@
           "status": "available",
           "date": "2026-11-29",
           "roles": ["role:vfx", "role:3d"],
-          "words": ["water", "cloth", "fur", "glass", "shader", "light through glass"],
+          "words": ["water shader", "cloth shader", "fur shader", "glass shader", "shader", "light through glass"],
           "engine": "browser"
         },
         {
@@ -1158,7 +1158,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:gameplay"],
-          "words": ["2d physics", "balls bounce", "push boxes", "things fall"],
+          "words": ["2d physics", "balls bounce", "push boxes", "things fall and bounce"],
           "engine": "browser"
         },
         {
@@ -1192,7 +1192,7 @@
           "date": "2026-10-27",
           "note": "used by scripts/audio/analyze.py",
           "roles": ["role:audio"],
-          "words": ["on the beat", "rhythm", "beat of a song", "tempo"]
+          "words": ["music on the beat", "rhythm", "beat of a song", "tempo"]
         },
         {
           "name": "BeepBox",
@@ -1268,7 +1268,7 @@
           "date": "2026-10-21",
           "note": "used by gm-music-compose, packages/sdk",
           "roles": ["role:audio"],
-          "words": ["music from code", "synth", "layered music", "generated music"],
+          "words": ["music from code", "synth sound", "layered music", "generated music"],
           "engine": "browser"
         },
         {
@@ -1353,7 +1353,7 @@
           "status": "available",
           "date": "2026-10-26",
           "roles": ["role:audio"],
-          "words": ["write a melody", "chords", "compose"]
+          "words": ["write a melody", "chords", "compose a song"]
         },
         {
           "name": "OpenAI TTS/STT/Realtime",
@@ -1364,7 +1364,7 @@
           "date": "2026-10-21",
           "note": "used by aiur voice_converse",
           "roles": ["role:audio", "role:service"],
-          "words": ["voice", "spoken line", "talk to the game", "speech to text"]
+          "words": ["voice", "spoken line", "speak to the game", "speech to text"]
         },
         {
           "name": "Rubber Band",
@@ -1395,7 +1395,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:audio"],
-          "words": ["chords", "scales", "write a melody"],
+          "words": ["chords", "scales and chords", "write a melody"],
           "engine": "browser"
         },
         {
@@ -1416,7 +1416,7 @@
           "status": "available",
           "date": "2026-10-27",
           "roles": ["role:audio"],
-          "words": ["orchestra", "strings", "epic music", "instrument sounds"]
+          "words": ["orchestra", "string orchestra", "epic music", "instrument sounds"]
         },
         {
           "name": "AWS Polly",
@@ -1790,7 +1790,7 @@
           "status": "in-use",
           "date": "2026-12-15",
           "roles": ["role:ui", "role:app"],
-          "words": ["letters bounce in", "title animation", "menu slides in", "fade in", "button reacts"],
+          "words": ["letters bounce in", "title animation", "menu slides in", "menu fades in", "button reacts"],
           "engine": "browser"
         },
         {
@@ -1813,7 +1813,7 @@
           "status": "in-use",
           "date": "2026-10-21",
           "roles": ["role:controls", "role:ui", "role:app"],
-          "words": ["menu with a controller", "d-pad moves through the menu", "focus"],
+          "words": ["menu with a controller", "d-pad moves through the menu", "focus with a controller"],
           "engine": "browser"
         },
         {
@@ -1849,7 +1849,7 @@
           "status": "available",
           "date": "2026-12-07",
           "roles": ["role:ui", "role:progression"],
-          "words": ["prize reveal", "gacha", "loot box opens", "sticker", "capsule"],
+          "words": ["prize reveal", "gacha", "loot box opens", "sticker", "prize capsule"],
           "engine": "browser",
           "style": "drawn"
         },
@@ -1884,7 +1884,7 @@
           "status": "available",
           "date": "2026-10-24",
           "roles": ["role:ui", "role:assets"],
-          "words": ["emoji", "smiley", "reaction"]
+          "words": ["emoji", "smiley", "emoji reaction"]
         },
         {
           "name": "Morphicons",
@@ -2116,7 +2116,7 @@
           "date": "2026-10-24",
           "note": "used by gm packs sync fontsource",
           "roles": ["role:ui", "role:app"],
-          "words": ["font", "lettering", "typeface"],
+          "words": ["font", "lettering of the title", "typeface"],
           "engine": "browser"
         },
         {
@@ -2149,7 +2149,7 @@
           "status": "available",
           "date": "2026-12-14",
           "roles": ["role:vfx", "role:sprite"],
-          "words": ["mix colours like paint", "blend colours", "goo"],
+          "words": ["mix colours like paint", "blend colours", "goo colours"],
           "engine": "browser"
         },
         {
@@ -2200,7 +2200,7 @@
           "date": "2026-11-21",
           "note": "used by gm-sprite-forge",
           "roles": ["role:3d", "role:sprite"],
-          "words": ["walking animation", "funny walk", "sneak", "limp", "walk style"],
+          "words": ["walking animation", "funny walk", "sneak animation", "limp animation", "walk style"],
           "style": "3d"
         },
         {
@@ -2236,7 +2236,7 @@
           "date": "2026-11-21",
           "note": "used by gm-sprite-forge",
           "roles": ["role:3d", "role:sprite"],
-          "words": ["walking animation", "run", "jump", "dance", "sports moves"],
+          "words": ["walking animation", "run animation", "jump animation", "dance animation", "sports moves"],
           "style": "3d"
         },
         {
@@ -2259,7 +2259,7 @@
           "date": "2026-11-24",
           "note": "used by core #1282, gm-3d",
           "roles": ["role:3d", "role:combat", "role:sprite"],
-          "words": ["sword attack animation", "dodge", "bow", "cast a spell", "walking animation"],
+          "words": ["sword attack animation", "dodge animation", "bow animation", "cast a spell", "walking animation"],
           "style": "3d"
         },
         {
@@ -2271,7 +2271,7 @@
           "date": "2026-11-21",
           "note": "used by gm-sprite-forge",
           "roles": ["role:3d"],
-          "words": ["fight animation", "fall down", "crawl", "obstacles"],
+          "words": ["fight animation", "fall down", "crawl animation", "climb over obstacles"],
           "style": "3d"
         },
         {
@@ -2295,7 +2295,7 @@
           "date": "2026-10-21",
           "note": "used by gm-3d",
           "roles": ["role:3d", "role:sprite"],
-          "words": ["walking animation", "dance", "rig a character", "idle", "death animation"],
+          "words": ["walking animation", "dance animation", "rig a character", "idle animation", "death animation"],
           "style": "3d"
         },
         {
@@ -2307,7 +2307,7 @@
           "date": "2026-11-24",
           "note": "used by gm-3d",
           "roles": ["role:3d", "role:combat"],
-          "words": ["walking animation", "run", "sword attack animation", "roll", "cast a spell"],
+          "words": ["walking animation", "run animation", "sword attack animation", "roll animation", "cast a spell"],
           "style": "3d"
         },
         {
@@ -2343,7 +2343,13 @@
           "date": "2026-12-15",
           "note": "ethanm876 thread; #3135",
           "roles": ["role:ui", "role:app"],
-          "words": ["letters bounce in", "title animation", "draw a line", "count up a score", "stagger"],
+          "words": [
+            "letters bounce in",
+            "title animation",
+            "draw a line",
+            "count up a score",
+            "letters one after another"
+          ],
           "engine": "browser"
         },
         {
@@ -2364,7 +2370,7 @@
           "status": "available",
           "date": "2026-12-14",
           "roles": ["role:concept"],
-          "words": ["store pictures", "screenshots for the store", "marketing"]
+          "words": ["store pictures", "screenshots for the store", "marketing pictures"]
         },
         {
           "name": "CCapture.js",
@@ -2374,7 +2380,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:concept", "role:qa"],
-          "words": ["record the game", "canvas to video"],
+          "words": ["record the canvas", "canvas to video"],
           "engine": "browser"
         },
         {
@@ -2407,7 +2413,7 @@
           "status": "available",
           "date": "2026-11-24",
           "roles": ["role:3d", "role:combat"],
-          "words": ["sword attack animation", "archer", "spell", "villager moves"],
+          "words": ["sword attack animation", "archer animation", "spell animation", "villager moves"],
           "style": "3d"
         },
         {
@@ -2419,7 +2425,7 @@
           "date": "2026-12-02",
           "note": "used by gm-3d",
           "roles": ["role:3d", "role:combat"],
-          "words": ["sword attack animation", "archer", "cast a spell"],
+          "words": ["sword attack animation", "archer animation", "cast a spell"],
           "style": "3d"
         },
         {
@@ -2454,7 +2460,7 @@
           "date": "2026-11-24",
           "note": "used by gm-3d",
           "roles": ["role:3d"],
-          "words": ["fight animation", "walking animation", "idle"],
+          "words": ["fight animation", "walking animation", "idle animation"],
           "style": "3d"
         },
         {
@@ -2466,7 +2472,7 @@
           "date": "2026-12-15",
           "note": "ethanm876 thread",
           "roles": ["role:app", "role:qa"],
-          "words": ["share a gif", "gif of my game"],
+          "words": ["share a gif", "gif of a moment"],
           "engine": "browser"
         },
         {
@@ -2949,7 +2955,7 @@
           "date": "2026-10-21",
           "note": "used by gm-verify, gm-performance",
           "roles": ["role:qa", "role:tooling"],
-          "words": ["play the game by itself", "test in a browser", "screenshot"],
+          "words": ["play the game by itself", "bot plays the game", "screenshot of the game"],
           "engine": "browser"
         },
         {
@@ -3001,7 +3007,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:audio", "role:qa"],
-          "words": ["too loud", "too quiet", "same loudness"]
+          "words": ["sound too loud", "sound too quiet", "same loudness"]
         },
         {
           "name": "LPIPS",
@@ -3031,7 +3037,7 @@
           "status": "available",
           "date": "2026-10-24",
           "roles": ["role:qa"],
-          "words": ["everything looks the same", "variety"]
+          "words": ["everything looks the same", "scenes lack variety"]
         },
         {
           "name": "web-vitals",
@@ -3116,7 +3122,7 @@
           "date": "2026-12-20",
           "note": "#3493 arm C, approved; feedback: \"much more details descriptions but viaduct exchange seems to have failed, didnt include any for many labels. best if we can figure out what happened and fix\" (2026-12-20); 6 images, 4,550.7 s, 6,492 input / 2,379 output tokens, 4,523 MiB peak RSS, $0. Completion validation and retries in #3516.",
           "roles": ["role:setting", "role:assets"],
-          "words": ["what is on this map", "describe a map"]
+          "words": ["describe a map"]
         },
         {
           "name": "CLIP ViT-L/14",
@@ -3127,7 +3133,7 @@
           "date": "2026-12-20",
           "note": "#3493 arm A, approved (no note); 6 images, 125.0 s, 2,076 MiB peak RSS, $0.",
           "roles": ["role:setting", "role:assets"],
-          "words": ["what is on this map", "tag a map"]
+          "words": ["describe a map", "tag a map"]
         },
         {
           "name": "Florence-2-large",
@@ -3243,7 +3249,7 @@
           "date": "2026-11-08",
           "note": "used by gm-sprite-forge",
           "roles": ["role:sprite", "role:vfx"],
-          "words": ["make a sprite", "sprite sheet", "walking animation", "hero sprite"],
+          "words": ["draw a sprite", "sprite sheet", "walking animation", "hero sprite"],
           "style": "pixel"
         },
         {
@@ -3278,7 +3284,7 @@
           "date": "2026-11-18",
           "note": "used by gm-sprite-forge",
           "roles": ["role:3d"],
-          "words": ["machine", "gears", "vehicle", "prop from a picture"],
+          "words": ["machine model", "gears", "vehicle", "prop from a picture"],
           "style": "3d"
         },
         {
@@ -3290,7 +3296,7 @@
           "date": "2026-10-21",
           "note": "used by gm-assets, gm-vfx, gm-audio, gm-game-feel, gm-level-design, gm-performance, gm-progression, gm-ui-hud, gm-input, gm-phaser, gm-three",
           "roles": ["role:gameplay", "role:tooling"],
-          "words": ["how to make a genre", "game-dev guide"]
+          "words": ["guide to a game genre", "game-dev guide"]
         },
         {
           "name": "CloudAI-X threejs-skills",
@@ -3343,7 +3349,7 @@
           "date": "2026-12-18",
           "note": "its checks are rewritten into gm-audio, gm-combat, gm-game-feel, gm-input, gm-level-design, gm-multiplayer-ready, gm-new-game, gm-performance, gm-playtest, gm-progression, gm-qa, gm-sprite, gm-ui-hud, gm-verify",
           "roles": ["role:gameplay", "role:controls", "role:combat"],
-          "words": ["responsive controls", "frame pacing", "coop", "feedback"],
+          "words": ["responsive controls", "frame pacing", "coop controls", "controls feel slow"],
           "engine": "browser"
         },
         {
@@ -3398,7 +3404,7 @@
           "date": "2026-12-04",
           "note": "used by gm-pixel-art",
           "roles": ["role:sprite", "role:setting"],
-          "words": ["better pixel art", "pixel palette", "shading"],
+          "words": ["better pixel art", "pixel palette", "pixel shading"],
           "style": "pixel"
         },
         {
@@ -3421,7 +3427,7 @@
           "date": "2026-11-08",
           "note": "used by gm-sprite-forge",
           "roles": ["role:qa", "role:sprite"],
-          "words": ["copy a game from a video", "compare with a clip"]
+          "words": ["copy a move from a video", "compare with a clip"]
         },
         {
           "name": "Wet Pixels",
@@ -3432,7 +3438,7 @@
           "date": "2027-01-01",
           "note": "used by gm-pixel-art",
           "roles": ["role:vfx", "role:setting"],
-          "words": ["rain", "snow", "puddles", "reflection", "lamps", "shadows", "wet street"],
+          "words": ["rain", "snow", "puddles", "reflection", "lamps light the street", "pixel shadows", "wet street"],
           "engine": "godot",
           "style": "pixel"
         },
@@ -3444,7 +3450,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:tooling", "role:service"],
-          "words": ["agent controls the game", "tools for agents"]
+          "words": ["agent controls the game", "mcp server"]
         },
         {
           "name": "openai/plugins game-studio",
@@ -3767,7 +3773,7 @@
           "date": "2026-10-21",
           "note": "used by apps/web",
           "roles": ["role:service", "role:app"],
-          "words": ["sign in", "accounts", "login"]
+          "words": ["sign in with an account", "create an account", "login"]
         },
         {
           "name": "Butano",
@@ -3791,7 +3797,7 @@
           "date": "2026-10-21",
           "note": "used by gm-multiplayer-ready",
           "roles": ["role:multiplayer", "role:service"],
-          "words": ["play online", "rooms", "friends join", "lobby"],
+          "words": ["play online", "online rooms", "friends join", "lobby"],
           "engine": "browser"
         },
         {
@@ -3831,7 +3837,7 @@
           "date": "2026-12-29",
           "note": "used by `gm skills search --kind mechanic`",
           "roles": ["role:game-design", "role:gameplay"],
-          "words": ["game idea", "new mechanic", "rules of other games"]
+          "words": ["idea for a game mechanic", "new mechanic", "rules of other games"]
         },
         {
           "name": "mGBA",
@@ -3863,7 +3869,7 @@
           "status": "in-use",
           "date": "2026-10-21",
           "roles": ["role:service", "role:tooling", "role:app"],
-          "words": ["check the data", "wrong data", "schema"]
+          "words": ["check the data", "wrong data", "schema validation"]
         },
         {
           "name": "@standard-schema/spec",
@@ -3872,7 +3878,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:tooling", "role:service"],
-          "words": ["check the data", "schema"]
+          "words": ["check the data", "schema validation"]
         },
         {
           "name": "idb",
@@ -3893,7 +3899,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:app"],
-          "words": ["undo", "redo", "step back in the editor"],
+          "words": ["undo in the editor", "redo in the editor", "step back in the editor"],
           "engine": "browser"
         },
         {
