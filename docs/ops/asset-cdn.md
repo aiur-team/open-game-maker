@@ -65,7 +65,7 @@ and the estimated month-to-date storage and egress cost. Above the monthly cap i
 `HS_ATTENTION cdn-budget: …` to the attention file. It also prints how many requests the account's Workers got in 24
 hours, and from 70,000 on it appends `HS_ATTENTION workers-limit: …`: at 100,000 in a day nobody can sign in until
 midnight UTC. Both counts need the analytics token below; without it they show `n/a` and nothing warns. With prices set
-it also writes the estimated cost to `~/.local/share/ogm/asset-cdn-report.json`, which Admin → Resources shows for
+it also writes the estimated cost to `~/.local/share/ogm/asset-cdn-report.json`, which Settings → Budget shows for
 Cloudflare while no billing token is set (`docs/ops/runbook.md`, "Costs per provider").
 
 1. Render the units with `ops/bin/ogm-host-setup.sh`.

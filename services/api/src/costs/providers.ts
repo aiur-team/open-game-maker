@@ -1,4 +1,4 @@
-/** The providers on Admin > Resources, in the page's order; the page's own copy is apps/web/src/routes/admin/costs/costs.ts. */
+/** The providers on Settings > Budget, in the page's order; the page's own copy is apps/web/src/routes/admin/costs/costs.ts. */
 export type ProviderId =
   'agents' | 'openrouter' | 'elevenlabs' | 'netlify' | 'railway' | 'images' | 'cloudflare' | 'actions';
 export type CostTarget = ProviderId | 'total';

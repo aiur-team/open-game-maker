@@ -61,14 +61,15 @@ it('shows the approved family scene and counts distinct owned packs including no
   expect(tile).toHaveAccessibleDescription('4 packs');
 });
 
-it('draws the board markup with selected ring, full scene art and label', () => {
+it('draws the board markup with selected ring, full scene art, and the chosen pack beside the style', () => {
   const onOpen = renderFamilies(catalog, 'iso');
-  const iso = screen.getByRole('button', { name: 'Isometric' });
+  const iso = screen.getByRole('button', { name: 'Isometric · Isometric set' });
   expect(iso).toHaveClass('look', 'on');
   expect(iso.querySelector(':scope > .im > img')).toBeInTheDocument();
-  expect(iso.querySelector(':scope > .nm')).toHaveTextContent('Isometric');
+  expect(iso.querySelector(':scope > .nm')).toHaveTextContent(/^Isometric · Isometric set$/);
   const pixel = screen.getByRole('button', { name: 'Pixel art' });
   expect(pixel).toHaveClass('look');
+  expect(pixel.querySelector(':scope > .nm')).toHaveTextContent(/^Pixel art$/);
   expect(pixel).not.toHaveClass('on');
   expect(pixel.querySelector('.im > img')).not.toHaveClass('px');
   fireEvent.click(pixel);
@@ -85,7 +86,7 @@ it('keeps an isometric set selected when its old Pixel art picker alias is gone'
       onOpen={vi.fn()}
     />,
   );
-  expect(screen.getByRole('button', { name: 'Isometric' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Isometric · Isometric set' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Pixel art' })).toHaveAttribute('aria-pressed', 'false');
 });
 

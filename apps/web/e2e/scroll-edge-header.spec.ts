@@ -149,7 +149,10 @@ test('Talk keeps its pinned headings clear on opening, scrolling and returning',
     await expect(option).toBeVisible();
     await option.dispatchEvent('click');
   }
-  await expect(page.getByRole('button', { name: 'Pixel art', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Pixel art · Pixel Town', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.evaluate(() => window.__ogmHost?.navigate('/new?test&step=logo'));
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Background', exact: true })).toBeVisible();

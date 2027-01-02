@@ -13,7 +13,7 @@ setUpModule, tearDownModule = base.setUpModule, base.tearDownModule
 
 
 class PausedByAnAdmin(base.HandleRequest):
-    """The emergency stops of Admin > Resources (core #3721), read before every paid call."""
+    """The emergency stops of Settings > Budget (core #3721), read before every paid call."""
 
     def setUp(self):
         super().setUp()

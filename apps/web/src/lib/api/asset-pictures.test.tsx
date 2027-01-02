@@ -6,7 +6,8 @@ import { MemoryRouter } from 'react-router';
 import { afterAll, expect, it, vi } from 'vitest';
 
 import { ReportReview } from '../../features/commands-inbox/ReportReview';
-import { ResourceGames } from '../../features/energy/ResourceGames';
+import { ResourceGameWork } from '../../features/energy/ResourceGames';
+import { UsedByGame } from '../../features/energy/UsedBy';
 import { EditMenuTaskRows } from '../../features/game-menu/EditMenuTaskRows';
 import { reviewCards } from '../../features/game-menu/model';
 import { ReviewCommandCard } from '../../features/worker-builds/ReviewCommandCard';
@@ -81,7 +82,8 @@ it.each<[string, number, () => ReactNode]>([
       />
     ),
   ],
-  ['games and tasks in Resources', 2, () => <ResourceGames wide />],
+  ['the games in Budget', 1, () => <UsedByGame />],
+  ['a game’s tasks in its editor', 1, () => <ResourceGameWork gameId="g_cellar" wide />],
   ['a bug report', 1, () => <ReportReview gameId="g1" command={report} onClose={nothing} onAnswered={nothing} />],
 ])('loads the pictures of %s from the asset host', async (_name, count, element) => {
   const { container } = render(

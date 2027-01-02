@@ -142,7 +142,7 @@ async function gcCommand(values: Record<string, string | boolean | undefined>, n
   return 0;
 }
 
-/** What Admin > Resources reads (#3721), replaced in one step so that no reader sees half a file. */
+/** What Settings > Budget reads (#3721), replaced in one step so that no reader sees half a file. */
 async function writeState(path: string, at: string, r2MonthToDateUsd: number): Promise<void> {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   await writeFile(`${path}.new`, `${JSON.stringify({ at, r2MonthToDateUsd })}\n`, { mode: 0o600 });

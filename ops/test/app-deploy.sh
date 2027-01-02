@@ -173,7 +173,7 @@ fault check-red
 run "$sha2" --dry-run
 expect 1 'a dry run of a build that does not work'
 
-# An admin paused Cloudflare on Admin > Resources: nothing is built or sent.
+# An admin paused Cloudflare on Settings > Budget: nothing is built or sent.
 fault ''
 stops=$HOME/.local/share/ogm/cost-stops.json
 mkdir -p "$(dirname "$stops")"
