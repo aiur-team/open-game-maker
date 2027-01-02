@@ -85,6 +85,8 @@ Delivery never returns a message to its sender: it has already applied it locall
 
 A duplicated `net.event` is applied once by the **client**, not the room: `EventInbox` in `packages/contracts/src/net-events.ts` dedupes `(from, id)`, reports a sequence jump as a gap, and answers `missing()` for the recovery request. A relay that deduped would be interpreting.
 
+A `net.recovery.request` that a page has repeated is not passed on while the page it asks has said nothing since (#4008). The first one waits for it in its connection, and a phone that wakes up would answer all of them at once.
+
 ## Disconnects: pause, rejoin, forfeit
 
 Every seat has a window, the creator's included: 60 s in a running match, 30 s in a lobby.

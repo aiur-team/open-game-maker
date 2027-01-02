@@ -219,3 +219,24 @@ describe('a page without network during the countdown', () => {
     await expectOneMatch(host, guest, third);
   });
 });
+
+it('keeps the seat of a phone that wakes up after the others have asked it for the match many times', async () => {
+  const [host, guest, third, fourth] = (await enter('host', 'guest', 'third', 'fourth')) as [
+    BenchPage,
+    BenchPage,
+    BenchPage,
+    BenchPage,
+  ];
+  await bench.start(1_800);
+  guest.hide();
+  await bench.run(600);
+  guest.sleep();
+  const pages = [guest];
+  for (const page of [host, third, fourth]) pages.push(await bench.reload(page));
+  await bench.run(27_000);
+  guest.wake();
+  await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 10_000);
+  await bench.run(2_000);
+  expect(seat('guest')).toMatchObject({ connected: true, forfeited: false });
+  await expectOneMatch(...pages);
+});

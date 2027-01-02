@@ -160,6 +160,19 @@ export class BenchPage {
     this.follow();
   }
 
+  /** The phone is locked: nothing runs on the page, and its connection stays open. */
+  sleep(): void {
+    this.looks = false;
+    this.connection.asleep = [];
+  }
+
+  wake(): void {
+    const waiting = this.connection.asleep ?? [];
+    delete this.connection.asleep;
+    for (const work of waiting) work();
+    this.show();
+  }
+
   /** The menu, and Resume in it. */
   pause = () => this.client.send({ t: 'match.pause.request' });
   resume = () => this.client.send({ t: 'match.resume.request' });

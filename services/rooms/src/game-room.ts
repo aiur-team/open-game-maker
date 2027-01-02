@@ -22,6 +22,7 @@ import { canStart, matchNews, mintEpoch, resumeAt, resumed, startPayload, tickAt
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
 import { AwayVote } from './away-vote.js';
 import { awayFromAll, isLeftBehind } from './left-behind.js';
+import { OpenRequests } from './open-requests.js';
 import { PlayedPages } from './played-page.js';
 import { awayToGiveUp, awayTooLong, type EndReason, postEnded, rejoinWaitMs, roomTimings } from './lifecycle.js';
 import { type RoomTimings, shortWaitMs } from './lifecycle.js';
@@ -118,6 +119,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private readonly matchLostUsers = new Set<string>();
   private awayVote!: AwayVote;
   private played!: PlayedPages;
+  private readonly requests = new OpenRequests();
   /** Who paused the match from the menu, and when. Such a pause ends only with a Resume or a vote. */
   private matchMenuPause?: { userId: string; at: number };
   private readonly matchPausePositions = new Map<string, number>();
@@ -346,6 +348,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private registerHandlers(): void {
     this.onMessage('*', (client, type, payload) => {
       this.played.heard(client);
+      this.requests.heard(client);
       if (typeof type !== 'string') return this.drop(client, String(type));
       const parsed = RoomClientMessageSchema.safeParse({ t: type, ...normalizePayload(type, payload) });
       if (!parsed.success) return this.drop(client, type);
@@ -1144,8 +1147,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       primarySeat: this.state.primarySeat,
     });
     if (result.drop !== undefined) return this.drop(client, message.t, result.drop);
-    for (const peer of this.clients) {
-      if (result.sessions.includes(peer.sessionId)) peer.send(stamped.t, payloadOf(stamped));
+    for (const peer of this.clients.filter(({ sessionId }) => result.sessions.includes(sessionId))) {
+      if (stamped.t === 'net.recovery.request' && this.requests.isRepeated(peer, client, stamped)) continue;
+      peer.send(stamped.t, payloadOf(stamped));
     }
   }
 

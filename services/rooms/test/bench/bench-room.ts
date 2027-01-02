@@ -13,10 +13,18 @@ export type Connection = {
   client: Client;
   toPage: boolean;
   toRoom: boolean;
+  /** What waits for a page that the phone has put to sleep. */
+  asleep?: (() => void)[];
   heard: { state(state: unknown): void; message(type: string, payload: unknown): void; leave(code: number): void };
 };
 export type BenchTransport = RoomTransport & { connection: Connection };
 
+/** A sleeping page hears everything at once when it wakes. */
+function reach(page: Omit<Connection, 'client'>, work: () => void): void {
+  if (!page.toPage) return;
+  if (page.asleep) page.asleep.push(work);
+  else work();
+}
 const later = (work: () => void) => void setTimeout(work, LATENCY_MS);
 const nothing = () => undefined;
 
@@ -59,7 +67,7 @@ export class BenchRoom {
     this.lastState = state;
     for (const connection of this.connections) {
       if (!this.clients.includes(connection.client)) continue;
-      later(() => connection.toPage && connection.heard.state(JSON.parse(state)));
+      later(() => reach(connection, () => connection.heard.state(JSON.parse(state))));
     }
   }
 
@@ -77,19 +85,23 @@ export class BenchRoom {
     const sessionId = `s${++this.sessions}-${userId}`;
     const grant = { sub: userId, name: userId, role: userId === 'host' ? 'owner' : 'player', jti: sessionId };
     this.room['evaluateV2Join']({}, grant as never);
-    const connection = { toPage: true, toRoom: true, heard: { state: nothing, message: nothing, leave: nothing } };
+    const connection: Omit<Connection, 'client'> = {
+      toPage: true,
+      toRoom: true,
+      heard: { state: nothing, message: nothing, leave: nothing },
+    };
     const client = {
       sessionId,
       auth: grant,
       readyState: 1,
       send(type: string, payload: unknown) {
         const copy = structuredClone(payload);
-        later(() => connection.toPage && connection.heard.message(type, copy));
+        later(() => reach(connection, () => connection.heard.message(type, copy)));
       },
       leave: (code = 1000) => {
         Object.assign(client, { readyState: 2 });
-        later(() => connection.toPage && connection.heard.leave(code));
         later(() => this.drop(joined, code));
+        later(() => reach(connection, () => connection.heard.leave(code)));
       },
     } as unknown as Client;
     const joined: Connection = Object.assign(connection, { client });
@@ -116,6 +128,7 @@ export class BenchRoom {
         return () => void (heard.message = nothing);
       },
       send: (type, payload) => {
+        if (connection.asleep) return;
         const copy = structuredClone(payload);
         later(() => connection.toRoom && this.clients.includes(client) && this.hear(client, type, copy));
       },
