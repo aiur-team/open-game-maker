@@ -72,6 +72,7 @@ import { stageMiniForPublish } from '../../handheld/publish-step.js';
 import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe, readGamePackage } from '../../fork-build.js';
 import { runLocalTests } from '../../publish-test-retry.js';
 import { testedElsewhere } from '../../publish-remote-tests.js';
+import { tellStaged } from '../../publish-staged.js';
 
 /*
  * The operator's publish for a game registered against a repository whose own tickets are not Game Maker jobs: no
@@ -1181,25 +1182,11 @@ export const command: GmCommand = {
         }
         if (awaitingRelease) {
           if (publishAttention) ctx.err(`attention: ${publishAttention}`);
-          if (ctx.json)
-            printJson(ctx, {
-              state: 'done',
-              slug: facts.slug,
-              gameId: facts.gameId,
-              sha: commit,
-              ...(binding ? { artifactSha256 } : {}),
-              buildId,
-              jobId: answer.jobId,
-              publishResult: 'pending',
-              ...(flags.hold ? { held: true, play } : {}),
-              prototypeReview: { state: reviewState },
-            });
-          else if (flags.hold) {
-            ctx.out(`built ${facts.repoPath || '.'} at ${commit}: build ${buildId}${core}; held, no player has it`);
-            ctx.out(`play ${play}`);
-            ctx.out(`gm build release ${buildId}`);
-          } else ctx.err(`build ${buildId} is staged and awaiting a passing release check`);
-          return flags.hold ? EXIT.ok : EXIT.host;
+          return tellStaged(ctx, flags.hold === true, {
+            ...{ slug: facts.slug, gameId: facts.gameId, sha: commit, ...(binding ? { artifactSha256 } : {}) },
+            ...{ buildId, jobId: answer.jobId, prototypeReview: { state: reviewState }, play },
+            place: `${facts.repoPath || '.'} at ${commit}: build ${buildId}${core}`,
+          });
         }
         // Whoever started this publish may end it during the long play check, which needs none of these files.
         cleanUp();

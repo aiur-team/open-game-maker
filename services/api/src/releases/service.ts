@@ -14,6 +14,7 @@ import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import type { CommitClient } from './commit-client.js';
 import { requireNotHeld } from './build-hold.js';
 import { ReleaseError } from './errors.js';
+import type { PublishInput, PublishMode } from './publish-input.js';
 import {
   affectedSaves,
   type Changelog,
@@ -49,7 +50,6 @@ import {
 type BuildRow = typeof schema.builds.$inferSelect;
 type ReleaseRow = typeof schema.releases.$inferSelect;
 type SnapshotRow = typeof schema.overrideSnapshots.$inferSelect;
-type PublishMode = 'automatic' | 'backfill';
 type ReleaseTagInput = { version: string; slug: string; sourceSha: string };
 
 function releaseTag(input: ReleaseTagInput) {
@@ -399,23 +399,7 @@ function appendRelease(
 
 export { requireReleasePolicy, requireSamePaidReleasePolicy } from './release-policy.js';
 
-export async function publish(
-  deps: AppDeps,
-  runtime: ReleaseRuntime,
-  input: {
-    gameId: string;
-    buildId: string;
-    actor: string;
-    changelog?: Changelog;
-    rev?: number;
-    requireListed?: boolean;
-    mode?: PublishMode;
-    expectedReleaseId?: string | null;
-    activeJobId?: string;
-    /** Somebody decided about the held build (#4868). */
-    evenHeld?: boolean;
-  },
-): Promise<Release> {
+export async function publish(deps: AppDeps, runtime: ReleaseRuntime, input: PublishInput): Promise<Release> {
   const { build, game } = requireMainBuild(deps, input.gameId, input.buildId);
   const expected = input.expectedReleaseId === undefined ? game.publishedReleaseId : input.expectedReleaseId;
   if (game.publishedReleaseId !== expected) throw new ReleaseError('pointer_moved', 409);

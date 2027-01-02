@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ORC, preparedLibrary } from './assets-fixture.js';
+import { failedBuild, heldCandidate, reviewChange } from './publish-answers.js';
 import { gm, tempDir } from './helpers.js';
 import { isTestPath } from '../src/pr-review-check.js';
 import { ReviewSubmission } from '@ogm/contracts';
@@ -313,30 +314,14 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
       };
       if (request.headers['x-ogm-internal'] !== TOKEN) return json(401, '{"error":{"code":"unauthenticated"}}');
       if (request.method === 'GET' && request.url === '/internal/operator/release-checks?rejectedBuildId=build_held')
-        return json(
-          200,
-          JSON.stringify({
-            enabled: true,
-            artifactReleaseGate: true,
-            rejected: [],
-            live: [],
-            candidates: [{ gameId: 'g_blobs', slug: 'blobs', buildId: 'build_held', gitSha: remoteSha, designRev: 8 }],
-          }),
-        );
+        return json(200, heldCandidate(remoteSha));
       if (
         request.method === 'POST' &&
         request.url === '/internal/operator/games/g_blobs/builds/build_held/release-check'
       )
         return json(200, JSON.stringify({ ...releaseOutcome, buildId: 'build_held' }));
       if (request.method === 'GET' && request.url?.startsWith('/internal/operator/games/blobs/review-change/'))
-        return json(
-          200,
-          JSON.stringify({
-            changedPerNotes: changedPrs.has(request.url!.split('/').at(-1)!.split('?')[0]!),
-            ticket: '42',
-            roundId: 'fake-round',
-          }),
-        );
+        return json(200, reviewChange(changedPrs, request.url));
       if (request.method === 'GET' && request.url === '/internal/operator/games/blobs') {
         return json(200, JSON.stringify(operatorGame(gameRepoPath, checkout, fixturePublishedSha, listedGame)));
       }
@@ -345,16 +330,8 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
         request.url?.match(/^\/internal\/operator\/games\/blobs\/review-sha\/[0-9a-f]{40}$/)
       )
         return json(200, '{"recorded":false}');
-      if (request.method === 'GET' && request.url?.startsWith('/internal/operator/games/blobs/builds/')) {
-        return json(
-          200,
-          JSON.stringify({
-            state: 'failed',
-            buildId: null,
-            ...(failedReasons.length ? { failureReasons: failedReasons } : {}),
-          }),
-        );
-      }
+      if (request.method === 'GET' && request.url?.startsWith('/internal/operator/games/blobs/builds/'))
+        return json(200, failedBuild(failedReasons));
       if (request.method === 'POST' && request.url === '/internal/operator/games/blobs/builds') {
         if (dropUploads > 0) {
           dropUploads -= 1;

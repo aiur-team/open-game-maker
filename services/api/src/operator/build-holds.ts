@@ -10,7 +10,7 @@ import { parseBody } from '../app/validate.js';
 import { requireInputCheck } from '../input-checks/gate.js';
 import { inputCheckStatus } from '../input-checks/run.js';
 import { settleWaitingRelease } from '../input-checks/waiting.js';
-import { endHold, heldBack, holdBuild, holdOf, waitingPublishes } from '../releases/build-hold.js';
+import { endHold, heldBack, holdBuild, holdOf, holdPublish, waitingPublishes } from '../releases/build-hold.js';
 import { ReleaseError } from '../releases/errors.js';
 import { requireGameBranch } from '../releases/preview.js';
 import { updatePublishResult } from '../releases/refused-release.js';
@@ -90,6 +90,13 @@ async function answered<T extends object>(c: Context<ApiBindings>, action: () =>
     if (error instanceof ReleaseError) throw new HttpError(error.status as 409, error.code);
     throw error;
   }
+}
+
+/** `gm publish --hold`: the version of this upload waits for somebody who has looked at it. */
+export function holdUpload(deps: AppDeps, gameId: string, checkId: string, holder: string | undefined): void {
+  if (!holder) return;
+  const { by } = holdPublish(deps, checkId, holder.slice(0, 120));
+  deps.log({ event: 'build_held', gameId, checkId, by });
 }
 
 /** Which builds wait, and holding one back from the players (#4868). */
