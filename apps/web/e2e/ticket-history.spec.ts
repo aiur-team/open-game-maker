@@ -233,6 +233,45 @@ for (const viewport of [phoneViewport, { width: 844, height: 390 }, { width: 144
     await keepsPlace(page);
   });
 
+// #5144: the server takes back a line that is on screen. What stands below it, which the reader has come to, stays.
+for (const viewport of [phoneViewport, { width: 844, height: 390 }, { width: 1440, height: 900 }])
+  test(`at ${viewport.width}x${viewport.height} the text stays put when a line above it is taken back`, async ({
+    page,
+  }, info) => {
+    info.setTimeout(120_000);
+    await page.setViewportSize(viewport);
+    await mockTask(page);
+    const lines = Array.from({ length: 40 }, (_, index) => numbered(index + 1));
+    await page.route('**/api/v1/games/*/tickets/*/conversation*', (route) =>
+      route.fulfill({ json: { messages: lines, workerUnavailable: false } }),
+    );
+    await page.goto('/all/activity?game=g_1');
+    await page.getByText('Jump task', { exact: true }).first().click();
+    const log = page.getByRole('dialog').first().getByRole('log');
+    const shown = (n: number) => log.getByText(new RegExp(`^Line ${n}\\. `));
+    await expect(shown(40)).toBeInViewport();
+    /* The third time an older line is added at the top with it. */
+    for (const [step, reading] of [20, 23, 26].entries()) {
+      const row = shown(reading);
+      await log.evaluate((element) => (element.scrollTop = 0));
+      await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const before = await row.evaluate((element) => element.getBoundingClientRect().top);
+      const gone = reading - 1;
+      await expect(shown(gone)).toBeInViewport();
+      lines.splice(
+        lines.findIndex(({ id }) => id === `l${gone}`),
+        1,
+      );
+      if (step === 2) lines.unshift(numbered(0));
+      await expect(shown(gone)).toHaveCount(0, { timeout: 30_000 });
+      const after = await row.evaluate(async (element) => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        return element.getBoundingClientRect().top;
+      });
+      expect(Math.abs(after - before), `line ${gone} taken back above line ${reading}`).toBeLessThanOrEqual(1);
+    }
+  });
+
 test('on a computer an open task shows only its own message box', async ({ page, isMobile }, info) => {
   test.skip(isMobile, 'The wide task window opens on a computer');
   await page.setViewportSize({ width: 1440, height: 900 });

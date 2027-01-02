@@ -23,22 +23,31 @@ type LogProps = {
   onNearTop?(): void;
 };
 
-/** The row at the top of what the reader sees, and how far below the log's top edge it stands. */
+/** A row that the reader sees, and how far below the log's top edge it stands. */
 type Place = { row: Element; top: number };
 const topOf = (row: Element, list: Element) => row.getBoundingClientRect().top - list.getBoundingClientRect().top;
 
-function placeIn(list: Element, rows: Element = list): Place | undefined {
+/** The rows in the view, from the top. */
+function placesIn(list: Element, rows: Element = list): Place[] {
+  const places: Place[] = [];
   for (const row of rows.children) {
     // A task's rows stand in a wrapper that has no box of its own.
     if (!row.getClientRects().length) {
-      const place = placeIn(list, row);
-      if (place) return place;
+      places.push(...placesIn(list, row));
       continue;
     }
     const top = topOf(row, list);
-    if (top + row.clientHeight > 0) return { row, top };
+    if (top >= list.clientHeight) break;
+    if (top + row.clientHeight > 0) places.push({ row, top });
   }
-  return undefined;
+  return places;
+}
+
+/** The row that stays where it is. Of a view that lost a row, the one below it: the reader came to it last (#5144). */
+function heldPlace(places: readonly Place[]): Place | undefined {
+  const fromBelow = [...places].reverse();
+  const lost = fromBelow.findIndex(({ row }) => !row.isConnected);
+  return lost > 0 ? fromBelow[lost - 1] : lost < 0 ? places[0] : fromBelow.find(({ row }) => row.isConnected);
 }
 
 /** A chat's log and message bar. On a task the log follows the task's thread and its open request folds over the bar. */
@@ -93,7 +102,7 @@ export function Conversation({
   const [away, setAway] = useState(false);
   const lastLatestRequest = useRef(latestRequest);
 
-  const last = useRef({ height: 0, view: 0, first: firstKey, place: undefined as Place | undefined });
+  const last = useRef({ height: 0, view: 0, first: firstKey, places: [] as Place[] });
 
   const input = useRef(-Infinity);
 
@@ -113,7 +122,7 @@ export function Conversation({
     top.current = list.scrollTop;
     last.current.height = list.scrollHeight;
     last.current.view = list.clientHeight;
-    last.current.place = last.current.first === undefined ? undefined : placeIn(list);
+    last.current.places = last.current.first === undefined ? [] : placesIn(list);
   };
 
   // Keep the latest message in view while leaving readers free to scroll back; lines added above keep their place.
@@ -127,10 +136,11 @@ export function Conversation({
       setAway(false);
     }
     if (pinned.current) list.scrollTop = list.scrollHeight;
-    else if (firstKey !== last.current.first) {
+    else if (firstKey !== last.current.first || last.current.places.some(({ row }) => !row.isConnected)) {
       // The list's height also changes below the reader: a new line, or the one that says earlier messages are loading.
-      const { place, height } = last.current;
-      list.scrollTop += place?.row.isConnected ? topOf(place.row, list) - place.top : list.scrollHeight - height;
+      const { places, height } = last.current;
+      const place = heldPlace(places);
+      list.scrollTop += place ? topOf(place.row, list) - place.top : list.scrollHeight - height;
     }
     last.current.first = firstKey;
     leftAt(list);
