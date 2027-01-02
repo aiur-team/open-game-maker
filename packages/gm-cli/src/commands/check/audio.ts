@@ -3,6 +3,7 @@ import { access, readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 
+import { gameFolder } from '../../capture-folders.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { resolveContainedPath } from '../../context.js';
 
@@ -43,7 +44,7 @@ export async function measureAudioFile(path: string): Promise<AudioLoudness> {
 }
 
 export async function measureCuePeaks(ctx: Parameters<GmCommand['run']>[0]): Promise<CuePeak[]> {
-  const publicDir = resolve(ctx.cwd, 'public');
+  const publicDir = gameFolder(ctx.cwd, 'public', 'public');
   const manifestDir = resolve(publicDir, 'assets');
   let manifest: { assets?: Record<string, { file?: Record<string, string> }>; tiers?: string[] };
   try {

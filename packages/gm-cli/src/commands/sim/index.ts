@@ -3,6 +3,7 @@ import { relative, resolve } from 'node:path';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
+import { overlayFolder } from '../../outbox.js';
 import { niceCapture, parseScenario } from '../run/index.js';
 import { rejectSymlinkDirectories } from '../capture/shell.js';
 
@@ -35,7 +36,8 @@ export const command: GmCommand = {
             .filter(Boolean)
         : undefined;
     if (probes && probes.length === 0) throw new UsageError('--probe needs probe names', 'gm sim <game> --probe gold');
-    const game = resolve(ctx.cwd, args[0]!);
+    const named = resolve(ctx.cwd, args[0]!);
+    const game = overlayFolder(named) ?? named;
     const dist = resolve(ctx.cwd, typeof flags.dist === 'string' ? flags.dist : resolve(game, 'dist'));
     if (!existsSync(resolve(dist, 'index.html')))
       throw new UsageError(`no built game in ${relative(ctx.cwd, dist) || '.'}`, 'build the game before gm sim');

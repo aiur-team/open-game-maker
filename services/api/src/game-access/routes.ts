@@ -11,7 +11,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
-import { qaEmails } from '../auth/qa-accounts.js';
+import { isQaUser, qaEmails } from '../auth/qa-accounts.js';
 import { findVisibleGame } from '../games/games.js';
 import { hasOwnerRights } from '../games/review-admin.js';
 import { memberGames } from '../games/member-games.js';
@@ -54,7 +54,8 @@ const routes = new Hono<ApiBindings>()
       )
       .all();
     const members = memberGames().includes(game.id);
-    const qa = qaEmails(db);
+    /* Test accounts show only to a test maker, on a test game: two of them try what takes two people (#5264). */
+    const qa = game.test && isQaUser(db, principal.userId) ? new Set<string>() : qaEmails(db);
     const listed = new Set(users.map(({ email }) => email));
     const waiting = invitedAddresses(db, game.id);
     return c.json({

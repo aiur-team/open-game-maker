@@ -21,6 +21,7 @@
         "review.ready",
         "executor.notify",
         "asset.update",
+        "upstream.update",
         "energy.reminder"
       ]
     },

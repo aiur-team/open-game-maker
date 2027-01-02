@@ -4,6 +4,7 @@ import { join, relative, resolve } from 'node:path';
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { withBrowser, withWebkit } from '../../qa.js';
+import { endQaUnfinishedGame, qaMakerId } from '../../qa-chat-access.js';
 import { webDeploymentSha } from '../../qa-deployment.js';
 import { costLine, elevenLabsUsage, voiceE2e, voiceE2eStepsPassed } from '../../qa-voice-e2e.js';
 import { CheckUnavailable, requireExecutorThread } from '../../qa-executor-access.js';
@@ -13,6 +14,11 @@ import { readEnvFile } from '../publish/index.js';
 // Each run replaces the QA game's voice build, so two runs at once (the deploy hook and a manual run) would delete each
 // other's build mid-call: one run at a time per host, as the review E2E does.
 const LOCK_WAIT_MS = 10 * 60_000;
+
+/** Another browser's run leaves its New Game unfinished, and the offer to continue it covers the chat. */
+async function endLeftNewGame(origin: string, qa: Record<string, string | undefined>): Promise<void> {
+  await endQaUnfinishedGame(origin, await qaMakerId(origin, qa), qa);
+}
 
 export const command: GmCommand = {
   name: 'qa voice-e2e',
@@ -85,7 +91,7 @@ export const command: GmCommand = {
       sha = await webDeploymentSha(origin);
       if (expected && !sha.startsWith(expected))
         throw new Error(`expected web build ${expected}, preview serves ${sha}`);
-      if (target === 'executor') await requireExecutorThread(origin, qa);
+      await (target === 'executor' ? requireExecutorThread(origin, qa) : endLeftNewGame(origin, qa));
       const evidence = engine === 'webkit' ? 'voice-e2e-webkit' : 'voice-e2e';
       out = resolve(ctx.cwd, (flags.out as string | undefined) ?? join('assets-local/review/app', evidence, sha));
       const run = (browser: Parameters<typeof voiceE2e>[0]) =>

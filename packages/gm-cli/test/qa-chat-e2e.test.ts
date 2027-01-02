@@ -133,6 +133,17 @@ it('keeps New Game Talk to one draft and one message in it', () => {
   expect(guard.allow('POST', new URL('/api/v1/voice/token', origin), { target }, sha)).toBe(true);
 });
 
+it('lets New Game keep its unfinished game for other devices, and nothing else there', () => {
+  const unfinished = new URL('/api/v1/new-game/unfinished', origin);
+  const guard = chatWriteGuard(origin, { surface: 'new-game' }, prompt, sha);
+  expect(guard.allow('PUT', unfinished, { picks: {} }, sha)).toBe(true);
+  for (const method of ['POST', 'PATCH', 'DELETE']) expect(guard.allow(method, unfinished, {}, sha)).toBe(false);
+  for (const path of ['/api/v1/new-game/unfinished/x', '/api/v1/new-game', '/api/v1/games'])
+    expect(guard.allow('PUT', new URL(path, origin), {}, sha)).toBe(false);
+  const editor = chatWriteGuard(origin, { surface: 'editor', gameId: 'qa-game' }, prompt, sha);
+  expect(editor.allow('PUT', unfinished, { picks: {} }, sha)).toBe(false);
+});
+
 describe('preview private conversation voice guard', () => {
   const session_id = '7f6a45b8-d91d-4d54-9a78-11675a33a8dd';
   const privateChats = [

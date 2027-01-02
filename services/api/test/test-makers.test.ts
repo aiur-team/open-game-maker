@@ -105,3 +105,19 @@ it("opens a private test game to another test maker only by the game's access li
     expect(await opens()).toEqual([200, 200, 200]);
   });
 });
+
+it('lists the test accounts on the Access page of a test game, for its test maker only', async () => {
+  await offeredWorld(async (context) => {
+    const { request } = await twoTestMakers(context);
+    const testers = async (userId: string) => {
+      const response = await request(`/games/${ids.game}/access`, userId);
+      expect(response.status).toBe(200);
+      const { users } = (await response.json()) as { users: { email: string }[] };
+      return users.map(({ email }) => email).filter((email) => [makerB.email, testAdmin.email].includes(email));
+    };
+    expect((await testers(makerA.userId)).sort()).toEqual([makerB.email, testAdmin.email].sort());
+    expect(await testers(realAdmin.userId)).toEqual([]);
+    context.deps.db.update(schema.games).set({ test: false }).where(eq(schema.games.id, ids.game)).run();
+    expect(await testers(makerA.userId)).toEqual([]);
+  });
+});

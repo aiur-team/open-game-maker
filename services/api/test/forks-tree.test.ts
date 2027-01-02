@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { sha256Canonical } from '@ogm/design-log';
 import { and, eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
@@ -21,7 +22,7 @@ function addReleases(deps: Awaited<ReturnType<typeof world>>['deps'], game: { id
       branchId: branch.id,
       buildId: build.id,
       headRev: 0,
-      sha256: 'f'.repeat(64),
+      sha256: sha256Canonical({ entries: {}, entityOps: {} }),
       entriesJson: '[]',
       entityOpsJson: '[]',
       foldSha: 'a'.repeat(40),

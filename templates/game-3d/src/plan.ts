@@ -18,7 +18,7 @@ export interface Plan {
   middle: Cell;
 }
 
-const THICK = 0.25;
+export const THICK = 0.25;
 const key = ({ x, y }: Cell) => `${x},${y}`;
 const ways = { xMin: [-1, 0], xMax: [1, 0], yMin: [0, -1], yMax: [0, 1] } as const;
 

@@ -77,7 +77,9 @@ just bring it back. A button named for help never counts that way, however many 
 In rounds of a few seconds the last proof has to come from a round in which nothing else was pressed. A menu smaller than
 3% of the picture is not told from play: name another control set for it.
 
-A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing. Time
+A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing:
+how many pictures a second the page drew, when the game last gave its state, the last control and how often it was
+tried, how many rounds began and the load. `<case>-late.json` and `<case>-late.png` beside the result keep the same. Time
 in which nothing can be pressed, while a round ends and the next one starts, comes on top, up to five minutes more. When
 all cases are done, one without a result is played once more by itself, with twice the time. "No press changed the game"
 fails a build only when the same case, played again, says so too; when it does not, the case is inconclusive. The same
@@ -171,7 +173,13 @@ each version that `gm promote` or the studio brings. There is no setting that tu
   each way of playing with its reason. What the last check found, inconclusive ones included, is in
   `.input-checks/<build>` in the games folder: `inputs.json` and a picture of the moment it failed.
 - **When the host could not play it** (inconclusive), nothing opens and nothing counts as failed. The API tries again
-  every quarter of an hour, four times, then writes a line for the operator and waits to be asked.
+  every quarter of an hour, four times, then writes a line for the operator and waits to be asked. The count stays
+  over a restart of the API and starts anew with other files or another version of the check. Only the parts that have
+  not passed yet are played again; the proof still needs all of them.
+- **The order:** first every build that a release waits for, a private game's too, then a game's newest build, last what
+  is playable without a pass. Uploads come after these. While a publish runs, only the first kind starts. When a release waits for another build,
+  a run stops as soon as one of its parts did not pass. What its parts found is kept,
+  and it is no try. A build gives way only once between two tries.
 - **Browsers on another computer:** a host without a graphics card draws too slowly to play some games. With
   `OGM_INPUT_CHECK_WEBKIT=ws://127.0.0.1:9323/<secret path>` in `api.env`, every part is played in the browsers that
   `ops/webkit-server/serve.sh` serves there, through the SSH tunnel of `ogm-webkit-tunnel.service`: Safari's engine in a

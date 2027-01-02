@@ -130,8 +130,8 @@ const pixelEdges = [
 const pixelEdge = (density) =>
   `@media (resolution: ${density}dppx) {\n${pixelEdges
     .map(([selector, rim]) => {
-      const { top, bottom, sides } = edgeParts(rim, density);
-      return `${selector} {\n  --ogm-component-rim: ${pixelRows(rim, density)};\n  --ogm-component-rim-top: ${top};\n  --ogm-component-rim-bottom: ${bottom};\n  --ogm-component-rim-sides: ${sides};\n}`;
+      const { top, bottom, sides, between } = edgeParts(rim, density);
+      return `${selector} {\n  --ogm-component-rim: ${pixelRows(rim, density)};\n  --ogm-component-rim-top: ${top};\n  --ogm-component-rim-bottom: ${bottom};\n  --ogm-component-rim-sides: ${sides};\n  --ogm-component-rim-sides-between: ${between};\n}`;
     })
     .join('\n')}\n}`;
 const edgeOutput = await format(

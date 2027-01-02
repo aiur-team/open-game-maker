@@ -70,11 +70,14 @@ export function edgeParts(rim, density) {
     );
     return `rgba(${color}, ${Number((1 - clear).toFixed(3))}) ${at(column)} ${at(column + 1)}`;
   }).join(', ');
-  const size = `${at(count)} 100% no-repeat`;
+  const sides = (place, height) =>
+    `linear-gradient(to right, ${columns}) left ${place} / ${at(count)} ${height} no-repeat, linear-gradient(to left, ${columns}) right ${place} / ${at(count)} ${height} no-repeat`;
   const list = (...groups) => groups.flatMap((group) => group.map(({ shadow }) => shadow)).join(', ');
   return {
     top: list(top, side),
     bottom: list(bottom, side),
-    sides: `linear-gradient(to right, ${columns}) left / ${size}, linear-gradient(to left, ${columns}) right / ${size}`,
+    sides: sides('top', '100%'),
+    /* For a part that has no layer of its own for the sides: in its background, between two strips of 28px. */
+    between: sides('0 top 28px', 'calc(100% - 56px)'),
   };
 }
