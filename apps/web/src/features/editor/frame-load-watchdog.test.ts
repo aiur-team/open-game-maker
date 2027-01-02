@@ -108,7 +108,7 @@ it('never restarts a slow load that reports progress every 5 s, only one that th
   expect(stopped.shown()).toMatchObject({ bridgeState: 'error', errorCode: 'load-no-progress' });
 });
 
-// Pitman's frame sent nothing for 39.7 s while it compiled and unpacked on a slow line at 6x CPU.
+// A large imported game's frame sent nothing for 39.7 s while it compiled and unpacked on a slow line at 6x CPU.
 it('leaves a load silent for 55 s before load.done alone, and gives up at 61 s', () => {
   const { options, shown } = mount();
   options.onReady?.(manifest, []);
