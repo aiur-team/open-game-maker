@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import {
   controlDeclSchema,
+  withHostControls,
   type ControlDecl,
   type DesignDoc,
   type EntityOverride,
@@ -34,10 +35,9 @@ export type ReapplyResult = {
 };
 
 function controlsFrom(manifest: GameManifest): Map<string, ControlDecl> {
-  const controls = (manifest as Record<string, unknown>).controls;
-  const parsed = controlDeclSchema.array().safeParse(controls ?? []);
+  const parsed = controlDeclSchema.array().safeParse((manifest as Record<string, unknown>).controls ?? []);
   if (!parsed.success) throw parsed.error;
-  return new Map(parsed.data.map((control) => [control.id, control]));
+  return new Map(withHostControls(parsed.data).map((control) => [control.id, control]));
 }
 
 function baseValue(doc: DesignDoc, controlId: string, targetId: OverrideEntry['targetId']): unknown {

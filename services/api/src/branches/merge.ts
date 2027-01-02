@@ -7,7 +7,7 @@ import type {
   MergePlan,
   Transaction,
 } from '@ogm/contracts';
-import { MergePlanSchema } from '@ogm/contracts';
+import { MergePlanSchema, withHostControls } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
 import { InvalidResolution, apply, applyResolutions, planMerge, sideDelta } from '@ogm/design-log';
 
@@ -110,7 +110,7 @@ export async function manifestFor(source: BaseDocSource, branch: Branch): Promis
 }
 
 function controlsOf(manifest: GameManifest): ControlDecl[] {
-  return (manifest as GameManifest & { controls?: ControlDecl[] }).controls ?? [];
+  return withHostControls((manifest as GameManifest & { controls?: ControlDecl[] }).controls ?? []);
 }
 
 /** The plan's source version: in the same game, or in the fork that offered it. */
