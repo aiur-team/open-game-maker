@@ -13,6 +13,7 @@ import type { DesignBridge, WatcherSync } from './watcher-sync';
 import { missedEnd } from './missed-end';
 import { isRoomRequest } from './room-requests';
 import type { RoomStore, RoomStoreApi } from './room-store';
+import { unheardResume } from './unheard-resume';
 
 export type ForwardingRoomClient = {
   send(message: RoomClientMessage): void;
@@ -43,6 +44,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
     bridge.send({ v: 1, id: `room-net-${envelopeSequence}`, t, payload });
   };
   const missed = missedEnd(sendBridge);
+  const unheard = unheardResume(sendBridge, () => Date.now() + (store.getState().serverOffsetMs ?? 0));
   const warnOnce = (type: 'input' | 'snapshot' | 'event') => {
     if (warned.has(type)) return;
     warned.add(type);
@@ -78,6 +80,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
   };
 
   const removeMessages = client.subscribe((message) => {
+    unheard.heard();
     const role = store.getState().role;
     switch (message.t) {
       case 'pong':
@@ -107,7 +110,9 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
   });
   const removeNetMessages = client.subscribeNet?.((message) => {
     missed.heard(message);
+    unheard.heard(message);
     switch (message.t) {
+      case 'net.start':
       case 'net.start.cancel':
       case 'net.epoch.end':
       case 'net.primary':
@@ -123,12 +128,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
       case 'net.recovery.request':
       case 'net.event': {
         const { t, ...payload } = message;
-        sendBridge(t, payload);
-        return;
-      }
-      case 'net.start': {
-        const { t, ...payload } = message;
-        sendBridge(t, { ...payload, seats: message.seats.map(publicSeat) });
+        sendBridge(t, t === 'net.start' ? { ...payload, seats: message.seats.map(publicSeat) } : payload);
         return;
       }
       case 'net.seats':
@@ -136,9 +136,6 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
         return;
       case 'net.tick':
         sendBridge('net.tick', { ...message, serverMs: message.serverTime });
-        return;
-      default:
-        return;
     }
   });
   const removeStore = store.subscribe((next, previous) => forwardState(next, previous));
@@ -204,6 +201,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
       }
     },
     detach() {
+      unheard.forget();
       removeMessages();
       removeNetMessages?.();
       removeStore();

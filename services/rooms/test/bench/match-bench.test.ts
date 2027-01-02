@@ -180,3 +180,42 @@ describe('a player with two pages in sight', () => {
     expect(guest.store.getState().matchPause).toBeUndefined();
   });
 });
+
+describe('a page without network during the countdown', () => {
+  async function countdown() {
+    const pages = (await enter('host', 'guest', 'third')) as [BenchPage, BenchPage, BenchPage];
+    await bench.start();
+    pages[0].pause();
+    await bench.run(2_000);
+    pages[0].resume();
+    await bench.run(500);
+    return [...pages, pages[1].connection] as const;
+  }
+
+  it('stays at the common stop when somebody breaks the countdown off', async () => {
+    const [host, guest, third, lost] = await countdown();
+    const stop = guest.tick;
+    guest.loseNetwork();
+    await bench.run(500);
+    third.hide();
+    await bench.run(4_000);
+    expect(guest.tick).toBe(stop);
+    guest.findNetwork();
+    await bench.run(1_000);
+    bench.notices(lost);
+    await bench.run(2_000);
+    third.show();
+    await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 8_000);
+    expect(seat('guest')).toMatchObject({ connected: true, forfeited: false });
+    await expectOneMatch(host, guest, third);
+  });
+
+  it('goes on with the others once it hears that they went on', async () => {
+    const [host, guest, third] = await countdown();
+    guest.loseNetwork();
+    await bench.run(5_000);
+    guest.findNetwork();
+    await bench.run(1_000);
+    await expectOneMatch(host, guest, third);
+  });
+});
