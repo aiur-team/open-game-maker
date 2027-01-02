@@ -45,16 +45,36 @@ test('an attack that one page earned and the other never got is lost', () => {
   assert.deepEqual(follow(lost), { seen: "it lost: B's page earned it, A's page never got it" });
 });
 
-test('an attack that is gone without a clear, with a new round or from games that differ did not pass', () => {
-  const sums = { 240: 'x', 300: 'y' };
-  const after = (ticks: number, cells: string, other = sums) => [
-    look({ ticks, earned: 5, sums: { 240: 'x' } }, { ticks, cells, sums: { 240: 'x' } }),
-    look({ ticks: ticks + 60, earned: 5, sums }, { ticks: ticks + 60, cells, sums: other }),
+const sums = { 240: 'x', 300: 'y' };
+/** One look at both boards at the same time; the sums are those of both games, unless A's differ. */
+const both = (ticks: number, cells: string, more: Partial<Seen> = {}) =>
+  look({ ticks, earned: 5, sums: ticks < 300 ? { 240: 'x' } : sums }, { ticks, cells, sums, ...more });
+test('an attack that went in any other way did not pass', () => {
+  const gone = "it gone from A's board, neither landed nor cancelled";
+  const cases: [string, Look[], string][] = [
+    ['no clear', [both(260, '11112200'), both(320, '11112200')], gone],
+    ['a clear after it was gone', [both(260, '11112200'), both(290, '2200'), both(320, '2200')], gone],
+    [
+      'a clear long before it was gone',
+      [both(210, '2200', { waits: true }), both(310, '2200'), both(360, '2200')],
+      gone,
+    ],
+    ['a new round', [both(10, ''), both(320, '')], "it earned by B, never on A's board"],
+    [
+      'two games that differ',
+      [both(260, '2200', { sums: { 240: 'x' } }), both(320, '2200', { sums: { 240: 'x', 300: 'z' } })],
+      'the attack gone and two games that differ',
+    ],
   ];
-  for (const looks of [after(260, '11112200'), after(10, ''), after(260, '2200', { 240: 'x', 300: 'z' })]) {
+  for (const [name, looks, seen] of cases) {
     const follow = followAttack(names, start);
     follow(waiting);
-    for (const each of looks) assert.equal(follow(each).done, undefined);
+    const fates = looks.map(follow);
+    assert.deepEqual(fates.at(-1), { seen }, name);
+    assert.ok(
+      fates.every(({ done }) => !done),
+      name,
+    );
   }
 });
 
