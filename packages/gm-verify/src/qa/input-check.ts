@@ -7,7 +7,7 @@ import { availableParallelism, loadavg } from 'node:os';
 import { gameInputSchema, gameStartSchema } from '@ogm/contracts/game';
 import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
 
-export const INPUT_CHECK_VERSION = 2;
+export const INPUT_CHECK_VERSION = 3;
 
 /** Above this load per core a check tells more about the host than about the game, and slows what else runs there. */
 const BUSY_PER_CORE = 1.5;
@@ -72,6 +72,10 @@ export type InputPlan = {
   keys: string[];
   pad: string[];
   sets: ControlSets;
+  /** What a player does, and with what kind of control. */
+  actions: ReturnType<typeof gameInputSchema.parse>['actions'];
+  /** Controls that do nothing at a declared moment, by action or way of a stick. */
+  doesNothing: NonNullable<ReturnType<typeof gameInputSchema.parse>['doesNothing']>;
   /** The game plays with the mouse itself, so the app never shows its on-screen controls to one (`takesMouse` in the host). */
   ownMouse: boolean;
   bindings: Record<string, string>;
@@ -120,6 +124,8 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
     keys: [],
     pad: [],
     sets: {},
+    actions: {},
+    doesNothing: {},
     ownMouse: false,
     bindings: {},
     shortcuts: [],
@@ -129,8 +135,8 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
 
   const inputs = gameInputSchema.safeParse(manifest.inputs);
   if (!inputs.success) problems.push('inputs: not valid; run gm check controls');
-  const { actions = {}, controls = {}, shortcuts = {} } = inputs.data ?? {};
-  plan.sets = controls;
+  const { actions = {}, controls = {}, shortcuts = {}, doesNothing = {} } = inputs.data ?? {};
+  Object.assign(plan, { sets: controls, actions, doesNothing });
   plan.ownMouse =
     inputs.data?.mouse === 'game' || Object.values(controls).some((set) => 'kind' in set && set.kind === 'pointer');
   if (!controls.gameplay) problems.push('inputs.controls has no gameplay set');
@@ -145,12 +151,23 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
     problems.push(
       `no on-screen control for ${missing.join(', ')}: add each to a control set, or say in inputs.shortcuts what does the same: another action, "tap" for something on the picture, or "host:menu"`,
     );
+  const steps = (then = '') => (then ? then.split('>').map((step) => step.trim().replace('host:', '')) : []);
+  const unknown = Object.entries(doesNothing)
+    .flatMap(([name, { then }]) => [name, ...steps(then)])
+    .filter((name) => !isControl(name, actions));
+  if (unknown.length) problems.push(`inputs.doesNothing names no control: ${unknown.join(', ')}`);
   if (!Object.keys(actions).length) problems.push('inputs.actions names nothing that a player does');
 
   plan.bindings = manifest.controlBindings ?? {};
   if (!Object.keys(plan.bindings).length) problems.push('controlBindings names no key');
   plan.text = (manifest.screens ?? []).map(({ tap }) => steps(tap)).filter((path) => path.some(isText));
   return plan;
+}
+
+/** A button by its action, or one way of a stick. */
+function isControl(name: string, actions: InputPlan['actions']): boolean {
+  const [, stick, way] = /^(.+)\.(\w+)$/u.exec(name) ?? [];
+  return actions[name] === 'button' || (actions[stick ?? ''] === 'stick' && DIRECTIONS.includes(way!));
 }
 
 const isText = (step: string) => step.startsWith('type:');

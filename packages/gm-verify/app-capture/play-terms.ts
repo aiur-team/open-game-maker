@@ -13,8 +13,6 @@ export const BRIEF = {
   roundMs: 15_000,
   idleMs: 1_000,
   stayMs: 500,
-  /** Two short looks agree by chance, so one control has to count this often in a row. */
-  hits: 4,
   /** State samples before a press, and the time between them: two are the fewest that show what changes by itself. */
   samples: 3,
   sampleMs: 250,
@@ -105,9 +103,9 @@ export class PlayClock {
   }
 }
 
-/** Names the controls that nothing has proven, once these were. */
-export function unproven(tries: readonly Try[], proven: readonly string[]): string {
-  const names = [...new Set(tries.map(({ name }) => name))].filter((name) => !proven.includes(name));
+/** Names the controls that nothing has proven. */
+export function unproven(tries: readonly Try[]): string {
+  const names = [...new Set(tries.map(({ name }) => name))];
   return names.length ? `; not proven: ${names.join(', ')}` : '';
 }
 
@@ -160,6 +158,15 @@ export async function backWithin(player: Pick<Started, 'page' | 'inPlay'>, ms: n
   for (const end = Date.now() + ms; Date.now() < end; await player.page.waitForTimeout(250))
     if (await player.inPlay()) return true;
   return false;
+}
+
+/** Waits until the scene that opens a round stands still, or until `end`. Only looks that fit: in a round of a few seconds
+ * on a slow host, two whole ones would leave no time to press. */
+export async function settled({ watch, inPlay }: Started, look: number, end: number): Promise<void> {
+  while (Date.now() + 2 * look <= end && (await inPlay())) {
+    const first = await watch(look);
+    if (changedCells(first, await watch(look)) < SETTLED_CELLS) return;
+  }
 }
 
 /** The control set of play on the screen. `inRound` goes on in play and says how long the game was out of it so far. */

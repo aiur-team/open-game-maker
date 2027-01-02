@@ -3300,6 +3300,33 @@
             "maxLength": 32
           }
         },
+        "doesNothing": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "when": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "then": {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^host:[^>\\s]+(?:\\s*>\\s*host:[^>\\s]+)*$"
+              }
+            },
+            "required": [
+              "when"
+            ],
+            "additionalProperties": false
+          }
+        },
         "mouse": {
           "type": "string",
           "const": "game"
