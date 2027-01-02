@@ -91,3 +91,8 @@ describe('createQualityController', () => {
     expect(vfx.seen).toEqual(['high']);
   });
 });
+
+it('keeps its tier at a steady 30 frames a second, which the browser rounds to a little over 33.3 ms', () => {
+  const governor = createFrameGovernor();
+  for (let frame = 0; frame < 200; frame += 1) expect(governor.sample(33.4, 'high')).toBe('high');
+});

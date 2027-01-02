@@ -17,6 +17,7 @@ import {
 } from '@ogm/contracts';
 import { gameManifestSchema, type GameManifest } from '@ogm/contracts/game';
 import { scoreboardDeclSchema } from '@ogm/contracts/handheld';
+import { askedControls } from '@ogm/contracts/input';
 
 import { readControlInputs } from './controls-manifest.js';
 import { checkPortableBudget } from './portable-check-budget.js';
@@ -55,7 +56,8 @@ function record(value: unknown): Record<string, unknown> | undefined {
 }
 
 function inputSets(inputs: Inputs, legacy: boolean, add: ProfileFinding): InputSet[] {
-  const controls = inputs.controls ?? {};
+  /* A controller keeps the buttons of the set the game asked for, however the screen is held. */
+  const controls = askedControls(inputs.controls ?? {});
   const sets: InputSet[] = [];
   if (legacy || !Object.hasOwn(controls, 'gameplay'))
     sets.push({ name: 'default gamepad fallback', actions: inputs.actions });

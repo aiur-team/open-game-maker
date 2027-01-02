@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
@@ -10,24 +10,29 @@ import { bridgeState, gameFrame } from './support/visibility';
 /* Issue 4414: the Menu button over a game takes a tap up to 12px outside its drawn box, and no further. */
 test.use({ serviceWorkers: 'block', hasTouch: true });
 
-let bundle: Buffer;
+const bundles: Record<string, Buffer> = {};
 
 test.beforeAll(async () => {
-  const result = await build({
-    entryPoints: [fileURLToPath(new URL('./fixtures/solo-sdk-game.ts', import.meta.url))],
-    bundle: true,
-    format: 'esm',
-    platform: 'browser',
-    define: { __GM_BUILD__: '"test"' },
-    write: false,
-  });
-  bundle = Buffer.from(result.outputFiles[0]!.contents);
+  for (const game of ['solo-sdk-game', 'own-touches-game']) {
+    const result = await build({
+      entryPoints: [fileURLToPath(new URL(`./fixtures/${game}.ts`, import.meta.url))],
+      bundle: true,
+      format: 'esm',
+      platform: 'browser',
+      define: { __GM_BUILD__: '"test"' },
+      write: false,
+    });
+    bundles[game] = Buffer.from(result.outputFiles[0]!.contents);
+  }
 });
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'desktop', 'a finger on a phone');
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
+});
+
+async function open(page: Page, game: string): Promise<void> {
   const served = (type: string, body: string | Buffer) => ({
     contentType: 'application/octet-stream',
     headers: { 'x-ogm-asset-content-type': type, 'x-ogm-transformed-integrity': 'identity' },
@@ -37,9 +42,11 @@ test.beforeEach(async ({ page }, testInfo) => {
     route.fulfill(served('text/html', '<html><body><script type="module" src="./game.js"></script></body></html>')),
   );
   await page.route('**/api/v1/artifacts/bytes/game/**/game.js', (route) =>
-    route.fulfill(served('text/javascript', bundle)),
+    route.fulfill(served('text/javascript', bundles[game]!)),
   );
-});
+  await page.goto('/g/game?test');
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+}
 
 for (const [width, height] of [
   [667, 375],
@@ -49,8 +56,7 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/g/game?test');
-    await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+    await open(page, 'solo-sdk-game');
     const orb = page.getByRole('button', { name: 'Menu', exact: true });
     const paused = page.getByRole('dialog', { name: 'Paused' });
     await expect(orb).toBeVisible();
@@ -90,5 +96,52 @@ for (const [width, height] of [
       await page.keyboard.press('Escape');
       await expect(paused).toBeHidden();
     }
+  });
+
+  test(`between Menu and a button of a game with its own touches the nearer one takes the tap, ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 'own-touches-game');
+    const orb = page.getByRole('button', { name: 'Menu', exact: true });
+    const paused = page.getByRole('dialog', { name: 'Paused' });
+    const fire = page.locator('[data-action="fire"]');
+    await expect(fire).toBeVisible();
+    /* On the page, as the host may draw the button anew. */
+    await page.evaluate(() => {
+      const counted = window as Window & { __fired?: number };
+      counted.__fired = 0;
+      const count = ({ target }: Event) => {
+        if (target instanceof Element && target.closest('[data-action="fire"]')) counted.__fired! += 1;
+      };
+      window.addEventListener('pointerdown', count, true);
+    });
+    const fired = () => page.evaluate(() => (window as Window & { __fired?: number }).__fired);
+    const menu = (await orb.boundingBox())!;
+    const below = (await fire.boundingBox())!;
+    const [cx, cy] = [menu.x + menu.width / 2, menu.y + menu.height / 2];
+    const edge = menu.y + menu.height;
+    expect(below.y - edge).toBeCloseTo(12, 0);
+
+    /* First, as Escape below puts the controls away until the next touch. */
+    for (const y of [edge + 7.5, edge + 11.5]) {
+      const before = await fired();
+      await page.touchscreen.tap(cx, y);
+      await expect.poll(fired, { message: `${y}` }).toBe(before! + 1);
+      await expect(paused).toBeHidden();
+    }
+
+    for (const point of [
+      { x: menu.x - 11.5, y: cy },
+      { x: menu.x + menu.width + 11.5, y: cy },
+      { x: cx, y: menu.y - 11.5 },
+      { x: cx, y: edge + 5 },
+    ]) {
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(paused, JSON.stringify(point)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(paused).toBeHidden();
+    }
+    expect(await fired()).toBe(2);
   });
 }

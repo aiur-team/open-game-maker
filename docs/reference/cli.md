@@ -808,6 +808,9 @@ inventory continue with a reported gate line.
 `gm check controls` validates the host control sets in `gm.manifest.json` and flags recognizable game-owned controller
 markup and lettered prompts. `gm check` runs it for games with a manifest. Source scanning cannot prove that arbitrary
 canvas drawing contains no controller; inspect the game as part of visual review.
+The sets are read from the source, which is never run. Where `src/manifest.ts` builds `inputs` with a spread, a computed
+key or a call, the check reads the built copy, `dist/manifest.json`, and says so; without one, or with one older than the
+source, it fails and names the line.
 It also warns, without failing, about more than two different layouts, a confirm, back or main action that changes place
 between sets, and buttons outside the standard diamond. `--explain` prints each set and what differs from `gameplay`.
 It fails when two sets give one place to different actions (a menu's Back where play had Rotate): a player tapping in a

@@ -12,7 +12,7 @@ import {
 
 import { createIndexedStorage, type ExternalIndexedConfig, type IndexedEntry } from './storage/indexed-storage.js';
 import { createLocalStorage, type StorageEntry } from './storage/local-storage.js';
-import { createMemfsStorage, isPortableRelativeFile, type ExternalMemfs } from './storage/memfs.js';
+import { createMemfsStorage, isPortableRelativeFile, type ExternalMemfs, type MemfsFolder } from './storage/memfs.js';
 
 export type { ExternalIndexedConfig, ExternalIndexedKey } from './storage/indexed-storage.js';
 export type { ExternalMemfs } from './storage/memfs.js';
@@ -29,7 +29,8 @@ export interface ExternalStorageConfig {
   /** Return true for valid restored data before any declared storage is changed. */
   validateLocalStorage?(values: ReadonlyMap<string, string>): boolean;
   indexedDB?: ExternalIndexedConfig;
-  memfs?: { root: string; files: readonly string[] };
+  /** Either the files to capture, or `exclude`: every file below `root` except these files and folders. */
+  memfs?: { root: string; files: readonly string[]; exclude?: never } | ({ root: string; files?: never } & MemfsFolder);
 }
 
 const localPath = 'local-storage.json';
@@ -49,6 +50,21 @@ function parseRows(bytes: Uint8Array): unknown[][] {
   if (!Array.isArray(value) || value.some((row) => !Array.isArray(row)))
     throw new Error('Invalid imported storage records');
   return value;
+}
+
+function validateMemfs({ root, files, exclude }: NonNullable<ExternalStorageConfig['memfs']>) {
+  if (!files === !exclude) throw new Error('Imported MEMFS needs either files or exclude');
+  if (!root.startsWith('/') || !isPortableRelativeFile(root.slice(1)) || !(files ?? []).every(isPortableRelativeFile)) {
+    throw new Error('Invalid imported MEMFS path');
+  }
+  // A name to leave out may be one that no save can carry, so only its form is checked.
+  if (exclude?.some((path) => path.split('/').some((part) => part === '' || part === '.' || part === '..')))
+    throw new Error('Invalid excluded MEMFS path');
+  const paths = (files ?? []).map((file) => file.normalize('NFC').toLowerCase());
+  namedKeys(paths, 'MEMFS path');
+  if (paths.some((path) => paths.some((parent) => path.startsWith(`${parent}/`)))) {
+    throw new Error('Overlapping imported MEMFS paths');
+  }
 }
 
 function validateStorageConfig(config: ExternalStorageConfig) {
@@ -76,7 +92,7 @@ function validateStorageConfig(config: ExternalStorageConfig) {
     throw new Error('Invalid imported localStorage validator');
   const declaredEntries =
     (config.localStorage?.length ?? 0) +
-    (config.memfs?.files.length ?? 0) +
+    (config.memfs?.files?.length ?? 0) +
     (config.indexedDB?.stores.reduce((total, store) => total + store.keys.length, 0) ?? 0);
   if (declaredEntries > entryLimit) throw new Error('Imported storage declarations exceed the entry limit');
   if (config.localStorage) namedKeys(config.localStorage, 'localStorage key');
@@ -98,15 +114,7 @@ function validateStorageConfig(config: ExternalStorageConfig) {
     }
   }
   if (config.memfs) {
-    const { root, files } = config.memfs;
-    if (!root.startsWith('/') || !isPortableRelativeFile(root.slice(1)) || !files.every(isPortableRelativeFile)) {
-      throw new Error('Invalid imported MEMFS path');
-    }
-    const paths = files.map((file) => file.normalize('NFC').toLowerCase());
-    namedKeys(paths, 'MEMFS path');
-    if (paths.some((path) => paths.some((parent) => path.startsWith(`${parent}/`)))) {
-      throw new Error('Overlapping imported MEMFS paths');
-    }
+    validateMemfs(config.memfs);
   }
 
   return { saveSchemaVersion, compatibility, byteLimit, entryLimit };
@@ -123,14 +131,12 @@ async function restoreBundle(
     local?: ReturnType<typeof createLocalStorage>;
     indexed?: ReturnType<typeof createIndexedStorage>;
     memfs?: ReturnType<typeof createMemfsStorage>;
-    allowedNative: Set<string>;
     validateLocalStorage?: ExternalStorageConfig['validateLocalStorage'];
     requireActive(): void;
     requireWithinLimit(files: StorageFile[], entries: number): void;
   },
 ): Promise<void> {
-  const { saveSchemaVersion, compatibility, local, indexed, memfs, allowedNative, requireActive, requireWithinLimit } =
-    options;
+  const { saveSchemaVersion, compatibility, local, indexed, memfs, requireActive, requireWithinLimit } = options;
   const bundle = await unpackImportedSave(bytes);
   if (
     bundle.saveSchemaVersion !== saveSchemaVersion ||
@@ -159,7 +165,7 @@ async function restoreBundle(
           throw new Error('Invalid IndexedDB record');
         indexedEntries.push(row as unknown as IndexedEntry);
       }
-    } else if (path.startsWith(memfsPrefix) && allowedNative.has(path.slice(memfsPrefix.length))) {
+    } else if (path.startsWith(memfsPrefix) && memfs?.accepts(path.slice(memfsPrefix.length))) {
       nativeFiles.set(path.slice(memfsPrefix.length), fileBytes);
     } else throw new Error('Undeclared imported storage file');
   }
@@ -222,12 +228,15 @@ function memfsCheckpoints(memfs: ReturnType<typeof createMemfsStorage> | undefin
   };
 }
 
+function declaredMemfs({ root, files, exclude }: NonNullable<ExternalStorageConfig['memfs']>, byteLimit: number) {
+  return createMemfsStorage(root, files ? [...files].sort() : { exclude: [...(exclude ?? [])] }, byteLimit);
+}
+
 export function createExternalStorage(config: ExternalStorageConfig) {
   const { saveSchemaVersion, compatibility, byteLimit, entryLimit } = validateStorageConfig(config);
   const local = config.localStorage && createLocalStorage(config.localStorage, byteLimit, entryLimit);
   const indexed = config.indexedDB && createIndexedStorage(config.indexedDB, byteLimit, entryLimit);
-  const memfs = config.memfs && createMemfsStorage(config.memfs.root, [...config.memfs.files].sort(), byteLimit);
-  const allowedNative = new Set(config.memfs?.files);
+  const memfs = config.memfs && declaredMemfs(config.memfs, byteLimit);
   let disposed = false;
   let working = 0;
   let tail = Promise.resolve();
@@ -302,7 +311,6 @@ export function createExternalStorage(config: ExternalStorageConfig) {
           local,
           indexed,
           memfs,
-          allowedNative,
           validateLocalStorage: config.validateLocalStorage,
           requireActive,
           requireWithinLimit,

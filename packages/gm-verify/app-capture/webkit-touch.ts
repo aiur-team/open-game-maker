@@ -1,6 +1,6 @@
 import type { CDPSession, Page } from 'playwright';
 
-type Touch = Pick<CDPSession, 'send'>;
+export type Touch = Pick<CDPSession, 'send'>;
 type Point = { x: number; y: number };
 
 /** WebKit has no touch protocol: what lies under the thumb gets the pointer events a finger makes. */
