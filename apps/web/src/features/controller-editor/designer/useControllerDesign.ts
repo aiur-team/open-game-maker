@@ -1,4 +1,4 @@
-import type { ControllerLayout, GameManifest } from '@ogm/contracts/browser';
+import { layerControllerLayouts, type ControllerLayout, type GameManifest } from '@ogm/contracts/browser';
 import { useEffect, useRef, useState } from 'react';
 
 import { api } from '../../../lib/api/client';
@@ -18,11 +18,13 @@ export async function fetchGameControls(gameId: string): Promise<Inputs> {
  * opens as it was left; otherwise the canvas shows this game's own controls as play draws them, and copying this game
  * goes back to those. Custom starts empty; another game is copied without its actions. Every change saves the layout
  * the host plays, for the screen shape it was made in; turning the screen opens the canvas on that shape's places.
+ * Where the maker of the game saved a layout, that is what this game's own controls are, as in play.
  */
 export function useControllerDesign({
   inputs,
   gameId,
   value,
+  base,
   onChange,
   frame,
   side,
@@ -31,6 +33,8 @@ export function useControllerDesign({
   inputs: Inputs;
   gameId: string;
   value: ControllerLayout | undefined;
+  /** The layout the maker of the game gives every player. */
+  base?: ControllerLayout | undefined;
   onChange(layout: ControllerLayout | undefined): void;
   frame: Frame;
   /** The player's Buttons side, so this game's own controls start where play draws them. */
@@ -38,12 +42,13 @@ export function useControllerDesign({
   loadControls?: (gameId: string) => Promise<Inputs>;
 }) {
   const opened = (layout: ControllerLayout | undefined) => {
-    const saved = savedDesign(layout);
+    const played = layerControllerLayouts(layout, base, side);
+    const saved = savedDesign(layout ?? played);
     return {
-      source: saved?.source ?? gameId,
+      source: (layout && saved?.source) ?? gameId,
       seed: saved
-        ? seatDesign(saved.design, layout, inputs, frame, side)
-        : designFromHost(inputs, layout, frame, true, side),
+        ? seatDesign(saved.design, played, inputs, frame, side)
+        : designFromHost(inputs, played, frame, true, side),
     };
   };
   /* The version is bumped on every new seed, so the canvas starts again from it. */
@@ -75,7 +80,7 @@ export function useControllerDesign({
   const choose = async (source: string) => {
     const pick = ++picks.current;
     if (source === gameId) {
-      start(source, designFromHost(inputs, undefined, frame, true, side));
+      start(source, opened(undefined).seed);
       save(undefined);
       return;
     }

@@ -138,7 +138,7 @@ const assetsSchema = z
     ...chip,
     kind: z.literal('assets'),
     items: listOf(editorItemSchema, 100).optional(),
-    /** Scopes the asset browser within the game's approved assets. Only with it is there "More from the catalogue". */
+    /** Scopes the asset browser within the game's approved assets. Only with it does the left bar have the catalogue. */
     catalogue: z
       .looseObject({
         path: z

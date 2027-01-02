@@ -74,6 +74,10 @@ there. A visitor or a player gets the same answer either way, and nothing of the
 | **Admin:** mail, budgets, settings, builds, intake, all games, import | `/api/v1/admin/{mail,budget,allowances,settings,gameplay,assets,builds,intake,game-imports}…`, `/admin/games` but for early access | `admin`, `gameplay`, `asset-originals` |
 | GitHub connection | `/api/v1/github/…` | `github` |
 
+**Previews exist only on the private address.** There, anybody who may play a game sees its previews under "Versions" in the
+games list. On the public address a player doesn't: a preview's files and its data are on the home server alone, and
+nothing of a player's goes there. The tile isn't shown, without an error (#5307).
+
 In the chat about a game only the owner gets answers. Admins and editors see "Only the game's owner can chat with its
 agent."
 

@@ -31,8 +31,12 @@ export type EditorShell = {
 
   /** The gear is pressed: the panel shows the open scene's settings or the category's, in place of the chip's cards. */
   settings?: 'scene' | 'category';
+  /** The open category's gear has the designer of the on-screen controls that every player starts with. */
+  hasDefaultControls: boolean;
   /** The panel is folded away. */
   folded: boolean;
+  /** Closes the panel, or opens it again. */
+  fold(folded: boolean): void;
   /** Open settings, or without an argument go back to the chip's cards. */
   openSettings(settings?: 'scene' | 'category'): void;
   /** The thing whose properties are open. */

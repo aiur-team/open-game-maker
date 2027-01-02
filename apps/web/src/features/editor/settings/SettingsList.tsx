@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 
-import type { EditorAction, EditorDial, EditorPreset } from '@ogm/contracts/browser';
+import { CONTROLLER_CONTROL, type EditorAction, type EditorDial, type EditorPreset } from '@ogm/contracts/browser';
 
 import { useEditorControls, useEditorShell, type EditorControls } from '../shell';
 import { GlassBoardButton, GlassDevControlGroup } from '../../../components/glass';
@@ -31,6 +31,7 @@ export function SettingsList({
   children,
   grid,
   isGridBelow,
+  designer,
 }: {
   /** The list its presets are saved for, such as `arena/settings`. */
   id: string;
@@ -47,16 +48,24 @@ export function SettingsList({
   grid?: ReactNode;
   /** They are a scroll away: the drawer is as high as its drawing without them. */
   isGridBelow?: boolean;
+  /** Of the on-screen controls every player starts with: Revert, Compare and Save as default have them too. */
+  designer?: ReactNode;
 }) {
   const { editor } = useEditorShell();
   const { session } = editor;
   const light = look?.light;
-  const list = useEditorControls(light ? [...controls, light.control] : controls);
+  const list = useEditorControls([
+    ...controls,
+    ...(light ? [light.control] : []),
+    ...(designer ? [CONTROLLER_CONTROL.id] : []),
+  ]);
   const compare = useCompare(list);
   const rows = list.contexts.filter(({ control }) => hasInput(control));
   const kept = presetControls(rows.map(({ control }) => control));
   const pairs = actions.flatMap((_, index) => (index % 2 ? [] : [actions.slice(index, index + 2)]));
   const { onRevert, onSave, revertDisabled, saveDisabled } = list.actions;
+  /* A list with nothing of its own opens on the designer. */
+  const isDesigner = designer !== undefined && !rows.length && !actions.length && !children;
   const isSaved = useRef(false);
   const drafts = useLinkedDrafts();
   /* Without the game's own, a mix is worth keeping from two settings on. */
@@ -68,7 +77,7 @@ export function SettingsList({
         isLook={look !== undefined}
       />
     ) : null;
-  const hasActions = rows.length > 0 || light !== undefined;
+  const hasActions = rows.length > 0 || light !== undefined || designer !== undefined;
   const revert = (
     <PanelButton tone="ghost" disabled={revertDisabled} onClick={onRevert}>
       Revert
@@ -101,6 +110,7 @@ export function SettingsList({
         <FilteredRows key={`${id} rows`} list={list} contexts={rows} compared={compare.compared} />
       </LinkedDrafts>
       {children}
+      {isDesigner ? designer : null}
       {pairs.map((pair) => (
         <ButtonRow key={pair[0]!.id}>
           {pair.map(({ id, label }) => (
@@ -139,6 +149,7 @@ export function SettingsList({
           <div className="set" onKeyDown={listKeys}>
             {presetRow('end')}
           </div>
+          {designer && !isDesigner ? <div className="set">{designer}</div> : null}
         </div>
       ) : null}
     </>

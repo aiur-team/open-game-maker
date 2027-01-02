@@ -234,8 +234,7 @@ test('the most categories and chips a game can have stay clear of each other on 
     }
     await panel.getByRole('button', { name: 'Collapse the panel' }).click();
     await expectClear(page, { width, height });
-    await panel.getByRole('button', { name: 'Chip 12', exact: true }).click();
-    await expect(panel.getByRole('button', { name: 'Collapse the panel' })).toBeVisible();
+    await expect(panel).toHaveCount(0);
     await page.getByRole('button', { name: 'Category 6', exact: true }).click();
     await page.getByRole('button', { name: 'Category 1', exact: true }).click();
   }
@@ -246,8 +245,9 @@ test('folded navs stay folded after a reload, at that screen size only', async (
   await openShell(page, 'Goblin Cellar');
   await fold(page);
   await page.reload();
-  for (const name of ['Show the categories', 'Select tool, show the tools', 'Show the panel'])
+  for (const name of ['Show the categories', 'Select tool, show the tools'])
     await expect(page.getByRole('button', { name })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Catalogue' })).toHaveCount(0);
   await page.setViewportSize(desktop);
   for (const name of folds) await expect(page.getByRole('button', { name })).toBeVisible();
 });

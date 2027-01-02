@@ -61,7 +61,7 @@ export class TouchOverlay {
   private readonly stopTouch: () => void;
   private readonly actions: Record<string, ActionValue> = {};
   private inputs: GameManifest['inputs'];
-  private readonly placement: ControllerPlacement;
+  readonly placement: ControllerPlacement;
   private touch: TouchMode;
   private enabled = true;
   private touchSide: 'left' | 'right' = 'right';
@@ -88,8 +88,7 @@ export class TouchOverlay {
     /* Which touches the game gets from the host; a pointer set has a touch surface of its own. */
     const hostTouches = () => this.inputs.controls?.[this.layout]?.touchEvents === true;
     this.areas = new ControlAreas(options.layer, () => !this.pointer && !style.underBar(options.layer), hostTouches);
-    const redraw = (game: GameManifest['inputs']) => this.setInputs(game, this.touch);
-    this.placement = new ControllerPlacement(options.layer, options.inputs, redraw, INK);
+    this.placement = new ControllerPlacement(options.layer, options.inputs, (i) => this.setInputs(i, this.touch), INK);
     this.touch = options.touch;
     this.now = options.now ?? (() => performance.now());
     this.hostWindow = options.window ?? window;
@@ -123,7 +122,7 @@ export class TouchOverlay {
 
   /** A controller layout from the editor: its set replaces the gameplay set and its places pin controls anywhere. */
   setControllerLayout(layout: ControllerLayout | undefined): void {
-    if (this.placement.set(layout)) this.setInputs(this.placement.gameInputs, this.touch);
+    this.placement.set({ own: layout });
   }
 
   /** The player's control settings, applied here; the rest go on to the game, which never sees the layout. */
@@ -138,6 +137,7 @@ export class TouchOverlay {
     if (this.touchSide === side) return;
     this.deactivate(true);
     this.touchSide = side;
+    this.placement.set({ side });
     this.render();
   }
 

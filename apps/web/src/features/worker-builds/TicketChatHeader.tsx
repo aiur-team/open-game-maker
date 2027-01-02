@@ -43,15 +43,24 @@ export function TicketChatHeader({
 }
 
 /** The board's full-width switch under the header (TicketChat.dc.html line 29, `.chat-switch`). */
-export function TicketChatTabs({ tab, onTab }: { tab: TaskTab; onTab(tab: TaskTab): void }) {
+export function TicketChatTabs({
+  tab,
+  onTab,
+  names = ['Messages', 'Task'],
+}: {
+  tab: TaskTab;
+  onTab(tab: TaskTab): void;
+  /** What the chat and its other side are called: a game's own chat has more than one task. */
+  names?: readonly [string, string];
+}) {
   return (
     <div className="ticket-chat-tabs chat-switch">
       <GlassSegmented
         label="Conversation"
         value={tab}
         options={[
-          { value: 'chat', label: 'Messages' },
-          { value: 'ticket', label: 'Task' },
+          { value: 'chat', label: names[0] },
+          { value: 'ticket', label: names[1] },
         ]}
         onValueChange={(value) => onTab(value === 'ticket' ? 'ticket' : 'chat')}
       />

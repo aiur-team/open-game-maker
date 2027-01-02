@@ -319,7 +319,7 @@ test('marks the song that the game plays, and plays a new one in its place until
   await button(page.locator('.ev'), 'Collapse the panel').click();
   await expect(mark).toBeVisible();
   await show('folded');
-  await page.getByRole('button', { name: /^(?:Show|Expand) the panel$/u }).click();
+  await page.getByRole('navigation', { name: 'Categories' }).getByRole('button', { name: 'Sound' }).click();
   await expect(mark).toHaveCount(0);
 
   await game((running) => running.enter('boss'));

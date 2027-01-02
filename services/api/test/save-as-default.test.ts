@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { getDesignSnapshot } from '../../../apps/web/src/features/editor/api.js';
 import {
   createEntityIntent,
+  createIntent,
   deleteEntityIntent,
   placedEntity,
 } from '../../../apps/web/src/features/editor/transactions.js';
@@ -55,6 +56,26 @@ it('gives players a changed value on the same build, and writes it into the game
     version: release.version,
     keys: ['hero.hearts@global'],
   });
+});
+
+it('gives every player the layout of the controls that the maker saved, in a game that declares none', async () => {
+  const game = await studio();
+  await game.save();
+  const layout = { version: 1, portrait: { 'button:attack': { x: 0.4, y: 0.7 } } };
+  const command = { op: 'set', control: 'host.controller', targets: 'global', value: layout } as const;
+  await game.session.getState().submit(createIntent(game.draft(), [command], 'Controls'));
+  expect(game.session.getState().error).toBeUndefined();
+
+  const { listed } = await game.save();
+
+  expect(listed).toEqual(['Controls']);
+  expect((await game.played()).globals['host.controller']).toEqual(layout);
+  expect(game.file().globals['host.controller']).toEqual(layout);
+  expect(game.deps.db.select().from(schema.jobs).all()).toEqual([]);
+
+  const broken = { ...command, value: { version: 2 } };
+  await game.session.getState().submit(createIntent(game.draft(), [broken], 'Controls'));
+  expect(game.session.getState().error).toBeDefined();
 });
 
 it('resets to the value players have, not to the build’s', async () => {
