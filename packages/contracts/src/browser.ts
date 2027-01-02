@@ -62,4 +62,5 @@ export * from './frame-stats.js';
 export * from './editor-context.js';
 export * from './editor-change.js';
 export * from './thing-change.js';
+export * from './editor-show.js';
 export * from './chat-settings.js';

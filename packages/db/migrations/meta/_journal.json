@@ -866,6 +866,20 @@
     {
       "idx": 123,
       "version": "6",
+      "when": 1798869792401,
+      "tag": "20270102060312_chat_show",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "6",
+      "when": 1798871557524,
+      "tag": "20270102063237_chat_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "6",
       "when": 1798881934376,
       "tag": "20270102092534_further_owners",
       "breakpoints": true

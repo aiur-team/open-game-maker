@@ -10,16 +10,19 @@ import {
 import { useFocusable } from '../../lib/input/focus';
 import { GlassOrb } from './Glass';
 import { activateGlassOnEnter } from './activation';
+import { GlassSliderSuggested } from './GlassSliderSuggested';
 import './glass.css';
 import './glass-select-scope.css';
 import './glass-review.css';
 import './glass-slider.css';
 import './glass-segmented-dots.css';
+import './glass-suggested.css';
 import './glass-segmented-touch.css';
 import './glass-segmented-tone.css';
 import './glass-board-editor.css';
 
-type Segment = { value: string; label: ReactNode; ariaLabel?: string; disabled?: boolean };
+/** `suggested`: the chat would choose this one. */
+type Segment = { value: string; label: ReactNode; ariaLabel?: string; disabled?: boolean; suggested?: boolean };
 export function GlassSegmented({
   label,
   value,
@@ -75,6 +78,7 @@ export function GlassSegmented({
           disabled: disabled || option.disabled,
           'aria-label': option.ariaLabel,
           'aria-pressed': option.value === value,
+          ...(option.suggested && { 'aria-description': 'Suggested', 'data-suggested': true }),
           onClick: () => onValueChange(option.value),
           onKeyDown: activateGlassOnEnter,
           children: option.label,
@@ -103,6 +107,8 @@ type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
   reset?: { label: string; onReset(): void; disabled?: boolean };
   /** Where the value came from, while something else moves it. */
   was?: number;
+  /** What the chat would set it to, before anybody took it. */
+  suggested?: { value: number; label: string };
   /** The UX canvas's plain slider: a 6 px track and a flat 24 px knob. Dark theme only. */
   material?: 'canvas';
 };
@@ -116,6 +122,7 @@ export function GlassSlider({
   changed,
   reset,
   was,
+  suggested,
   material,
   ...props
 }: SliderProps) {
@@ -172,6 +179,9 @@ export function GlassSlider({
           style={{ '--ogm-slider-from': (was - low) / (high - low) } as CSSProperties}
         />
       )}
+      {suggested ? (
+        <GlassSliderSuggested slider={inputRef} at={(suggested.value - low) / (high - low)} label={suggested.label} />
+      ) : null}
     </span>
   );
 }

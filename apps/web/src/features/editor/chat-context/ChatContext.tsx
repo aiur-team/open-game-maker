@@ -10,6 +10,7 @@ import { sceneWork, useSceneWork } from '../scenes/scene-work';
 import { useEditorShell } from '../shell';
 import { clearPointing, heardPointing, takeHeard, usePointing } from '../point/point-store';
 import { usePlacedThings } from '../tools/placed-things';
+import { useStepsScene } from '../tools/scene-steps';
 import type { Heard } from '../point/trail';
 import {
   buildContext,
@@ -20,6 +21,7 @@ import {
   type ContextSource,
   type SceneStep,
 } from './build';
+import { changeHistory } from './change-history';
 import { usePlayRecord } from './use-play-record';
 
 const MAX_STEPS = 20;
@@ -156,17 +158,12 @@ export function ChatContext() {
   const isTrial = session.ephemeral;
   const next = editor.manifest.editor?.next;
   /* The chat reads the things, the steps and Undo as they are when it acts, not as they were at this render. */
-  const live = useRef({ placed, map, undo: editor.onUndo });
-  live.current = { placed, map, undo: editor.onUndo };
+  const acting = { placed, steps: useStepsScene(editor), undo: editor.onUndo };
+  const live = useRef(acting);
+  live.current = acting;
   const settings = useMemo(() => {
     if (isTrial) return undefined;
-    const depth = () => {
-      const open = live.current.map;
-      return open === undefined
-        ? (sessionStore.getState().steps?.length ?? 0)
-        : (sceneWork(gameId, open).drawing?.history.past.length ?? 0);
-    };
-    const history = { depth, undo: () => live.current.undo() };
+    const history = changeHistory(sessionStore, gameId, live);
     return { controls, sessionStore, next, things: () => live.current.placed, history };
   }, [isTrial, controls, sessionStore, next, gameId]);
   const point = useMemo(

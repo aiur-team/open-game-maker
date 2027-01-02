@@ -1,6 +1,7 @@
 import { schema } from '@ogm/db';
 import { and, eq, gt, isNull, like } from 'drizzle-orm';
 
+import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { messageAttachments, readBlob } from '../build-chat/attachments.js';
 import { getChatRuntime } from '../build-chat/routes.js';
@@ -24,6 +25,7 @@ const RECENT_TURNS = 10;
 const RESUME_MS = 10 * 60_000;
 export const TASK_LIMIT_TEXT = "I can't answer any more today. Your message is saved with this task.";
 export const STOP_FAILED_TEXT = "I couldn't stop this task just now.";
+export const STOP_LATE_TEXT = "It's too late to stop this task: its change is merged and goes into the game.";
 
 const jobOf = (turn: Turn) => turn.scope.slice(SCOPE.length);
 const replyId = (turn: Turn) => `m_${turn.id}`;
@@ -149,9 +151,12 @@ async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Tur
   if (!result.stop) return result.reply;
   // The reply says the task is being stopped, so it is kept only when that came true. The task may have been filed
   // while the model answered, and a second "stop" finds it already stopped.
-  await stop()?.().catch((error: unknown) =>
-    deps.log({ event: 'task-stop-failed', jobId: job.id, error: (error as Error).name }),
-  );
+  let late = false;
+  await stop()?.().catch((error: unknown) => {
+    late = error instanceof HttpError && error.code === 'job_merged';
+    if (!late) deps.log({ event: 'task-stop-failed', jobId: job.id, error: (error as Error).name });
+  });
+  if (late) return STOP_LATE_TEXT;
   return findJobRow(deps.db, job.id).state === 'cancelled' ? result.reply : STOP_FAILED_TEXT;
 }
 

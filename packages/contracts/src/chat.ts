@@ -85,6 +85,11 @@ export const OptionPlayable = z
       .string()
       .regex(/^[A-Za-z0-9_-]{1,64}$/)
       .optional(),
+    /** The game to play, for a request that belongs to none (#5035): its slug, which the server turns into its id. */
+    game: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/)
+      .optional(),
   })
   .strict();
 

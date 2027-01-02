@@ -7,6 +7,7 @@ import { notifyState } from '../../../lib/notify/slice';
 import { useCanvasView } from '../canvas-view';
 import { packFor } from '../map/pack';
 import { Canvas } from '../tools/Canvas';
+import { usePlacedThings, type CanvasThings } from '../tools/placed-things';
 import { Tools } from '../tools/Tools';
 import { pointer, settle } from '../tools/tools.testing';
 import { AssetCards } from './AssetCards';
@@ -94,6 +95,9 @@ function pretendGame(here: SceneHere) {
   };
 }
 
+let things!: CanvasThings;
+const Things = () => ((things = usePlacedThings()), null);
+
 async function openRoom(given: Pick<SceneHere, 'doc' | 'ground'>, key: string, category = mapCategory) {
   const here = { ...given, key, fields: { chance: 3 }, taken: [{ x: 4, y: 1 }] };
   const game = pretendGame(here);
@@ -104,7 +108,7 @@ async function openRoom(given: Pick<SceneHere, 'doc' | 'ground'>, key: string, c
     categories: [category],
     project,
     running: game as never,
-    slots: { assets: AssetCards, layers: [PlaceLayer], tools: Tools, canvas: Canvas },
+    slots: { assets: AssetCards, layers: [PlaceLayer, Things], tools: Tools, canvas: Canvas },
   });
   await settle();
   const surface = () => screen.getByRole('application', { name: /on the canvas$/ });
@@ -182,6 +186,19 @@ it.each(ROOMS)(
   },
   20_000,
 );
+
+it.each(ROOMS)('moves a thing of a room of %s beside another, as one step (#4482)', async (kind, given) => {
+  const room = await openRoom(given, `beside-${kind}`);
+  await room.place('Floor', 1, 1);
+  const [one] = room.sessionStore.getState().selection;
+  await room.place('Floor', 3, 4);
+  const [door] = room.sessionStore.getState().selection;
+  await act(async () => expect(await things.moveBeside([one!], door!)).toBe(true));
+  await settle();
+  expect(room.game.pieces()).toEqual(['2,3', '3,4']);
+  await room.key('z', true);
+  expect(room.game.pieces()).toEqual(['1,1', '3,4']);
+});
 
 it('goes on after Play in the same room, with its steps', async () => {
   const room = await openRoom(ROOMS[0]![1], 'play');

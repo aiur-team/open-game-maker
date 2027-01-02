@@ -5,7 +5,7 @@ import type { MemberJob } from '@ogm/contracts';
 
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify';
-import { cancelJob } from './jobs';
+import { cancelJob, isTooLateToStop, TOO_LATE_TO_STOP } from './jobs';
 import { JobRow } from './JobRow';
 
 export function JobList({
@@ -28,7 +28,7 @@ export function JobList({
       if (error instanceof ApiError && error.status === 404) {
         setCancelHidden((current) => [...current, job.id]);
       } else {
-        pushToast('Could not cancel the build. Try again.');
+        pushToast(isTooLateToStop(error) ? TOO_LATE_TO_STOP : 'Could not cancel the build. Try again.');
       }
     }
   };

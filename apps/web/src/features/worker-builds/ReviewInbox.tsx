@@ -3,7 +3,6 @@ import {
   commandSource,
   liveCommandForLedger,
   hasReviewMedia,
-  hasUnsupportedCorePlayable,
   targetPath,
   targetSource,
   type ReviewCommand,
@@ -314,24 +313,20 @@ export function ReviewInbox({
       </ReviewDialog>
     );
   }
-  if (command && (hasUnsupportedCorePlayable(command) || !hasReviewMedia(command))) {
+  if (command && !hasReviewMedia(command)) {
     return (
       <ReviewDialog {...frame} className="build-review-dialog" onClose={onClose}>
         <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </GlassOrb>
         {queueControls}
-        {!hasUnsupportedCorePlayable(command) && collapsedAnswers}
+        {collapsedAnswers}
         {newCommandKeys.has(commandKey(command)) ? (
           <p className="review-round-new" role="status">
             New round
           </p>
         ) : null}
-        {hasUnsupportedCorePlayable(command) ? (
-          <p role="alert">The playable preview is unavailable.</p>
-        ) : (
-          missingStatus(commandMediaPath(command))
-        )}
+        {missingStatus(commandMediaPath(command))}
       </ReviewDialog>
     );
   }

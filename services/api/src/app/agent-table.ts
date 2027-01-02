@@ -162,6 +162,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/build-activity/snapshot': 'GET',
   '/api/v1/games/:gameId/build-order': 'GET',
   '/api/v1/games/:gameId/build-order/:feature': 'GET',
+  '/api/v1/games/:gameId/build-order/plan/move': 'POST',
   '/api/v1/games/:gameId/builds': 'GET',
   '/api/v1/games/:gameId/builds/:buildId/design': 'GET',
   '/api/v1/games/:gameId/builds/:buildId/input-override': 'POST',

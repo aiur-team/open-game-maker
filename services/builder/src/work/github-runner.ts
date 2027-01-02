@@ -24,6 +24,7 @@ import {
   split,
   ticketTimeline,
   track,
+  workerPulls,
 } from './github-reads.js';
 import { createContains, landedBy } from './landed.js';
 import { createOutsideClaims } from './outside-claim.js';
@@ -33,6 +34,8 @@ export const QUEUE_LABELS = ['agent:todo', 'agent:queued', 'source:app'] as cons
 export { SOURCE_LABEL };
 /** How long a closed ticket goes without proof after GitHub did not say what closed it. */
 const ASK_AGAIN_MS = 5 * 60_000;
+/** A stopped worker is gone by then. */
+const WORKER_END_MS = 2 * 60_000;
 /** An answer of GitHub's; `until` is set when a part of it is missing and must be asked for again. */
 type Kept = { etag: string; facts: WorkFacts; until?: number };
 const unexpired = (kept?: Kept) => (kept && Date.now() >= (kept.until ?? Infinity) ? undefined : kept);
@@ -110,6 +113,77 @@ async function commentOnce(request: GitHubRequest, ref: WorkRef, body: string, m
     issue_number: ref.issue,
     body: `${body}\n\n${marker}`,
   });
+}
+
+/**
+ * Closes what the stopped ticket's worker had open, so none of it can merge (#3682). Its branch stays. Says whether one
+ * merged in the same moment.
+ */
+async function closePulls(
+  request: GitHubRequest,
+  ref: WorkRef,
+  reason: string,
+  marker: string,
+  onClosed?: () => void,
+): Promise<boolean> {
+  let isMerged = false;
+  for (const pull of await workerPulls(request, ref)) {
+    const route = 'PATCH /repos/{owner}/{repo}/pulls/{pull_number}';
+    const { data } = await request(route, { ...split(ref), pull_number: pull, state: 'closed' });
+    if (record(data).merged_at) {
+      isMerged = true;
+      continue;
+    }
+    onClosed?.();
+    const note = `${reason} This pull request is closed so that it can't merge. Its branch is kept.`;
+    await commentOnce(request, { repo: ref.repo, issue: pull }, note, marker);
+  }
+  return isMerged;
+}
+
+/**
+ * The worker takes a while to end and can still open one until then. The cancel itself is done by now and stands.
+ * ponytail: a restart of the server in these minutes drops it; a durable outbox if that is ever seen to happen.
+ */
+function closeLatePulls(...[request, ref, reason, marker]: Parameters<typeof closePulls>): void {
+  let tries = 3;
+  const sweep = () =>
+    void closePulls(request, ref, reason, marker).catch((error: unknown) => {
+      tries -= 1;
+      if (tries > 0) return void setTimeout(sweep, WORKER_END_MS).unref();
+      console.error(JSON.stringify({ event: 'late_pulls_not_closed', issue: ref.issue, error: (error as Error).name }));
+    });
+  setTimeout(sweep, WORKER_END_MS).unref();
+}
+
+/** The name of a cancel's error once it has closed a PR: nobody is to repair that one, whether Stop is pressed again or not. */
+export const HALF_STOPPED = 'HalfStopped';
+
+/** Whether the ticket was open and is now cancelled, with what its worker had open. */
+async function cancelTicket(
+  deps: GitHubWorkRunnerDeps,
+  ref: WorkRef,
+  view: IssueView,
+  reason: string,
+  marker: string,
+): Promise<boolean> {
+  // A closed ticket is never re-closed: a merged one stays delivered, a cancelled one stays as it was.
+  if (view.state === 'closed') return false;
+  // Before the ticket closes: a cancel that fails here can be asked for again.
+  let hasClosed = false;
+  try {
+    if (await closePulls(deps.request, ref, reason, marker, () => (hasClosed = true))) return false;
+    await commentOnce(deps.request, ref, reason, marker);
+    await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
+    await closeAsNotPlanned(deps.request, ref.repo, ref.issue);
+  } catch (error) {
+    if (!hasClosed) throw error;
+    throw Object.assign(new Error((error as Error).message, { cause: error }), { name: HALF_STOPPED });
+  }
+  // After the close, so the launcher cannot start the ticket again.
+  await deps.stopWorker?.(ref);
+  closeLatePulls(deps.request, ref, reason, marker);
+  return true;
 }
 
 /** Files one issue per key: an existing or unacknowledged create is found by its marker, never posted twice. */
@@ -246,16 +320,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
         ref,
         'ticket.cancel_requested',
         key,
-        async (view) => {
-          // A closed ticket is never re-closed: a merged one stays delivered, a cancelled one stays as it was.
-          if (view.state === 'closed') return false;
-          await commentOnce(deps.request, ref, reason, messageMarker(`cancel-${key}`));
-          await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
-          await closeAsNotPlanned(deps.request, ref.repo, ref.issue);
-          // After the close, so the launcher cannot start the ticket again.
-          await deps.stopWorker?.(ref);
-          return true;
-        },
+        (view) => cancelTicket(deps, ref, view, reason, messageMarker(`cancel-${key}`)),
         { reason },
       ),
 

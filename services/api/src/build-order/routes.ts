@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { AiurHttpError, type AiurBuildOrderClient } from '@ogm/aiur-client';
 import { GamePlan } from '@ogm/contracts';
 import { authorize } from '@ogm/policy';
+import { z } from 'zod';
 
 import type { ApiBindings } from '../app/types.js';
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
@@ -16,10 +17,14 @@ import { findVisibleGame, isOwner, ownerFor } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { handInPlan } from './hand-in.js';
 import { PLAN_FEATURE, plannedBuildOrder, plannedIssues } from './plan.js';
+import { moveStep } from './plan-order.js';
 import { gameBuildOrderTickets, requireGameBuildOrder, settleDiscoveryBatch, withDiscoveryLease } from './scope.js';
 
 export const prefix = '/api/v1';
 const routes = new Hono<ApiBindings>();
+/** A step by its issue number, and the one it goes before; `null` puts it last. */
+const Step = z.number().int().positive();
+const PlanStepMove = z.object({ step: Step, before: Step.nullable() }).strict();
 
 routes.get('/games/:gameId/build-order', async (c) => {
   const principal = requirePrincipal(c, ['user']);
@@ -118,6 +123,19 @@ routes.get('/games/:gameId/build-order/:feature', async (c) => {
   requireGameBuildOrder(document, feature, (ticket) => allowed.has(ticket), repository);
   c.header('Cache-Control', 'no-store');
   return c.json({ ...(document as object), ...access });
+});
+
+// Whoever may read the plan may order it: the game's owner, or an administrator of its reviews.
+routes.post('/games/:gameId/build-order/plan/move', createBodyLimit, async (c) => {
+  const principal = requirePrincipal(c, ['user']);
+  if (principal.capability !== 'creator' || principal.platformRole === 'qa') throw new HttpError(403, 'forbidden');
+  const game = authorizedReviewGame(c);
+  const deps = c.get('deps');
+  if (game.ownerId !== principal.userId && !isReviewAdmin(deps, principal)) throw new HttpError(403, 'forbidden');
+  const move = await parseBody(c, PlanStepMove);
+  // While Aiur runs the build order is its own, and OGM has no plan whose steps it could order.
+  if (!aiurOff(deps)) throw new HttpError(404, 'build_order_not_found');
+  return c.json({ steps: moveStep(deps.db, game, plannedIssues, move) });
 });
 
 // Whoever may start a game's work may plan it: its owner, an administrator, or an agent of either.
