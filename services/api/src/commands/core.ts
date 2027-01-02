@@ -1,9 +1,8 @@
 import { resourceOrigin } from '../app/browser-origins.js';
 import { AiurHttpError, type AiurClient, type Decision } from '@ogm/aiur-client';
-import type { GameCommand } from '@ogm/contracts';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { CommandAnswerBody } from '@ogm/contracts';
+import { CommandAnswerBody, type GameCommand } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { HttpError } from '../app/errors.js';

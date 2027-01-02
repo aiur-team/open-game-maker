@@ -26,9 +26,8 @@ import { join } from 'node:path';
 //
 // A decision aiur has answered, dismissed or called moot is not an open Command and is left out, as the job
 // Commands leave it out. An open, pending or deferred decision is still waiting on the creator. A Command whose options
-// fall outside the inbox contract (fewer than two, more than five, or an option id aiur would not accept) is dropped
-// rather than failing the whole inbox. A decision not marked for the creator (an engineering or operations question) is
-// the Executor's and is never listed here (#595).
+// fall outside the inbox contract is dropped rather than failing the whole inbox. A decision not marked for the creator
+// (an engineering or operations question) is the Executor's and is never listed here (#595).
 function clip(text: string): string {
   return text.length > 200 ? `${text.slice(0, 199)}…` : text;
 }

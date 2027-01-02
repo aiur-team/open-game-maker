@@ -1,7 +1,6 @@
 import { authorize } from '@ogm/policy';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-
 import { GameCommand, type CreatorCommandsPage, type GameCommandsPage, type Principal } from '@ogm/contracts';
 
 import { actorFromPrincipal } from '../accounts/actor.js';
