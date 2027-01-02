@@ -27,9 +27,7 @@ export function trackAppRequests(page: Page, errors: Set<string>, frame?: string
   const okResponses = new WeakSet<object>();
   let nextOrder = 0;
   const key = (method: string, url: string) => `${method} ${url}`;
-  page.on('request', (request) => {
-    order.set(request, ++nextOrder);
-  });
+  page.on('request', (request) => void order.set(request, ++nextOrder));
   page.on('requestfailed', (request) => {
     const path = new URL(request.url()).pathname;
     // The app may drop the stand-in game's frame and make a new one.
