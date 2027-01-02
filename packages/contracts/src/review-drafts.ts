@@ -1,11 +1,17 @@
 import { z } from 'zod';
 
 import { IsoTime } from './api.js';
-import { MAX_REVIEW_CARDS, ReviewReason } from './review.js';
+import { MAX_REVIEW_CARDS, ReviewNotes } from './review.js';
 
 // A review deck's draft (#631): the votes saved on the server as the creator casts them, so leaving midway keeps them
 // and the Command is answered once every card has a vote. The key is the Command's id and version, so a
 // Command reopened at a new version starts with no votes.
+// A note of the longest length the card takes, with "Needs changes: " before it.
+const DraftReason = z
+  .string()
+  .trim()
+  .min(1)
+  .max(1000 + 'Needs changes: '.length);
 const OptionId = z.string().regex(/^[a-z0-9_-]{1,32}$/);
 
 export const ReviewDraftKey = z.string().regex(/^[A-Za-z0-9_.:-]{1,240}$/);
@@ -13,14 +19,14 @@ export const ReviewDraftKey = z.string().regex(/^[A-Za-z0-9_.:-]{1,240}$/);
 export const ReviewDraftDeck = z
   .object({
     reReview: z.boolean().optional(),
-    note: ReviewReason.optional(),
+    note: ReviewNotes.optional(),
     // A tentative picture selection is saved independently of the deck's votes.
     picture: OptionId.optional(),
     // The cards judged so far, oldest first: undo takes the last one back.
     cards: z
       .array(
         z
-          .object({ option_id: OptionId, verdict: z.enum(['like', 'dislike']), reason: ReviewReason.optional() })
+          .object({ option_id: OptionId, verdict: z.enum(['like', 'dislike']), reason: DraftReason.optional() })
           .strict(),
       )
       .max(MAX_REVIEW_CARDS),

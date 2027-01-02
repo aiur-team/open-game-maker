@@ -20,7 +20,7 @@
               "note": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 1000
+                "maxLength": 2000
               },
               "picture": {
                 "type": "string",
@@ -46,7 +46,7 @@
                     "reason": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 1000
+                      "maxLength": 1015
                     }
                   },
                   "required": [
