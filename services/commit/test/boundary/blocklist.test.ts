@@ -22,6 +22,12 @@ describe('blocklist loader', () => {
     expect(parseBlocklist(`${empty}  0  pack/.gitkeep\n${real}  12  pack/a.bin\n`)).toEqual(new Set([real]));
   });
 
+  it('ignores a file that is only an empty list, and nothing else that is short', () => {
+    const line = (content: string) => `${createHash('sha256').update(content).digest('hex')}  3  pack/file\n`;
+    expect(parseBlocklist(['[]', '[]\n'].map(line).join(''))).toEqual(new Set());
+    expect(parseBlocklist(['{}', '[ ]', '[]\n\n', '[1]', '\n'].map(line).join('')).size).toBe(5);
+  });
+
   it('reloads when the file changes and warns once while unavailable', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'ogm-boundary-'));
     const path = join(directory, 'blocklist.txt');
