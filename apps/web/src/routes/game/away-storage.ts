@@ -72,7 +72,7 @@ export function readAway(
 
 export function writeAway(key: string, snapshot: AwaySnapshot): void {
   try {
-    const { save, ...marker } = { ...snapshot, at: Date.now() };
+    const { save, ...marker } = { ...snapshot, at: snapshot.at ?? Date.now() };
     const safe = save && isSaveBytes(save.data) ? marker : { ...marker, ...(save ? { save } : {}) };
     sessionStorage.setItem(key, JSON.stringify(safe));
   } catch {
@@ -114,6 +114,11 @@ export function markSuccessor(key: string, save: SaveData<unknown>): void {
   const print = stored.get(key);
   if (print !== undefined) origins.set(save, print);
 }
+
+export const sameSave = (one: SaveData<unknown>, other: SaveData<unknown>): boolean => {
+  const print = fingerprint(one);
+  return print !== undefined && print === fingerprint(other);
+};
 
 /** Whether the away save went on from exactly this stored save, so it may follow it. */
 export const wentOnFrom = (away: AwaySnapshot, save: SaveData<unknown>): boolean =>

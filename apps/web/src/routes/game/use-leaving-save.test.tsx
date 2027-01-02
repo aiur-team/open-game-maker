@@ -87,3 +87,44 @@ it('never lets an older autosave pass for the successor of a newer stored save',
   expect(away.save).toEqual(run(6));
   expect(wentOnFrom(away, run(8))).toBe(false);
 });
+
+/** The browser asks whether to leave, and the game answers with its save. */
+const askToLeave = () =>
+  act(async () => {
+    window.dispatchEvent(new Event('beforeunload'));
+    await Promise.resolve();
+  });
+
+it.each([
+  ['asked once', 1],
+  ['asked again after staying', 2],
+])('goes on from the last autosave also when that is stored only after the question, %s', async (_name, times) => {
+  const { controller, write } = playing({ inPlay: true });
+  const { result } = mount({ frame: controller });
+  result.current.onSavePersisted(run(4));
+  write({ ...run(8), reason: 'interval' });
+  for (let asked = 0; asked < times; asked += 1) await askToLeave();
+  result.current.onSavePersisted(run(8));
+  act(() => void window.dispatchEvent(new Event('pagehide')));
+  expect(readAway('game', 'b1')?.save).toEqual(run(9));
+  expect(wentOnFrom(readAway('game', 'b1')!, run(8))).toBe(true);
+});
+
+it('does not follow a save that the game sent after the question', async () => {
+  const { controller, write } = playing({ inPlay: true });
+  const { result } = mount({ frame: controller });
+  write({ ...run(4), reason: 'interval' });
+  result.current.onSavePersisted(run(4));
+  await askToLeave();
+  result.current.onSavePersisted(run(12));
+  act(() => void window.dispatchEvent(new Event('pagehide')));
+  expect(wentOnFrom(readAway('game', 'b1')!, run(12))).toBe(false);
+});
+
+it('goes on from the save that the player chose, before the game saved again', async () => {
+  const { controller } = playing({ inPlay: true });
+  const { result } = mount({ frame: controller });
+  result.current.resetAway(run(3));
+  await reload();
+  expect(wentOnFrom(readAway('game', 'b1')!, run(3))).toBe(true);
+});

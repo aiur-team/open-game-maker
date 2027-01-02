@@ -1,7 +1,7 @@
 import type { GameManifest, SaveData } from '@ogm/contracts/browser';
 import { readAway, type AwaySnapshot } from './away-pause';
 import { comeBackOf, comeBackSave } from './come-back';
-import { clearAway, rememberStored, storageKey, wentOnFrom } from './away-storage';
+import { clearAway, rememberStored, scopedAway, storageKey, wentOnFrom, writeAway } from './away-storage';
 
 import { UnreadableSave } from '../../features/editor/save-api';
 import { askToast, pushToast } from '../../lib/notify/slice';
@@ -95,8 +95,11 @@ export function selectStartupSave({
       openMenu(true);
     }
     /* Drop the away pause: a game that names its run decides from the save it gets whether it was in play. */
-    const releaseAway = () => {
-      clearAway(storageKey(gameId, playerId));
+    const releaseAway = (keep = false) => {
+      const key = storageKey(gameId, playerId);
+      // Until the game has stored a save of its own, a second reload needs the run again, as old as it is.
+      if (keep && away) writeAway(key, { ...scopedAway(buildId, away.save, playerId, branch), at: away.at });
+      else clearAway(key);
       awayHold.current = menu.current = false;
       openMenu(false);
     };
@@ -142,7 +145,7 @@ export function saveOptions(
   onRestoreError?: (error: unknown) => void,
   playerSaves?: PlayerSaves,
   expectedUserId?: string,
-  releaseAway?: () => void,
+  releaseAway?: (keep?: boolean) => void,
   startOver = false,
 ) {
   const early = playerSaves && !startOver && !away?.save ? listEarly(playerSaves) : undefined;
@@ -154,7 +157,13 @@ export function saveOptions(
     startupRestore: async (manifest: GameManifest) => {
       // OGM's coming-back rule (core 3985): a game that names its run never opens paused from the host's away note;
       // it gets its run only while that is recent, and pauses itself when the run it restores is still going.
-      if (away && comeBackOf(manifest) && document.visibilityState !== 'hidden') releaseAway?.();
+      if (away && comeBackOf(manifest) && document.visibilityState !== 'hidden') {
+        const solo = manifest.saves && !manifest.importedSave && room.current === undefined && !startOver;
+        // Only a run that is still recent: one that is over must not come back with a later reload.
+        releaseAway?.(
+          solo && !!away.save && away.at !== undefined && comeBackSave(manifest, away.save, away.at) === away.save,
+        );
+      }
       if (!manifest.saves || room.current !== undefined) return undefined;
       playerSaves?.forManifest(manifest);
       if (startOver) return undefined;

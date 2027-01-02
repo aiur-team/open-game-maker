@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
   tabId: 'tab_test',
 }));
 vi.mock('../../features/editor/api', () => api);
-import { saveOptions } from './startup-save';
+import { saveOptions, selectStartupSave } from './startup-save';
 import type { PlayerSaves } from './player-saves';
 import type { AwaySnapshot } from './away-pause';
 import { markSuccessor, readAway, rememberStored, scopedAway, storageKey, writeAway } from './away-storage';
@@ -336,5 +336,31 @@ describe('coming back to a game that names its run', () => {
     });
     expect(releaseAway).toHaveBeenCalledOnce();
     await expect(start(blobs, { buildId: 'b', save, at: Date.now() - 60_000 }, releaseAway)).resolves.toEqual(save);
+  });
+
+  /* The game stores its first save only some seconds after the start; a reload before that lost the run (#5231). */
+  it.each([
+    ['keeps a recent run for a second reload, as old as it is', 1, true],
+    ['lets a run go that is over', 30, false],
+  ])('%s', async (_name, minutes, kept) => {
+    const key = storageKey('game', 'u');
+    const save = { saveSchemaVersion: 1, data: { profile, local: { seed: 4 } } };
+    const at = Date.now() - minutes * 60_000;
+    writeAway(key, { ...scopedAway('b', save, 'u', 'main', true), at });
+    const awayHold = { current: false };
+    const options = selectStartupSave({
+      scope: { gameId: 'game', buildId: 'b', playerId: 'u', branch: 'main', unavailable: false },
+      room: { current: undefined },
+      menu: { current: false },
+      awayHold,
+      openMenu: vi.fn(),
+      reportError: vi.fn(),
+      restorePlayer: true,
+      onSnapshotRestored: vi.fn(),
+    });
+    await options.startupRestore!(blobs);
+    expect(awayHold.current).toBe(false);
+    const note = readAway('game', 'b', 'u', { userId: 'u', branch: 'main' });
+    expect(note).toEqual(kept ? { buildId: 'b', save, at, inPlay: false } : undefined);
   });
 });
