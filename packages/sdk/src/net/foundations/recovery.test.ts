@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { RECOVERY_PER_SEC, RecoveryBook } from './recovery.js';
+import { RECOVERY_PER_SEC, RecoveryBook, REPEAT_MS } from './recovery.js';
 
 describe('recovery bookkeeping', () => {
   it('coalesces per scope and frees the slot when a response arrives', () => {
@@ -28,6 +28,16 @@ describe('recovery bookkeeping', () => {
     expect(book.request('seat', 10, 1_000, 1)).toBeDefined();
     expect(book.request('seat', 10, 1_999, 1)).toBeUndefined();
     expect(book.request('seat', 10, 2_000, 1)).toBeDefined();
+  });
+
+  it('hears requests that a stall held back as one, and a later one as new, because its answer may be lost', () => {
+    const book = new RecoveryBook();
+    const ask = { scope: 'seat', tick: 10, seat: 1 } as const;
+    expect(book.repeats(ask, 0, 9_000)).toBe(false);
+    expect(book.repeats(ask, 0, 9_001)).toBe(true);
+    expect(book.repeats(ask, 2, 9_001)).toBe(false);
+    expect(book.repeats({ ...ask, tick: 11 }, 0, 9_002)).toBe(false);
+    expect(book.repeats({ ...ask, tick: 11 }, 0, 9_002 + REPEAT_MS)).toBe(false);
   });
 
   it('trips the breaker on the fourth hard resync inside sixty seconds', () => {

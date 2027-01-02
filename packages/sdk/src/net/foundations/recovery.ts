@@ -9,6 +9,11 @@ export const RECOVERY_PER_SEC = 4;
 export const RECOVERY_WINDOW_MS = 1_000;
 /** A request nobody answered may be sent again after this long. */
 export const REQUEST_RETRY_MS = 1_000;
+/**
+ * Requests for the same tick this close together were held up on the way, and one answer serves them all. Shorter than
+ * most round trips: a seat may ask again as soon as it has the state but not the input.
+ */
+export const REPEAT_MS = 50;
 export const MAX_RESYNCS = 3;
 export const RESYNC_WINDOW_MS = 60_000;
 
@@ -28,6 +33,7 @@ export interface RecoveryAnswer extends RecoveryRequest {
 
 export class RecoveryBook {
   private readonly outstanding = new Map<string, { request: RecoveryRequest; sentAt: number }>();
+  private readonly heard = new Map<string, { tick: number; atMs: number }>();
   private readonly sentAt: number[] = [];
   private readonly resyncsAt: number[] = [];
   private recoveryCount = 0;
@@ -67,6 +73,15 @@ export class RecoveryBook {
     return request;
   }
 
+  /** Whether a seat asked for the same just before. After a stall its requests, one a second, arrive all at once. */
+  repeats({ scope, tick, seat }: RecoveryRequest, from: number | undefined, nowMs: number): boolean {
+    const key = `${from ?? ''}:${scope}:${seat ?? ''}`;
+    const last = this.heard.get(key);
+    if (last?.tick === tick && nowMs - last.atMs < REPEAT_MS) return true;
+    this.heard.set(key, { tick, atMs: nowMs });
+    return false;
+  }
+
   /** A response arrived: the scope's slot frees immediately rather than waiting out the window. */
   settle(scope: RecoveryScope, seat?: number): void {
     this.outstanding.delete(`${scope}:${seat ?? ''}`);
@@ -92,6 +107,7 @@ export class RecoveryBook {
   /** A new epoch starts clean: recovery state never spans a match. */
   reset(): void {
     this.outstanding.clear();
+    this.heard.clear();
     this.sentAt.length = 0;
     this.resyncsAt.length = 0;
     this.recoveryCount = 0;
