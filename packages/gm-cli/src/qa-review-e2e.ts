@@ -106,12 +106,9 @@ async function runViewport(
   // Whether --break-media found the review picture to break; a run that broke nothing proves nothing.
   let broke = false;
   try {
-    await context.addCookies([{ ...config.cookie, url: config.origin }]);
-    const ticketActive = await context.newPage();
-    ticketPage = ticketActive;
     // The hammer's ticket detail, on its own page and fixtures. Only the QA creator has it: the panel lists games, and
     // no list names a test game to the owner (#3005).
-    if (config.creatorOnly) {
+    if (config.creatorOnly)
       await internal(config, '/ticket-fixtures', {
         method: 'POST',
         body: JSON.stringify({
@@ -119,6 +116,10 @@ async function runViewport(
           media: { still: media('still.png'), clip: media('clip.mp4'), audio: media('sound.mp3') },
         }),
       });
+    await context.addCookies([{ ...config.cookie, url: config.origin }]);
+    const ticketActive = await context.newPage();
+    ticketPage = ticketActive;
+    if (config.creatorOnly)
       await step('open a running and a closed ticket', () =>
         ticketDetailSteps(ticketActive, config.origin, async (label) => {
           const file = join(config.out, `${name}-${stills.length + 1}-${label}.png`);
@@ -126,7 +127,6 @@ async function runViewport(
           stills.push(file);
         }),
       );
-    }
     const seeded = await internal(config, '/review-fixtures', {
       method: 'POST',
       body: JSON.stringify({
