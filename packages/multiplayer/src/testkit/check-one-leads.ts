@@ -1,7 +1,7 @@
 import type { MultiplayerManifest } from '../manifest.js';
 import type { OneLeadsGame } from '../play.js';
 import { type Check, fill, must, same, seated, startMatch } from './check.js';
-import { networkChecks } from './check-network.js';
+import { networkChecks, type RunningMatch } from './check-network.js';
 import type { Lab, LabOptions, LabPlayer, MakeLab } from './lab.js';
 import { BAD_LINK } from './network.js';
 import { OneLeadsRunner } from './run-one-leads.js';
@@ -32,6 +32,27 @@ function device<Game extends OneLeadsGame>(
   return { player, game, runner };
 }
 
+type Agree<Game extends OneLeadsGame> = (lab: Lab, devices: readonly Device<Game>[]) => Promise<void>;
+
+function playsOn<Game extends OneLeadsGame>(
+  subject: OneLeadsSubject<Game>,
+  { lab, devices }: { lab: Lab; devices: readonly Device<Game>[] },
+  mustAgree: Agree<Game>,
+): RunningMatch {
+  return {
+    lab,
+    players: devices.map(({ player }) => player),
+    async mustPlayOn(ms) {
+      const before = devices.map(({ game }) => subject.facts(game));
+      await lab.run(ms);
+      devices.forEach(({ player, game }, index) =>
+        must(subject.facts(game) !== before[index], `${player.name} stands still`),
+      );
+      await mustAgree(lab, devices);
+    },
+  };
+}
+
 /** What a one-leads game has to do, on a room that passes `sessionChecks`. */
 export function oneLeadsChecks<Game extends OneLeadsGame>(subject: OneLeadsSubject<Game>, makeLab: MakeLab): Check[] {
   const { play, holdSeatSeconds, lateJoin, seats } = subject.manifest;
@@ -46,7 +67,7 @@ export function oneLeadsChecks<Game extends OneLeadsGame>(subject: OneLeadsSubje
     return { lab, devices };
   };
   /** Stops the match and compares what everybody sees. */
-  const mustAgree = async (lab: Lab, devices: readonly Device<Game>[]) => {
+  const mustAgree: Agree<Game> = async (lab, devices) => {
     const { session } = devices[0]!.player;
     session.requestPause();
     await lab.run(4_000);
@@ -59,23 +80,8 @@ export function oneLeadsChecks<Game extends OneLeadsGame>(subject: OneLeadsSubje
   const few = Math.max(2, seats.min);
   const leaderGoneMs = (play.leaderAwaySeconds + 1) * 1_000;
 
-  const network = networkChecks(subject.manifest, async (options) => {
-    const { lab, devices } = await begin(few, options);
-    return {
-      lab,
-      players: devices.map(({ player }) => player),
-      async mustPlayOn(ms) {
-        const before = devices.map(({ game }) => subject.facts(game));
-        await lab.run(ms);
-        devices.forEach(({ player, game }, index) =>
-          must(subject.facts(game) !== before[index], `${player.name} stands still`),
-        );
-        await mustAgree(lab, devices);
-      },
-    };
-  });
   const checks: Check[] = [
-    ...network,
+    ...networkChecks(subject.manifest, async (options) => playsOn(subject, await begin(few, options), mustAgree)),
     {
       name: 'shows everybody the match of the leader over a bad line',
       async run() {

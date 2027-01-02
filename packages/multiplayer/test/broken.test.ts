@@ -123,6 +123,15 @@ describe('the checks notice', () => {
     ]);
   });
 
+  it('a shim that takes a player who is here for one whose game has loaded', async () => {
+    const early = withSession((session) => session.on('start', () => session.gameOpened()));
+    expect(await failures(sessionChecks(early))).toEqual([
+      'says whose game takes messages: not before it has loaded, and not after a break until it has again',
+    ]);
+  });
+});
+
+describe('the checks of a bad network notice', () => {
   it('a phone that never wakes, a connection that never comes back, and a server that says nothing after a restart', async () => {
     const withFault =
       (change: (players: readonly LabPlayer[]) => Partial<LabPlayer & Pick<Lab, 'restart'>>): MakeLab =>
@@ -182,13 +191,6 @@ describe('the checks notice', () => {
     const subject = { manifest: lanternPathManifest, game: lanternPath };
     expect(await failures(sharedStepsChecks(subject, replaced))).toEqual([
       'plays on or says that the match is over within 10 seconds when the server restarts',
-    ]);
-  });
-
-  it('a shim that takes a player who is here for one whose game has loaded', async () => {
-    const early = withSession((session) => session.on('start', () => session.gameOpened()));
-    expect(await failures(sessionChecks(early))).toEqual([
-      'says whose game takes messages: not before it has loaded, and not after a break until it has again',
     ]);
   });
 });
