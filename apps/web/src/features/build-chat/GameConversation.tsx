@@ -10,6 +10,7 @@ import { QuotedReply } from '../worker-builds/TicketConversationMessages';
 import { claimChatAssets, editorAssetDraftKey, withChatAssetIds } from './asset-draft';
 import { ChatDid, TurnWork } from './ChatDid';
 import { ChatHead } from './ChatHead';
+import { ChatLimit } from './ChatLimit';
 import { ChatShown } from './ChatShown';
 import { sendsContext, takeDraft } from './context-draft';
 import {
@@ -291,6 +292,9 @@ export function GameConversation({
         );
       })}
       {working && stepFor(working)}
+      {!taskJobId && active && composerVisible && (
+        <ChatLimit gameId={gameId} turns={turns} isLoaded={!loading && !historyError} box={draftRef} />
+      )}
     </Conversation>
   );
   // The task chat already supplies its own heading, tabs and section.

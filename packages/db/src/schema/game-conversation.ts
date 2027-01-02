@@ -21,6 +21,8 @@ export const gameConversationTurns = sqliteTable(
     proposalJson: text('proposal_json'),
     jobId: text('job_id'),
     admissionError: text('admission_error'),
+    // When a request refused for minerals can start again.
+    admissionResetsAt: text('admission_resets_at'),
     // The answer's model cost, an estimate in micro-dollars (#3429); null for turns answered before it was recorded.
     usageMicroUsd: integer('usage_micro_usd'),
     // `<process generation> <ISO time>` of the API process answering this turn, so a restart never answers it twice.

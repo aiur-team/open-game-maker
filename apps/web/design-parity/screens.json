@@ -8815,6 +8815,67 @@
         }
       }
     },
+    "limit-reached": {
+      "source": "docs/design/ux-canvas/project/LimitReached.dc.html",
+      "route": "/g/g_cellar?mode=edit",
+      "fixture": "limit-reached",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/build-chat/ChatLimit.tsx",
+        "apps/web/src/features/energy/LimitReached.tsx",
+        "apps/web/src/features/energy/limit-reached.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".pane",
+          "live": ".limit-reached"
+        },
+        "art": {
+          "design": ".pane > img",
+          "live": ".limit-reached-art"
+        },
+        "title": {
+          "design": ".pane h1",
+          "live": ".limit-reached > h2"
+        },
+        "when": {
+          "design": ".pane > p",
+          "live": ".limit-reached-when"
+        },
+        "saved": {
+          "design": ".pane .well",
+          "live": ".limit-reached-saved"
+        },
+        "remind": {
+          "design": ".pane button.btn",
+          "live": ".limit-reached-actions > button:first-child"
+        },
+        "edit": {
+          "design": ".pane a.btn",
+          "live": ".limit-reached-actions > button:last-child"
+        }
+      }
+    },
     "bug-report": {
       "source": "docs/design/ux-canvas/project/BugReport.dc.html",
       "route": "/g/g_cellar",

@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
 import { isAgentRoute } from '../src/app/agent-routes.js';
+import { writeLimits } from '../src/energy/store.js';
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
 import { setPaidApisDuringGameplay } from '../src/gameplay/policy.js';
 import { asUser, demoteToPlayer, installUsers, makeApp, makeDeps } from './helpers.js';
@@ -383,6 +384,17 @@ it('says an allowance refusal in the turn and does not start that message later'
   const history = await (await app.request(editPath, { headers: asUser(editor) })).json();
   expect(history.messages).toMatchObject([{ admissionError: 'allowance_exceeded', jobId: null }]);
   expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
+});
+
+// #5031: the chat could only say "used up", not when it goes on.
+it('keeps when a request refused for minerals can start', async () => {
+  const { app, deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'On it.', proposal }) });
+  writeLimits(deps.db, { day: 1, week: null, month: null, voice: null, images: null }, new Date());
+  const sent = await (await post(editPath, editor, request)).json();
+  expect(sent).toMatchObject({ admissionError: 'energy_limit_reached', jobId: null });
+  expect(Date.parse(sent.admissionResetsAt)).toBeGreaterThan(Date.now());
+  const { messages } = await (await app.request(editPath, { headers: asUser(editor) })).json();
+  expect(messages).toMatchObject([{ admissionResetsAt: sent.admissionResetsAt }]);
 });
 
 it('enforces the paid-provider switch before a gameplay conversation dispatch', async () => {
