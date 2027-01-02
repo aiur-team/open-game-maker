@@ -49,10 +49,6 @@
     display: none;
   }
 
-  .admin-row-actions {
-    justify-content: end;
-  }
-
   .admin-activity-row,
   .admin-rollup-row {
     grid-template-columns: 1fr 4rem;

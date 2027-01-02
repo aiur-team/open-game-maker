@@ -9,12 +9,18 @@ import { GlassDialog, GlassOrb } from '../../components/glass';
  */
 export function SettingsSheet({
   title,
+  lead,
+  detail,
   closeOnBackdrop = true,
   onClose,
   actions,
   children,
 }: {
   title: string;
+  /** What stands before the title: the avatar of a person. */
+  lead?: ReactNode;
+  /** The line under the title. */
+  detail?: string;
   closeOnBackdrop?: boolean;
   onClose(): void;
   /** The buttons at the foot. One that sends a form of `children` names it with `form`. */
@@ -30,7 +36,11 @@ export function SettingsSheet({
       onClose={onClose}
       renderHeading={(heading, id) => (
         <header>
-          <h2 id={id}>{heading}</h2>
+          {lead}
+          <div>
+            <h2 id={id}>{heading}</h2>
+            {detail && <p>{detail}</p>}
+          </div>
           <GlassOrb size="sm" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </GlassOrb>
