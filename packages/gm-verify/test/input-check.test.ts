@@ -57,6 +57,15 @@ describe('what a manifest has to say', () => {
     expect(says({ confirm: { when: 'nobody is near', then: 'New Game' } })).toContain('inputs: not valid');
   });
 
+  it('fails a declaration of what a control may change that names no control, or nothing', () => {
+    const says = (changes: object) =>
+      planInputCheck({ ...good, inputs: { ...good.inputs, changes } }).problems.join('; ');
+    expect(says({ 'move.down': ['piece.row'], confirm: ['piece.turn', 'score'] })).toBe('');
+    expect(says({ jump: ['hero.y'] })).toBe('inputs.changes names no control: jump');
+    expect(says({ move: ['piece'] })).toBe('inputs.changes names no control: move');
+    expect(says({ confirm: [] })).toContain('inputs: not valid');
+  });
+
   it('accepts a start, controls for every action and keys', () => {
     expect(planInputCheck(good).problems).toEqual([]);
   });
