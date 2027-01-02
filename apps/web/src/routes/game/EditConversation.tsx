@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { MemberJob, VoiceTarget } from '@ogm/contracts';
 import { editorAssetDraftKey, useChatStagings } from '../../features/build-chat/asset-draft';
 import { Chat } from '../../features/build-chat/Chat';
 import { GameConversation } from '../../features/build-chat/GameConversation';
 import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
+import { ChatTaskList } from '../../features/game-menu/ChatTaskList';
 import { MessageDraft } from '../../features/build-chat/message-draft';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
+import { TicketChatTabs } from '../../features/worker-builds/TicketChatHeader';
+import type { TaskTab } from '../../features/worker-builds/TicketReviewLayout';
 import { useSession } from '../../lib/api/session';
 import { TaskChat } from './TaskChat';
 
@@ -65,10 +68,18 @@ export function EditConversation({
   // Something attached goes to the game's own chat, so a task open over it folds away.
   const attached = useChatStagings(editorAssetDraftKey(gameId, branchId));
   const attachedBefore = useRef(attached);
+  const [tab, setTab] = useState<TaskTab>('chat');
   useEffect(() => {
-    if (privateConversation && attached > attachedBefore.current) onTasks?.(() => []);
+    if (privateConversation && attached > attachedBefore.current) {
+      onTasks?.(() => []);
+      setTab('chat');
+    }
     attachedBefore.current = attached;
   }, [privateConversation, attached, onTasks]);
+  // Folded, the chat is its message bar. It opens again with the messages.
+  useLayoutEffect(() => {
+    if (!chatOpen) setTab('chat');
+  }, [chatOpen]);
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const lastCompleted = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -107,7 +118,7 @@ export function EditConversation({
               viewerId={viewerId}
               title={title}
               active={(chatVisible || historyWhileClosed) && !suspendEditorPortals}
-              composerVisible={chatVisible && !suspendEditorPortals && !taskId}
+              composerVisible={chatVisible && !suspendEditorPortals && !taskId && tab === 'chat'}
               composerReading={reading}
               placeholder={placeholder}
               dictationTarget={dictationTarget}
@@ -115,6 +126,15 @@ export function EditConversation({
               onReply={onReply}
               onSent={onSent}
               onHistory={onHistory}
+              views={(chat, thread) => (
+                <>
+                  {chatOpen && <TicketChatTabs tab={tab} onTab={setTab} names={['Chat', 'Tasks']} />}
+                  {tab === 'ticket' && (
+                    <ChatTaskList gameId={gameId} viewerId={viewerId} {...thread} onOpenJob={openTask} />
+                  )}
+                  <div style={{ display: tab === 'chat' ? 'contents' : 'none' }}>{chat}</div>
+                </>
+              )}
             />
           </div>
           {taskId && (
