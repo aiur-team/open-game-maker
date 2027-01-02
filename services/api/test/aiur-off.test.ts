@@ -89,12 +89,6 @@ describe('aiur switched off: aiur-only reads answer an explicit off state, never
     ]);
   });
 
-  it('the NEW TICKETS default reads as off with the saved value kept', async () => {
-    const { app } = await makeApp(offDeps());
-    const view = await app.request('/api/v1/energy/agent-defaults', { headers: asUser(ids.owner) });
-    expect([view.status, await view.json()]).toEqual([200, { value: null, options: null, source: 'off' }]);
-  });
-
   it('a game with tickets has an empty build order while aiur is off', async () => {
     const deps = offDeps();
     const tracker = vi.fn(async () => ({
@@ -263,14 +257,14 @@ describe('a failed tracker read answers stale instead of failing the page', () =
 });
 
 describe('aiur switched off: aiur-only writes answer 409 aiur_off', () => {
-  it.each([
-    ['POST', '/api/v1/core/commands/d_1/answer', { option_id: 'a', version: 1 }],
-    ['PUT', '/api/v1/energy/agent-defaults', { backend: 'claude', model: null, effort: null }],
-  ])('%s %s', async (method, path, body) => {
-    const { app } = await makeApp(offDeps());
-    const response = await app.request(path, json(ids.owner, method, body));
-    expect([response.status, await response.json()]).toEqual([409, { error: 'aiur_off' }]);
-  });
+  it.each([['POST', '/api/v1/core/commands/d_1/answer', { option_id: 'a', version: 1 }]])(
+    '%s %s',
+    async (method, path, body) => {
+      const { app } = await makeApp(offDeps());
+      const response = await app.request(path, json(ids.owner, method, body));
+      expect([response.status, await response.json()]).toEqual([409, { error: 'aiur_off' }]);
+    },
+  );
 });
 
 describe('aiur switched off: no aiur poller starts', () => {

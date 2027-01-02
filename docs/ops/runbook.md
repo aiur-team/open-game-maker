@@ -102,6 +102,33 @@ Two launchers exist for the same daemon: `ops/systemd/ogm-aiur@.service` runs `%
 Setup step 3 links `~/.local/bin/aiur` to `~/github/aiur/scripts/aiurdev`, so both start the same checkout. Which one is
 canonical is open (setup-site plan, open question 3) until Kevin answers.
 
+### Which agent a new task gets
+
+An admin sets this in the app under Settings > Agents: how to pick, the order of the agents, and the model for each size
+of task. The API keeps the rules in its database, in the words of aiur's own config (`account_selection`, `priority`,
+`routing`), and writes them to `OGM_AGENT_RULES_FILE` (default `~/.local/share/ogm/agent-rules.json`) after each change
+and at its start. `codex-launch.sh` asks `ops/bin/agent-pick.py`, which also reads the launcher's own usage meters. A
+task's size is its `complexity:1` to `complexity:5` label, or 3 without one. Without the file the launcher works as
+before. Nothing here writes an `.aiur/config`.
+
+The launcher needs [its patch](../../ops/patches/codex-launch-agent-rules.patch) once. Patch a copy and move it over the
+live file, since bash reads a running script as it goes:
+
+```sh
+launcher="$HOME/.aiur/repo/its-everdred/open-game-maker-2000/executor/codex-launch.sh"
+cp "$launcher" "$launcher.new"
+patch --batch --forward --fuzz=0 "$launcher.new" ops/patches/codex-launch-agent-rules.patch
+bash -n "$launcher.new" && chmod --reference="$launcher" "$launcher.new" && mv "$launcher.new" "$launcher"
+```
+
+Test the patched copy before the `mv`: `bash "$launcher.new" --dry-run core <ticket>` starts nothing. Without saved rules
+its command is the same as that of `"$launcher" --dry-run core <ticket>`; once an admin has saved a change it also prints a
+`rules:` line. To try rules nobody saved, put them in a file and set `OGM_AGENT_RULES_FILE` to it for that one command.
+
+The first task the patched launcher starts leaves `agent-rules.json.launcher` beside the rules; a dry run does not. The app
+shows New tasks only when that mark is there, so the page never offers rules that nothing follows. Remove the mark if you put an
+unpatched launcher back.
+
 ### App work while Aiur is paused
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable

@@ -1,0 +1,63 @@
+--- a/codex-launch.sh
++++ b/codex-launch.sh
+@@ -49,12 +49,27 @@
+   else echo "refuse: held ($held); --force overrides"; done_ 3 held; fi
+ fi
+ 
++# 2b. What an admin set in the app under Settings > Agents (#5123; agent-pick.py prints `<backend> <login> <model>
++#     <effort>`, `-` = decided below). No rules, no change. A resumed worker stays on the agent that has it.
++PICK=${OGM_AGENT_PICK:-$HOME/ogm-stack/ops/bin/agent-pick.py} rlogin=- rmodel=- reff=-
++if [ $resume = 1 ]; then
++  was=$(cat "$SD/backend" 2>/dev/null); { [ "$was" = claude ] || { [ "$was" = codex ] && [ -s "$SD/thread" ]; }; } && be=$was
++fi
++if [ -x "$PICK" ]; then
++  rules=${OGM_AGENT_RULES_FILE:-$HOME/.local/share/ogm/agent-rules.json}; [ $dry = 1 ] || { mkdir -p "${rules%/*}" && touch "$rules.launcher"; }   # the app shows the rules only once this launcher asks for them
++  only=(); [ $resume = 1 ] && only=(--backend "$be")
++  read -ra labels <<<"${info#* }"
++  picked=$("$PICK" "$CD" "${only[@]}" "${labels[@]}"); prc=$?
++  if [ -n "$picked" ]; then read -r be rlogin rmodel reff <<<"$picked"; echo "rules: $picked"
++  elif [ $prc = 3 ] && [ $resume = 0 ] && [ "${CODEX_ALLOW_OVER:-}" != 1 ]; then echo "refuse: every agent that is on is at its limit"; done_ 3 usage; fi
++fi
++
+ # 3. Usage gate (R6): Codex's own weekly meter. Claude: pick the login instead.
+ cdir() { [ "$1" = second ] && echo "$HOME/.claude-2" || echo "$HOME/.claude"; }
+ usable() { local u; u=$("$CD/claude-usage.sh" "$(cdir "$1")"); local rc=$?; echo "$u"; [ $rc != 1 ]; }
+ if [ $be = claude ]; then
+   NEXT=$HOME/.local/state/ogm/codex-driver/claude-next
+-  first=$(cat "$NEXT" 2>/dev/null || echo default); [ "$first" = second ] && other=default || { first=default; other=second; }
++  first=$(cat "$NEXT" 2>/dev/null || echo default); [ "$rlogin" = - ] || first=$rlogin; [ "$first" = second ] && other=default || { first=default; other=second; }
+   login=""; slogin=$(cat "$SD/claude-login" 2>/dev/null)
+   if [ $resume = 1 ] && [ -s "$SD/claude-session" ] && [ -n "$slogin" ] && usable "$slogin"; then login=$slogin   # a session resumes on its own login
+   else for l in $first $other; do usable "$l" && { login=$l; break; }; done; fi
+@@ -104,7 +119,11 @@
+ common=(-c 'approval_policy="never"' -c 'sandbox_workspace_write.network_access=true' --json -o "$SD/last-message.md")
+ [ -n "$eff" ] && common+=(-c "model_reasoning_effort=\"$eff\"")
+ # Kevin 2026-12-11: implementing finished Claude Design work = Codex Sol at ultra, cloning the design exactly (role:ui/role:design tickets, or CODEX_MODEL/CODEX_EFFORT)
+-if [ -n "${CODEX_MODEL:-}" ] || grep -qE "(^| )role:(ui|design)( |$)" <<<"$info"; then common+=(-c "model=\"${CODEX_MODEL:-gpt-6.2-sol}\"" -c "model_reasoning_effort=\"${CODEX_EFFORT:-ultra}\""); eff=${CODEX_EFFORT:-ultra}; fi
++if [ -n "${CODEX_MODEL:-}" ] || grep -qE "(^| )role:(ui|design)( |$)" <<<"$info"; then common+=(-c "model=\"${CODEX_MODEL:-${rmodel/#-/gpt-6.2-sol}}\"" -c "model_reasoning_effort=\"${CODEX_EFFORT:-${reff/#-/ultra}}\""); eff=${CODEX_EFFORT:-${reff/#-/ultra}}
++else
++  [ "$rmodel" = - ] || common+=(-c "model=\"$rmodel\"")
++  [ "$reff" = - ] || { common+=(-c "model_reasoning_effort=\"$reff\""); eff=$reff; }
++fi
+ codex=$(command -v codex) || done_ 7 "codex not on PATH"
+ if [ $be = claude ]; then
+   # Isolation as in claude-headless/stable-shim and mock-broker look(): project settings only, no user MCP or hooks
+@@ -114,7 +133,8 @@
+   for r in "${ex[@]}"; do cmd+=(--add-dir "$r"); done
+   # 12-21 evening: both logins run out before Dec 23 at max everywhere, so max is for Kevin's priorities and design work, high for the rest
+   ceff=high; grep -qE "(^| )(mvp-12-24|role:(ui|design))( |$)" <<<"$info" && ceff=max
+-  cmd+=(--model "${OGM_CLAUDE_MODEL:-claude-opus-5-6}" --effort "${OGM_CLAUDE_EFFORT:-$ceff}")   # Kevin 2026-12-21: Opus 5.6, max effort on every worker
++  [ "$reff" = - ] || ceff=$reff
++  cmd+=(--model "${OGM_CLAUDE_MODEL:-${rmodel/#-/claude-opus-5-6}}" --effort "${OGM_CLAUDE_EFFORT:-$ceff}")   # Kevin 2026-12-21: Opus 5.6, max effort on every worker
+ elif [ $resume = 1 ]; then
+   toml=$(printf '"%s",' "${ex[@]}"); toml="[${toml%,}]"
+   cmd=("$codex" exec resume "$(cat "$SD/thread")" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=$toml" "${common[@]}" -)
+@@ -136,7 +156,7 @@
+ 
+ # 7. Start, label, and wait for the thread id.
+ mkdir -p "$W/.aiur-runtime/tmp"
+-echo "$unit" > "$SD/unit"; echo "$mode" > "$SD/mode"; echo "$P" > "$SD/prompt"; [ $be = claude ] && echo "$login" > "$SD/claude-login"
++echo "$unit" > "$SD/unit"; echo "$mode" > "$SD/mode"; echo "$P" > "$SD/prompt"; echo "$be" > "$SD/backend"; [ $be = claude ] && echo "$login" > "$SD/claude-login"
+ "${run[@]}" "${cmd[@]}" || done_ 7 "systemd-run failed"
+ gh issue edit "$n" -R "$repo" --add-label agent:in-progress --remove-label agent:todo --remove-label agent:rework >/dev/null || echo "warn: label edit failed"
+ for i in $(seq 1 24); do

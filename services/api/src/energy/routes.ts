@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 
 import {
-  AgentDefault,
+  AgentRules,
   EnergyCapsUpdate,
   EnergyLimits,
   EnergyPreferenceUpdate,
@@ -17,8 +17,7 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { listCurrentGameEditorGames } from '../games/authorize.js';
 import { adminResources, memberResources } from './contexts.js';
-import { AIUR_OFF, aiurOff, refuseAiurOff } from '../app/aiur-switch.js';
-import { agentOptions, offered, readAgentDefault, writeAgentDefault } from './agent-defaults.js';
+import { launcherAsks, readAgentRules, saveAgentRules } from './agent-rules.js';
 import { scheduleEnergyReminder } from './reminders.js';
 import { readHistory } from './samples.js';
 import { readEnergySnapshot } from './source.js';
@@ -111,26 +110,20 @@ const routes = new Hono<ApiBindings>()
     writeCaps(c.get('deps').db, caps, new Date());
     return c.json(await admin(c, actor.userId));
   })
-  // The model, class and effort a creator's new tickets run on (#2158), with what aiur's config offers.
-  .get('/agent-defaults', async (c) => {
-    const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
-    const { db, registry } = c.get('deps');
+  // How every new task gets its agent (#5123): one set of rules for the whole app, or null where nothing follows them.
+  .get('/agent-rules', (c) => {
+    platformAdmin(c);
     c.header('Cache-Control', 'private, no-store');
-    const value = readAgentDefault(db, actor.userId);
-    // With aiur off nothing lists the model routes, so the web hides the row.
-    if (aiurOff(c.get('deps'))) return c.json({ value, options: null, ...AIUR_OFF });
-    return c.json({ value, options: await agentOptions(registry.coreAiurClient) });
-  })
-  .put('/agent-defaults', async (c) => {
-    const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
-    const value = await parseBody(c, AgentDefault);
     const { db, registry } = c.get('deps');
-    refuseAiurOff(c.get('deps'));
-    const options = await agentOptions(registry.coreAiurClient);
-    if (options === null) throw new HttpError(503, 'model_routes_unavailable');
-    if (!offered(options, value)) throw new HttpError(422, 'model_not_offered');
-    writeAgentDefault(db, actor.userId, value, new Date());
-    return c.json({ value, options });
+    return c.json(launcherAsks(registry.agentRulesFile) ? readAgentRules(db) : null);
+  })
+  .put('/agent-rules', async (c) => {
+    platformAdmin(c);
+    const rules = await parseBody(c, AgentRules);
+    const { db, registry } = c.get('deps');
+    if (!launcherAsks(registry.agentRulesFile)) throw new HttpError(503, 'agent_rules_unavailable');
+    saveAgentRules(db, rules, registry.agentRulesFile);
+    return c.json(rules);
   })
   // Remind me on the Limit reached sheet (#2255): one inbox and push notice at the reset the refusal named.
   .post('/reminders', async (c) => {

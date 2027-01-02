@@ -1,12 +1,15 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { externalAgentSentence, SettingsExternalAgents } from './SettingsExternalAgents';
+import { ConnectAgent } from './ConnectAgent';
+import { externalAgentSentence } from './ConnectAgentDialog';
 
 const account = vi.hoisted(() => ({ data: undefined as { capability: string; platformRole: string } | undefined }));
 vi.mock('../../lib/api/capability', () => ({ useCapability: () => account }));
-// Agents cannot sign in here; with them, AccessKey.test.tsx has the second button.
+// Agents cannot sign in here; with them, AccessKey.test.tsx has the key.
 vi.mock('../../lib/api/agents', () => ({ useAgents: () => ({ agents: { data: { available: false } } }) }));
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'test-owner' } } }) }));
 
 const writeText = vi.fn();
 beforeEach(() => {
@@ -20,10 +23,16 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const renderButton = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConnectAgent />
+    </QueryClientProvider>,
+  );
 function open() {
-  render(<SettingsExternalAgents />);
-  fireEvent.click(screen.getByRole('button', { name: 'External agent support' }));
-  return screen.getByRole('dialog', { name: 'External agent support' });
+  renderButton();
+  fireEvent.click(screen.getByRole('button', { name: 'Connect an agent' }));
+  return screen.getByRole('dialog', { name: 'Connect an agent' });
 }
 
 it('names the public site and this instance, or this instance alone where there is no site', () => {
@@ -44,7 +53,11 @@ it('holds the sentence and one button, which copies it and says so', async () =>
   const dialog = open();
   const sentence = externalAgentSentence('', window.location.origin);
   expect(within(dialog).getByText(sentence)).toBeVisible();
-  expect(within(dialog).getAllByRole('button')).toHaveLength(1);
+  expect(
+    within(dialog)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['', 'Copy']);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Copy' }));
   // At once, in the tap itself: Safari refuses a later write.
   expect(writeText).toHaveBeenCalledExactlyOnceWith(sentence);
@@ -66,7 +79,7 @@ it('closes on a tap outside and on Escape, which a controller sends for back', (
   const dialog = open();
   fireEvent.click(dialog.parentElement!);
   expect(screen.queryByRole('dialog')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'External agent support' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Connect an agent' }));
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
 });
@@ -77,6 +90,6 @@ it.each([
   ['an account not read yet', undefined, false],
 ])('for %s', (_who, data, shown) => {
   account.data = data;
-  render(<SettingsExternalAgents />);
-  expect(screen.queryAllByRole('button', { name: 'External agent support' })).toHaveLength(shown ? 1 : 0);
+  renderButton();
+  expect(screen.queryAllByRole('button', { name: 'Connect an agent' })).toHaveLength(shown ? 1 : 0);
 });

@@ -6,7 +6,7 @@ import { GlassRow } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useTaskModel, type TaskRead } from '../worker-builds/useTaskReads';
 import { AgentChoices, summary } from './AgentChoices';
-import './agent-defaults.css';
+import './ticket-model.css';
 
 /**
  * The Task tab's own Model, Class and Effort (#2158), ported from SettingsModels2158.dc.html `page="ticket"`
@@ -36,27 +36,20 @@ export function TicketModel({
   // Nothing to choose from (aiur off, a QA ticket, or the routes unreadable): the Task tab shows its workflow alone.
   if (!options?.length) return null;
   const value = save.isPending ? save.variables : (view?.value ?? null);
-  const fallback = view?.default ?? null;
   // A rung's effort label with no model label yet: the first model picked keeps it.
   const effort = view?.effort ?? null;
   return (
-    <GlassRow className="agent-defaults ticket-model" data-part="ticket-inline">
-      <p className="agent-defaults-summary">This task</p>
+    <GlassRow className="ticket-model" data-part="ticket-inline">
+      <p className="ticket-model-summary">This task</p>
       <AgentChoices
         value={value ?? (effort ? { backend: '', model: null, effort } : null)}
         options={options}
         disabled={save.isPending || !view?.editable}
         onPick={save.mutate}
       />
-      {(value || fallback) && (
-        <p className="agent-defaults-summary" data-part="ticket-summary">
-          {value && (
-            <>
-              {title || 'This task'} runs on <b>{summary(value)}</b>.
-            </>
-          )}
-          {value && fallback && ' '}
-          {fallback && `Your Settings default is ${summary(fallback)}.`}
+      {value && (
+        <p className="ticket-model-summary" data-part="ticket-summary">
+          {title || 'This task'} runs on <b>{summary(value)}</b>.
         </p>
       )}
       {save.isError && <p role="alert">Not saved</p>}

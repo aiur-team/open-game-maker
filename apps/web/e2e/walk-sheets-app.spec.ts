@@ -125,19 +125,11 @@ for (const { title, todo, run } of sheetTests([
   { name: 'Settings, Display', docked: true, open: (page) => openSettings(page, '/settings/display') },
   { name: 'Settings, Budget', docked: true, open: (page) => openSettings(page, '/settings/budget') },
   {
-    name: 'Settings, External agent support',
+    name: 'Settings, Connect an agent',
     open: async (page) => {
       await openSettings(page, '/settings/agents');
-      await button(page, /^External agent support/).click();
-      return dialog(page, 'External agent support');
-    },
-  },
-  {
-    name: 'Settings, Access key',
-    open: async (page) => {
-      await openSettings(page, '/settings/agents');
-      await button(page, 'Create access key').click();
-      return dialog(page, 'Access key');
+      await button(page, 'Connect an agent').click();
+      return dialog(page, 'Connect an agent');
     },
   },
   {

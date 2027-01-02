@@ -14,7 +14,7 @@ import { PLANNER_TICKET_KEY, pinPlannerTicketLimit, plannerIssue } from './plann
 import { dependencyOrder } from './plan-order.js';
 import { gateNotLifted, recordPreflightFailure } from './preflight-failure.js';
 import { withJobDispatchLock } from './job-lock.js';
-import { creatorDefaultLabels, renderIssue, renderRepairIssue, ticketHome, usdFromMicro } from './render.js';
+import { renderIssue, renderRepairIssue, ticketHome, usdFromMicro } from './render.js';
 import { CREATOR_LANE_LABELS, stagePlannerChild } from './stage-planner-child.js';
 import type { FileResult, IntakeAlert, IntakeDeps } from './types.js';
 import { parkedQaChild } from './qa-child.js';
@@ -372,7 +372,7 @@ export function createIntake(deps: IntakeDeps) {
         try {
           issue = await deps.issues.findByMarkers(repo, jobId, ticket.key);
           if (!issue) {
-            const labels = [...routingLabelsFor(ticket), ...creatorDefaultLabels(deps.db, found.job, rendered.labels)];
+            const labels = routingLabelsFor(ticket);
             await ensureRoutingLabels(labels);
             rendered.labels.push(...labels);
             try {

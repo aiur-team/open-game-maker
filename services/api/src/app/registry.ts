@@ -168,6 +168,8 @@ export interface Registry {
   energyNetlifyLog: string | null;
   /** Where an emergency stop reaches past the API; null outside the studio (#3721). */
   costStops: import('../costs/sync.js').CostStopSeams | null;
+  /** Where this host's worker launcher reads how new tasks get their agent; null outside the studio (#5123). */
+  agentRulesFile: string | null;
 }
 
 export function createRegistry(): Registry {
@@ -205,6 +207,7 @@ export function createRegistry(): Registry {
     energyReadings: null,
     energyNetlifyLog: null,
     costStops: null,
+    agentRulesFile: null,
   };
 }
 

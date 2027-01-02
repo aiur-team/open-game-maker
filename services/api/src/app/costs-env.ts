@@ -18,6 +18,8 @@ export const costsEnvSpec = {
   OGM_COSTS_GITHUB_ACCOUNT: { kind: 'string', required: false },
   // What an admin stopped, for this host's scripts (#3721): deploys, the image broker, the fal client, the launcher.
   OGM_COST_STOPS_FILE: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'cost-stops.json') },
+  // How new tasks get their agent, for the worker launcher (#5123).
+  OGM_AGENT_RULES_FILE: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'agent-rules.json') },
   OGM_ASSET_CDN_REPORT: {
     kind: 'path',
     default: join(homedir(), '.local', 'share', 'ogm', 'asset-cdn-report.json'),

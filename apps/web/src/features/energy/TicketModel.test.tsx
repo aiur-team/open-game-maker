@@ -20,7 +20,6 @@ beforeEach(() => {
   stored = {
     value: { backend: 'claude', model: 'opus-5-5', effort: 'high' },
     effort: null,
-    default: { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' },
     options,
     editable: true,
   };
@@ -47,12 +46,10 @@ const open = (client = new QueryClient()) =>
     </QueryClientProvider>,
   );
 
-it("shows this ticket's model beside the Settings default and saves a change to this ticket only", async () => {
+it("shows this ticket's model and saves a change to this ticket only", async () => {
   open();
   const line = await screen.findByText(/Forest road runs on/u);
-  expect(line).toHaveTextContent(
-    'Forest road runs on Claude opus-5-5 · high. Your Settings default is Codex gpt-6.1-terra · medium.',
-  );
+  expect(line).toHaveTextContent('Forest road runs on Claude opus-5-5 · high.');
   fireEvent.click(screen.getByRole('button', { name: 'fable' }));
   await waitFor(() => expect(line).toHaveTextContent('Forest road runs on Claude fable · high.'));
   const put = fetcher.mock.calls.find(([, init]) => init?.method === 'PUT');
@@ -61,7 +58,7 @@ it("shows this ticket's model beside the Settings default and saves a change to 
 });
 
 it('stays out of the Ticket tab when there is nothing to choose from', async () => {
-  stored = { value: null, effort: null, default: null, options: null, editable: false };
+  stored = { value: null, effort: null, options: null, editable: false };
   const { container } = open();
   await waitFor(() => expect(fetcher).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 0));
