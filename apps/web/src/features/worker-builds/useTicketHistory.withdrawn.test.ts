@@ -114,3 +114,10 @@ it('reaches the older lines again after one answer that was too short', () => {
   expect(shown()).toEqual([3, 4]);
   expect(result.current.hasOlder).toBe(true);
 });
+
+it('reaches the older lines after a first answer without the worker’s part', () => {
+  const { shown, rerender, result } = open(page([1, 5], undefined, true));
+  rerender({ latest: page([4, 5, 6], 'page-1') });
+  expect(shown()).toEqual([1, 4, 5, 6]);
+  expect(result.current.hasOlder).toBe(true);
+});

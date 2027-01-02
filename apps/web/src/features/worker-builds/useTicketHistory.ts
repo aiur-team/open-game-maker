@@ -82,7 +82,9 @@ function useCursor() {
     done.current = new Set();
     setOlder(cursor);
   }, []);
-  return { older, setOlder, done, restart };
+  /** The cursor comes from an answer that was too short: the first one was partial, or the last one took lines off. */
+  const shrunk = useRef(false);
+  return { older, setOlder, done, restart, shrunk };
 }
 
 /** Reads the shown lines before the newest page again, and takes off those the server no longer has. */
@@ -146,13 +148,11 @@ function useRecheck(
  */
 export function useTicketHistory(path: string, latest: TicketConversationPage | undefined) {
   const { lines, linesRef, merge, remove } = useLines();
-  const { older, setOlder, done, restart } = useCursor();
+  const { older, setOlder, done, restart, shrunk } = useCursor();
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [refusal, failedPage] = useRefusedPage(path);
   const pathRef = useRef(path);
   const filling = useRef(false);
-  /** The last whole answer took lines off. */
-  const shrunk = useRef(false);
 
   // Another ticket starts from nothing; reads still running for the previous one are dropped.
   useEffect(() => {
@@ -172,6 +172,7 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
     // The first read sets the scroll-back cursor; later polls only add lines and leave it at the oldest one shown.
     if (!known.length) {
       merge(latest.messages, true);
+      shrunk.current = latest.workerUnavailable;
       setOlder(latest.older);
       return;
     }
@@ -183,7 +184,7 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
       shrunk.current = true;
       setOlder(undefined);
     } else if (shrunk.current && latest.older) {
-      // The conversation is longer again than the short answer said: scrolling back must reach all of it.
+      // The conversation is longer than the short answer said: scrolling back must reach all of it.
       shrunk.current = false;
       restart(latest.older);
     }
@@ -210,7 +211,7 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
     })()
       .catch(failedPage)
       .finally(() => (filling.current = false));
-  }, [failedPage, latest, linesRef, merge, path, remove, restart, setOlder]);
+  }, [failedPage, latest, linesRef, merge, path, remove, restart, setOlder, shrunk]);
 
   useRecheck(path, latest, linesRef, { remove, failedPage });
 
