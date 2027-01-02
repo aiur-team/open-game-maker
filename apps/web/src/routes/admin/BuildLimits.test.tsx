@@ -119,3 +119,29 @@ it('lets games use paid services while they are played', async () => {
   fireEvent.click(await screen.findByRole('switch', { name: 'Paid services while playing' }));
   await waitFor(() => expect(sent).toEqual(['PATCH admin/gameplay {"paidApisDuringGameplay":true}']));
 });
+
+/* #4885: an admin who is not told may think that paid services are off while they are on. */
+it('says when that could not be saved, until a save goes through', async () => {
+  open();
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  const paid = await screen.findByRole('switch', { name: 'Paid services while playing' });
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    init?.method === 'PATCH' ? Response.json({ error: 'internal' }, { status: 500 }) : answer(url, init),
+  );
+  fireEvent.click(paid);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Change could not be saved. Try again.');
+  expect(paid).not.toBeChecked();
+  vi.mocked(fetch).mockImplementation(answer);
+  fireEvent.click(paid);
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+});
+
+it('says when it could not be read whether games may use paid services', async () => {
+  open();
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).endsWith('/admin/gameplay') ? Response.json({ error: 'internal' }, { status: 500 }) : answer(url, init),
+  );
+  expect(await screen.findByRole('alert')).toBeVisible();
+  expect(screen.queryByRole('switch')).toBeNull();
+});

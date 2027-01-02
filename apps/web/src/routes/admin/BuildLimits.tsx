@@ -16,7 +16,7 @@ import {
 } from '../../components/glass';
 import { useEnergyAdmin, useSaveEnergy } from '../../features/energy/api';
 import { SettingsSheet } from '../settings/SettingsSheet';
-import { AdminError } from './AdminError';
+import { AdminError, adminAccountChanged, needsFreshSignIn } from './AdminError';
 import { adminKeys, adminRequest, invalidateAdmin, useAdminBudget, useAdminSettings } from './api';
 import { dollars, dollarText, parseDollars } from './money';
 import type { AdminSettings } from './types';
@@ -305,6 +305,12 @@ function Zone({
   );
 }
 
+/** What went wrong, unless signing in again or reloading is what helps. */
+function Failed({ error, children }: { error: unknown; children: string }) {
+  if (needsFreshSignIn(error) || adminAccountChanged(error)) return <AdminError errors={[error]} />;
+  return <small role="alert">{children}</small>;
+}
+
 /** Whether a game may use a paid service while someone plays it. */
 function PaidWhilePlaying() {
   const settings = useQuery({
@@ -317,12 +323,17 @@ function PaidWhilePlaying() {
       adminRequest('/admin/gameplay', { method: 'PATCH', json: { paidApisDuringGameplay: allowed } }),
     onSuccess: () => invalidateAdmin(adminKeys.gameplay()),
   });
-  if (!settings.data) return null;
+  if (!settings.data)
+    return settings.isError ? (
+      <GlassRow className="settings-row">
+        <Failed error={settings.error}>Paid services while playing could not be read.</Failed>
+      </GlassRow>
+    ) : null;
   return (
     <GlassRow className="settings-row">
       <span className="settings-grow" id="limit-playing">
         Paid services while playing
-        {save.isError && <small role="alert">Change could not be saved. Try again.</small>}
+        {save.isError && <Failed error={save.error}>Change could not be saved. Try again.</Failed>}
       </span>
       <GlassSwitch
         aria-labelledby="limit-playing"
