@@ -2,6 +2,7 @@ require('ogm-boot.guards')
 local setVolumes = require('ogm-boot.volumes')
 local design = require('ogm-boot.design')
 require('ogm-boot.online')
+local networkFrame = require('ogm-boot.network')
 require('game-main')
 
 local run = love.run
@@ -35,6 +36,8 @@ function love.run(...)
       if message == 'bridge' and paused then design.redraw() end
       return
     end
-    return frame(...)
+    local status, restart = frame(...)
+    networkFrame()
+    return status, restart
   end
 end

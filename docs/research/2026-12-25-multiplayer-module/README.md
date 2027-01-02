@@ -283,6 +283,12 @@ is patched to call it gets the room, ready, start and end, and text messages to 
 **For a game whose code stays as it is,** the shim of step 5 replaces the two Lua modules `enet` and `socket`, because a
 browser page cannot open a UDP socket.
 
+**Built on January 2, 2027,** on `love.ogm.online` instead of `Session`, which has no implementation yet
+([shim-love.md](../../reference/shim-love.md#a-game-with-network-code-of-its-own)). It differs from the tables below in
+four points: packets also travel before a match; a client finds the host by asking the room; every reliable packet has a
+number, so a hole is noticed by the shim itself; and unreliable packets arrive in order, because the room still has one
+ordered line.
+
 **`enet`**
 
 | Call                                                                                             | On the module                                                                                                                   |

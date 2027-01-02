@@ -156,6 +156,30 @@ hidden stays connected, but his game sends nothing. `beats` goes
 up once a second during a match while this player's own connection is alive. The room stamps `from`; what the text says is not
 checked by anybody, so the game checks it. Nothing decides who leads: that is the game's own rule.
 
+### A game with network code of its own
+
+A browser has no UDP. A game that uses `enet` or `socket.udp` therefore gets versions of them that carry its packets
+through the room, and its code stays as it is. The rest of LuaSocket is the engine's own. The manifest needs the same
+`net` as above.
+
+- **Who hosts.** Only the room's first player can: `enet.host_create('*:port')` answers `nil` and an error on the other
+  devices. Clients find the host whatever address they connect to. A game can also find it by a UDP broadcast, as in a
+  local network. The players have the invented addresses `10.0.0.1` to `10.0.0.9`.
+- **The match.** Nothing here starts one. Packets travel in the room before a match as well as in one, and friends can
+  join only before. A game that wants a match calls `love.ogm.online.ready` and `start` **before** it connects, because
+  the start and the end of a match disconnect everybody.
+- **Reliable packets** arrive whole and in order, or the peer gets `disconnect`. That also happens when a player's
+  connection breaks, so a game that lets nobody join while it runs must treat a break as leaving.
+- **Speed.** The packets of a moment share one message, at most 27 a second and about 12 KB each. So a game that sends in
+  every frame waits up to 37 ms longer than the connection takes. Unreliable packets that waited over 0.25 s are dropped.
+- **Nobody waits.** `host:service(1000)` and `socket:settimeout(5)` answer at once, because waiting would freeze the
+  page. A loop that runs until an event comes never ends: patch it to ask once in each update. Code in `love.thread` does
+  not run.
+- **Not secret.** When several players get packets at the same moment, each device receives all of them and picks out its
+  own.
+- **Alone.** A server and a client on one device reach each other without a room.
+- TCP, `socket.http` and bandwidth limits do nothing.
+
 ## Runtime patches and guards
 
 Patches use unique exact anchors and staging fails if an anchor is absent or repeated:
