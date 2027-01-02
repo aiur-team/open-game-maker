@@ -1,9 +1,13 @@
+import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 
 export type BlocklistLoader = { load(): Promise<ReadonlySet<string> | null> };
 
-/** The hash of a file with no bytes. Older lists hold it when a pack has one, and it would match every `.gitkeep`. */
-const EMPTY_FILE = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+/**
+ * Whole files that hold nothing to protect, though a list can name them: no bytes, as in `.gitkeep`, and an empty list,
+ * which a game's turned-down assets are once the last one is taken back (#4507). Only these exact contents.
+ */
+const NOTHING = ['', '[]', '[]\n'].map((content) => createHash('sha256').update(content).digest('hex'));
 
 export function parseBlocklist(content: string): Set<string> {
   const hashes = new Set<string>();
@@ -11,7 +15,7 @@ export function parseBlocklist(content: string): Set<string> {
     const hash = /^([0-9a-f]{64})(?:\s|$)/iu.exec(line.trim())?.[1];
     if (hash !== undefined) hashes.add(hash.toLocaleLowerCase());
   }
-  hashes.delete(EMPTY_FILE);
+  for (const hash of NOTHING) hashes.delete(hash);
   return hashes;
 }
 

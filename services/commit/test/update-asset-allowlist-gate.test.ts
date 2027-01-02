@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import type { BoundaryApi } from '../src/boundary/api-client.js';
-import type { BlocklistLoader } from '../src/boundary/blocklist.js';
+import { parseBlocklist, type BlocklistLoader } from '../src/boundary/blocklist.js';
 import { GitHubRequestError } from '../src/github-request.js';
 import { updateAssetAllowlist } from '../src/ops/update-asset-allowlist.js';
 import { RealBoundaryGate } from '../src/publish-gate/gate.js';
@@ -23,7 +25,7 @@ const blocklist: BlocklistLoader = {
 };
 
 /** A monorepo game checked by the real publish gate. */
-function gameRepository(extra: Record<string, string> = {}) {
+function gameRepository(extra: Record<string, string> = {}, listed = blocklist) {
   const files = new Map<string, string>([
     ['games/castle-game/assets.lock.json', JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [] })],
     ...Object.entries(extra),
@@ -47,7 +49,7 @@ function gameRepository(extra: Record<string, string> = {}) {
     throw new Error(`unexpected route ${route}`);
   });
   const context = contextWith(request);
-  context.gate = new RealBoundaryGate({ app: context.app, api, blocklist });
+  context.gate = new RealBoundaryGate({ app: context.app, api, blocklist: listed });
   return { context, files, calls };
 }
 
@@ -85,6 +87,37 @@ describe('update asset allowlist through the publish gate', () => {
       assets: [{ id: 'kenney/barrel' }],
     });
     expect(files.get('games/castle-game/assets.decisions.json')).toContain('Too shiny');
+  });
+
+  describe('with a protected file that is the same as what is saved (#4507)', () => {
+    const at = '2026-12-20T00:00:00.000Z';
+    const path = 'games/castle-game/assets.dislikes.json';
+    const dislike = (id: string) => ({ id, at, source: 'Chat' });
+    const saved = (ids: string[]) => `${JSON.stringify(ids.map(dislike), null, 2)}\n`;
+    const takeBack = (protectedFile: string, ids: string[]) => {
+      const hash = createHash('sha256').update(protectedFile).digest('hex');
+      const list: BlocklistLoader = { load: async () => parseBlocklist(`${hash}  3  pack/file\n`) };
+      const game = gameRepository({ [path]: saved(ids) }, list);
+      const op = {
+        ...{ kind: 'update_asset_allowlist' as const, gameId: 'game-1', additions: [], removals: [] },
+        restore: ['kenney/crate'],
+      };
+      return { ...game, result: updateAssetAllowlist(op, game.context) };
+    };
+
+    it('takes back the only thumbs down', async () => {
+      const { result, files } = takeBack('[]\n', ['kenney/crate']);
+      expect(await result).toMatchObject({ ok: true, sha: 'next-sha' });
+      expect(files.get(path)).toBe('[]\n');
+    });
+
+    it('still refuses any other protected file', async () => {
+      const { result } = takeBack(saved(['kenney/barrel']), ['kenney/barrel', 'kenney/crate']);
+      expect(await result).toMatchObject({
+        ok: false,
+        verdict: { allowed: false, reasons: [expect.objectContaining({ code: 'denylist', path })] },
+      });
+    });
   });
 
   it('still refuses a secret in the selection files', async () => {
