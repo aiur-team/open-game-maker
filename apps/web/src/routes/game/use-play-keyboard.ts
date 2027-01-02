@@ -35,22 +35,22 @@ export function usePlayKeyboard(
   }, [frame, plays]);
 }
 
-/** Escape opens the page's own menu and Tab goes through the page, so both stay there. */
-const PAGE_KEYS = new Set(['Escape', 'Tab']);
+/** Escape opens the page's own menu, Tab goes through the page, and F5 and its like are the browser's. */
+const PAGE_KEYS = /^(Escape|Tab|F\d+)$/u;
 
 function passFirstKey(frame: Pick<GameFrameController, 'passKey'>): () => void {
-  let passed: string | undefined;
+  let passed: KeyboardEvent | undefined;
   const onKey = (event: KeyboardEvent) => {
     if (!event.isTrusted) return;
     if (event.type === 'keyup') {
-      if (event.code !== passed) return;
+      if (event.code !== passed?.code) return;
       passed = undefined;
     } else {
       const { activeElement: active, body } = document;
       if (active && active !== body) return;
       if (event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
-      if (PAGE_KEYS.has(event.code) || openModals(COVERS).length > 0) return;
-      passed = event.code;
+      if (PAGE_KEYS.test(event.code) || openModals(COVERS).length > 0) return;
+      passed = event;
     }
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -61,5 +61,7 @@ function passFirstKey(frame: Pick<GameFrameController, 'passKey'>): () => void {
   return () => {
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keyup', onKey, true);
+    /* The play screen ends with the key still down. */
+    if (passed) frame.passKey?.(new KeyboardEvent('keyup', passed));
   };
 }

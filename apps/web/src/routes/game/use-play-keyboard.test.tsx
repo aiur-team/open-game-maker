@@ -172,12 +172,22 @@ it('moves nothing on a touchscreen until a key is pressed, which the game gets w
   ]);
 });
 
+it('releases a key that is still down when the play screen ends', () => {
+  onTouchscreen();
+  hearKeys();
+  const { unmount } = plays();
+  press('KeyA');
+  unmount();
+  expect(passKey.mock.lastCall![0]).toMatchObject({ type: 'keyup', code: 'KeyA' });
+});
+
 it('leaves a key on a touchscreen to the page when it is not for the game', () => {
   onTouchscreen();
   hearKeys();
   plays();
   press('Escape');
   press('Tab');
+  press('F5');
   press('KeyR', { ctrlKey: true });
   press('KeyA', { repeat: true });
   press('KeyA', {}, 'keydown', false);

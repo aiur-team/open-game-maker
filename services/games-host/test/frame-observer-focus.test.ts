@@ -18,7 +18,15 @@ const host = { postMessage };
 
 const dispatch = (type: string, event: object = {}) => {
   const target = { tagName: 'CANVAS' };
-  const sent = { type, defaultPrevented: false, repeat: false, target, stopPropagation: vi.fn(), ...event };
+  const sent = {
+    type,
+    defaultPrevented: false,
+    repeat: false,
+    target,
+    stopPropagation: vi.fn(),
+    stopImmediatePropagation: vi.fn(),
+    ...event,
+  };
   for (const [name, listener] of listeners) if (name === type) listener(sent);
   return sent;
 };
@@ -282,12 +290,20 @@ it('gives a game on a touchscreen the key that the host sends after the focus, a
   expect(canvas.focus).toHaveBeenCalledWith(canvasIsAsked);
   expect(canvas.dispatchEvent.mock.calls).toEqual([[expect.objectContaining({ type: 'keydown', ...key })]]);
   dispatch('keyup', { ...key, isTrusted: true, target: body });
-  dispatch('keyup', { ...key, isTrusted: true, target: body });
   expect(canvas.dispatchEvent.mock.calls.slice(1)).toEqual([[expect.objectContaining({ type: 'keyup', ...key })]]);
   // The browser keeps the release on the host's page when it is quicker than the focus.
   send(true);
   send(false);
   expect(canvas.dispatchEvent).toHaveBeenCalledTimes(4);
+  // The game was busy, and hears the release before the key: it is not left held.
+  dispatch('keyup', { ...key, isTrusted: true, target: body });
+  send(true);
+  expect(canvas.dispatchEvent.mock.calls.slice(4).map(([{ type }]) => type)).toEqual(['keydown', 'keyup']);
+  // One that the frame had all along says nothing about the next.
+  dispatch('keydown', { ...key, isTrusted: true, target: canvas });
+  dispatch('keyup', { ...key, isTrusted: true, target: canvas });
+  send(true);
+  expect(canvas.dispatchEvent).toHaveBeenCalledTimes(7);
 });
 
 it('keeps the key of the host from a field of the game', () => {

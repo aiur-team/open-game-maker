@@ -65,3 +65,27 @@ test('a key on a touchscreen stays with a field and a menu of the page', async (
   expect((await gameState(frame))!.count).toBe(0);
   await expect(page.locator('.game-frame iframe')).not.toBeFocused();
 });
+
+test('a quick tap on a key while the game is busy does not stay held', async ({ page }) => {
+  const frame = await openKeyboardGame(page);
+  const count = async () => (await gameState(frame))!.count;
+  await frame.getByRole('button', { name: 'Play' }).tap();
+  await expect.poll(async () => (await gameState(frame))!.open).toBeUndefined();
+  await frame.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  const before = await count();
+  // A long frame, such as a level that loads.
+  await frame.evaluate(() => {
+    setTimeout(() => {
+      const end = performance.now() + 500;
+      while (performance.now() < end);
+    }, 50);
+  });
+  await page.waitForTimeout(150);
+  await page.keyboard.press('KeyW', { delay: 50 });
+  await expect.poll(count).toBeGreaterThan(before);
+  await page.waitForTimeout(300);
+  const after = await count();
+  await page.waitForTimeout(500);
+  expect(await count()).toBe(after);
+});

@@ -80,16 +80,20 @@ export function frameControls(frame: FrameControlSource, switched = () => Promis
   const focusGame = () => {
     if (!frame.overlay?.focusPointer()) frame.iframe?.focus({ preventScroll: true, focusVisible: false });
   };
+  /* Where the last key went: its release goes there too, whatever has the focus by then. */
+  let keyTarget: Element | undefined;
   return {
     focusGame,
     passKey: (event) => {
       const down = event.type === 'keydown';
-      if (down) focusGame();
-      const { activeElement: active } = document;
+      if (down) {
+        focusGame();
+        const { activeElement: active, body } = document;
+        keyTarget = active && active !== body && active !== frame.iframe ? active : undefined;
+      }
       const { code, key, keyCode, location, shiftKey } = event;
       // The pointer of a game that has one lies on this page. Everything else listens in its frame (frame-observer.ts).
-      if (active && active !== document.body && active !== frame.iframe)
-        active.dispatchEvent(new KeyboardEvent(event.type, event));
+      if (keyTarget) keyTarget.dispatchEvent(new KeyboardEvent(event.type, event));
       else
         frame.iframe?.contentWindow?.postMessage(
           { type: 'ogm.frame.key.v1', down, key: { code, key, keyCode, location, shiftKey } },

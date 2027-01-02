@@ -10,6 +10,7 @@ export const FRAME_OBSERVER = `(() => {
     else if (event.pointerType === 'mouse' || event.pointerType === 'pen') window.parent.postMessage({ type: 'ogm.frame.other.v1', mouse: true }, '*');
   }, { capture: true, passive: true });
   window.addEventListener('keydown', (event) => {
+    if (event.isTrusted) held.add(event.code);
     // The page of a Mini game throws instead of an answer.
     try { if (event.target === document.body && handOff(event)) return; } catch {}
     if (!event.repeat) window.parent.postMessage({ type: 'ogm.frame.other.v1' }, '*');
@@ -82,11 +83,14 @@ export const FRAME_OBSERVER = `(() => {
   // On a touchscreen the host's page gets the first key, moves the focus in here and sends the key after it (#5315). The
   // browser may still keep the focus from the canvas, so the key goes to it by itself, and its release too.
   let passed;
+  // While the game is busy, the release of a quick tap is heard before the key that the host sent.
+  const held = new Set();
+  let early;
   const pass = (type, key) => {
     const copy = new KeyboardEvent(type, { ...key, bubbles: true, cancelable: true, composed: true });
     // The constructor leaves out the old key numbers, which Emscripten's SDL still reads.
     for (const name of ['keyCode', 'which']) Object.defineProperty(copy, name, { value: key.keyCode });
-    passed.target.dispatchEvent(copy);
+    return passed.target.dispatchEvent(copy);
   };
   window.addEventListener('message', (event) => {
     if (event.source !== window.parent || event.data?.type !== 'ogm.frame.key.v1') return;
@@ -101,7 +105,10 @@ export const FRAME_OBSERVER = `(() => {
       if (!target || isField(target)) return;
       if (target !== active) focusOn(target);
       passed = { target, code: key.code };
-      pass('keydown', key);
+      // A browser clicks a button only for a key of its own.
+      if (pass('keydown', key) && target.tagName === 'BUTTON' && /^(Enter|Space)$/.test(key.code)) target.click();
+      if (early === key.code) release(key);
+      early = undefined;
     } catch {}
   });
   const release = (key) => {
@@ -109,10 +116,15 @@ export const FRAME_OBSERVER = `(() => {
     pass('keyup', key);
     passed = undefined;
   };
+  window.addEventListener('blur', () => { held.clear(); early = undefined; });
   window.addEventListener('keyup', (event) => {
-    if (passed?.code !== event.code || !event.isTrusted) return;
-    if (event.target === passed.target) passed = undefined;
-    else release({ code: event.code, key: event.key, keyCode: event.keyCode });
+    if (!event.isTrusted) return;
+    if (!held.delete(event.code)) early = event.code;
+    if (passed?.code !== event.code) return;
+    early = undefined;
+    if (event.target === passed.target) { passed = undefined; return; }
+    event.stopImmediatePropagation();
+    release({ code: event.code, key: event.key, keyCode: event.keyCode });
   }, true);
   window.__ogmTouchObserverV1 = true;
   // These drawing hooks run after the Mini game realm guards browser globals.
