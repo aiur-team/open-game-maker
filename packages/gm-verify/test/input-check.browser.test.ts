@@ -331,7 +331,8 @@ it.each<[Fault, string, InputResult['verdict'], string]>([
     const results = await check(`${fault}-${way}`, fault, [way]);
     expect(results.at(-1)).toMatchObject({ verdict, reason: expect.stringContaining(reason) });
   },
-  900_000,
+  /* A case may take 300 s, and 600 s more when that leaves it open. */
+  1_200_000,
 );
 
 /* The app opens a reloaded game where it was, so the start button never came for the next round. */
@@ -341,7 +342,7 @@ it.each<[Fault]>([['resumes'], ['resumes-over']])(
     const results = await check(fault!, fault, ['touch-tablet-chromium']);
     expect(results.at(-1)).toMatchObject({ verdict: 'pass', reason: expect.stringContaining('changed the game') });
   },
-  900_000,
+  1_200_000,
 );
 
 /* One case ran for ten minutes, and said nothing of what it had been doing. */
