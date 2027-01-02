@@ -292,7 +292,7 @@ const routes = new Hono<ApiBindings>()
               (principal.platformRole === 'admin' || principal.platformRole === 'maintainer')) ||
               authorize(actorFromPrincipal(principal), 'game.delist', { ownerId }).ok),
           canPlay,
-          ...(await artworkWithLogo(c.get('deps'), game, artwork, principal.userId, logoRequests)),
+          ...(await artworkWithLogo(c.get('deps'), game, artwork, principal.userId, logoRequests, owns)),
           ...(trailerUrl ? { trailerUrl: apiOrigin + trailerUrl } : {}),
           stats: stats.get(game.id),
           lastPlayedAt: playedAt.get(game.id) ?? null,

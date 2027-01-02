@@ -4,7 +4,7 @@ import { inArray } from 'drizzle-orm';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
-import { type GameRow, isOwner } from '../games/games.js';
+import { type GameRow, ownerCheck } from '../games/games.js';
 import type { GameMedia } from '../games/media.js';
 import { userHasOwnerRights } from '../games/review-admin.js';
 import { backgroundPortrait, portraitVariantId } from './background-portrait.js';
@@ -116,8 +116,9 @@ async function renamedLogo(
   game: GameRow,
   viewerId: string,
   requests?: ReadonlyMap<string, LogoRequest>,
+  owns = ownerCheck(deps.db, viewerId),
 ) {
-  if (!isOwner(deps.db, game, viewerId)) return {};
+  if (!owns(game)) return {};
   const logo = await gameLogoSelection(deps, game, requests);
   if (logo?.status !== 'ready') return {};
   const row = requests?.get(logo.requestId) ?? findRequest(deps, logo.requestId);
@@ -136,9 +137,10 @@ export async function artworkWithLogo(
   artwork: GameMedia | undefined,
   viewerId: string,
   requests?: ReadonlyMap<string, LogoRequest>,
+  owns = ownerCheck(deps.db, viewerId),
 ) {
   const media = withWizardLogo(artwork, await gameLogoMedia(deps, game, requests));
-  return { ...media, ...(await renamedLogo(deps, game, viewerId, requests)) };
+  return { ...media, ...(await renamedLogo(deps, game, viewerId, requests, owns)) };
 }
 
 export async function gameLogoBytes(deps: AppDeps, game: GameRow, path: string): Promise<Buffer> {
