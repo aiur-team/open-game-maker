@@ -7,6 +7,8 @@ import { queryClient } from '../../app/query';
 import type { ApiInit } from '../../lib/api/client';
 import { GameConversation } from './GameConversation';
 import type { GameConversationTurn } from './game-conversation-turns';
+import { ChatLimit } from './ChatLimit';
+import { ChatCovered } from './stop-composer-voice';
 
 const api = vi.hoisted(() => vi.fn<(path: string, init?: ApiInit) => Promise<unknown>>());
 vi.mock('../../lib/api/client', async (importOriginal) => ({
@@ -88,4 +90,43 @@ it.each([
 it('stays out of a task’s chat', async () => {
   await open([refused(SOON)], 'j_1');
   expect(sheet()).toBeNull();
+});
+
+/** The sheet and the box by themselves, with a box that holds this. */
+function part(
+  turns: GameConversationTurn[],
+  over: { attachments?: unknown[]; isSending?: boolean; covered?: boolean },
+) {
+  const box = { value: '', attachments: over.attachments ?? [] } as unknown as ComposerElement;
+  const show = (isSending = false) => (
+    <QueryClientProvider client={queryClient}>
+      <ChatCovered value={over.covered ?? false}>
+        <ChatLimit gameId="g_1" turns={turns} isLoaded box={{ current: box }} isSending={isSending} />
+      </ChatCovered>
+    </QueryClientProvider>
+  );
+  const view = render(show(over.isSending));
+  return { box, sent: () => view.rerender(show()) };
+}
+
+it('leaves a picture that waits in the box alone', () => {
+  const picture = { name: 'a.png' };
+  const { box } = part([refused(PAST)], { attachments: [picture] });
+  expect(box).toMatchObject({ value: '', attachments: [picture] });
+});
+
+it('waits for a message on its way, which empties the box once more', () => {
+  const { box, sent } = part([refused(PAST)], { isSending: true });
+  expect(box.value).toBe('');
+  sent();
+  expect(box.value).toBe('Warmer torches');
+});
+
+it('quotes only the words, and not over a screen that covers the chat', () => {
+  const withAsset = { ...refused(SOON), message: 'Asset IDs: ["t1:ssi/pine@1.0"]\n\nMore of these' };
+  part([withAsset], { covered: true });
+  expect(sheet()).toBeNull();
+  cleanup();
+  part([withAsset], {});
+  expect(sheet()).toHaveTextContent('“More of these” is saved');
 });

@@ -85,6 +85,7 @@ export function GameConversation({
     text: string;
     attachments: ComposerAttachment[];
   }>(undefined);
+  const [isSending, setIsSending] = useState(false);
   const queries = useQueryClient();
   const confirmation = useChatConfirmation(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
   const { confirming, withConfirmation } = confirmation;
@@ -92,14 +93,7 @@ export function GameConversation({
   const { turns, loading, historyError, accessDenied, ownerOnly, takesContext, reload, send, sendDraft, observe } =
     thread;
   const { changes } = thread;
-  // The whole chat is the owner's: nothing to type here. A box that just got a refused message back stays usable.
-  const closed = ownerOnly && accessDenied;
-  useEffect(() => {
-    const box = draftRef.current;
-    if (!closed || !box) return;
-    box.setAttribute('disabled', '');
-    return () => box.removeAttribute('disabled');
-  }, [closed, draftRef]);
+  useClosedBox(draftRef, Boolean(ownerOnly && accessDenied));
   // A failed history read must not end a call in progress; only lost access does.
   const voiceEnabled = Boolean(dictationTarget && branchId && !loading && !accessDenied);
   const voiceTarget = useMemo<VoiceTarget | undefined>(
@@ -216,6 +210,7 @@ export function GameConversation({
         sendDisabled: accessDenied,
         submitDraft,
         onSendingChange: (sending) => {
+          setIsSending(sending);
           if (sending) return;
           const draft = sendingDraft.current;
           sendingDraft.current = undefined;
@@ -293,7 +288,13 @@ export function GameConversation({
       })}
       {working && stepFor(working)}
       {!taskJobId && active && composerVisible && (
-        <ChatLimit gameId={gameId} turns={turns} isLoaded={!loading && !historyError} box={draftRef} />
+        <ChatLimit
+          gameId={gameId}
+          turns={turns}
+          isLoaded={!loading && !historyError}
+          box={draftRef}
+          isSending={isSending}
+        />
       )}
     </Conversation>
   );
@@ -305,6 +306,16 @@ export function GameConversation({
       {content}
     </section>
   );
+}
+
+/** The whole chat is the owner's: nothing to type here. A box that just got a refused message back stays usable. */
+function useClosedBox(draftRef: RefObject<ComposerElement | null>, closed: boolean) {
+  useEffect(() => {
+    const box = draftRef.current;
+    if (!closed || !box) return;
+    box.setAttribute('disabled', '');
+    return () => box.removeAttribute('disabled');
+  }, [closed, draftRef]);
 }
 
 function CreatorTurn({ message, attachments }: { message: string; attachments: readonly ShownAttachment[] }) {

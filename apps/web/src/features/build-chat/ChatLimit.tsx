@@ -1,11 +1,14 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useContext, useEffect, useState, type RefObject } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import { usePanelNavigation } from '../editor/panel-navigation';
 import { LimitReachedSheet } from '../energy/LimitReached';
-import { restoreComposerDraft } from './composer-attachments';
 import { ownWords } from './edit';
 import type { GameConversationTurn } from './game-conversation-turns';
+import { ChatCovered } from './stop-composer-voice';
+
+/** The line that names attached library assets to the agent. The sheet quotes only what somebody wrote. */
+const ASSET_LINE = /^Asset IDs: \[.*\]$/gmu;
 
 /** The sheets somebody closed, by turn. The chat comes and goes with a task, with Play and with its panel. */
 const closedSheets = new Set<string>();
@@ -36,8 +39,11 @@ export function ChatLimit(props: {
   /** The whole conversation is there. */
   isLoaded: boolean;
   box: RefObject<ComposerElement | null>;
+  /** A message is on its way: the box is emptied once more when it is answered. */
+  isSending: boolean;
 }) {
-  const { gameId, turns, isLoaded, box } = props;
+  const { gameId, turns, isLoaded, box, isSending } = props;
+  const isCovered = useContext(ChatCovered);
   const { closeChat } = usePanelNavigation();
   const [, setClosed] = useState<string>();
   const waiting = waitingRequest(turns);
@@ -45,11 +51,12 @@ export function ChatLimit(props: {
   const back = isLoaded && isReady ? waiting.turn.id : undefined;
   const text = waiting?.text ?? '';
   useEffect(() => {
-    if (back === undefined || !box.current || putBack.has(back)) return;
+    if (back === undefined || !box.current || putBack.has(back) || isSending) return;
     putBack.add(back);
-    if (!box.current.value) restoreComposerDraft(box.current, text, []);
-  }, [back, text, box]);
-  if (!isLoaded || !waiting || isReady || waiting.turn !== turns.at(-1)) return null;
+    /* Only the words are set: a picture that waits there stays. */
+    if (!box.current.value && !box.current.attachments.length) box.current.value = text;
+  }, [back, text, box, isSending]);
+  if (isCovered || !isLoaded || !waiting || isReady || waiting.turn !== turns.at(-1)) return null;
   const { id } = waiting.turn;
   if (closedSheets.has(id)) return null;
   const close = () => {
@@ -60,7 +67,7 @@ export function ChatLimit(props: {
   return (
     <LimitReachedSheet
       resetsAt={waiting.resetsAt}
-      request={waiting.text}
+      request={waiting.text.replace(ASSET_LINE, '').trim()}
       remindUrl={editUrl}
       onEditByHand={() => {
         close();
