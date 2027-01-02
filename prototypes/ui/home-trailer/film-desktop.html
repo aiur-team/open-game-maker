@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Open Game Maker</title>
+<link rel="stylesheet" href="../../../apps/web/design-parity/fonts/fonts.css">
+<style>
+.ow {
+  --ink: #17141f;
+  --ink2: #4a4558;
+  --paper: #fff;
+  --line: rgba(23, 20, 31, 0.14);
+  --dev: #0c0c0f;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  font-family: Geist, system-ui, sans-serif;
+  color: var(--ink);
+  background: #fff;
+  container-type: inline-size;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 28px;
+}
+.ow * {
+  box-sizing: border-box;
+}
+.ow :where(h1, h2, p, ul, ol, figure) {
+  margin: 0;
+  padding: 0;
+}
+.ow :where(a) {
+  color: inherit;
+}
+.ow :where(img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.ow h1,
+.ow h2 {
+  text-wrap: balance;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.ow p,
+.ow li {
+  text-wrap: pretty;
+}
+.ow-sec {
+  position: relative;
+  isolation: isolate;
+  padding: 128px 0;
+  background: var(--base);
+}
+.s-top {
+  z-index: 10;
+}
+.s-top {
+  --base: #fff0ec;
+  --a: #ff6a5c;
+  --b: #ffc04a;
+  --c3: #ff8fb8;
+  --deep: #c0261a;
+}
+.ow-nav {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: max-content;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 32px rgba(40, 10, 10, 0.08);
+}
+.ow-nav img {
+  height: 32px;
+  width: auto;
+  margin-right: 12px;
+}
+.ow-nav a.in {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 9999px;
+  transition: background 0.3s var(--ease);
+}
+.ow-nav a.in:hover {
+  background: rgba(23, 20, 31, 0.07);
+}
+.ow-nav button {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ow-nav button svg {
+  width: 20px;
+  height: 20px;
+}
+.ow-nav .go {
+  margin-left: 4px;
+}
+.ow .ow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 12px 20px;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid var(--ink);
+  transition:
+    transform 0.5s var(--ease),
+    background 0.3s var(--ease);
+}
+.ow-btn:hover {
+  transform: translateY(-2px);
+}
+.ow-btn:active {
+  transform: scale(0.98);
+}
+.ow-btn:focus-visible,
+.ow a:focus-visible,
+.ow button:focus-visible {
+  outline: 3px solid var(--deep, #4a89ff);
+  outline-offset: 3px;
+}
+.ow-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.ow .ow-btn.sm {
+  font-size: 14px;
+  line-height: 20px;
+  padding: 8px 16px;
+}
+.s-top {
+  padding: 112px 0 0;
+  min-height: 900px;
+  display: flex;
+  flex-direction: column;
+}
+@container (max-width: 1100px) {
+  .ow {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .ow-sec {
+    padding: 80px 0;
+  }
+  .ow-nav {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+    justify-content: space-between;
+    padding: 6px 6px 6px 12px;
+  }
+  .ow-nav a.in {
+    display: none;
+  }
+  .ow-nav a.in.doc {
+    display: block;
+  }
+  .ow-nav img {
+    height: 28px;
+    margin-right: auto;
+  }
+  .s-top {
+    min-height: 0;
+    padding-top: 104px;
+  }
+}
+.ow .s-film { min-height: 100svh; padding: 0; overflow: hidden; justify-content: flex-end; background: #17141f; }
+.s-film .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ow-film, .ow-film img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ow-film::after { content: ''; position: absolute; inset: auto 0 0; height: 200px; background: linear-gradient(transparent, rgba(23, 20, 31, 0.72)); }
+.ow-film-bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 20px; padding: 0 32px 32px; color: #fff; }
+.ow-film-bar small { font-size: 14px; line-height: 20px; } .ow-film-bar small a { font-weight: 600; color: inherit; }
+.ow .ow-film-bar .ow-btn { background: #fff; color: #17141f; border-color: #fff; white-space: nowrap; }
+.ow-film-sound, .ow-film-play { display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 9999px; background: rgba(23, 20, 31, 0.55); color: #fff; backdrop-filter: blur(18px); cursor: pointer; }
+.ow-film-sound { width: 52px; height: 52px; margin-left: auto; } .ow-film-sound svg { width: 24px; height: 24px; }
+.ow-film-play { position: absolute; z-index: 2; top: 50%; left: 50%; translate: -50% -50%; width: 96px; height: 96px; } .ow-film-play[hidden] { display: none; } .ow-film-play svg { width: 44px; height: 44px; }
+@container (max-width: 1100px) { .ow-film-bar { padding: 0 20px 20px; gap: 14px; } }
+@container (max-width: 560px) { .ow-film-bar { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding-bottom: 28px; } .ow-film-bar .ow-btn { justify-content: center; } .ow-film-bar small { grid-row: 2; grid-column: 1; text-align: center; } .ow-film-bar .ow-film-sound { grid-row: 1; grid-column: 2; } }
+.ow-film-words { position: relative; z-index: 2; align-self: center; margin: 0 20px 24px; padding: 6px 14px; border-radius: 10px; background: rgba(23, 20, 31, 0.72); color: #fff; font-size: 20px; line-height: 28px; font-weight: 600; text-align: center; }
+@container (max-width: 1100px) { .ow-film-words { font-size: 16px; line-height: 24px; margin-bottom: 16px; } }
+      body {
+        margin: 0;
+      }
+      .ow-skip {
+        position: absolute;
+        left: -999px;
+        top: 8px;
+        z-index: 30;
+        padding: 8px 16px;
+        border-radius: 9999px;
+        background: var(--paper);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .ow .ow-skip:focus {
+        left: 16px;
+      }
+    
+</style>
+<style>@font-face{font-family:Geist;src:url(../../../apps/site/public/factory/fonts/Geist-400.woff2) format('woff2');font-weight:100 900}</style></head>
+<body>
+    <div class="ow" data-theme="light">
+      
+      <a class="ow-skip" href="#main">Skip to content</a>
+      <div class="ow-nav-wrap">
+        <nav class="ow-nav" aria-label="Main">
+          <a href="#top"><img src="../../../apps/site/public/hero/logo.webp" width="1388" height="554" alt="Open Game Maker"></a>
+          <a class="in" href="#create">Create</a><a class="in" href="#editor">Editor</a><a class="in" href="#factory">Factory</a><a class="in" href="#review">Review</a><a class="in" href="#devices">Devices</a><a class="in doc" href="../../../docs/">Docs</a>
+          <button type="button" aria-label="Dark mode" aria-pressed="false">
+            <svg viewBox="0 0 256 256" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M216 152A92 92 0 1 1 104 40a72 72 0 0 0 112 112Z"></path>
+              </g>
+            </svg>
+          </button>
+          <a class="ow-btn sm go" href="/signin">Try it</a>
+        </nav>
+      </div>
+      <main id="main">
+        <section class="ow-sec s-top s-film" id="top">
+          <h1 class="sr">Open Game Maker: Game Factory that Supports Humans</h1>
+          <div class="ow-film"><img src="../../../docs/design/ux-canvas/_blob/1f72e615416034c1804c3659c388f6d7" alt=""></div>
+          <button type="button" class="ow-film-play" aria-label="Play the trailer" hidden=""><svg viewBox="16 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M88 56v144l112-72Z" fill="currentColor"></path></g></svg></button>
+          <p class="ow-film-words">I love it. Let’s get to work.</p>
+          <div class="ow-film-bar">
+            <a class="ow-btn" href="/signin">Start a game<svg viewBox="0 0 256 256" aria-hidden="true">
+                <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M80 48v160l128-80Z"></path>
+                </g></svg></a><small>Invite only. <a href="#invite">Request access.</a></small>
+            <button type="button" class="ow-film-sound" aria-label="Sound on"><svg viewBox="4 0 256 256" fill="currentColor" aria-hidden="true"><path d="M80,88v80H32a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8Z" opacity="0.2"></path><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L73.55,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V175.09l42.08,46.29a8,8,0,1,0,11.84-10.76ZM32,96H72v64H32ZM144,207.64,88,164.09V95.89l56,61.6Zm42-63.77a24,24,0,0,0,0-31.72,8,8,0,1,1,12-10.57,40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.59Zm-80.16-76a8,8,0,0,1,1.4-11.23l39.85-31A8,8,0,0,1,160,32v74.83a8,8,0,0,1-16,0V48.36l-26.94,21A8,8,0,0,1,105.84,67.91ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z"></path></svg></button>
+          </div>
+        </section>
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </main>
+    </div>
+    
+    
+    
+  
+
+</body>
+</html>
