@@ -2,7 +2,7 @@ import type { GameEventKind } from './bridge-envelope.js';
 import { z } from 'zod';
 
 import type { Patch } from './bridge.js';
-import type { ArenaUpdate, ControlDecl } from './game-editor.js';
+import type { ArenaUpdate, ControlDecl, EditorView } from './game-editor.js';
 import type { MultiplayerHooks } from './game-multiplayer.js';
 import type { GameManifest } from './game.js';
 import type { ControllerLayout } from './controller.js';
@@ -201,6 +201,12 @@ export interface GameInstance<D, S> {
   setSelection?(ids: string[]): void;
   /** Bridge `editor.camera`; throws for an unknown `target`. */
   setCamera?(mode: 'follow' | 'free', target?: string): void;
+  /**
+   * Draw the game through this view of the creator's Hand tool, until the next one: `viewThree` or `createPhaserView` of
+   * `@gm/sdk/camera`. Called in edit mode outside a room, and with home before play starts or a room attaches, so a
+   * player never gets the editor's view. `pick`, `screenToWorld` and `worldToScreen` answer for what is drawn.
+   */
+  setView?(view: EditorView): void;
   /** Game-state checks `gm qa playtest` reads while the bot plays; see `QaInvariant`. */
   qa?: { invariants(): QaInvariant[] };
   /** Required by every template (E04-15). */

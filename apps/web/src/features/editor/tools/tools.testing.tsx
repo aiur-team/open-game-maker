@@ -147,7 +147,15 @@ export const crates = (places: Record<string, readonly [number, number]>, prefab
 
 /** The game's stage on the page, with the Trash button beside it. */
 function pretendStage() {
-  useCanvasView.setState({ x: 0, y: 0, zoom: 1, places: new Map(), held: undefined, overTrash: false });
+  useCanvasView.setState({
+    x: 0,
+    y: 0,
+    zoom: 1,
+    inGame: undefined,
+    places: new Map(),
+    held: undefined,
+    overTrash: false,
+  });
   const stage = document.createElement('div');
   const picture = document.createElement('div');
   picture.className = 'game-frame';
@@ -157,7 +165,8 @@ function pretendStage() {
   stage.getBoundingClientRect = () => new DOMRect(left, top, width, height);
   /* The page has no layout here, so Hand's transform is applied to the picture's box by hand. */
   picture.getBoundingClientRect = () => {
-    const { x, y, zoom } = useCanvasView.getState();
+    const now = useCanvasView.getState();
+    const { x, y, zoom } = now.inGame === undefined ? now : { x: 0, y: 0, zoom: 1 };
     return new DOMRect(left + x, top + y, width * zoom, height * zoom);
   };
   document.elementFromPoint = (x, y) =>
@@ -187,6 +196,8 @@ type ToolsProps = Omit<Parameters<typeof renderEditor>[0] & object, 'session'> &
   properties?: ComponentType<{ category: EditorCategory; thing: EditorThing }>;
   /** For a game that draws what is held. */
   holds?: Pick<GameFrameController, 'holdThing' | 'releaseThing'>;
+  /** For a game that moves its own camera. */
+  sees?: Pick<GameFrameController, 'supports' | 'setView' | 'onViewLost'>;
 };
 
 const SaysWhose = ({ thing }: { thing: EditorThing }) => <p>{thing.label} here</p>;
@@ -203,14 +214,13 @@ export async function openTools({
   manifest,
   properties = SaysWhose,
   holds,
+  sees,
   ...props
 }: ToolsProps = {}) {
   const { stage, picture } = pretendStage();
   const game = pretendGame(doc);
-  const controller = Object.assign(
-    game.controller,
-    holds && { drawsHeld: () => true, ...holds },
-  ) as unknown as GameFrameController;
+  const can = holds && { drawsHeld: () => true, ...holds };
+  const controller = Object.assign(game.controller, can, sees) as unknown as GameFrameController;
   const { sessionStore, posted } = savedSession(doc, controller);
   const session = sessionStore.getState;
   // The shell's own helper makes its props; the arena is a hook, so it lives in the tree around the shell.

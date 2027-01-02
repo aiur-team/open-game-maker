@@ -43,6 +43,7 @@ export interface SceneAdapter {
   screenToWorld(nx: number, ny: number, selected?: string, prefab?: string): Vec3 | null;
   worldToScreen(id: string): { x: number; y: number } | null;
   drawRings?: GameInstance<LevelDesign, GameSave>['drawRings'];
+  setView?: GameInstance<LevelDesign, GameSave>['setView'];
 }
 
 export const DEFAULT_DESIGN: LevelDesign = {
@@ -178,9 +179,7 @@ export function createGame(): {
         ...arena.hooks,
         pause() {},
         resume() {},
-        dispose() {
-          for (const stop of stops.splice(0)) stop();
-        },
+        dispose: () => stops.splice(0).forEach((stop) => stop()),
         applyDesign(next: LevelDesign) {
           design = structuredClone(next);
           for (const listener of designListeners) listener(structuredClone(design));
@@ -210,6 +209,7 @@ export function createGame(): {
           if (target !== undefined && !position(target)) throw new Error(`unknown camera target ${target}`);
           camera = { mode, target };
         },
+        setView: (view) => scene?.setView?.(view),
         validatePlacement(prefab, pose) {
           const [x, , z] = pose.position;
           if (prefab.startsWith('scenery:')) {

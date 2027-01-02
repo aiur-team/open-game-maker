@@ -101,11 +101,14 @@ export function useGameRings(things: readonly { id: string; thing: { locked?: bo
   const [drawn, setDrawn] = useState(NONE);
   const looks = useRef(new Map<EditorRing['state'], ReturnType<typeof ringLook>>());
   const list = (): EditorRing[] => {
-    const { held, places, refused } = useCanvasView.getState();
+    const { held, inGame = 1, places, refused } = useCanvasView.getState();
     return things.map(({ id, thing: { locked } }) => {
       const state = locked ? 'locked' : refused ? 'refused' : 'selected';
-      const look = looks.current.get(state) ?? ringLook(state, size);
-      looks.current.set(state, look);
+      const plain = looks.current.get(state) ?? ringLook(state, size);
+      looks.current.set(state, plain);
+      /* Through a camera that came closer, a ring is as much bigger as its thing. */
+      const { width, height, line } = plain;
+      const look = { ...plain, width: width * inGame, height: height * inGame, line: line * inGame };
       const place = held?.ids.includes(id) ? places.get(id) : undefined;
       return { id, state, ...(held && place ? { at: movedPlace(compareRoot, place, held) } : {}), ...look };
     });

@@ -23,6 +23,7 @@ export function editorSupport<D, S>({ manifest, instance, ownLoop }: Build<D, S>
   const names: Record<string, unknown> = {
     live,
     project: screenToWorld,
+    camera: instance.setView,
     track: instance.worldToScreen,
     pick: instance.pick,
     hold: instance.drawHeld,
