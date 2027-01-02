@@ -170,6 +170,15 @@ describe('editor API classifications', () => {
     });
   });
 
+  it('says who can help when the picked asset pack is not set up for the game', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(422, { error: 'slot_asset_pack_not_set_up' })));
+    await expect(postTransaction(gameId, 'main', body())).resolves.toEqual({
+      ok: false,
+      kind: 'asset-unavailable',
+      message: "Nothing was changed: this asset's pack isn't set up for this game yet. Ask the game's owner to add it.",
+    });
+  });
+
   it('reports a transport failure as retryable without claiming the write saved', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
 

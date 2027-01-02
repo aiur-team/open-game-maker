@@ -94,6 +94,12 @@ describe('slot asset locker', () => {
       });
       expect(await lock('g_1', [TRACK])).toBe('unavailable');
     }
+    const uncovered = 'asset inventory does not cover kenney-music-loops; the asset library could not be read';
+    client.execute.mockResolvedValueOnce({
+      ok: false,
+      verdict: { allowed: false, reasons: [{ code: 'rights', detail: uncovered }] },
+    });
+    expect(await lock('g_1', [TRACK])).toBe('pack-not-set-up');
     client.execute.mockRejectedValueOnce(new Error('connection lost'));
     expect(await lock('g_1', [TRACK])).toBe('unavailable');
     expect(log).toHaveBeenCalledWith(
