@@ -1,6 +1,6 @@
 import type { MemberBudgetStatus } from '@ogm/contracts';
 import { GlassButton } from '../../components/glass';
-import { energyRefusalText } from '../energy/api';
+import { energyRefusalText, limitRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
 import type { SavedRequest } from '../energy/saved-request';
 import type { AdmissionResult, SupportedOffer } from '../scope-chat/admit';
@@ -69,7 +69,7 @@ export function ChatAdmissionStatus({
       {refusal && !waitingForAdmin && (
         <Offers
           offers={refusal.offers}
-          message={energyRefusalText(refusal.window, refusal.resetsAt, refusal.reason)}
+          message={energyRefusalText(refusal.window, refusal.resetsAt, refusal.reason) ?? limitRefusalText(refusal)}
           disabled={submitting}
           onChoose={choose}
         />
