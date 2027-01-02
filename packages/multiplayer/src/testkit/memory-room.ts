@@ -1,7 +1,7 @@
 import { MULTIPLAYER_VERSION, manifestProblems, type MultiplayerManifest } from '../manifest.js';
 import type { Seat, SeatInfo } from '../seats.js';
 import type { EndReason, Match } from '../session.js';
-import { Connection } from './connection.js';
+import { Connection, disconnect, type Member } from './connection.js';
 import type { JoinAnswer, JoinOptions, Lab, LabOptions, LabPlayer } from './lab.js';
 import { MemorySession, type RoomEvent, type RoomRequest, stepAt, type Timing } from './memory-session.js';
 import { GOOD_LINK, type LinkQuality, randomFrom, VirtualClock } from './network.js';
@@ -14,19 +14,6 @@ const FRAME_MS = 1_000 / 60;
 /** A device that says nothing for this long is away, although its connection is open. */
 const SILENT_MS = 2_000;
 const RESTART_MS = 2_000;
-
-interface Member {
-  readonly seat: Seat | null;
-  readonly session: MemorySession;
-  connection: Connection;
-  /** The next connection, while it is being made. */
-  coming?: Connection;
-  here: boolean;
-  /** The sender's order of the newest message that went to this device, for each newest-wins value of each seat. */
-  readonly newest: Map<string, number>;
-  /** It has every message of the match, so others may copy from it. */
-  complete: boolean;
-}
 
 type SeatRow = { -readonly [Key in keyof SeatInfo]: SeatInfo[Key] };
 
@@ -52,6 +39,8 @@ export class MemoryRoom implements Lab {
   private pause: { by: Seat | null; step: number } | undefined;
   private count = 0;
   private nextFrameAt = FRAME_MS;
+  /** While the server restarts, nobody gets through to it. */
+  private downUntil = 0;
 
   constructor(
     private readonly manifest: MultiplayerManifest,
@@ -100,6 +89,7 @@ export class MemoryRoom implements Lab {
       session,
       connection: this.connect(quality),
       here: true,
+      offline: false,
       newest: new Map(),
       complete: true,
     };
@@ -120,14 +110,19 @@ export class MemoryRoom implements Lab {
       session: member.session,
       cut: () => {
         const { connection } = member;
+        member.offline = true;
         disconnect(member);
         member.session.lost();
         this.clock.after(connection.quality.delayMs, () => {
           if (member.connection === connection) this.away(member);
         });
       },
-      restore: (link = member.connection.quality) => this.restore(member, link),
+      restore: (link = member.connection.quality) => {
+        member.offline = false;
+        this.restore(member, link);
+      },
       sleep: () => {
+        if (this.asleep.has(player)) return;
         this.asleep.add(player);
         member.session.sleep();
         stopListening = this.clock.after(SILENT_MS + member.connection.quality.delayMs, () => {
@@ -141,7 +136,7 @@ export class MemoryRoom implements Lab {
         member.session.wake();
         if (member.connection.open || member.coming) return;
         member.session.lost();
-        this.restore(member, member.connection.quality);
+        if (!member.offline) this.restore(member, member.connection.quality);
       },
     };
     return player;
@@ -151,14 +146,19 @@ export class MemoryRoom implements Lab {
     const connection = this.connect(link);
     disconnect(member);
     member.coming = connection;
-    connection.up.reliable(() => {
-      member.coming = undefined;
-      this.away(member);
-      member.connection = connection;
-      member.session.useLink(link);
-      if (this.members.includes(member)) this.back(member);
-      else this.tell(member, { t: 'closed', why: 'room-closed' });
-    });
+    connection.up.reliable(() => this.arrive(member, connection));
+  }
+
+  private arrive(member: Member, connection: Connection): void {
+    if (member.coming !== connection) return;
+    const downMs = this.downUntil - this.clock.nowMs;
+    if (downMs > 0) return void this.clock.after(downMs, () => this.arrive(member, connection));
+    member.coming = undefined;
+    this.away(member);
+    member.connection = connection;
+    member.session.useLink(connection.quality);
+    if (this.members.includes(member)) this.back(member);
+    else this.tell(member, { t: 'closed', why: 'room-closed' });
   }
 
   /** This room lives in memory only, so nobody finds it again. */
@@ -170,13 +170,14 @@ export class MemoryRoom implements Lab {
     this.members = [];
     this.match = null;
     this.pause = undefined;
+    this.downUntil = this.clock.nowMs + RESTART_MS;
     for (const row of this.seats) Object.assign(row, emptySeat(row.seat));
     for (const member of members) {
       if (!member.connection.open) continue;
       disconnect(member);
       if (member.session.sleeps) continue;
       member.session.lost();
-      this.clock.after(RESTART_MS, () => this.restore(member, member.connection.quality));
+      this.restore(member, member.connection.quality);
     }
   }
 
@@ -475,12 +476,6 @@ export class MemoryRoom implements Lab {
     this.waits.get(name)?.();
     this.waits.delete(name);
   }
-}
-
-function disconnect(member: Member): void {
-  member.connection.close();
-  member.coming?.close();
-  member.coming = undefined;
 }
 
 function emptySeat(seat: Seat): SeatRow {

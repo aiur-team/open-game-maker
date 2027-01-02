@@ -9,6 +9,8 @@ const MOBILE_LINK: LinkQuality = { delayMs: 90, jitterMs: 40, lossPct: 4 };
 const AWAY_MS = 20_000;
 const BACK_WITHIN_MS = 5_000;
 const RESTARTED_WITHIN_MS = 10_000;
+/** By then a room knows that a phone sleeps. */
+const NOTICED_MS = 5_000;
 
 export interface RunningMatch {
   readonly lab: Lab;
@@ -19,7 +21,7 @@ export interface RunningMatch {
 
 /** What a phone in a pocket, another network and a restarted server must not break, for both ways to play. */
 export function networkChecks(
-  { holdSeatSeconds }: MultiplayerManifest,
+  { holdSeatSeconds, play }: MultiplayerManifest,
   begin: (options: LabOptions) => Promise<RunningMatch>,
 ): Check[] {
   /** Returns the function that tells whether everybody is still where they were. */
@@ -34,20 +36,22 @@ export function networkChecks(
       );
     };
   };
+  /* Where a match ends with its leader, only another player can be away for long. */
+  const movers = play.way === 'one-leads' && play.whenLeaderLeaves === 'end-match' ? [1] : [0, 1];
   return [
     {
       name: 'takes a phone that slept back into its seat within 5 seconds',
       async run() {
-        for (const sleeper of [0, 1]) {
+        for (const sleeper of movers) {
           const { lab, players, mustPlayOn } = await begin({ link: BAD_LINK });
           await lab.run(3_000);
           const mustBeWhereTheyWere = remember(players);
           const other = players[1 - sleeper]!.session;
           players[sleeper]!.sleep();
           const asleepMs = Math.min(AWAY_MS, holdSeatSeconds * 1_000);
-          await lab.run(asleepMs / 2);
-          same(statusOf(other, players[sleeper]!.session.mySeat), 'away', 'the seat of a phone that sleeps');
-          await lab.run(asleepMs / 2);
+          await lab.run(asleepMs);
+          const seen = statusOf(other, players[sleeper]!.session.mySeat);
+          if (asleepMs >= NOTICED_MS) same(seen, 'away', 'the seat of a phone that sleeps');
           players[sleeper]!.wake();
           await lab.run(BACK_WITHIN_MS - 1_000);
           mustBeWhereTheyWere();
@@ -58,7 +62,7 @@ export function networkChecks(
     {
       name: 'catches up after a phone slept for a moment',
       async run() {
-        for (const sleeper of [0, 1]) {
+        for (const sleeper of movers) {
           const { lab, players, mustPlayOn } = await begin({ link: BAD_LINK });
           await lab.run(3_000);
           const mustBeWhereTheyWere = remember(players);
@@ -74,7 +78,7 @@ export function networkChecks(
     {
       name: 'goes on when a player changes from wifi to mobile data',
       async run() {
-        for (const mover of [0, 1]) {
+        for (const mover of movers) {
           const { lab, players, mustPlayOn } = await begin({ link: BAD_LINK });
           await lab.run(3_000);
           const mustBeWhereTheyWere = remember(players);
@@ -92,6 +96,7 @@ export function networkChecks(
       async run() {
         const { lab, players, mustPlayOn } = await begin({ link: BAD_LINK });
         await lab.run(3_000);
+        const mustBeWhereTheyWere = remember(players);
         const told = new Set<string>();
         for (const { name, session } of players) {
           session.on('end', () => told.add(name));
@@ -99,7 +104,10 @@ export function networkChecks(
         }
         await lab.restart();
         await lab.run(RESTARTED_WITHIN_MS - 1_000);
-        if (told.size === 0) return mustPlayOn(1_000);
+        if (told.size === 0) {
+          mustBeWhereTheyWere();
+          return mustPlayOn(1_000);
+        }
         for (const { name, session } of players) must(told.has(name) && !session.match, `${name} was told nothing`);
       },
     },

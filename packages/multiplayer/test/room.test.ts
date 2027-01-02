@@ -26,6 +26,35 @@ describe('the room in memory', () => {
     expect(sizes).toHaveLength(60);
   });
 
+  it('lets nobody in whose network is still down', async () => {
+    const begin = async () => {
+      const lab = memoryLab(paperBoatsManifest);
+      const players = await fill(lab, 2);
+      await startMatch(lab, players);
+      const heard: string[] = [];
+      players[1]!.session.on('connection', ({ connected }) => heard.push(connected ? 'back' : 'lost'));
+      players[1]!.session.on('closed', ({ why }) => heard.push(why));
+      return { lab, player: players[1]!, heard };
+    };
+    const slept = await begin();
+    slept.player.cut();
+    slept.player.sleep();
+    await slept.lab.run(500);
+    slept.player.wake();
+    await slept.lab.run(3_000);
+    expect(slept.heard).toEqual(['lost']);
+
+    const restarted = await begin();
+    await restarted.lab.restart();
+    await restarted.lab.run(500);
+    restarted.player.cut();
+    await restarted.lab.run(5_000);
+    expect(restarted.heard).toEqual(['lost']);
+    restarted.player.restore();
+    await restarted.lab.run(500);
+    expect(restarted.heard).toEqual(['lost', 'room-closed']);
+  });
+
   it('does the same in every run', async () => {
     const play = async () => {
       const lab = memoryLab(paperBoatsManifest, { link: BAD_LINK, seed: 5 });

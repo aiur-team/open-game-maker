@@ -153,6 +153,38 @@ describe('the checks notice', () => {
     );
   });
 
+  it('a server that puts another match in place of the old one and tells nobody', async () => {
+    const replaced: MakeLab = (manifest, options) => {
+      const lab = memoryLab(manifest, options);
+      const players: LabPlayer[] = [];
+      let silent = false;
+      return {
+        run: (ms) => lab.run(ms),
+        onFrame: (frame, player) => lab.onFrame(frame, player),
+        async restart() {
+          silent = true;
+          players[0]!.session.requestEnd();
+          await lab.run(500);
+          await startMatch(lab, players);
+        },
+        async join(name, joinOptions) {
+          const answer = await lab.join(name, joinOptions);
+          if (!answer.ok) return answer;
+          const { session } = answer.player;
+          const on = session.on.bind(session);
+          session.on = (event, listener) =>
+            on(event, (...heard) => (event === 'end' && silent ? undefined : listener(...heard)));
+          players.push(answer.player);
+          return answer;
+        },
+      };
+    };
+    const subject = { manifest: lanternPathManifest, game: lanternPath };
+    expect(await failures(sharedStepsChecks(subject, replaced))).toEqual([
+      'plays on or says that the match is over within 10 seconds when the server restarts',
+    ]);
+  });
+
   it('a shim that takes a player who is here for one whose game has loaded', async () => {
     const early = withSession((session) => session.on('start', () => session.gameOpened()));
     expect(await failures(sessionChecks(early))).toEqual([
