@@ -111,10 +111,18 @@ export async function dragCard(
   }
 }
 
+/** A tool of the editor. On a phone they can be folded behind one button, which a person opens first (#4433). */
+export async function editorTool({ page }: EditorRun, name: 'Select' | 'Edit') {
+  const folded = page.locator('.orb.tools');
+  if (await folded.isVisible()) await press(folded);
+  const tool = page.locator('.tools').getByRole('button', { name, exact: true });
+  if (!(await tool.isVisible())) throw new NotCovered(`this version of the editor has no ${name} tool`);
+  return tool;
+}
+
 /** Selects the thing at a spot and drags it until `where` says that it stands somewhere else. False if it never does. */
 export async function moves(run: EditorRun, spot: Point, where: () => Promise<string>): Promise<boolean> {
-  const tool = run.page.locator('.tools').getByRole('button', { name: 'Select', exact: true });
-  if (!(await tool.isVisible())) throw new NotCovered('this version of the editor has no Select tool');
+  const tool = await editorTool(run, 'Select');
   /* A second press on it selects several. */
   if ((await tool.getAttribute('aria-pressed')) !== 'true') await press(tool);
   const before = await where();
@@ -150,5 +158,7 @@ export async function standing(run: EditorRun): Promise<string> {
   const { arena } = gameArena(await run.game.messages());
   if (arena) return JSON.stringify(arena.layout.map(({ position }) => position));
   const { entities = {} } = ((await run.api.design()).doc ?? {}) as { entities?: Record<string, { props?: object }> };
-  return JSON.stringify(Object.entries(entities).sort(([left], [right]) => (left < right ? -1 : 1)));
+  /* `thing` holds its name and its lock. Those are saved a moment after the press and move nothing. */
+  const places = Object.entries(entities).map(([id, { props }]) => [id, { ...props, thing: undefined }] as const);
+  return JSON.stringify(places.sort(([left], [right]) => (left < right ? -1 : 1)));
 }
