@@ -15,6 +15,28 @@ describe('play in gm qa inputs', () => {
     expect(passes).toEqual([]);
   });
 
+  /* Each of these passed while presses and waits took turns, or while four answers in a row were enough (#4813). */
+  it('never passes it on another stream of chance either', async () => {
+    const dead = { burst: 250, gapMs: 1_500, roundMs: 5_000, restartMs: 12_000, answer: 0 };
+    const passes: string[] = [];
+    const leaked = [
+      [16, 1],
+      [117, 2],
+      [178, 0],
+      [357, 2],
+      [414, 0],
+      [1_039, 2],
+      [1_221, 0],
+      [3_382, 0],
+    ] as const;
+    const more = Array.from({ length: 400 }, (_, index) => [5_000 + index, index % 4] as const);
+    for (const [seed, shift] of [...leaked, ...more]) {
+      const result = await verdict(seed, { ...dead, shift });
+      if (result.startsWith('pass')) passes.push(`seed ${seed}, shift ${shift}: ${result}`);
+    }
+    expect(passes).toEqual([]);
+  }, 30_000);
+
   it('passes a control that answers every time where the first round, left alone, ends in 5 s and the picture moves by itself', async () => {
     const results: string[] = [];
     for (let seed = 1; seed <= 20; seed += 1)
