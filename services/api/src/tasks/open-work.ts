@@ -3,6 +3,7 @@ import { schema } from '@ogm/db';
 
 import { aiurOff } from '../app/aiur-switch.js';
 import type { AppDeps } from '../app/types.js';
+import { isCommandOwner } from '../commands/owner.js';
 import { listCurrentGameEditorGames } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
@@ -171,8 +172,8 @@ async function coreWork(deps: AppDeps, user: User): Promise<Listed> {
     own,
     merged,
   );
-  // Only the instance owner may open an app ticket's window, which reads aiur (commands/core.ts).
-  const opens = !aiurOff(deps) && user.userId === deps.config.instanceOwnerId;
+  // An app ticket's window reads aiur (commands/core.ts), for those who may answer its Commands.
+  const opens = !aiurOff(deps) && isCommandOwner(deps, user);
   return { work: opens ? work : work.map((row) => ({ ...row, ticket: null })), ...(failed ? { failed } : {}) };
 }
 

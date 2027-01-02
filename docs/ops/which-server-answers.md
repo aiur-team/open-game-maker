@@ -21,13 +21,17 @@ private address. Nothing waits for the answer. With the home server off, the gam
 unless this person has blocked the local network in the browser.
 
 `services/api/src/app/roles.ts` decides which role serves a request, and `services/api/test/api-roles.test.ts` checks it.
+`services/api/test/app-routes.test.ts` reads the app's code and fails on a new request that production doesn't answer. Serve
+it there, or make sure that players do without it and add it to `app-routes-list.ts`. That list also names the parts of the
+app that only makers use, which may ask for anything, and the few requests the test can't read.
+
 In the tables, `:id` is a game.
 
 ## Production answers
 
 | Feature | Requests |
 | --- | --- |
-| Sign-in and account | `/auth/…`, `/api/v1/me`, `/me/name`, `/me/devices`, `/devices/…` |
+| Sign-in and account | `/auth/…`, `/api/v1/me`, `/me/name`, `/me/sign-ins`, `/me/devices`, `/devices/…` |
 | Games list, a game's page | `GET /api/v1/games`, `/games/:id`, `/games/resolve/…`, `/games/:id/controls`, `/credits` |
 | Start a game | `POST /api/v1/games/:id/play`, `/games/:id/play-token`, `GET …/builds/:build/design` for the live version |
 | The creator's scenes in the version somebody plays | `GET /api/v1/games/:id/scenes`, `/scenes/:scene`, `/scene-access`. They come with the promotion; a maker gets the home server's answer, drafts included |
@@ -54,6 +58,7 @@ there. A visitor or a player gets the same answer either way, and nothing of the
 | Chat with the executor | `/api/v1/me/executor/thread`, `…/messages`, `…/uploads` | `executor-thread` |
 | **Voice:** speak a message, live call | `POST /api/v1/voice/dictation-token`, `/voice/token`, `/voice/client-error`; then a socket to the address the token names (`/ws/voice`) | `voice`, voice host |
 | **New Game:** talk the idea through | `/api/v1/game-drafts…` | `game-drafts` |
+| Go on with an unfinished New Game on another device | `/api/v1/new-game/unfinished` | `unfinished-new-game` |
 | Pick styles, sounds and a logo; the catalogue | `/api/catalog/…`, `/api/v1/new-game/logos…` | `catalog`, `new-game-logos` |
 | Limits and resources | `/api/v1/budget/…`, `/energy…` | `budget`, `energy` |
 | Create a game, change its title or who sees it | `POST /api/v1/games`, `/games/:id/provision`, `/games/:id/resume`, `PATCH /games/:id` | `games`, `game-creation` |

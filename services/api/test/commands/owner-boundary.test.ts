@@ -9,16 +9,18 @@ describe('Command access', () => {
     deps.registry.principalResolvers.push(async (c) => ({
       kind: 'user',
       userId: c.req.header('x-test-user') ?? '',
-      platformRole: 'admin',
+      platformRole: c.req.header('x-test-user') === 'admin' ? 'admin' : 'none',
       capability: 'creator',
     }));
     const { app } = await makeApp(deps);
-    const nonOwner = await app.request('/api/v1/me/commands', { headers: asUser('player') });
+    const nonOwner = await app.request('/api/v1/me/commands', { headers: asUser('maker') });
     expect(nonOwner.status).toBe(403);
     expect(await nonOwner.json()).toEqual({ error: 'forbidden' });
-    const owner = await app.request('/api/v1/me/commands', { headers: asUser('owner') });
-    expect(owner.status).toBe(401);
-    expect(await owner.json()).toEqual({ error: 'fresh_sign_in_required' });
+    for (const user of ['owner', 'admin']) {
+      const stale = await app.request('/api/v1/me/commands', { headers: asUser(user) });
+      expect(stale.status, user).toBe(401);
+      expect(await stale.json()).toEqual({ error: 'fresh_sign_in_required' });
+    }
   }, 120_000);
 
   it('rejects anonymous users, players, and non-owner creators on every Command entry point', async () => {
