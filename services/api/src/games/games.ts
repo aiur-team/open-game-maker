@@ -164,6 +164,9 @@ export function reviewGames(db: Db, actor: Actor) {
     .map(({ id, title, ownerId, slug }) => ({ id, title, ownerId, slug }));
 }
 
+export const undelistedGames = (db: Db): GameRow[] =>
+  db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all();
+
 // The games list for any account: every listed game (coming soon cards included), the caller's own games and games they
 // were given access to; an admin sees every game. Delisted games, games hidden from the caller and other accounts'
 // test games are left out.

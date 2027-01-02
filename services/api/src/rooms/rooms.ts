@@ -20,7 +20,6 @@ import { openRoomShare } from './share.js';
 import { seatCount } from './seat-count.js';
 
 const ROOM_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 type RoomRow = typeof schema.rooms.$inferSelect;
 type RelayOptions = NonNullable<Awaited<ReturnType<typeof relayRoomOptions>>>;

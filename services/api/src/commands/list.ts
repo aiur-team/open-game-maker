@@ -1,13 +1,13 @@
 import { authorize } from '@ogm/policy';
-import { schema, type Db } from '@ogm/db';
-import { eq, isNull } from 'drizzle-orm';
+import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 
 import { GameCommand, type CreatorCommandsPage, type GameCommandsPage, type Principal } from '@ogm/contracts';
 
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { getChatRow, parseCommand, type MediaSigner } from '../build-chat/store.js';
-import { getGameAccess, hasGameGrant, listGames, listsGame, type GameRow } from '../games/games.js';
+import { getGameAccess, hasGameGrant, listGames, listsGame, undelistedGames, type GameRow } from '../games/games.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { gameCommandsFromAiur } from './aiur.js';
 import { withPhases } from './advance.js';
@@ -269,8 +269,6 @@ export async function listProductQuestions(deps: AppDeps, game: GameRow, origin?
     .filter((command) => command.text_only === true)
     .sort((left, right) => left.opened_at.localeCompare(right.opened_at));
 }
-
-const undelistedGames = (db: Db) => db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all();
 
 // The menu's decision inbox: every game the caller may edit, in priority order. A Command that blocks its build comes
 // first, then the one that has waited longest. Product questions are not listed one by one: a game with at least the
