@@ -514,6 +514,10 @@ for kind in "${runs[@]}"; do
     # The MVP report lists it as unchecked, and a deploy then needs a check by hand.
     printf 'unchecked %s: the aiur service is not running\n' "$name"
     continue
+  elif ((rc == 3 && session_rc == 0)) && [[ $kind == phone-performance ]]; then
+    # No verdict, and nothing a person could check by hand: it holds no release up, and the report says why.
+    printf 'unchecked %s: %s\n' "$name" "$(sed -n 's/^nothing to compare: //p' "$log" | tail -n 1)"
+    continue
   elif [[ $kind == blobs-online ]] && ((rc != 0 && session_rc == 0)); then
     worst=1
     online_attention "$rc" "on $run_sha" "$log"

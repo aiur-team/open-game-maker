@@ -43,6 +43,20 @@ marker_sha() {
   printf '%s' "${BASH_REMATCH[1]}"
 }
 
+# What the public app serves. While it does not answer, the last answer counts, so its build is not removed.
+players_sha() {
+  local origin answer
+  origin=$(value web OGM_PUBLIC_APP_ORIGIN)
+  answer=$(mktemp "$state/.players.XXXXXX")
+  if [[ $origin == https://* ]] && curl --fail --silent --max-time 10 "${origin%/}/ogm-build.json" > "$answer" &&
+    marker_sha "$answer" > /dev/null; then
+    mv -f -- "$answer" "$state/.players"
+  else
+    rm -f -- "$answer"
+  fi
+  marker_sha "$state/.players"
+}
+
 has_build() {
   [[ -s $state/current/index.html && $(marker_sha "$state/current/ogm-build.json" 2> /dev/null || true) == "$1" ]]
 }
@@ -89,6 +103,52 @@ prepare_checkout() {
     fi
   done
   (cd "$target" && pnpm install --frozen-lockfile --offline)
+}
+
+# Build <checkout>, which is at <sha>, into a new tree: sets stage and staged_name.
+stage_build() {
+  stage=$(mktemp -d "$state/.pending.${2:0:12}.XXXXXX")
+  staged_name=build.${stage##*.pending.}
+  OGM_ENV_DIR="$env_dir" VITE_WEB_PREVIEW=1 "$1/apps/web/tools/deploy.sh" --stage "$stage" || return 1
+  if [[ $(git -C "$1" rev-parse --verify HEAD) != "$2" || ! -s $stage/index.html ]] ||
+    [[ $(marker_sha "$stage/ogm-build.json" 2> /dev/null || true) != "$2" ]]; then
+    printf 'ogm-web-preview: staging did not produce the requested build\n' >&2
+    return 1
+  fi
+}
+
+kept_build() {
+  local build
+  for build in "$state"/build.*/ogm-build.json; do
+    [[ $(marker_sha "$build" 2> /dev/null || true) != "$1" ]] || return 0
+  done
+  return 1
+}
+
+# The phone performance check compares with the version players have (#5052). It is not always among the previews that are
+# kept: several can follow before one goes out, or players go back to an older one.
+keep_players_build() {
+  local live=$1 sha=$2 rc
+  if [[ -z $sha ]] || kept_build "$sha"; then return 0; fi
+  # Its own shell: a failed build must not end the preview that is already up, nor leave its tree behind. Not inside an
+  # `if`, where bash would go on after a failed step.
+  set +e
+  (
+    set -e
+    stage=
+    trap '[[ -z $stage ]] || rm -rf -- "$stage"' EXIT
+    prepare_checkout "$live" "$state/checkout" "$sha"
+    stage_build "$state/checkout" "$sha"
+    mv -T "$stage" "$state/$staged_name"
+    stage=
+  )
+  rc=$?
+  set -e
+  if ((rc == 0)); then
+    printf 'preview: also keeps %s, the version players have\n' "$sha"
+  else
+    printf 'ogm-web-preview: could not build %s, the version players have\n' "$sha" >&2
+  fi
 }
 
 [[ $# -ge 1 ]] || usage
@@ -142,28 +202,31 @@ case "$1" in
     fi
 
     # Stage into a new tree even for a manual rebuild of the current SHA.
-    stage=$(mktemp -d "$state/.pending.${sha:0:12}.XXXXXX")
-    staged_name=build.${stage##*.pending.}
     cleanup() {
-      if [[ $(readlink "$state/current" || true) != "$staged_name" ]]; then rm -rf -- "$stage"; fi
+      if [[ -n ${stage:-} && $(readlink "$state/current" || true) != "${staged_name:-}" ]]; then rm -rf -- "$stage"; fi
     }
     trap cleanup EXIT
-    OGM_ENV_DIR="$env_dir" VITE_WEB_PREVIEW=1 "$checkout/apps/web/tools/deploy.sh" --stage "$stage"
-    if [[ $(git -C "$checkout" rev-parse --verify HEAD) != "$sha" || ! -s $stage/index.html ]] ||
-      [[ $(marker_sha "$stage/ogm-build.json" 2> /dev/null || true) != "$sha" ]]; then
-      printf 'ogm-web-preview: staging did not produce the requested build\n' >&2
-      exit 1
-    fi
+    stage_build "$checkout" "$sha"
     ln -s "$staged_name" "$stage/current.new"
     mv -T "$stage" "$state/$staged_name"
     stage=$state/$staged_name
     mv -Tf "$stage/current.new" "$state/current"
-    # Keep the live tree and two previous stages, including any from the old manual layout.
+    # Keep the live tree and two previous stages, including any from the old manual layout, and the version players have:
+    # the phone performance check compares with it (#5052).
+    players=$(players_sha || true)
+    players_version=$players
     find "$state" -regextype posix-extended -mindepth 1 -maxdepth 1 -type d ! -name "$staged_name" \
       \( -name 'build.*' -o -regex '.*/[0-9a-f]{12}' \) -printf '%T@ %f\n' |
       sort -rn | tail -n +3 | cut -d' ' -f2- |
-      while IFS= read -r old; do rm -rf -- "$state/$old"; done
+      while IFS= read -r old; do
+        if [[ -n $players && $(marker_sha "$state/$old/ogm-build.json" 2> /dev/null || true) == "$players" ]]; then
+          players=
+          continue
+        fi
+        rm -rf -- "$state/$old"
+      done
     printf 'preview: current is %s\n' "$sha"
+    if [[ $1 == ensure ]]; then keep_players_build "$live" "$players_version"; fi
     # Every automatic preview deploy gets the MVP check (#3430), capped at 4 GB beside the games.
     if [[ $1 == ensure ]]; then
       if [[ -x $live/ops/bin/ogm-qa-mvp ]]; then
