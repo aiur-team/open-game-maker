@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,6 +8,7 @@ import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { startPlayersVersions } from '../src/promotions/players.js';
+import { addPromotion, readPromotion } from '../src/review-rounds/promotion-store.js';
 import { recordFailedRelease } from '../src/releases/release-check-store.js';
 import { asUser, INTERNAL_TOKEN } from './helpers.js';
 import { store, storeDir, TOKEN, world } from './promotions-world.js';
@@ -270,4 +271,42 @@ it('says nothing about players on a studio that is the production', async () => 
   const w = await world();
   const answer = await w.studioApp.request(`/api/v1/games/${ids.game}/releases`, { headers: asUser(ids.user) });
   expect(await answer.json()).not.toHaveProperty('players');
+});
+
+it('keeps an approved edit from players until nobody plays, also when its promotion failed (#5324)', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  expect((await w.promote(w.v1)).status).toBe(201);
+  /* As on a production that never had the version. */
+  w.prod.sqlite.exec(`DELETE FROM game_promotions WHERE version = '${w.v2.version}'`);
+  const { gitSha: mergeSha } = w.studio.db
+    .select()
+    .from(schema.builds)
+    .where(eq(schema.builds.id, w.v2.buildId))
+    .get()!;
+  const edit = { gameId: ids.game, roundId: 'r', ticket: '12', sha: 's', mergeSha, createdAt: '', stepAt: '' };
+  addPromotion(w.studio.db, { ...edit, step: 'failed', repairTicket: 1 });
+  const program = join(mkdtempSync(join(tmpdir(), 'who-plays-')), 'plays');
+  const answers = (code: number) => writeFileSync(program, `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 });
+  answers(75);
+  vi.stubEnv('OGM_PLAY_CHECK_COMMAND', program);
+  w.net.posts.length = 0;
+  const reaches = (state: object) =>
+    vi.waitFor(async () => {
+      await w.later(5);
+      expect(await w.shown()).toEqual({ ...state, version: w.v1.version });
+    }, 20_000);
+  await reaches({ state: 'saving' });
+  /* Production fails in between, and after that it waits for the players as before. */
+  w.net.down = true;
+  await reaches({ state: 'retrying', reason: 'unreachable' });
+  w.net.down = false;
+  await reaches({ state: 'saving' });
+  await vi.waitFor(() => expect(readPromotion(w.studio.db, ids.game, '12')).toMatchObject({ waitsFor: 'somebody' }));
+  expect((await w.gmPromote()).players).toEqual({ state: 'saving', version: w.v1.version });
+  expect(w.net.posts).toEqual([]);
+  answers(0);
+  await w.later(70);
+  await w.until({ state: 'live', version: w.v2.version });
+  expect(readPromotion(w.studio.db, ids.game, '12')).not.toHaveProperty('waitsFor');
 });
