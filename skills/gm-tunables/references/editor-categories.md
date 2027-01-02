@@ -131,8 +131,7 @@ The host keeps the layout, the SDK the player's own run. `editorArena({ phase, l
 
 - A `test` chip sends one entry with `play` and no `edit` before it, at the origin: choose the spot in the game.
 - An entry's `data` holds its `fields`. Check it like any input: an older layout may hold anything.
-- Use `testRun(host, { setUp, start, clear })` of `@gm/sdk/core` for the phases and the tries: `editorArena: run.editorArena`,
-  then `run.end('complete' | 'fail')`, and `run.again()` after a lost one.
+- Report each try with `attemptStart` and `attemptEnd` (`@gm/sdk/analytics`), a lost one too, and start the fight over.
 - To let the creator turn things, list `rotateYaw` for them in `gizmos` and use `rotationY`, in degrees.
 
 ## Texts
