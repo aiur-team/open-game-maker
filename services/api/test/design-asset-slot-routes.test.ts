@@ -44,7 +44,8 @@ describe('design asset slot routes', () => {
 
   it('does not save or broadcast a catalogue swap until its asset has been locked', async () => {
     const { app, deps } = await setup();
-    const lockSlotAssets = vi.fn().mockResolvedValueOnce('unavailable').mockResolvedValueOnce('locked');
+    const answers = ['unavailable', 'pack-not-set-up', 'locked'] as const;
+    const lockSlotAssets = vi.fn(async () => answers[lockSlotAssets.mock.calls.length - 1]!);
     getDesignRuntime(deps).lockSlotAssets = lockSlotAssets;
     const publish = vi.spyOn(getDesignRuntime(deps).stream, 'publish');
     const lease = await acquire(app, 'browser-one');
@@ -66,9 +67,10 @@ describe('design asset slot routes', () => {
     expect(staleLease.status).toBe(423);
     expect(lockSlotAssets).not.toHaveBeenCalled();
 
-    const failed = await send();
-    expect(failed.status).toBe(503);
-    expect(await failed.json()).toMatchObject({ error: 'slot_asset_unavailable' });
+    const failed = [await send(), await send()];
+    expect(failed.map(({ status }) => status)).toEqual([503, 422]);
+    const errors = [{ error: 'slot_asset_unavailable' }, { error: 'slot_asset_pack_not_set_up' }];
+    expect(await Promise.all(failed.map((answer) => answer.json()))).toMatchObject(errors);
     expect(publish).not.toHaveBeenCalled();
     const listed = await app.request(`${branchUrl}/transactions?after=0&format=json`, {
       headers: asUser(ids.creator),

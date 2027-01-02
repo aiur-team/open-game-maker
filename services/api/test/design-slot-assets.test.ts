@@ -82,17 +82,16 @@ describe('slot asset locker', () => {
     expect(await lock('g_1', [TRACK])).toBe('refused');
     expect(client.execute).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ event: 'design.slot_assets_refused' }));
-    client.execute.mockResolvedValueOnce({
-      ok: false,
-      verdict: { allowed: false, reasons: [{ code: 'denylist', detail: 'gate error: Error' }] },
-    });
-    expect(await lock('g_1', [TRACK])).toBe('unavailable');
-    for (const detail of ['main moved during slot asset lock', 'blocklist unavailable', 'github rate limited']) {
-      client.execute.mockResolvedValueOnce({
-        ok: false,
-        verdict: { allowed: false, reasons: [{ code: 'denylist', detail }] },
-      });
-      expect(await lock('g_1', [TRACK])).toBe('unavailable');
+    for (const [detail, answer] of [
+      ['gate error: Error', 'unavailable'],
+      ['main moved during slot asset lock', 'unavailable'],
+      ['blocklist unavailable', 'unavailable'],
+      ['github rate limited', 'unavailable'],
+      ['asset inventory does not cover kenney-music-loops and could not be refreshed', 'pack-not-set-up'],
+    ] as const) {
+      const verdict = { allowed: false as const, reasons: [{ code: 'rights' as const, detail }] };
+      client.execute.mockResolvedValueOnce({ ok: false, verdict });
+      expect(await lock('g_1', [TRACK])).toBe(answer);
     }
     client.execute.mockRejectedValueOnce(new Error('connection lost'));
     expect(await lock('g_1', [TRACK])).toBe('unavailable');

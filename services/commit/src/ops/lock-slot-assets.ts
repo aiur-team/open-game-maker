@@ -10,8 +10,11 @@ import {
   type LockEntry,
 } from '@ogm/contracts';
 import { codeCreditsSchema, renderCredits } from '@ogm/contracts/credits';
+import { createLibraryInventory, parseLibraryInventory, uncoveredPacks } from '@ogm/asset-cards';
+import { derivativeSourceIds } from '@ogm/game-repo-template';
 
 import { mainHead } from '../boundary/inputs.js';
+import { inventoryPath, readInventory } from '../boundary/inventory-input.js';
 import { GitHubRequestError } from '../github-request.js';
 import { refused } from '../result.js';
 import type { BoundaryVerdict, CommitResult, GameRepository, GitHubRequest } from '../types.js';
@@ -77,6 +80,40 @@ function withSlotMusicBudget(manifest: Record<string, unknown>): Record<string, 
 }
 
 /*
+ * A game with a committed inventory must cover every pack its lock names (#4964). A picked asset from a new pack
+ * refreshes the inventory from the host library, as `gm assets inventory` would; the gate still checks it against the
+ * host. Returns null when there is nothing to refresh, or the refusal when the library cannot be read.
+ */
+async function refreshedInventory(
+  text: string | null,
+  next: AssetsLock,
+  assetsRoot: string | undefined,
+  path: string,
+): Promise<string | Reason | null> {
+  if (text === null) return null;
+  const assetIds = next.assets.map((entry) => entry.id);
+  const sourceIds = next.assets.flatMap(derivativeSourceIds);
+  let uncovered: string[];
+  try {
+    uncovered = uncoveredPacks(parseLibraryInventory(text), [...assetIds, ...sourceIds]);
+  } catch {
+    return null; // The gate refuses an unreadable inventory with its own reason.
+  }
+  if (uncovered.length === 0) return null;
+  const refusal: Reason = {
+    code: 'rights',
+    path,
+    detail: `asset inventory does not cover ${uncovered.join(', ')} and could not be refreshed from the library`,
+  };
+  if (assetsRoot === undefined) return refusal;
+  try {
+    return await createLibraryInventory(assetsRoot, sourceIds, { assetIds });
+  } catch {
+    return refusal;
+  }
+}
+
+/*
  * Adds the library lock entries of catalogue assets the editor picker set (#2341), so the game's next publish ships
  * them, and re-renders CREDITS.md from the new lock. Only ids on the game's allowlist with clean rights get in; an id
  * the lock already holds keeps its entry. Re-read on every retry so concurrent changes cannot overwrite one another.
@@ -126,6 +163,11 @@ export async function lockSlotAssets(
       { path: lockPath, content: `${JSON.stringify(next, null, 2)}\n` },
       { path: creditsPath, content: renderCredits(next, code) },
     ];
+    const coveredPath = inventoryPath(folder);
+    const covered = await readInventory(github.request, repository, base, folder);
+    const inventory = await refreshedInventory(covered, next, context.assetsRoot, coveredPath);
+    if (typeof inventory === 'string') files.push({ path: coveredPath, content: inventory });
+    else if (inventory !== null) return { ok: false, verdict: { allowed: false, reasons: [inventory] } };
     if (fresh.some((entry) => entry.phase === SLOT_MUSIC_PHASE)) {
       if (manifestText === null) return refused('path', 'gm.manifest.json is missing', manifestPath);
       const budgeted = withSlotMusicBudget(JSON.parse(manifestText) as Record<string, unknown>);

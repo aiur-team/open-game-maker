@@ -298,6 +298,18 @@ export async function postTransaction(
     }
     if (
       error instanceof ApiError &&
+      error.status === 422 &&
+      stringField(error.body, 'error', '') === 'slot_asset_pack_not_set_up'
+    ) {
+      return {
+        ok: false,
+        kind: 'asset-unavailable',
+        message:
+          "Nothing was changed: this asset's pack isn't set up for this game yet. Ask the game's owner to add it.",
+      };
+    }
+    if (
+      error instanceof ApiError &&
       error.status === 503 &&
       stringField(error.body, 'error', '') === 'slot_asset_unavailable'
     ) {
