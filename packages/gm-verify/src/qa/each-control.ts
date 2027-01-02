@@ -19,6 +19,10 @@ export const AT_FIRST: Bar = { chance: 1e-3, presses: 3 };
 const NOTHING = 0.25;
 /** After so many presses a control that answers only now and then is left open. */
 const MOST_PRESSES = 20;
+/** In brief rounds a control leads out of play when it does after nearly every press, of so many at least. */
+const LEADS_OUT = { share: 0.9, presses: 10 };
+/** After so many looks that the end of a round cut off, a control is left open. */
+const MOST_CUT = 40;
 /** The picture changes by itself when it does in more than this share of the looks without a press. */
 const STIRS = 0.25;
 /** So few cells say nothing where the picture stirs. */
@@ -66,6 +70,21 @@ export class EachControl {
     return this.#waits.filter(({ cells }) => cells >= STILL_CELLS).length > STIRS * this.#waits.length;
   }
 
+  /** Whether anything at all often changes without a press. */
+  get busy(): boolean {
+    const changed = this.#waits.filter(({ fields, cells, left }) => left || fields.length || cells >= STILL_CELLS);
+    return changed.length > STIRS * this.#waits.length;
+  }
+
+  /** In brief rounds: whether nearly every press led out of play, much more often than the rounds end by themselves. */
+  #leadsOut(presses: readonly Look[], chance: number): boolean {
+    const out = (looks: readonly Look[]) => looks.filter(({ left }) => left).length;
+    const hits = out(presses);
+    if (presses.length < LEADS_OUT.presses || hits < LEADS_OUT.share * presses.length) return false;
+    const all = hits + out(this.#waits);
+    return byChance(hits, presses.length, all, presses.length + this.#waits.length) <= chance;
+  }
+
   /** How well chance explains what came after the presses of this control. */
   #chance(presses: readonly Look[], waits: readonly Look[]): number {
     const most = Math.max(0, ...waits.map(({ cells }) => cells));
@@ -91,14 +110,15 @@ export class EachControl {
   /**
    * What the looks so far say of a control; undefined when it needs more of them. Where rounds are `brief`, a look that
    * the end of one cut off says nothing: which look that is depends on how long the ones before it took, so it may well
-   * be the same control every time.
+   * be the same control every time. Only one that leads out nearly always, as a pause button does, is proven by that.
    */
   verdict(name: string, brief = false, bar = ALONE): Verdict {
     const whole = (looks: readonly Look[]) => (brief ? looks.filter(({ left }) => !left) : looks);
-    const presses = whole(this.#presses.get(name) ?? []);
+    const all = this.#presses.get(name) ?? [];
+    const presses = whole(all);
     const chance = this.#chance(presses, whole(this.#waits));
-    if (chance <= bar.chance) return 'proven';
+    if (chance <= bar.chance || (brief && this.#leadsOut(all, bar.chance))) return 'proven';
     if (presses.length >= bar.presses && chance >= NOTHING) return 'nothing';
-    return presses.length >= MOST_PRESSES ? 'unclear' : undefined;
+    return presses.length >= MOST_PRESSES || all.length >= MOST_CUT ? 'unclear' : undefined;
   }
 }

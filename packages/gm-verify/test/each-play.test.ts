@@ -51,10 +51,15 @@ describe('each control by itself (#4896)', () => {
       );
   });
 
-  it('fails a button that is on the screen and cannot be pressed, and names one of another screen', async () => {
+  it('proves a button that takes no press while it cools down', async () => {
+    for (let seed = 1; seed <= 10; seed += 1)
+      expect(await padVerdict(seed, lives, { ...alive, b: 'cools' })).toBe(proves('move.left, move.right, a, b'));
+  });
+
+  it('fails a button that is on the screen and cannot be pressed, and one that is never there', async () => {
     expect(await padVerdict(1, lives, { ...alive, b: 'covered' })).toMatch(/^fail: "b" cannot be pressed in play/u);
     expect(await padVerdict(1, lives, { ...alive, b: 'absent' })).toBe(
-      `${proves('move.left, move.right, a')}; not on the screen in play: b`,
+      'fail: "b" never came on the screen in play: say in inputs.doesNothing how to get to it',
     );
   });
 });
@@ -72,6 +77,14 @@ describe('each control in rounds of 4 to 5 s (#4813)', () => {
     expect(results.filter((result) => result.startsWith('fail'))).toEqual([]);
     /* On a slow host one in ten may need another run. */
     expect(results.filter((result) => result.startsWith('pass')).length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('proves a button that leads out of play there', async () => {
+    for (const roundMs of [5_000, 10_000, 14_000])
+      for (let seed = 1; seed <= 5; seed += 1)
+        expect(await padRepeated(seed, { ...brief, roundMs, state: true }, { ...alive, pause: 'leaves' })).toBe(
+          proves('move.left, move.right, a, b, pause'),
+        );
   });
 
   it('never passes a dead control there, whatever the game does by itself', async () => {
@@ -96,6 +109,22 @@ describe('a control that is declared to do nothing at a moment', () => {
       expect(await padVerdict(seed, lives, door, shut('host:opens'))).toBe(
         `${proves('move.left, move.right, a, opens')}; "b" does nothing when the door is shut, and works after host:opens`,
       );
+  });
+
+  it('passes like that in rounds of 5 s too, and never passes one that is dead there', async () => {
+    const game = { ...brief, state: true };
+    for (let seed = 1; seed <= 5; seed += 1) {
+      expect(await padVerdict(seed, game, door, shut('host:opens'), 2)).toMatch(/^pass.*works after host:opens$/u);
+      expect(await padVerdict(seed, game, { ...door, b: 'nothing' }, shut('host:opens'), 2)).toMatch(
+        /^(?:fail|inconclusive: no result for "b")/u,
+      );
+    }
+  });
+
+  it('fails where the way to the other moment needs a control that is not there', async () => {
+    expect(await padVerdict(1, lives, door, shut('host:use'))).toBe(
+      'fail: "b" does nothing when the door is shut, and host:use cannot be gone here: nothing presses "use"',
+    );
   });
 
   it('fails without another moment, and where it does nothing there either', async () => {

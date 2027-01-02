@@ -7,7 +7,7 @@ import { keyboardInputs, touchInputs, type ReachInput } from '../src/qa/reach';
 import { exposeStandardPad } from '../src/qa/standard-pad';
 import { FRAME } from './game-grid';
 import { mouseAim, mouseTouch, PICTURE_PLACES } from './mouse-play';
-import { padControls } from './pad-controls';
+import { offeredControls, type Offered } from './offered-controls';
 import { touchControl } from './playtest-controls';
 import { webkitTouch } from './webkit-touch';
 
@@ -118,6 +118,9 @@ const LEAVES_PLAY = /^(back|cancel|menu|pause|quit|exit|bag|inventory|items|map)
 /** The ways to walk by name: keys and buttons of an action, and every direction of any stick. */
 export const MOVES = /^(?:move|stick)\b|(?:^|\.)(?:up|down|left|right)\b/iu;
 
+/** Sticks that turn the hero or the camera, by name: they move no one. */
+export const AIMS = /^(?:aim|look|camera|view|turn)\b/iu;
+
 /**
  * A control to try. `press` says whether it was there to press, and holds it at least as long as it is given. `before` runs
  * the moment before it goes down: a slow machine takes seconds to find a button, and the game plays on meanwhile.
@@ -126,6 +129,8 @@ export type Try = {
   name: string;
   /** A place in the picture of a game that takes the mouse itself: a second press there may well do nothing. */
   place?: true;
+  /** It aims or looks around: it moves the hero nowhere. */
+  aims?: boolean;
   /** What has to happen before the picture is watched: a mouse that only moves may change it too. */
   ready?: () => Promise<void>;
   press: (atLeast?: number, before?: () => Promise<void>) => Promise<boolean>;
@@ -354,7 +359,7 @@ export class InputHand {
     const app = () => this.uncover();
     if (this.way === 'keyboard') {
       const inputs = this.#keys();
-      const same = inputs.filter(({ name }) => name === opened);
+      const same = inputs.filter(({ name, move }) => name === opened || (move.kind === 'key' && move.key === opened));
       const keys = [...inputs.filter(({ name }) => /^(?:back|cancel|close)\b/iu.test(name)), ...same]
         .concat(inputs.filter(({ name }) => /^confirm\b/iu.test(name)))
         .map(({ move }) => (move.kind === 'key' ? move.key : ''));
@@ -436,46 +441,18 @@ export class InputHand {
       this.way !== 'keyboard'
         ? touchInputs(Object.values(this.plan.sets)).filter(({ move }) => move.kind !== 'tap')
         : this.#keys();
-    return this.#holds(
+    return this.holds(
       inputs.filter(({ name }) => !LEAVES_PLAY.test(name)),
       hold,
     );
   }
 
   /** Every control the game declares for its screens of play, as this way of playing offers it. */
-  async controls(title: string): Promise<Try[]> {
-    const { way, plan } = this;
-    const sets = Object.entries(plan.sets).filter(([name]) => isPlay(name, title));
-    const hold = (atLeast = 0) => Math.max(HOLD_MS, atLeast);
-    if (way === 'mouse' && plan.ownMouse) return [];
-    if (way === 'controller') {
-      const set = plan.sets[await controlSet(this.page)];
-      return padControls(set, plan.actions).map(({ name, buttons, axes }) => ({
-        name,
-        press: async (atLeast, before) => {
-          await before?.();
-          await this.pad(buttons, axes, hold(atLeast));
-          return true;
-        },
-      }));
-    }
-    if (way !== 'keyboard')
-      return this.#holds(
-        touchInputs(sets.map(([, set]) => set)).filter(({ move }) => move.kind !== 'tap'),
-        hold,
-      );
-    /* A key of a menu's buttons alone is none of play. */
-    const drawn = (among: readonly (readonly [string, (typeof plan.sets)[string]])[]) =>
-      new Set(among.flatMap(([, set]) => set.buttons.map(({ action }) => action)));
-    const [play, all] = [drawn(sets), drawn(Object.entries(plan.sets))];
-    const keys = keyboardInputs(plan.bindings);
-    return this.#holds(
-      keys.filter(({ name }) => play.has(name.split(' (')[0]!) || !all.has(name.split(' (')[0]!)),
-      hold,
-    );
+  controls(title: string): Offered[] {
+    return offeredControls(this, title);
   }
 
-  #holds(inputs: readonly ReachInput[], hold: (atLeast?: number) => number): Try[] {
+  holds(inputs: readonly ReachInput[], hold = (atLeast = 0) => Math.max(HOLD_MS, atLeast)): Try[] {
     return inputs.map(({ name, move }) => ({
       name,
       ready: async () => {

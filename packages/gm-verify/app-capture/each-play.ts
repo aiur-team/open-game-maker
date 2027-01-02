@@ -4,7 +4,8 @@ import { blindSteps, pressCounts } from '../src/qa/input-check';
 import { pressAnswer, SCREEN_SHARE, type StateSample } from '../src/qa/play-state';
 import { changedCells, type Grid } from '../src/qa/reach';
 import type { GameState } from './game-state';
-import { MOVES, shownControls, type Try } from './input-hands';
+import { controlSet, MOVES, shownControls, type Try } from './input-hands';
+import { actionOf, type Offered } from './offered-controls';
 import { backWithin, BRIEF, CLOSE_MS, NothingMoved, type Started } from './play-terms';
 
 /** The looks without a press that every round of presses has among them. */
@@ -12,8 +13,10 @@ const WAITS: readonly undefined[] = [undefined, undefined, undefined];
 /** How long the picture has to stay changed after a press. */
 const STAYS_MS = 500;
 const AFTER_MS = 300;
-/** So often a control may be away in play, before it counts as one that play does not show. */
-const AWAY = 3;
+/** So many times in vain on a control that could never be pressed, and it counts as one that play does not offer. */
+const AWAY = 5;
+/** One that could be pressed before, as a button that cools down, gets more of them. */
+const AWAY_AGAIN = 30;
 /** The game has to answer for its state within this, or too much happens during each look. */
 const PROMPT_MS = 1_000;
 /** One way to a declared moment may end before it is there, as in a round that is over. */
@@ -59,7 +62,6 @@ export async function answersAgain(
   return verdict() === 'proven';
 }
 
-const actionOf = (name: string): string => name.split(' (')[0]!;
 const quoted = (names: readonly string[]): string => names.map((name) => `"${name}"`).join(', ');
 
 /** In an order left to chance, so that no press always gets the same part of a round of the game. */
@@ -80,9 +82,11 @@ class EachPlay {
   constructor(readonly game: EachGame) {}
 
   /** One press and what came after it, or a look of the same length without one. Undefined when nothing could be pressed. */
-  async #look(control?: Try): Promise<Look | undefined> {
+  async #look(control?: Offered): Promise<Look | undefined> {
     const { player, state } = this.game;
     const { page } = player;
+    /* A key or a button of the controller can be pressed anywhere. The app offers it only where its set is up. */
+    if (control?.sets && !control.sets.includes(await controlSet(page))) return undefined;
     player.doing(control ? `proving "${control.name}"` : 'watching play without a press');
     await control?.ready?.();
     const pictures: Grid[] = [];
@@ -126,7 +130,7 @@ class EachPlay {
 
   /** Why a control without an answer may still work. Undefined when it does nothing. */
   get doubt(): string | undefined {
-    if (this.#slow * 2 > this.#looks) return 'the host is too slow to tell';
+    if (this.#slow * 2 > this.#looks && this.proof.busy) return 'the host is too slow to tell';
     /* The state shows what happens in play; where there is none, only a picture that stands still does. */
     if (this.#lives) return undefined;
     if (this.game.brief()) return 'its rounds are too short to tell';
@@ -147,8 +151,9 @@ class EachPlay {
   }
 
   /** Tries all of them in turn until each is proven, or the time is over. */
-  async inTurn(controls: readonly Try[]) {
+  async inTurn(controls: readonly Offered[]) {
     const [open, away] = [new Map(controls.map((one) => [one.name, one])), new Map<string, number>()];
+    const pressedOnce = new Set<string>();
     const found = {
       proven: [] as string[],
       nothing: [] as string[],
@@ -170,11 +175,15 @@ class EachPlay {
         if (this.game.over()) break;
         await this.game.inRound();
         const look = await this.#look(control);
-        if (look) this.proof.add(control?.name, look);
-        else if (control && open.has(control.name) && (await this.game.player.inPlay())) {
+        if (look) {
+          this.proof.add(control?.name, look);
+          if (control) pressedOnce.add(control.name);
+        } else if (control && open.has(control.name) && (await this.game.player.inPlay())) {
           const times = (away.get(control.name) ?? 0) + 1;
           away.set(control.name, times);
-          if (times >= AWAY) settle(control.name, (await this.#drawn(control)) ? 'off' : 'away');
+          if (pressedOnce.has(control.name)) {
+            if (times >= AWAY_AGAIN) settle(control.name, 'unclear');
+          } else if (times >= AWAY) settle(control.name, (await this.#drawn(control)) ? 'off' : 'away');
         }
       }
       for (const name of [...open.keys()]) {
@@ -194,8 +203,12 @@ class EachPlay {
   }
 
   /** Proves a control at the moment its declaration leads to, each time in a fresh round. */
-  async atMoment(control: Try, way: readonly Try[]): Promise<'proven' | 'nothing' | 'unclear' | 'open' | 'away'> {
+  async atMoment(
+    control: Offered,
+    way: readonly Offered[],
+  ): Promise<'proven' | 'nothing' | 'unclear' | 'open' | 'away'> {
     let lost = 0;
+    let pair: (Offered | undefined)[] = [];
     while (!this.game.over()) {
       if (lost >= MOMENT_TRIES) return 'away';
       await this.game.again();
@@ -204,16 +217,20 @@ class EachPlay {
         await step.ready?.();
         there &&= await step.press();
       }
-      for (const wait of WAITS) {
+      /* A brief round has time for one look: of two rounds, one has the press and one a wait. */
+      if (!pair.length) pair = shuffled([control, undefined]);
+      const looks = this.game.brief() ? [pair.pop()] : [...WAITS, control];
+      for (const one of looks) {
         there &&= await this.game.player.inPlay();
-        if (there) this.proof.add(wait, (await this.#look())!);
+        const look = there ? await this.#look(one) : undefined;
+        if (look) this.proof.add(one?.name, look);
+        else there = false;
       }
-      const look = there && (await this.game.player.inPlay()) ? await this.#look(control) : undefined;
-      if (!look) {
+      if (!there) {
         lost += 1;
         continue;
       }
-      this.proof.add(control.name, look);
+      lost = 0;
       const verdict = this.proof.verdict(control.name, this.game.brief());
       if (verdict) return verdict;
     }
@@ -232,7 +249,7 @@ function starts({ plan, item }: Started, name: string): boolean {
 }
 
 /** What the declarations of `inputs.doesNothing` come to: each control has to work at another moment. */
-async function atOtherMoments(game: EachGame, controls: readonly Try[]) {
+async function atOtherMoments(game: EachGame, controls: readonly Offered[]) {
   const { player } = game;
   const came = {
     said: [] as string[],
@@ -252,13 +269,18 @@ async function atOtherMoments(game: EachGame, controls: readonly Try[]) {
       else came.said.push(says);
       continue;
     }
-    const way = then.split('>').flatMap((step) => {
-      const wanted = step.trim().slice('host:'.length);
-      return controls.find(({ name }) => actionOf(name) === wanted) ?? [];
-    });
-    const there = way.length === then.split('>').length;
+    const steps = then.split('>').map((step) => step.trim().slice('host:'.length));
+    const way = steps.map((step) => controls.find(({ name }) => actionOf(name) === step));
+    const missing = steps.filter((_, index) => !way[index]);
+    if (missing.length) {
+      came.faults.push(`${says}, and ${then} cannot be gone here: nothing presses ${quoted(missing)}`);
+      continue;
+    }
     const moment = new EachPlay(game);
-    const verdict = there ? await moment.atMoment(control, way) : 'away';
+    const verdict = await moment.atMoment(
+      control,
+      way.flatMap((step) => step ?? []),
+    );
     if (verdict === 'proven') came.said.push(`${says}, and works after ${then}`);
     else if (verdict === 'nothing' && !moment.doubt) came.faults.push(`${says}, and nothing after ${then} either`);
     else {
@@ -276,8 +298,10 @@ async function atOtherMoments(game: EachGame, controls: readonly Try[]) {
  */
 export async function provesEach(game: EachGame): Promise<string> {
   const { player } = game;
-  const controls = player.item.browser === 'webkit' ? [] : await player.hand.controls(player.titleSet);
-  if (!controls.length) return `${await game.plays()} changed the game`;
+  const offered = player.item.browser === 'webkit' ? [] : await player.hand.controls(player.titleSet);
+  const controls = offered.filter(({ untried }) => !untried);
+  const untried = offered.flatMap(({ name, untried: why }) => (why ? [`not tried: ${name} (${why})`] : []));
+  if (!controls.length) return [`${await game.plays()} changed the game`, ...untried].join('; ');
   const play = new EachPlay(game);
   const found = await play.inTurn(controls.filter(({ name }) => !player.plan.doesNothing[actionOf(name)]));
   const dead = play.doubt ? [] : found.nothing;
@@ -285,6 +309,9 @@ export async function provesEach(game: EachGame): Promise<string> {
   const faults = [
     ...(dead.length ? [`${quoted(dead)} did nothing: make it work, or say when in inputs.doesNothing`] : []),
     ...(found.off.length ? [`${quoted(found.off)} cannot be pressed in play: off, or something lies over it`] : []),
+    ...(found.away.length
+      ? [`${quoted(found.away)} never came on the screen in play: say in inputs.doesNothing how to get to it`]
+      : []),
     ...other.faults,
   ];
   if (faults.length) throw new NothingMoved(faults.join('; '));
@@ -300,7 +327,7 @@ export async function provesEach(game: EachGame): Promise<string> {
   return [
     `each control by itself changed the game: ${proven}`,
     ...other.said,
-    ...(found.away.length ? [`not on the screen in play: ${found.away.join(', ')}`] : []),
+    ...untried,
     ...(play.plays(found.proven) ? [] : [`${await game.plays()} changed the game`]),
   ].join('; ');
 }

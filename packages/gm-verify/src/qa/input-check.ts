@@ -76,6 +76,8 @@ export type InputPlan = {
   actions: ReturnType<typeof gameInputSchema.parse>['actions'];
   /** Controls that do nothing at a declared moment, by action or way of a stick. */
   doesNothing: NonNullable<ReturnType<typeof gameInputSchema.parse>['doesNothing']>;
+  /** What changes where the app puts the actions on a controller: the maps of an imported game, and its Start button. */
+  padMaps: { external?: Record<string, Record<string, unknown>>; pause?: string; portable?: Record<string, string> };
   /** The game plays with the mouse itself, so the app never shows its on-screen controls to one (`takesMouse` in the host). */
   ownMouse: boolean;
   bindings: Record<string, string>;
@@ -113,6 +115,7 @@ type LooseManifest = {
   screens?: { tap: string }[];
   inputs?: unknown;
   controlBindings?: Record<string, string>;
+  portable?: { pad?: InputPlan['padMaps']['portable'] };
 };
 
 /** Reads a built `manifest.json`. Whatever it leaves out is a problem, never a check that is skipped. */
@@ -126,6 +129,7 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
     sets: {},
     actions: {},
     doesNothing: {},
+    padMaps: {},
     ownMouse: false,
     bindings: {},
     shortcuts: [],
@@ -136,7 +140,7 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
   const inputs = gameInputSchema.safeParse(manifest.inputs);
   if (!inputs.success) problems.push('inputs: not valid; run gm check controls');
   const { actions = {}, controls = {}, shortcuts = {}, doesNothing = {} } = inputs.data ?? {};
-  Object.assign(plan, { sets: controls, actions, doesNothing });
+  Object.assign(plan, { sets: controls, actions, doesNothing, padMaps: padMaps(manifest, inputs.data) });
   plan.ownMouse =
     inputs.data?.mouse === 'game' || Object.values(controls).some((set) => 'kind' in set && set.kind === 'pointer');
   if (!controls.gameplay) problems.push('inputs.controls has no gameplay set');
@@ -162,6 +166,15 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
   if (!Object.keys(plan.bindings).length) problems.push('controlBindings names no key');
   plan.text = (manifest.screens ?? []).map(({ tap }) => steps(tap)).filter((path) => path.some(isText));
   return plan;
+}
+
+function padMaps({ portable }: LooseManifest, inputs: Record<string, unknown> = {}): InputPlan['padMaps'] {
+  const { externalGamepadMappings: external, externalPauseAction: pause } = inputs;
+  return {
+    ...(external && typeof external === 'object' ? { external: external as InputPlan['padMaps']['external'] } : {}),
+    ...(typeof pause === 'string' ? { pause } : {}),
+    ...(portable?.pad ? { portable: portable.pad } : {}),
+  };
 }
 
 /** A button by its action, or one way of a stick. */

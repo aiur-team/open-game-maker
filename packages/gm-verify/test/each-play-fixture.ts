@@ -4,9 +4,9 @@ import { clock, fakePlayer, startClock, type Game } from './input-play-fixture.j
 
 /**
  * What a control does: nothing, something at each press, only after `opens` was pressed in this round, or it leaves play.
- * `covered` is drawn and takes no press; `absent` is drawn on another screen.
+ * `cools` answers, and takes no press in a third of the time. `covered` is drawn and takes no press; `absent` is drawn on another screen.
  */
-export type Does = 'nothing' | 'answers' | 'after' | 'leaves' | 'covered' | 'absent';
+export type Does = 'nothing' | 'answers' | 'after' | 'leaves' | 'covered' | 'absent' | 'cools';
 export type Pad = Record<string, Does>;
 
 /** Cells each answer changes: another part of the picture for each control. */
@@ -20,12 +20,13 @@ export function padPlayer(seed: number, game: Game, pad: Pad, doesNothing: objec
   const names = Object.keys(pad);
   const press = (name: string) => async (atLeast?: number, before?: () => Promise<void>) => {
     if (pad[name] === 'covered' || pad[name] === 'absent') return false;
+    if (pad[name] === 'cools' && clock % 9_000 < 3_000) return false;
     await player.hold(atLeast, before);
     if (clock >= w.roundEnd) return true;
     if (name === 'opens') openIn = w.rounds;
     const does = pad[name]!;
     if (does === 'leaves') w.roundEnd = clock;
-    if (does !== 'answers' && !(does === 'after' && openIn === w.rounds)) return true;
+    if (does !== 'answers' && does !== 'cools' && !(does === 'after' && openIn === w.rounds)) return true;
     const at = names.indexOf(name) * ANSWER;
     for (let cell = at; cell < at + ANSWER; cell += 1) grid[cell] = (grid[cell]! + 90) % 256;
     Object.assign(state, { [name]: (((state as Record<string, unknown>)[name] as number | undefined) ?? 0) + 1 });

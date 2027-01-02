@@ -51,7 +51,7 @@ export class GameState {
 
   /** Whether this control moves the hero and the game says where he stands. */
   placesMove(control?: Try): boolean {
-    return this.#placed && !!control && MOVES.test(control.name);
+    return this.#placed && !!control && !control.aims && MOVES.test(control.name);
   }
 
   /** What a press did, of which only his place counts for a control that moves him: he may turn and stay where he is. */
