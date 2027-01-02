@@ -1,6 +1,7 @@
 import {
   createGitHubWorkRunner,
   createRunLogHistory,
+  createWorkerActiveAt,
   createStillReader,
   createWorkerStartedAt,
   createWorkerStop,
@@ -89,6 +90,7 @@ export function createWorkDispatch(
   });
   const runner: WorkRunner = { ...github, ...(runLogs ? createStillReader(runLogs) : {}) };
   deps.registry.workRunner = runner;
+  deps.registry.workerActiveAt = runLogs ? createWorkerActiveAt(runLogs) : null;
   return {
     intake: workRunnerIntake(
       runner,

@@ -138,6 +138,8 @@ export type WorkRow = WorkerProgress & {
   state: string;
   held: boolean;
   blocked: boolean;
+  /** When its worker last did something; only while it works and no fresh report says at which step (#5195). */
+  activeAt?: string;
   /** Which opening of the ticket this is. Absent when the tracker did not say. */
   generation?: string;
 };
@@ -177,6 +179,16 @@ export async function workRows(
   const workpad = deps.registry.workerWorkpad ?? (async () => '');
   const started = rows.filter(({ state }) => state !== 'queued').map(({ ticket }) => ticket);
   const checklists = await settled(started, ({ ticket, updatedAt }) => workpad(ticket, repo, updatedAt));
+  const activeAt = new Map<string, string>();
+  const silent = rows.filter(({ ticket, state }) => {
+    if (state !== 'in-progress' && state !== 'rework') return false;
+    const report = latestReport(deps.db, workRef(repo, ticket.ticket));
+    return !report || isOld(report.at);
+  });
+  await settled(deps.registry.workerActiveAt ? silent : [], async ({ ticket: { ticket } }) => {
+    const at = await deps.registry.workerActiveAt!(workRef(repo, ticket));
+    if (at) activeAt.set(ticket, at);
+  });
   const workers = rows.map(({ ticket, state, facts: { held, blocked, generation } }): WorkRow => {
     const index = started.indexOf(ticket);
     const ref = workRef(repo, ticket.ticket);
@@ -186,7 +198,11 @@ export async function workRows(
     if (index >= 0 && progress.percent === null)
       noteMissing(deps, ref, state, read?.status === 'rejected' ? read : undefined);
     const opening = generation ? { generation: String(generation) } : {};
-    return { ticket: ticket.ticket, title: ticket.title, state, ...progress, held, blocked, ...opening };
+    const active = activeAt.get(ticket.ticket);
+    return {
+      ...{ ticket: ticket.ticket, title: ticket.title, state, ...progress, held, blocked, ...opening },
+      ...(active ? { activeAt: active } : {}),
+    };
   });
   const failed = failedReads(candidates, results);
   const unread = failedReads(started, checklists);

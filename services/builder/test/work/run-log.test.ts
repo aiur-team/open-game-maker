@@ -1,15 +1,16 @@
-import { appendFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createRunLogHistory, createWorkerStartedAt } from '../../src/work/run-log.js';
+import { createRunLogHistory, createWorkerActiveAt, createWorkerStartedAt } from '../../src/work/run-log.js';
 import { plainWords } from '../../src/work/run-log-words.js';
 import { createGitHubWorkRunner } from '../../src/work/github-runner.js';
 import { fakeGitHub } from './fake-github.js';
 import { PLANTED, runLogFixture } from './run-log-fixture.js';
 
 const ref = { repo: 'owner/game', issue: 12 };
+const AT_FIRST = '2026-12-18T11:20:00.000Z';
 const dirs: string[] = [];
 const fixture = () => {
   const dir = runLogFixture();
@@ -158,4 +159,14 @@ it("gives a ticket's first run start since it was queued, finished or still goin
   expect(await startedAt(ref, '2026-12-18T11:00:01.000Z')).toBeUndefined();
   // Only a run file so far: the launcher writes its table row when the run ends.
   expect(await startedAt({ repo: 'owner/other', issue: 12 })).toBe('2026-12-18T12:00:00.000Z');
+});
+
+it('says when a worker last wrote to its run log, and nothing for a ticket without one (#5195)', async () => {
+  const dir = fixture();
+  for (const name of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.jsonl')))
+    utimesSync(join(dir, name), new Date(AT_FIRST), new Date(AT_FIRST));
+  const activeAt = createWorkerActiveAt(dir);
+  expect(await activeAt(ref)).toBe(AT_FIRST);
+  expect(await activeAt({ repo: 'owner/game', issue: 999 })).toBeUndefined();
+  expect(await createWorkerActiveAt(join(dir, 'missing'))(ref)).toBeUndefined();
 });

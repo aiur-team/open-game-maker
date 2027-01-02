@@ -447,7 +447,7 @@ describe('a reported percent', () => {
   };
   const ref = { repo: 'fixture/shared', issue: 3 };
   const report = (percent: number) => ({ percent, reason: 'left: review', agent: 'worker' });
-  type Row = { percent: number | null; source: string; old?: boolean };
+  type Row = { percent: number | null; source: string; old?: boolean; activeAt?: string };
   const rows = async (get: Awaited<ReturnType<typeof setup>>['get']) =>
     (await get('/workers?activity=1')).body.workers as Row[];
 
@@ -480,6 +480,31 @@ describe('a reported percent', () => {
     recordReport(deps.db, ref, report(80), new Date('2026-12-01T00:00:00Z'));
     createWorkEventLog(deps.db).record(ref, 'ticket.queued');
     expect((await rows(get))[0]).toMatchObject({ percent: null, source: 'unknown' });
+  });
+
+  // #5195: a worker that tells no step still shows that it is at work.
+  it('says when the worker was last active while nobody has told its step lately', async () => {
+    const { get, deps } = await setup({ ...issues, 5: { title: 'Waiting', labels: ['game:blobs', 'agent:ci-wait'] } });
+    const active = vi.fn(async (): Promise<string | undefined> => AT);
+    deps.registry.workerActiveAt = active;
+    const [building, waiting] = await rows(get);
+    expect(building).toMatchObject({ percent: null, activeAt: AT });
+    expect(waiting).not.toHaveProperty('activeAt');
+
+    recordReport(deps.db, ref, report(30), new Date(Date.now() - 31 * 60_000));
+    expect((await rows(get))[0]).toMatchObject({ percent: 30, old: true, activeAt: AT });
+    recordReport(deps.db, ref, report(40));
+    expect((await rows(get))[0]).not.toHaveProperty('activeAt');
+  });
+
+  it('lists the task all the same when its last activity is not known', async () => {
+    const { get, deps } = await setup(issues);
+    deps.registry.workerActiveAt = async () => undefined;
+    expect((await rows(get))[0]).not.toHaveProperty('activeAt');
+    deps.registry.workerActiveAt = async () => {
+      throw new Error('unreadable');
+    };
+    expect((await rows(get))[0]).toMatchObject({ source: 'unknown' });
   });
 
   it('records a checklist that cannot be read, and a quiet worker with no number', async () => {
