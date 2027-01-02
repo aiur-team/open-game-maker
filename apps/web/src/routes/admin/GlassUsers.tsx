@@ -43,7 +43,9 @@ export function GlassUsers({
   budget?: AdminBudget;
 } & Actions) {
   const [inviting, setInviting] = useState(false);
-  const [selected, setSelected] = useState<AdminAllowedUser | null>(null);
+  // The address alone: the person is read from the list, which has what was saved since.
+  const [opened, setOpened] = useState<string | null>(null);
+  const selected = users.find(({ email }) => email === opened);
   const active = users.filter(hasJoined);
   const invited = users.filter((user) => !hasJoined(user));
   const resendError = resendErrorEmail ? `Invite to ${resendErrorEmail} could not be sent. Try again.` : undefined;
@@ -58,17 +60,13 @@ export function GlassUsers({
             <GlassUserList label="Members" material="canvas">
               {active.map((user) => {
                 const own = user.email === currentEmail;
-                const detail = memberText(user, own);
-                // Your own row opens nothing: nobody changes their own role.
-                return own ? (
-                  <GlassUserRow key={user.email} name={personName(user)} role={user.role} detail={detail} />
-                ) : (
+                return (
                   <GlassUserRow
                     key={user.email}
                     name={personName(user)}
                     role={user.role}
-                    detail={detail}
-                    onClick={() => setSelected(user)}
+                    detail={memberText(user, own)}
+                    onClick={() => setOpened(user.email)}
                   />
                 );
               })}
@@ -92,7 +90,7 @@ export function GlassUsers({
                 role="invited"
                 detail={`${userRoleLabel[user.role]} · ${sentText(user, resentEmails.includes(user.email))}`}
                 arrow={false}
-                onClick={() => setSelected(user)}
+                onClick={() => setOpened(user.email)}
                 action={
                   user.role !== 'qa' && (
                     <GlassButton
@@ -121,14 +119,15 @@ export function GlassUsers({
           key={selected.email}
           person={selected}
           account={budget?.accounts.find(({ email }) => email.toLowerCase() === selected.email.toLowerCase())}
+          own={selected.email === currentEmail}
           busy={busy}
           failed={selected.email === saveErrorEmail}
           onSave={(change) => onSave(selected, change)}
           onRemove={() => {
             onRemove(selected);
-            setSelected(null);
+            setOpened(null);
           }}
-          onClose={() => setSelected(null)}
+          onClose={() => setOpened(null)}
         />
       )}
     </div>

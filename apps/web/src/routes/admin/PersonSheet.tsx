@@ -24,6 +24,7 @@ const MOST_GAMES = 20;
 export function PersonSheet({
   person,
   account,
+  own,
   busy,
   failed,
   onSave,
@@ -32,6 +33,8 @@ export function PersonSheet({
 }: {
   person: AdminAllowedUser;
   account?: AdminBudgetAccount;
+  /** Your own sheet has the limits alone: nobody changes their own role or removes themselves. */
+  own: boolean;
   busy: boolean;
   failed: boolean;
   onSave(change: PersonChange): Promise<unknown>;
@@ -40,15 +43,22 @@ export function PersonSheet({
 }) {
   const formId = useId();
   const savedGames = person.weeklyBudget?.newGames ?? null;
-  const [role, setRole] = useState(person.role);
-  const [games, setGames] = useState(savedGames);
-  const [daily, setDaily] = useState(account ? dollarText(account.dailyMicroUsd) : '');
+  const savedDaily = account ? dollarText(account.dailyMicroUsd) : '';
+  // Only what was changed here. The rest is what is saved now, which may load or change while this is open.
+  const [draft, setDraft] = useState<{ role?: AllowListRole; games?: number | null; daily?: string }>({});
+  const { role = person.role, games = savedGames, daily = savedDaily } = draft;
+  const setGames = (next: number | null) => setDraft({ ...draft, games: next });
   // A failure from an earlier save is not about this one.
   const [sent, setSent] = useState(false);
   const microUsd = parseDollars(daily);
   const limits = role !== 'player';
   const wrongDaily = limits && account !== undefined && microUsd === null;
   const when = hasJoined(person) ? signedInText(person) : sentText(person, false);
+  const save = (
+    <GlassButton tone="go" labelStyle="display" type="submit" form={formId} block disabled={busy || wrongDaily}>
+      Save
+    </GlassButton>
+  );
   return (
     <SettingsSheet
       title={personName(person)}
@@ -60,14 +70,16 @@ export function PersonSheet({
       detail={[person.name && person.email, when].filter(Boolean).join(' · ')}
       onClose={onClose}
       actions={
-        <div className="settings-sheet-two">
-          <GlassButton tone="danger" material="canvas" labelStyle="display" disabled={busy} onClick={onRemove}>
-            Remove
-          </GlassButton>
-          <GlassButton tone="go" labelStyle="display" type="submit" form={formId} disabled={busy || wrongDaily}>
-            Save
-          </GlassButton>
-        </div>
+        own ? (
+          save
+        ) : (
+          <div className="settings-sheet-two">
+            <GlassButton tone="danger" material="canvas" labelStyle="display" disabled={busy} onClick={onRemove}>
+              Remove
+            </GlassButton>
+            {save}
+          </div>
+        )
       }
     >
       <form
@@ -79,7 +91,7 @@ export function PersonSheet({
           const change: PersonChange = {};
           if (role !== person.role && role !== 'qa') change.role = role;
           if (limits && games !== savedGames) change.newGames = games;
-          if (limits && account && microUsd !== null && microUsd !== account.dailyMicroUsd)
+          if (limits && account && draft.daily !== undefined && microUsd !== null && microUsd !== account.dailyMicroUsd)
             change.daily = { userId: account.userId, microUsd };
           setSent(true);
           void onSave(change)
@@ -87,7 +99,9 @@ export function PersonSheet({
             .catch(() => {});
         }}
       >
-        {role !== 'qa' && <RoleChoice value={role} disabled={busy} onChange={setRole} />}
+        {!own && role !== 'qa' && (
+          <RoleChoice value={role} disabled={busy} onChange={(next) => setDraft({ ...draft, role: next })} />
+        )}
         {limits && (
           <section className="people-sheet" aria-label="Limits">
             <h3 className="settings-cap">Limits</h3>
@@ -120,7 +134,7 @@ export function PersonSheet({
                     aria-invalid={wrongDaily}
                     disabled={busy}
                     value={daily}
-                    onChange={(event) => setDaily(event.target.value)}
+                    onChange={(event) => setDraft({ ...draft, daily: event.target.value })}
                   />
                   {account.dailyMicroUsd > 0 && (
                     <GlassProgress
