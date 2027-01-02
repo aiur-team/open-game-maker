@@ -12,29 +12,40 @@ import {
   SharedStepsRunner,
 } from '../src/testkit/index.js';
 import type { Lab, LabPlayer } from '../src/testkit/lab.js';
-import { randomFrom } from '../src/testkit/network.js';
+import { type LinkQuality, randomFrom } from '../src/testkit/network.js';
 
-/** The issue asks for 200 in the lab. Raise it for that; this many take about three seconds in every test run. */
-const MATCHES = 20;
+/** 200 is the goal of #4142: CI plays that many when this package changes. Fewer take a few seconds in every test run. */
+// eslint-disable-next-line no-restricted-properties -- CI asks for more matches with it
+const MATCHES = Number(process.env.OGM_LAB_MATCHES ?? 20);
+const MOBILE_LINK: LinkQuality = { delayMs: 90, jitterMs: 40, lossPct: 4 };
 
-/** Half a minute in which connections break and come back, one or several at a time, and then a quiet moment. */
+/** What goes wrong for one player, and what ends it. */
+const TROUBLES: readonly (readonly [(player: LabPlayer) => void, (player: LabPlayer) => void])[] = [
+  [(player) => player.cut(), (player) => player.restore()],
+  [(player) => player.cut(), (player) => player.restore(MOBILE_LINK)],
+  [(player) => player.cut(), (player) => player.restore(BAD_LINK)],
+  [(player) => player.sleep(), (player) => player.wake()],
+];
+
+/** Half a minute in which phones sleep and connections break and change, one or several at a time; then a quiet moment. */
 async function trouble(lab: Lab, players: readonly LabPlayer[], seed: number): Promise<void> {
   const random = randomFrom(seed);
-  const back = new Map<LabPlayer, number>();
+  const back = new Map<LabPlayer, { readonly until: number; readonly end: (player: LabPlayer) => void }>();
   for (let tenth = 0; tenth < 300; tenth += 1) {
     for (const player of players) {
-      const until = back.get(player);
-      if (until === undefined && random() < 0.01) {
-        player.cut();
-        back.set(player, tenth + 1 + Math.floor(random() * 60));
-      } else if (until !== undefined && tenth >= until) {
-        player.restore();
+      const trouble = back.get(player);
+      if (!trouble && random() < 0.01) {
+        const [begin, end] = TROUBLES[Math.floor(random() * TROUBLES.length)]!;
+        begin(player);
+        back.set(player, { until: tenth + 1 + Math.floor(random() * 60), end });
+      } else if (trouble && tenth >= trouble.until) {
+        trouble.end(player);
         back.delete(player);
       }
     }
     await lab.run(100);
   }
-  for (const player of back.keys()) player.restore();
+  for (const [player, { end }] of back) end(player);
   await lab.run(8_000);
 }
 
@@ -46,13 +57,14 @@ it(`plays ${MATCHES} troubled matches of shared steps without one that splits or
     const runners = players.map(({ session }, index) => {
       const stepped = (step: number, digest: number) => void digests[index]!.set(step, digest);
       const runner = new SharedStepsRunner(session, lanternPath(seed * 10 + index), lanternPathManifest, stepped);
-      lab.onFrame(() => runner.frame());
+      lab.onFrame(() => runner.frame(), players[index]);
       return runner;
     });
     await startMatch(lab, players);
     await trouble(lab, players, seed);
     const before = runners.map(({ step }) => step);
-    await lab.run(2_000);
+    /* Two losses in a row on mobile data hold everybody up for about a second. */
+    await lab.run(4_000);
     const what = `match ${seed}`;
     runners.forEach(({ step }, index) => expect(step, what).toBeGreaterThan(before[index]! + 90));
     const last = Math.min(...runners.map(({ step }) => step));
@@ -62,7 +74,7 @@ it(`plays ${MATCHES} troubled matches of shared steps without one that splits or
       what,
     ).toEqual(runners.map(() => 0));
   }
-}, 120_000);
+}, 300_000);
 
 it(`plays ${MATCHES} troubled matches that one leads without one that splits or stands still`, async () => {
   for (let seed = 1; seed <= MATCHES; seed += 1) {
@@ -71,7 +83,7 @@ it(`plays ${MATCHES} troubled matches that one leads without one that splits or 
     const games = players.map((_player, index) => paperBoats(seed * 10 + index));
     const runners = players.map(({ session }, index) => {
       const runner = new OneLeadsRunner(session, games[index]!, paperBoatsManifest);
-      lab.onFrame(() => runner.frame());
+      lab.onFrame(() => runner.frame(), players[index]);
       return runner;
     });
     await startMatch(lab, players);
@@ -85,4 +97,4 @@ it(`plays ${MATCHES} troubled matches that one leads without one that splits or 
     await lab.run(4_000);
     expect(new Set(games.map(({ pond }) => JSON.stringify(pond))).size, what).toBe(1);
   }
-}, 120_000);
+}, 300_000);

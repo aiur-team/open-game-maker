@@ -9,8 +9,12 @@ export interface LabPlayer {
   readonly session: Session;
   /** Breaks the connection the way a tunnel does: nobody says goodbye. */
   cut(): void;
-  /** The connection works again. */
-  restore(): void;
+  /** The connection works again, on another network if `link` says so: from wifi to mobile data. */
+  restore(link?: LinkQuality): void;
+  /** The device stops, as a phone in a pocket does. Its connection stays open and says nothing. */
+  sleep(): void;
+  /** It goes on with everything that arrived meanwhile, and comes back if the room did not wait for it. */
+  wake(): void;
 }
 
 export type JoinAnswer =
@@ -29,8 +33,10 @@ export interface Lab {
   join(name: string, options?: JoinOptions): Promise<JoinAnswer>;
   /** Lets time pass. */
   run(ms: number): Promise<void>;
-  /** Calls `frame` 60 times a second while time passes. */
-  onFrame(frame: () => void): void;
+  /** Calls `frame` 60 times a second while time passes, but not while `player` sleeps. */
+  onFrame(frame: () => void, player?: LabPlayer): void;
+  /** The server stops and starts again. The room may keep its matches or lose them. */
+  restart(): Promise<void>;
 }
 
 export interface LabOptions {

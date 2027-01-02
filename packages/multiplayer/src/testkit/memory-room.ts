@@ -1,33 +1,19 @@
 import { MULTIPLAYER_VERSION, manifestProblems, type MultiplayerManifest } from '../manifest.js';
 import type { Seat, SeatInfo } from '../seats.js';
 import type { EndReason, Match } from '../session.js';
-import { allChannels, SendLimits } from './channels.js';
+import { Connection, disconnect, type Member } from './connection.js';
 import type { JoinAnswer, JoinOptions, Lab, LabOptions, LabPlayer } from './lab.js';
 import { MemorySession, type RoomEvent, type RoomRequest, stepAt, type Timing } from './memory-session.js';
-import { GOOD_LINK, Line, randomFrom, VirtualClock } from './network.js';
+import { GOOD_LINK, type LinkQuality, randomFrom, VirtualClock } from './network.js';
 
 const START_LEAD_MS = 500;
 /** A pause lies this far ahead, so that everybody hears of it before they are past it. */
 const PAUSE_LEAD_MS = 500;
 const RESUME_LEAD_MS = 1_000;
 const FRAME_MS = 1_000 / 60;
-
-interface Connection {
-  readonly up: Line;
-  readonly down: Line;
-  readonly limits: SendLimits;
-}
-
-interface Member {
-  readonly seat: Seat | null;
-  readonly session: MemorySession;
-  connection: Connection;
-  here: boolean;
-  /** The sender's order of the newest message that went to this device, for each newest-wins value of each seat. */
-  readonly newest: Map<string, number>;
-  /** It has every message of the match, so others may copy from it. */
-  complete: boolean;
-}
+/** A device that says nothing for this long is away, although its connection is open. */
+const SILENT_MS = 2_000;
+const RESTART_MS = 2_000;
 
 type SeatRow = { -readonly [Key in keyof SeatInfo]: SeatInfo[Key] };
 
@@ -35,9 +21,9 @@ type SeatRow = { -readonly [Key in keyof SeatInfo]: SeatInfo[Key] };
 export class MemoryRoom implements Lab {
   private readonly clock = new VirtualClock();
   private readonly random: () => number;
-  private readonly channels;
   private readonly seats: SeatRow[];
-  private readonly frames: (() => void)[] = [];
+  private readonly frames: { readonly frame: () => void; readonly player: LabPlayer | undefined }[] = [];
+  private readonly asleep = new Set<LabPlayer>();
   private readonly waits = new Map<string, () => void>();
   private readonly tickets = new Map<number, { readonly wants: Member; readonly helper: Member }>();
   private members: Member[] = [];
@@ -53,6 +39,8 @@ export class MemoryRoom implements Lab {
   private pause: { by: Seat | null; step: number } | undefined;
   private count = 0;
   private nextFrameAt = FRAME_MS;
+  /** While the server restarts, nobody gets through to it. */
+  private downUntil = 0;
 
   constructor(
     private readonly manifest: MultiplayerManifest,
@@ -61,21 +49,20 @@ export class MemoryRoom implements Lab {
     const problems = manifestProblems(manifest);
     if (problems.length > 0) throw new Error(`The manifest is not valid: ${problems.join('; ')}`);
     this.random = randomFrom(options.seed ?? 1);
-    this.channels = allChannels(manifest);
     this.seats = Array.from({ length: manifest.seats.max }, (_, seat) => emptySeat(seat));
   }
 
   /* ------------------------------------------------------------------ the lab */
 
-  onFrame(frame: () => void): void {
-    this.frames.push(frame);
+  onFrame(frame: () => void, player?: LabPlayer): void {
+    this.frames.push({ frame, player });
   }
 
   async run(ms: number): Promise<void> {
     const until = this.clock.nowMs + ms;
     for (; this.nextFrameAt <= until; this.nextFrameAt += FRAME_MS) {
       this.clock.runTo(this.nextFrameAt);
-      for (const frame of this.frames) frame();
+      for (const { frame, player } of this.frames) if (!player || !this.asleep.has(player)) frame();
     }
     this.clock.runTo(until);
   }
@@ -90,11 +77,6 @@ export class MemoryRoom implements Lab {
     if (row) Object.assign(row, { name, status: 'here' });
 
     const quality = link ?? this.options.link ?? GOOD_LINK;
-    const connect = (): Connection => ({
-      up: new Line(this.clock, quality, this.random),
-      down: new Line(this.clock, quality, this.random),
-      limits: new SendLimits(this.channels, this.manifest.seats.max, 3),
-    });
     const session = new MemorySession({
       mySeat: row?.seat ?? null,
       manifest: this.manifest,
@@ -105,39 +87,98 @@ export class MemoryRoom implements Lab {
     const member: Member = {
       seat: row?.seat ?? null,
       session,
-      connection: connect(),
+      connection: this.connect(quality),
       here: true,
+      offline: false,
       newest: new Map(),
       complete: true,
     };
     this.members.push(member);
     if (row) this.owners.set(row.seat, member);
     this.enter(member);
-    return { ok: true, player: this.player(name, member, connect, quality.delayMs) };
+    return { ok: true, player: this.player(name, member) };
   }
 
-  private player(name: string, member: Member, connect: () => Connection, delayMs: number): LabPlayer {
-    return {
+  private connect(quality: LinkQuality): Connection {
+    return new Connection(this.manifest, quality, this.clock, this.random);
+  }
+
+  private player(name: string, member: Member): LabPlayer {
+    let stopListening = (): void => undefined;
+    const player: LabPlayer = {
       name,
       session: member.session,
       cut: () => {
         const { connection } = member;
-        connection.up.close();
-        connection.down.close();
+        member.offline = true;
+        disconnect(member);
         member.session.lost();
-        this.clock.after(delayMs, () => {
+        this.clock.after(connection.quality.delayMs, () => {
           if (member.connection === connection) this.away(member);
         });
       },
-      restore: () => {
-        const connection = connect();
-        connection.up.reliable(() => {
+      restore: (link = member.connection.quality) => {
+        member.offline = false;
+        this.restore(member, link);
+      },
+      sleep: () => {
+        if (this.asleep.has(player)) return;
+        this.asleep.add(player);
+        member.session.sleep();
+        stopListening = this.clock.after(SILENT_MS + member.connection.quality.delayMs, () => {
+          disconnect(member);
           this.away(member);
-          member.connection = connection;
-          this.back(member);
         });
       },
+      wake: () => {
+        if (!this.asleep.delete(player)) return;
+        stopListening();
+        member.session.wake();
+        if (member.connection.open || member.coming) return;
+        member.session.lost();
+        if (!member.offline) this.restore(member, member.connection.quality);
+      },
     };
+    return player;
+  }
+
+  private restore(member: Member, link: LinkQuality): void {
+    const connection = this.connect(link);
+    disconnect(member);
+    member.coming = connection;
+    connection.up.reliable(() => this.arrive(member, connection));
+  }
+
+  private arrive(member: Member, connection: Connection): void {
+    if (member.coming !== connection) return;
+    const downMs = this.downUntil - this.clock.nowMs;
+    if (downMs > 0) return void this.clock.after(downMs, () => this.arrive(member, connection));
+    member.coming = undefined;
+    this.away(member);
+    member.connection = connection;
+    member.session.useLink(connection.quality);
+    if (this.members.includes(member)) this.back(member);
+    else this.tell(member, { t: 'closed', why: 'room-closed' });
+  }
+
+  /** This room lives in memory only, so nobody finds it again. */
+  async restart(): Promise<void> {
+    const { members } = this;
+    for (const name of [...this.waits.keys()]) this.stopWaiting(name);
+    this.tickets.clear();
+    this.owners.clear();
+    this.members = [];
+    this.match = null;
+    this.pause = undefined;
+    this.downUntil = this.clock.nowMs + RESTART_MS;
+    for (const row of this.seats) Object.assign(row, emptySeat(row.seat));
+    for (const member of members) {
+      if (!member.connection.open) continue;
+      disconnect(member);
+      if (member.session.sleeps) continue;
+      member.session.lost();
+      this.restore(member, member.connection.quality);
+    }
   }
 
   /* ------------------------------------------------------------------ requests */

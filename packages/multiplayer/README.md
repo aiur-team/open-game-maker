@@ -21,4 +21,9 @@ for (const { name, run } of sharedStepsChecks({ manifest, game }, memoryLab)) it
 for (const { name, run } of sessionChecks(myLab)) it(name, run); // a room, or a shim in front of one
 ```
 
+The bad-network lab: `networkChecks` puts a phone to sleep, moves a player from wifi to mobile data and restarts the
+server, and is part of the checks of both kinds of game. `test/soak.test.ts` plays whole matches with all of it at random
+except the restart: 20 of each kind in every test run, 200 with `OGM_LAB_MATCHES=200`, as CI does when this package changes.
+The phone, the network and the server are simulated, so a real one still has to be tried by hand.
+
 `test/no-game-names.test.ts` fails when this module names a published game or asks which one is running.
