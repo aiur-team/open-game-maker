@@ -164,3 +164,45 @@ it.each([
   expect(toast.mock.calls).toEqual([...said, ...said]);
   view.unmount();
 });
+
+it.each([
+  ['save quota', 1],
+  ['save invalid', 1],
+  ['save conflict', 0],
+  ['save client closed', 0],
+])('after "%s" it says %i times that the save is on this device', async (message, times) => {
+  let receive!: (value: { saveSchemaVersion: number; data: unknown }) => void;
+  const queue = { current: Promise.resolve() as Promise<unknown> };
+  const onSavePersisted = vi.fn();
+  const options = {
+    frame: {
+      onSaveWrite: (callback: typeof receive) => {
+        receive = callback;
+        return () => {};
+      },
+    },
+    gameId: 'game',
+    saves: true,
+    savesAvailable: true,
+    saveWritesDisabled: false,
+    onSavePersisted,
+    saveApi: {
+      localFirst: true,
+      write: vi.fn().mockRejectedValue(new Error(message)),
+      list: vi.fn().mockResolvedValue({ available: true, value: { slots: [] } }),
+    },
+    saveQueueRef: queue,
+    saveContextRef: { current: {} },
+    saveAction: { current: undefined },
+    manualRestoreFrame: { current: undefined },
+    slotsRef: { current: undefined },
+    listGeneration: { current: 0 },
+    setSlots: vi.fn(),
+    toast: vi.fn(),
+  } as unknown as Parameters<typeof useAutomaticSaveWrites>[0];
+  const view = renderHook(() => useAutomaticSaveWrites(options));
+  receive({ saveSchemaVersion: 1, data: 'run' });
+  await queue.current;
+  expect(onSavePersisted).toHaveBeenCalledTimes(times);
+  view.unmount();
+});

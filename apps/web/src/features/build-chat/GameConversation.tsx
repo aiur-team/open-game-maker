@@ -51,8 +51,17 @@ type GameConversationProps = {
   onSent?(): void;
   /** Called once the stored conversation holds a turn, so the creator has sent before. */
   onHistory?(): void;
+  /** What stands around the messages and their bar, such as the switch to the chat's tasks. */
+  views?(chat: ReactNode, thread: ChatThread): ReactNode;
   /** A finished task keeps the original build messages above its follow-up turns in the same log. */
   priorMessages?: ReactNode;
+};
+/** What a chat knows of the work it started. */
+export type ChatThread = Pick<
+  ReturnType<typeof useGameConversation>,
+  'turns' | 'loading' | 'historyError' | 'reload'
+> & {
+  jobs: ReturnType<typeof useChatWork>;
 };
 
 export function GameConversation({
@@ -73,6 +82,7 @@ export function GameConversation({
   onReply,
   onSent,
   onHistory,
+  views = (chat) => chat,
   priorMessages,
 }: GameConversationProps) {
   const conversationId = useId();
@@ -294,7 +304,7 @@ export function GameConversation({
   return (
     <section className="build-chat-chat" aria-label={`Private chat for ${title}`}>
       {onBack && <ChatHead title={title} gameId={gameId} onBack={onBack} />}
-      {content}
+      {views(content, { turns, loading, historyError, reload, jobs: work })}
     </section>
   );
 }

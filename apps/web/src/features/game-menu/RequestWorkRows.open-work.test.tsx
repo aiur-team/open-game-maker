@@ -102,5 +102,5 @@ it.each([
   rerender({ open: true });
   await waitFor(() => expect(asked).toHaveBeenCalled());
   await waitFor(() => expect(client.isFetching()).toBe(0));
-  expect(result.current).toEqual({ error, work: listed });
+  expect(result.current).toEqual({ error, loading: false, work: listed });
 });
