@@ -73,7 +73,7 @@ it('draws the rows of People as its board: arrows and when an invite went out (#
     </MemoryRouter>,
   );
   const [own, maker, player] = within(screen.getByRole('list', { name: 'Members' })).getAllByRole('listitem');
-  expect(own!.querySelector('.ogm-user-chevron')).not.toBeNull();
+  expect(own!.querySelector('.ogm-user-chevron')).toBeNull();
   expect(maker!.querySelector('.ogm-user-chevron')).not.toBeNull();
   expect(player!.querySelector('.ogm-user-chevron')).not.toBeNull();
   expect(player!.querySelector('.ogm-user-avatar')).toHaveTextContent('P');

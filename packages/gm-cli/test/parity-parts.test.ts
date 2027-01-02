@@ -6,12 +6,22 @@ import {
   cutOuts,
   parityImage,
   scoreParityFrame,
+  howFar,
 } from '../src/look/parity-parts.js';
 
 const image = (value: number) => ({ width: 10, height: 10, pixels: Buffer.alloc(300, value) });
 const box = { x: 1, y: 1, w: 4, h: 4 };
 
 describe('design parity', () => {
+  it('says how far a part is off', () => {
+    const at = { x: 0, y: 0, w: 10, h: 10 };
+    const image = { ssim: 0.98, meanColour: 1.5, pass: false };
+    expect(howFar({ expected: at, actual: at, delta: { x: 0, y: 3, w: 0, h: 0 }, image, pass: false })).toBe(
+      ' [x 0 y 3 w 0 h 0 ssim 0.9800 colour 1.50]',
+    );
+    expect(howFar({ expected: at, actual: null, error: 'missing', pass: false })).toBe(' [missing]');
+  });
+
   it('fails missing parts and geometry beyond two pixels', () => {
     const results = compareParts({ board: box, score: box }, { board: { ...box, x: 4 } }, image(10), image(10));
     expect(results.board).toMatchObject({ pass: false, delta: { x: 3 } });
