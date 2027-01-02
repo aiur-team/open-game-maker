@@ -82,6 +82,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1/telemetry',
   '/api/v1',
+  '/api/v1/new-game/unfinished',
   '/api/v1', // uploads
   '/api/v1/admin/users',
   '/',

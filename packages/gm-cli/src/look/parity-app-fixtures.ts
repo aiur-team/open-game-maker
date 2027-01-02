@@ -72,6 +72,9 @@ const BASE_MOCKS: Record<string, unknown> = {
   '/api/v1/me/executor/thread': { source: 'off' },
   '/api/v1/me/executor/thread/messages': { messages: [], queued: [], next_after: 0 },
   '/api/v1/notifications': [],
+  // No new game goes on from another device (#5135).
+  '/api/v1/new-game/unfinished': { unfinished: null },
+  'POST /api/v1/new-game/unfinished': {},
   // Two new games left this week, so New Game opens without its last-one pop-up (#4034).
   '/api/v1/energy': {
     level: 'healthy',

@@ -241,10 +241,10 @@ export async function startMatch(match: Match): Promise<string> {
   return `both boards take input; fighters ${heights.join(', ')}`;
 }
 
-/** One player attacks while the other only stays alive, until an attack lands and both apps know of it. */
+/** One player attacks while the other avoids chains, which would cancel it, until it lands and both apps know of it. */
 async function attack(match: Match, from: Player, to: Player): Promise<string> {
   const known = new Set((await view(to)).attacks.map(({ id }) => id));
-  [from.aim, to.aim] = ['attack', 'survive'];
+  [from.aim, to.aim] = ['attack', 'take'];
   try {
     const took = await until(match, `an attack from ${from.name} on ${to.name}'s board`, 75_000, async () => {
       const [seen, passedOn] = await Promise.all([view(to), received(from)]);

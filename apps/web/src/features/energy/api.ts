@@ -99,6 +99,30 @@ export function energyRefusalText(
     : `This build exceeds the overall build budget ${WINDOW_PHRASES[window]}.${reset}`;
 }
 
+const WINDOW_OWNERS: Record<EnergyWindowName, string> = { day: 'Today’s', week: 'This week’s', month: 'This month’s' };
+
+/** A limit refusal (402) as the API sends it. */
+export interface LimitRefusal {
+  error: string;
+  window?: EnergyWindowName;
+  resetsAt?: string;
+  reason?: 'weekly_user';
+}
+
+/** What a 402 says is used up, and when it resets, in one voice everywhere. Undefined for a body that is no limit. */
+export function limitRefusalText({ error, window, resetsAt, reason }: LimitRefusal): string | undefined {
+  const reset = resetsAt
+    ? ` The limit resets ${new Date(resetsAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`
+    : '';
+  if (error === 'energy_limit_reached') {
+    if (reason === 'weekly_user') return `This week’s new games are used up.${reset}`;
+    return `${WINDOW_OWNERS[window ?? 'day']} studio budget is used up.${reset}`;
+  }
+  if (error === 'allowance_exceeded') return `Today’s allowance is used up.${reset}`;
+  if (error === 'platform_cap_reached') return `The studio is at its limit for now.${reset}`;
+  return undefined;
+}
+
 // The launch ring: what is left of Minerals and Gas together.
 export function energyLeftPercent(view: EnergyView | undefined): number | null {
   return combinedReading(view?.sources).left;

@@ -129,6 +129,17 @@ The first task the patched launcher starts leaves `agent-rules.json.launcher` be
 shows New tasks only when that mark is there, so the page never offers rules that nothing follows. Remove the mark if you put an
 unpatched launcher back.
 
+**The rules and Build quality.** The rules win. The launcher starts a worker with its model and effort, and a worker can't
+change either for itself. Build quality (Budget) is each maker's own choice and the launcher never reads it: an agent sees
+it with `gm energy`, only on a job with a bundle from the app, and it then decides what the agent does, such as leaving out
+optional work or asking before paid generation. So "Best" does not raise a rule's effort, and "Save" does not lower it.
+From strongest to weakest: `CODEX_MODEL`, `OGM_CLAUDE_MODEL` or `OGM_CLAUDE_EFFORT` set for that one start, then the
+rule, then the launcher's own default. `CODEX_EFFORT` counts only with `CODEX_MODEL` or on a `role:ui` or `role:design`
+ticket.
+
+**The rules and Stop agents.** Agent plans > Stop (Budget) is checked by the fleet tick before each start, not by the
+launcher: it needs [its own patch](../../ops/patches/fleet-tick-cost-stop.patch), and a launcher run by hand still starts.
+
 ### App work while Aiur is paused
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
@@ -935,7 +946,7 @@ never covers a failed item. When a version goes out without one of these checks,
 not checked". No other item can be waived.
 
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
-`ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
+`ogm-qa-review-hook <live> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
 visibility every deploy. Changes to matching paths additionally check creator review, creator ticket-chat delivery,
 rooms, games cache and boot, Executor notifications, catalogue playback and published game play. Blobs and Goblin Cellar
 get their device and role play matrix from the MVP checks. The hook reports checks delegated to MVP and paths that did
@@ -944,11 +955,14 @@ The hourly game health and catalogue audit timers are independent of this run.
 
 It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs beside it, stills under
 `assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing MVP item
-comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`.
+comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`;
+a passing item comments "passed" on its open issue and leaves it open. When GitHub refuses, no issue is filed blindly:
+the report and the attention file name the results that reached no issue.
 Supplemental hook failures use the existing hook attention messages and are included in the report. Runs
-take turns; a run whose SHA the preview has already replaced records a skip. The next preview-only run checks the
-changes since the last completed preview hook, including ranges missed by superseded runs. The hook's per-check exits
-and skips are retained with the MVP report. Rerun by hand with `OGM_PREVIEW_ONLY=1 ops/bin/ogm-qa-mvp <sha>` after
+take turns; a run whose SHA the preview has already replaced records a skip. A preview-only run checks everything that
+changed since the version players have: the older of the public app's `/ogm-build.json` and the last Railway deploy. When
+that can't be read, or is not in the checkout, it covers all paths. The report lists every skipped check with its reason
+below the items, and keeps the hook's per-check exits. Rerun by hand with `OGM_PREVIEW_ONLY=1 ops/bin/ogm-qa-mvp <sha>` after
 deleting that SHA's report. Follow a run with
 `journalctl --user -u 'ogm-qa-mvp-*' -n 50`.
 
@@ -1222,6 +1236,10 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    `OGM_ENV_DIR`, also refreshes
    `~/.config/ogm/qa/storage.json` (mode 600) for signed-in browser captures. A custom `--out` does not replace that
    shared browser state. The session and its agent proof expire after 24 hours; run it again for later captures.
+   `ops/bin/ogm-qa-session --second` signs in a second QA maker, for what takes two people, such as copying a test game
+   and offering a change. Its session is in `~/.config/ogm/env/qa-maker-2.env` and
+   `~/.config/ogm/qa/storage-maker-2.json`, and it starts without a game. Test accounts reach each other's test games by
+   the rules of every other game: visibility and the access list. Nobody else finds them, administrators' lists included.
 2. After obtaining a fresh instance-owner session with edit access to the QA game, run
    `gm qa review-e2e --sha <deployed sha>`, at 390×844, 844×390, 820×1180 and 1180×820: seeds a round (picture, clip,
    sound) and a Command (A picture, B clip, C sound), verifies the image decodes and the video and audio load, swipes

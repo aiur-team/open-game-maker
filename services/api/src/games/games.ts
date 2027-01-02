@@ -15,6 +15,7 @@ import { installStarterBuild } from './starter-build.js';
 import { isMarkedCreating, pendingCreationStep, wizardStillFinishing } from '../game-creation/steps.js';
 import type { Actor } from '@ogm/policy';
 import { sessionDisplayName } from '../auth/principal.js';
+import { isQaUser } from '../auth/qa-accounts.js';
 import { gameAccesses } from './access-batch.js';
 import { memberGames } from './member-games.js';
 import { livePromotion, promotionResponse } from '../promotions/store.js';
@@ -107,8 +108,16 @@ export function gameSlugFor(db: Db, gameId: string): string | null {
 
 export const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
 
-export function mayReachTestGame(game: Pick<GameRow, 'test' | 'ownerId'>, actor: Actor): boolean {
-  return !game.test || game.ownerId === actor.userId || isAdmin(actor) || actor.platformRole === 'qa';
+// A test game (one a QA account made, flagged by the `games_test_flag` trigger) exists for its owner, administrators and
+// other test accounts only. This opens nothing by itself: the game's access list and visibility still decide (#5222).
+export function mayReachTestGame(db: Db, game: Pick<GameRow, 'test' | 'ownerId'>, actor: Actor): boolean {
+  return (
+    !game.test ||
+    game.ownerId === actor.userId ||
+    isAdmin(actor) ||
+    actor.platformRole === 'qa' ||
+    isQaUser(db, actor.userId)
+  );
 }
 
 // The game as the caller may reach it: every account reaches a listed game; a private one needs ownership, admin or
@@ -116,7 +125,7 @@ export function mayReachTestGame(game: Pick<GameRow, 'test' | 'ownerId'>, actor:
 // cannot reach answers 404; a listed coming soon card is reachable and play stays gated by policy.
 export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
   const game = findGame(db, id);
-  if (!mayReachTestGame(game, actor)) throw new HttpError(404, 'game_not_found');
+  if (!mayReachTestGame(db, game, actor)) throw new HttpError(404, 'game_not_found');
   if (actor.platformRole === 'qa' && game.delistedAt === null) return game;
   if (game.ownerId === actor.userId || isAdmin(actor)) return game;
   const access = getGameAccess(db, id, actor.userId);
@@ -127,17 +136,21 @@ export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
   throw new HttpError(404, 'game_not_found');
 }
 
-export function requireGameVisibility(game: GameRow, actor: Actor): void {
-  if (!mayReachTestGame(game, actor) || (game.delistedAt !== null && game.ownerId !== actor.userId && !isAdmin(actor)))
-    throw new HttpError(404, 'game_not_found');
+export function requireGameVisibility(db: Db, game: GameRow, actor: Actor): void {
+  const delisted = game.delistedAt !== null && game.ownerId !== actor.userId && !isAdmin(actor);
+  if (!mayReachTestGame(db, game, actor) || delisted) throw new HttpError(404, 'game_not_found');
 }
 
-// Whether a list built for the caller may name the game: a test game (one a QA account made, flagged by the
-// `games_test_flag` trigger) shows only to its owner and QA, admins included (#2950). Direct access also allows administrators.
-export const listsGame =
-  (actor: Actor) =>
-  (game: { test: boolean; ownerId: string }): boolean =>
-    !game.test || game.ownerId === actor.userId || actor.platformRole === 'qa';
+// Whether a list built for the caller may name the game: a test game shows only to its owner and other test accounts.
+// An administrator reaches one by id but never finds it in a list (#2950), the test administrator included: the
+// post-deploy check reads that account's lists as the creator's.
+export function listsGame(db: Db, actor: Actor) {
+  let tester: boolean | undefined;
+  return (game: { test: boolean; ownerId: string }): boolean =>
+    !game.test ||
+    game.ownerId === actor.userId ||
+    (!isAdmin(actor) && (tester ??= actor.platformRole === 'qa' || isQaUser(db, actor.userId)));
+}
 
 // Every listed-in-review game for a platform review administrator.
 export function reviewGames(db: Db, actor: Actor) {
@@ -147,9 +160,12 @@ export function reviewGames(db: Db, actor: Actor) {
     .from(schema.games)
     .where(isNull(schema.games.delistedAt))
     .all()
-    .filter(listsGame(actor))
+    .filter(listsGame(db, actor))
     .map(({ id, title, ownerId, slug }) => ({ id, title, ownerId, slug }));
 }
+
+export const undelistedGames = (db: Db): GameRow[] =>
+  db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all();
 
 // The games list for any account: every listed game (coming soon cards included), the caller's own games and games they
 // were given access to; an admin sees every game. Delisted games, games hidden from the caller and other accounts'
@@ -187,7 +203,7 @@ export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.
       ),
     )
     .all()
-    .filter(listsGame(actor))
+    .filter(listsGame(db, actor))
     .filter((game) => game.ownerId === actor.userId || isAdmin(actor) || access.get(game.id) !== 'hide');
 }
 

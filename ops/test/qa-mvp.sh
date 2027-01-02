@@ -19,9 +19,10 @@ git -C "$checkout" add .
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm first
 sha=$(git -C "$checkout" rev-parse HEAD)
 export OGM_QA_ROOT=$scratch/state OGM_ENV_DIR=$scratch/env OGM_QA_MVP_BIN=$scratch/bin OGM_TEST_CALLS=$scratch/calls OGM_PREVIEW_ONLY=1
-export OGM_TEST_SERVED=$sha OGM_QA_ATTENTION=$scratch/inbox
+export OGM_TEST_SERVED=$sha OGM_RAILWAY_STATE=$scratch/railway OGM_QA_ATTENTION=$scratch/inbox
 mkdir -p "$OGM_QA_MVP_BIN" "$OGM_ENV_DIR" "$scratch/path"
 printf 'OGM_QA_GAME_ID=g_qa\nOGM_QA_SESSION_COOKIE=secret\n' > "$OGM_ENV_DIR/qa.env"
+printf 'OGM_PUBLIC_APP_ORIGIN=https://players.example.test\n' > "$OGM_ENV_DIR/web.env"
 
 fake() {
   printf '#!/usr/bin/env bash\n%s\n' "$2" > "$1"
@@ -73,12 +74,49 @@ if [[ -n ${OGM_TEST_CHANGE_DURING_HOOK:-} ]]; then
     printf "%s\n" "$OGM_TEST_CHANGE_DURING_HOOK" > "$OGM_TEST_SERVED_FILE"
 fi
 exit 1'
-fake "$scratch/gh" '
-printf "gh %s\n" "$*" >> "$OGM_TEST_CALLS"
-[[ "$1 $2" == "issue list" && $* == *new-game* ]] && printf "77\n"
-[[ "$1 $2" == "issue list" && -n ${OGM_TEST_GH_DOWN:-} ]] && exit 1
-exit 0'
+# GitHub after a repository rename: the search behind `issue list` finds nothing and exits 0; the REST list still works.
+# issues.json holds the open issues; comments and new issues change it.
+cat > "$scratch/gh" <<'GH'
+#!/usr/bin/env bash
+printf 'gh %s\n' "$*" >> "$OGM_TEST_CALLS"
+issues=$OGM_TEST_ISSUES
+change() { jq "$@" "$issues" > "$issues.new" && mv "$issues.new" "$issues"; }
+case "$1 $2" in
+  'issue list') exit 0 ;;
+  'api --paginate')
+    [[ $3 == 'repos/{owner}/{repo}/issues?state=open&'* && $4 == --jq ]] || exit 64
+    jq -r "$5" "$issues"
+    # A later page that fails: what came before it is not the whole list.
+    [[ -z ${OGM_TEST_GH_DOWN:-} ]] || exit 1 ;;
+  'issue comment')
+    [[ -z ${OGM_TEST_GH_READONLY:-} ]] || exit 1
+    change --argjson n "$3" --arg body "$5" 'map(if .number == $n then .said += [$body] else . end)' ;;
+  'issue create')
+    [[ -z ${OGM_TEST_GH_READONLY:-} ]] || exit 1
+    change --arg title "$4" '. + [{number: (map(.number) | max + 1), title: $title, said: []}]' ;;
+  *) exit 64 ;;
+esac
+GH
+chmod +x "$scratch/gh"
+export OGM_TEST_ISSUES=$scratch/issues.json
+# Near misses: a longer title, a pull request with the same title, and a second copy of one ticket.
+cat > "$OGM_TEST_ISSUES" <<'JSON'
+[{"number":70,"title":"MVP preview check fails: new-game and more","said":[]},
+ {"number":71,"title":"MVP preview check fails: new-game","pull_request":{},"said":[]},
+ {"number":77,"title":"MVP preview check fails: new-game","said":[]},
+ {"number":78,"title":"MVP preview check fails: new-game","said":[]},
+ {"number":79,"title":"MVP preview check fails: voice-webkit","said":[]},
+ {"number":80,"title":"MVP preview check fails: blobs","said":[]}]
+JSON
+# said <number>: how many comments an issue has. titled <item>: how many issues carry exactly its title.
+said() { jq --argjson n "$1" '.[] | select(.number == $n) | .said | length' "$OGM_TEST_ISSUES"; }
+titled() { jq --arg t "MVP preview check fails: $1" 'map(select(.title == $t and .pull_request == null)) | length' "$OGM_TEST_ISSUES"; }
 fake "$scratch/path/curl" '
+if [[ ${!#} == https://players.example.test/* ]]; then
+  [[ -n ${OGM_TEST_LIVE:-} ]] || exit 22
+  printf "{\"sha\":\"%s\"}\n" "$OGM_TEST_LIVE"
+  exit 0
+fi
 served=$OGM_TEST_SERVED
 [[ -z ${OGM_TEST_SERVED_FILE:-} || ! -f $OGM_TEST_SERVED_FILE ]] || IFS= read -r served < "$OGM_TEST_SERVED_FILE"
 printf "{\"sha\":\"%s\"}\n" "$served"'
@@ -115,18 +153,24 @@ assert_grep 'health-sessions ' "$OGM_TEST_CALLS"
 assert_eq 'online ' "$(grep '^online' "$OGM_TEST_CALLS")" 'the online match runs once, never with --public'
 assert_grep '- pass session: renewed <account>' "$report"
 assert_grep 'health --repo '"$checkout"' --game goblin-cellar' "$OGM_TEST_CALLS"
+# Nobody can read which version players have: cover all paths and say so.
+assert_grep 'post-deploy: deployment hook exit 1 (all paths, the live version is unreadable)' "$report"
 assert_grep "hook $(git hash-object -t tree /dev/null) $sha --preview --repo $checkout" "$OGM_TEST_CALLS"
 assert_eq 1 "$(wc -l < "$OGM_QA_ATTENTION" | tr -d ' ')" 'one inbox line per deploy'
 assert_grep "MVP preview ${sha:0:12}: session pass, catalogue unchecked, blobs unchecked, goblin-cellar fail" "$OGM_QA_ATTENTION"
 assert_grep 'post-deploy fail' "$OGM_QA_ATTENTION"
 assert_grep 'hook ' <(grep -E '^(gm |health |hook )' "$OGM_TEST_CALLS" | tail -n 1)
 
-# Failures file or update their issue; passes and unchecked items do not.
+# A failure comments on its open issue, or files one when none is open. A pass comments on an open issue only, and
+# an unchecked item says nothing.
 assert_grep 'gh issue create --title MVP preview check fails: goblin-cellar --label needs-triage --label agent:parked' \
   "$OGM_TEST_CALLS"
 assert_grep 'gh issue comment 77' "$OGM_TEST_CALLS"
 assert_not_grep 'gh issue create --title MVP preview check fails: new-game' "$OGM_TEST_CALLS"
-assert_eq 2 "$(grep -c '^gh issue list' "$OGM_TEST_CALLS")" 'only failures look for an issue'
+assert_eq '1 0 0 1 0' "$(said 77) $(said 70) $(said 78) $(said 79) $(said 80)" 'comments go to the oldest issue with exactly that title'
+assert_grep "gh issue comment 79 --body Preview \`$sha\` passed \`voice-webkit\`" "$OGM_TEST_CALLS"
+assert_not_grep 'gh issue close' "$OGM_TEST_CALLS"
+assert_eq '1 0' "$(titled goblin-cellar) $(titled session)" 'a failure files one issue; a pass files none'
 if grep '^gh issue' "$OGM_TEST_CALLS" | grep -q 'host.tailnet.test'; then fail 'the host name reached a public issue'; fi
 assert_grep '<preview>/api/v1/me;  frame wss://<host>:8443/x;  dns <host>' "$report"
 
@@ -135,28 +179,48 @@ calls=$(wc -l < "$OGM_TEST_CALLS")
 assert_grep 'already reported' "$scratch/again.out"
 assert_eq "$calls" "$(wc -l < "$OGM_TEST_CALLS")" 'one report per SHA'
 
-# A consecutive preview uses the completed hook's SHA. Every-deploy checks are repeated; unchanged paths are skipped.
+# Every-deploy checks are repeated; paths that did not change since the version players have are skipped, by name.
+export OGM_TEST_LIVE=$sha
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm second --allow-empty
 second=$(git -C "$checkout" rev-parse HEAD)
 OGM_TEST_SERVED=$second "$mvp" "$second" --repo "$checkout" --have "$sha" > /dev/null || :
 assert_grep "hook $sha $second --preview --repo $checkout" "$OGM_TEST_CALLS"
 second_report=$OGM_QA_ROOT/mvp/${second:0:12}/report.md
 for line in 'exit=0 qa-phone-performance' 'exit=1 qa-paid-apis' 'exit=0 qa-app-routes' 'exit=0 qa-test-games' \
-  'skip qa-review-creator-e2e'; do
+  'skip qa-review-creator-e2e' '* qa-review-creator-e2e: no matching changes' "(changes since the live ${sha:0:12})"; do
   assert_grep "$line" "$second_report"
 done
+assert_not_grep '- skip' "$second_report"
+# The same checks fail again: still one issue each, with one more comment.
+assert_eq '2 1' "$(said 77) $(titled goblin-cellar)" 'a second failing run comments on the open issue'
+assert_eq 1 "$(jq '.[] | select(.title == "MVP preview check fails: goblin-cellar") | .said | length' "$OGM_TEST_ISSUES")" \
+  'the second failure comments on the issue the first one filed'
+assert_grep '; 1 checks skipped, listed in the report; report ' "$OGM_QA_ATTENTION"
 
-# A skipped deploy's path changes are checked on the next served SHA, even if that deployment did not change them.
+# Players have A. Preview B changes a path and its hook completes; preview C changes nothing more. C still gets B's checks.
 printf 'changed\n' >> "$checkout/services/api/src/review-rounds/route.ts"
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qam third
-skipped=$(git -C "$checkout" rev-parse HEAD)
+changed=$(git -C "$checkout" rev-parse HEAD)
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm fourth --allow-empty
 fourth=$(git -C "$checkout" rev-parse HEAD)
-OGM_TEST_SERVED=$fourth "$mvp" "$skipped" --repo "$checkout" --have "$second" > /dev/null
-assert_grep 'superseded' "$OGM_QA_ROOT/mvp/${skipped:0:12}/skipped.log"
-OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" --have "$skipped" > /dev/null || :
-assert_grep "hook $second $fourth --preview --repo $checkout" "$OGM_TEST_CALLS"
-assert_grep 'exit=0 qa-review-creator-e2e' "$OGM_QA_ROOT/mvp/${fourth:0:12}/report.md"
+OGM_TEST_SERVED=$changed "$mvp" "$changed" --repo "$checkout" --have "$second" > /dev/null || :
+assert_grep 'complete qa-preview-hook' "$OGM_QA_ROOT/mvp/${changed:0:12}/report.md"
+OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" --have "$changed" > /dev/null || :
+assert_grep "hook $sha $fourth --preview --repo $checkout" "$OGM_TEST_CALLS"
+fourth_report=$OGM_QA_ROOT/mvp/${fourth:0:12}/report.md
+assert_grep 'exit=0 qa-review-creator-e2e' "$fourth_report"
+
+# The app went out with B while the API players use is still A: the older one counts.
+mkdir -p "$OGM_RAILWAY_STATE"
+printf '%s\n' "$sha" > "$OGM_RAILWAY_STATE/deployed"
+rm -- "$fourth_report"
+: > "$OGM_TEST_CALLS"
+OGM_TEST_LIVE=$changed OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" > /dev/null || :
+assert_grep "hook $sha $fourth --preview" "$OGM_TEST_CALLS"
+# A live version that this checkout does not know covers all paths.
+rm -- "$fourth_report" "$OGM_RAILWAY_STATE/deployed"
+OGM_TEST_LIVE=$(printf 'a%.0s' {1..40}) OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" > /dev/null || :
+assert_grep "hook $(git hash-object -t tree /dev/null) $fourth --preview" "$OGM_TEST_CALLS"
 
 # A replacement during the hook invalidates the receipt. The existing MVP checks have already run.
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm fifth --allow-empty
@@ -167,7 +231,6 @@ OGM_TEST_SERVED=$fifth OGM_TEST_SERVED_FILE=$scratch/served OGM_TEST_CHANGE_DURI
   "$mvp" "$fifth" --repo "$checkout" --have "$fourth" > /dev/null || :
 assert_grep '- unchecked post-deploy: preview changed during the deployment hook' "$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md"
 assert_grep '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' "$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md"
-assert_eq "$fourth" "$(cat "$OGM_QA_ROOT/mvp/last-hook-sha")" 'a replacement cannot advance the checked range'
 
 # A replacement before the hook still records named skips, even when an earlier receipt exists on disk.
 fifth_report=$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md
@@ -177,12 +240,11 @@ OGM_TEST_SERVED=$fifth OGM_TEST_SERVED_FILE=$scratch/served OGM_TEST_CHANGE_DURI
 assert_grep 'skip qa-test-games: preview changed before the deployment hook' "$fifth_report"
 assert_not_grep 'complete qa-preview-hook' "$fifth_report"
 
-# A zero exit without the completion receipt must not advance the checked range.
+# A zero exit without the completion receipt is a failure, never a pass.
 OGM_TEST_SERVED=$sixth OGM_TEST_OMIT_RECEIPT=1 "$mvp" "$sixth" --repo "$checkout" --have "$fifth" > /dev/null || :
 sixth_report=$OGM_QA_ROOT/mvp/${sixth:0:12}/report.md
 assert_grep '- fail post-deploy: deployment hook exit 0' "$sixth_report"
 assert_grep 'skip qa-rooms-e2e: deployment hook did not report a result' "$sixth_report"
-assert_eq "$fourth" "$(cat "$OGM_QA_ROOT/mvp/last-hook-sha")" 'missing completion receipt cannot advance the range'
 
 # With normal service deployments enabled, the service hook is the owner and the preview reports the deliberate skip.
 # Manual replay of a previously checked SHA must not display its previous hook receipt.
@@ -193,7 +255,6 @@ assert_eq "$hook_calls" "$(grep -c '^hook ' "$OGM_TEST_CALLS")" 'normal deploys 
 assert_grep '- skipped post-deploy: service deployment hook owns these checks' "$OGM_QA_ROOT/mvp/${sixth:0:12}/report.md"
 assert_grep 'skip qa-phone-performance: service deployment hook owns these checks' "$sixth_report"
 assert_not_grep 'exit=0 qa-phone-performance' "$sixth_report"
-[[ ! -e $OGM_QA_ROOT/mvp/last-hook-sha ]] || fail 'normal mode must clear the preview-only hook baseline'
 # A preview that serves nothing is a failed deploy, reported and filed, not a superseded one.
 other=$(printf 'c%.0s' {1..40})
 : > "$OGM_TEST_CALLS"
@@ -208,7 +269,15 @@ third=$(printf 'd%.0s' {1..40})
 : > "$OGM_TEST_CALLS"
 OGM_PREVIEW_ONLY=0 OGM_TEST_GH_DOWN=1 OGM_TEST_SERVED=$third "$mvp" "$third" --repo "$checkout" > /dev/null 2> "$scratch/gh-down.err" || :
 assert_not_grep 'gh issue create' "$OGM_TEST_CALLS"
-assert_grep 'could not look up the issue for goblin-cellar' "$scratch/gh-down.err"
+assert_not_grep 'gh issue comment' "$OGM_TEST_CALLS"
+lost='Results on no issue: goblin-cellar fail (could not look up the issue), new-game fail (could not look up the issue)'
+for file in "$scratch/gh-down.err" "$OGM_QA_ROOT/mvp/${third:0:12}/report.md" "$OGM_QA_ATTENTION"; do assert_grep "$lost" "$file"; done
+# A refused comment is named too, and is no reason to file a new issue.
+rm -- "$OGM_QA_ROOT/mvp/${third:0:12}/report.md"
+: > "$OGM_TEST_CALLS"
+OGM_PREVIEW_ONLY=0 OGM_TEST_GH_READONLY=1 OGM_TEST_SERVED=$third "$mvp" "$third" --repo "$checkout" > /dev/null 2>&1 || :
+assert_grep 'new-game fail (could not comment on #77)' "$OGM_QA_ROOT/mvp/${third:0:12}/report.md"
+assert_not_grep 'gh issue create' "$OGM_TEST_CALLS"
 
 # A disabled answerer must be reported as unchecked without filing a reply failure.
 fourth=$(printf 'e%.0s' {1..40})

@@ -235,15 +235,15 @@ test('walks the tabs and looks after the people', async ({ page }) => {
   await left.click();
   await page.reload();
   await expect(left).toHaveAttribute('aria-pressed', 'true');
+  const list = page.getByRole('list', { name: 'Members' });
   await tabs.getByRole('link', { name: 'People' }).click();
+  await expect(list).toBeVisible(); // Settings remembers People only once it has opened.
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
   await expect(page.getByRole('region', { name: `${game.title} spotlight` })).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/people$/);
-
-  const list = page.getByRole('list', { name: 'Members' });
   const invited = page.getByRole('list', { name: 'Invited to the app' });
   await invited.getByRole('button', { name: 'Resend the invite to pending@example.com' }).click();
   await expect.poll(() => requests.userResends).toEqual(['pending@example.com']);

@@ -151,6 +151,9 @@ export async function installNewRoutes(page: Page, knightKind = 'sprite'): Promi
     state.allowlistChanges.push({ method, ids });
     return json(route, { ok: true });
   });
+  await page.route('**/api/v1/new-game/unfinished', (route) =>
+    route.request().method() === 'GET' ? json(route, { unfinished: null }) : route.fulfill({ status: 204 }),
+  );
   await page.route('**/api/v1/game-drafts', (route) => {
     state.scopeRequests.push(route.request().postDataJSON() as Record<string, unknown>);
     return json(route, { draftId: sessionId, jobId: `draft:${sessionId}`, status: 'open' }, 201);

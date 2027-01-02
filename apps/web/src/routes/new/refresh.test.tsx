@@ -25,7 +25,7 @@ const conversation = [
   { id: 'm2', actor: 'creator', text: 'Find a lantern.', at: '2026-12-21T12:00:01Z' },
 ].map((message) => ({ ...message, job_id: 'draft:d_1', kind: 'text' }) as StreamedChatMessage);
 
-function open(entry: string) {
+async function open(entry: string) {
   const router = createMemoryRouter(
     [
       { path: '/new', element: route.element },
@@ -39,12 +39,14 @@ function open(entry: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  // The wizard opens once the server has said whether another device went on with the game.
+  await waitFor(() => expect(view.container).not.toBeEmptyDOMElement());
   const address = () => `${router.state.location.pathname}${router.state.location.search}`;
   return { view, address, go: (to: string) => act(() => router.navigate(to)) };
 }
 
 /** A browser drops the page without running React's clean-up, so put back what that clean-up removes. */
-function refresh({ view, address }: ReturnType<typeof open>, entry = address()) {
+function refresh({ view, address }: Awaited<ReturnType<typeof open>>, entry = address()) {
   const kept = [sessionStorage, localStorage].map((store) => [store, Object.entries(store)] as const);
   view.unmount();
   for (const [store, entries] of kept) for (const [key, value] of entries) store.setItem(key, value as string);
@@ -80,12 +82,12 @@ afterEach(() => {
 });
 
 it('comes back to the same Talk conversation and picks after a refresh', async () => {
-  const wizard = open('/new?step=genre');
+  const wizard = await open('/new?step=genre');
   fireEvent.click(pick('Adventure'));
   await wizard.go('/new?step=talk');
   await screen.findByText('Find a lantern.');
 
-  refresh(wizard);
+  await refresh(wizard);
   expect(await screen.findByText('Find a lantern.')).toBeVisible();
   expect(within(screen.getByRole('group', { name: 'Your picks' })).getByText('Adventure')).toBeVisible();
   // A second draft would be a new conversation, and one without the picks would make a different game.
@@ -110,7 +112,7 @@ it('turns the picks into the finished card once the plan is ready, and keeps the
       ideas: [],
     },
   });
-  const wizard = open('/new?step=genre');
+  const wizard = await open('/new?step=genre');
   fireEvent.click(pick('Adventure'));
   await wizard.go('/new?step=talk');
 
@@ -121,10 +123,10 @@ it('turns the picks into the finished card once the plan is ready, and keeps the
   expect(screen.getByText('Find a lantern.')).toBeVisible();
 });
 
-it('keeps the first pick through a refresh on the page a New Game link opens', () => {
-  const wizard = open('/new');
+it('keeps the first pick through a refresh on the page a New Game link opens', async () => {
+  const wizard = await open('/new');
   fireEvent.click(pick('Adventure'));
-  refresh(wizard);
+  await refresh(wizard);
   expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -137,11 +139,11 @@ it.each([
   { timeout: 30_000 },
   async ({ step, assets, pick }) => {
     stubCatalogue(assets);
-    const wizard = open(`/new?step=${step}`);
+    const wizard = await open(`/new?step=${step}`);
     await press(`Select ${pick}`);
     fireEvent.click(selectionBar().getByRole('button', { name: 'Thumbs down on the selection' }));
 
-    await refresh(wizard).go('/new?step=talk');
+    await (await refresh(wizard)).go('/new?step=talk');
     const assetPreferences = [expect.objectContaining({ name: pick, review: 'avoid' })];
     await waitFor(() =>
       expect(scopeTransport.createSession).toHaveBeenCalledWith(
@@ -153,7 +155,7 @@ it.each([
 );
 
 it('keeps New Game and its conversation when the maker steps out to another page (#3256)', async () => {
-  const wizard = open('/new?step=genre');
+  const wizard = await open('/new?step=genre');
   fireEvent.click(pick('Adventure'));
   await wizard.go('/new?step=talk');
   await screen.findByText('Find a lantern.');
@@ -168,14 +170,14 @@ it('keeps New Game and its conversation when the maker steps out to another page
 });
 
 it('offers a wizard closed with the app back from a New Game link, and lets the maker start over (#3256)', async () => {
-  const wizard = open('/new?step=genre');
+  const wizard = await open('/new?step=genre');
   fireEvent.click(pick('Adventure'));
-  const again = refresh(wizard, '/new');
+  const again = await refresh(wizard, '/new');
   expect(await screen.findByRole('dialog', { name: 'Continue your new game?' })).toBeVisible();
   expect(again.address()).toBe('/new?step=genre');
   fireEvent.click(pick('Continue'));
   expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'true');
-  refresh(again, '/new');
+  await refresh(again, '/new');
   fireEvent.click(await screen.findByRole('button', { name: 'Start over' }));
   await waitFor(() => expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'false'));
   expect(screen.queryByRole('dialog', { name: 'Continue your new game?' })).toBeNull();
