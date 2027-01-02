@@ -151,6 +151,8 @@ export interface Registry {
   issueStateWriter: IssueStateWriter | null;
   // The GitHub label queue that replaces aiur dispatch until V1 (#3428); null when `OGM_WORK_RUNNER=aiur`.
   workRunner: import('@ogm/contracts').WorkRunner | null;
+  /** When a ticket's worker last did something, by its run logs on this host; null without them. */
+  workerActiveAt: ((ref: import('@ogm/contracts').WorkRef) => Promise<string | undefined>) | null;
   // Swaps a ticket's `phase:`/`model:` labels when the creator approves its rung from a review card (#1124).
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   // Sets the `model:` labels a creator picks for one ticket in its chat's Ticket tab (#2158).
@@ -197,6 +199,7 @@ export function createRegistry(): Registry {
     plannerBaseVerifier: null,
     issueStateWriter: null,
     workRunner: null,
+    workerActiveAt: null,
     fidelityWriter: null,
     ticketModelWriter: null,
     reviewRepoReadable: null,

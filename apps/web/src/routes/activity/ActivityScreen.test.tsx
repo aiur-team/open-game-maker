@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   adminQuery: null as null | (() => Promise<unknown>),
   workCount: 1,
   workerState: undefined as string | undefined,
+  workerActiveAt: undefined as string | undefined,
   workerReview: false,
   buildOrderState: undefined as 'loading' | 'error' | undefined,
   detailCount: 0,
@@ -61,6 +62,7 @@ vi.mock('../../features/worker-builds/useWorkers', () => ({
               title: `${game.id} ticket`,
               percent: 50,
               state: state.workerState,
+              activeAt: state.workerActiveAt,
               startedAt: '2026-11-01T12:00:00Z',
               elapsedSeconds: 3600,
             },
@@ -287,6 +289,20 @@ describe('Activity', () => {
       vi.unstubAllGlobals();
     }
   });
+  it('says when a worker that tells no step was last active (#5195)', () => {
+    state.workerActiveAt = new Date(Date.now() - 2 * 60_000).toISOString();
+    try {
+      render(
+        <MemoryRouter initialEntries={['/all/activity?game=own']}>
+          <ActivityScreen />
+        </MemoryRouter>,
+      );
+      expect(screen.getByText('Working, last active 2 min. ago')).toBeInTheDocument();
+    } finally {
+      state.workerActiveAt = undefined;
+    }
+  });
+
   it.each([
     { workerState: 'ci-wait', label: 'Waiting for checks' },
     { workerState: 'error', label: 'Stopped' },
