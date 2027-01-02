@@ -1,45 +1,91 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
-import { ChatLimit, readyRequest } from './ChatLimit';
+import { queryClient } from '../../app/query';
+import type { ApiInit } from '../../lib/api/client';
+import { GameConversation } from './GameConversation';
 import type { GameConversationTurn } from './game-conversation-turns';
 
-const chat = { gameId: 'g_1', branchId: 'main' };
-const at = '2026-12-10T12:00:00.000Z';
-const refused: GameConversationTurn = {
-  ...{ seq: 1, id: 'turn_1', requestId: 'a', message: 'Warmer torches', sentAt: at, reply: 'On it.', repliedAt: at },
-  ...{ proposal: null, jobId: null, stopJobId: null, attachments: [] },
-  ...{ admissionError: 'energy_limit_reached', admissionResetsAt: new Date(Date.now() + 60_000).toISOString() },
-};
-const past = { ...refused, admissionResetsAt: '2026-12-10T17:00:00.000Z' };
-const answered = { ...refused, seq: 2, id: 'turn_2', admissionError: null, admissionResetsAt: null };
-const sheet = () => screen.queryByRole('dialog', { name: 'Out of Minerals' });
+const api = vi.hoisted(() => vi.fn<(path: string, init?: ApiInit) => Promise<unknown>>());
+vi.mock('../../lib/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/api/client')>()),
+  api,
+}));
 
-beforeEach(() => localStorage.clear());
+const SOON = new Date(Date.now() + 3_600_000).toISOString();
+const PAST = '2026-12-10T17:00:00.000Z';
+let made = 0;
+const turn = (message: string, sentAt: string, over: Partial<GameConversationTurn> = {}): GameConversationTurn => ({
+  ...{ seq: (made += 1), id: `turn_${made}`, requestId: `r${made}`, message, sentAt, reply: 'On it.' },
+  ...{ repliedAt: sentAt, proposal: null, jobId: null, admissionError: null, stopJobId: null, attachments: [] },
+  ...over,
+});
+const refused = (admissionResetsAt?: string) =>
+  turn('Warmer torches', '2026-12-10T12:00:00.000Z', { admissionError: 'energy_limit_reached', admissionResetsAt });
+const question = (sentAt: string) => turn('When can you start?', sentAt);
+
+/** Opens the chat with this in it, each message on a page of its own, as a long history comes. */
+async function open(turns: GameConversationTurn[], task?: string) {
+  api.mockReset().mockImplementation(async (path) => {
+    const after = Number(new URL(path, 'http://ogm').searchParams.get('after') ?? turns.length);
+    return { messages: turns.slice(after, after + 1), nextAfter: Math.min(after + 1, turns.length) };
+  });
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" taskJobId={task} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(screen.queryByText('Loading conversation…')).toBeNull());
+  await act(async () => {});
+  return view;
+}
+const sheet = () => screen.queryByRole('dialog', { name: 'Out of Minerals' });
+const box = () => document.querySelector<ComposerElement>('aiur-composer')!.value;
+
+beforeEach(() => {
+  localStorage.clear();
+  queryClient.clear();
+});
 afterEach(cleanup);
 
-// #5031: the request must not be lost, and must not come back for ever.
-it('keeps a refused request until agents start again, and until something else was asked', () => {
-  const { rerender } = render(<ChatLimit {...chat} turns={[refused]} />);
+// #5031: the chat said one line, and the request was gone.
+it('says when agents start again, once, and leaves the box alone until then', async () => {
+  const turns = [question(PAST), refused(SOON)];
+  await open(turns);
   expect(sheet()).toHaveTextContent('“Warmer torches” is saved');
-  expect(readyRequest(chat)).toBeUndefined();
-  localStorage.setItem(
-    'ogm.limit-request.edit-g_1-main',
-    JSON.stringify({ text: refused.message, resetsAt: past.admissionResetsAt }),
-  );
-  rerender(<ChatLimit {...chat} turns={[past]} />);
-  expect(sheet()).toBeNull();
-  expect(readyRequest(chat)).toBe('Warmer torches');
-  rerender(<ChatLimit {...chat} turns={[past, { ...answered, reply: null, delivery: 'sending' }]} />);
-  expect(readyRequest(chat)).toBe('Warmer torches');
-  rerender(<ChatLimit {...chat} turns={[past, answered]} />);
-  expect(readyRequest(chat)).toBeUndefined();
-});
-
-it('opens for no other limit, and for no older server', () => {
-  render(<ChatLimit {...chat} turns={[{ ...refused, admissionError: 'allowance_exceeded' }]} />);
+  expect(box()).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit by hand' }));
   expect(sheet()).toBeNull();
   cleanup();
-  render(<ChatLimit {...chat} turns={[{ ...refused, admissionResetsAt: undefined }]} />);
+  await open(turns);
+  expect(sheet()).toBeNull();
+});
+
+it('has the request in the box again once agents start, also after a question in between', async () => {
+  const turns = [refused(PAST), question('2026-12-10T13:00:00.000Z')];
+  await open(turns);
+  expect(sheet()).toBeNull();
+  expect(box()).toBe('Warmer torches');
+  /* Somebody cleared it. The chat comes and goes, and it stays cleared. */
+  cleanup();
+  await open(turns);
+  expect(box()).toBe('');
+});
+
+it.each([
+  ['something was said since agents start again', () => [refused(PAST), question('2026-12-10T18:00:00.000Z')]],
+  ['it was started, here or elsewhere', () => [refused(PAST), turn('Warmer torches', PAST, { jobId: 'j_1' })]],
+  ['the server does not say when', () => [refused()]],
+  ['another limit refused it', () => [{ ...refused(PAST), admissionError: 'allowance_exceeded' }]],
+])('puts nothing in the box where %s', async (_name, turns) => {
+  await open(turns());
+  expect(box()).toBe('');
+  expect(sheet()).toBeNull();
+});
+
+it('stays out of a task’s chat', async () => {
+  await open([refused(SOON)], 'j_1');
   expect(sheet()).toBeNull();
 });

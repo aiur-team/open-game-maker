@@ -10,7 +10,7 @@ import { QuotedReply } from '../worker-builds/TicketConversationMessages';
 import { claimChatAssets, editorAssetDraftKey, withChatAssetIds } from './asset-draft';
 import { ChatDid, TurnWork } from './ChatDid';
 import { ChatHead } from './ChatHead';
-import { ChatLimit, readyRequest } from './ChatLimit';
+import { ChatLimit } from './ChatLimit';
 import { ChatShown } from './ChatShown';
 import { sendsContext, takeDraft } from './context-draft';
 import {
@@ -86,8 +86,6 @@ export function GameConversation({
     attachments: ComposerAttachment[];
   }>(undefined);
   const queries = useQueryClient();
-  const ownChat = branchId && !taskJobId ? { gameId, branchId } : undefined;
-  const [waited] = useState(() => readyRequest(ownChat));
   const confirmation = useChatConfirmation(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
   const { confirming, withConfirmation } = confirmation;
   const thread = useGameConversation({ gameId, branchId, taskJobId, viewerId, active });
@@ -207,7 +205,7 @@ export function GameConversation({
         assetGame: { id: gameId, name: taskJobId ? undefined : title },
         placeholder,
         reading: composerReading,
-        initialDraft: initialDraft ?? waited,
+        initialDraft,
         dictationTarget,
         voiceTarget,
         openGameVoice,
@@ -294,7 +292,9 @@ export function GameConversation({
         );
       })}
       {working && stepFor(working)}
-      {ownChat && active && composerVisible && <ChatLimit {...ownChat} turns={turns} />}
+      {!taskJobId && active && composerVisible && (
+        <ChatLimit gameId={gameId} turns={turns} isLoaded={!loading && !historyError} box={draftRef} />
+      )}
     </Conversation>
   );
   // The task chat already supplies its own heading, tabs and section.
