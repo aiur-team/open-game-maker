@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { keptBuildObjects } from '../src/cli.js';
 import {
@@ -48,6 +49,26 @@ describe('frame release objects (#3324)', () => {
     expect(entry.bytes.toString()).toContain('location.hash');
     expect(frameObjects(RUNTIME).entry.key).toBe(entry.key);
     expect(frameObjects('var OGMFrameRuntime = 1;').entry.key).not.toBe(entry.key);
+  });
+
+  it('tells the app at once that a start failed', async () => {
+    const page = /<script>([\s\S]*)<\/script>/u.exec(frameObjects(RUNTIME).entry.bytes.toString())![1]!;
+    const parent = { postMessage: vi.fn() };
+    const listeners: Record<string, (event: unknown) => void> = {};
+    const window = {
+      parent,
+      addEventListener: (type: string, listener: (event: unknown) => void) => (listeners[type] = listener),
+      removeEventListener: vi.fn(),
+    };
+    const origin = 'https://app.example.test';
+    const location = { hash: `#proof=${'c'.repeat(32)}&origin=${origin}`, pathname: '/g/g1/b1/index.html', search: '' };
+    const document = { currentScript: { remove: vi.fn() } };
+    runInNewContext(page, { window, location, document, history: { replaceState: vi.fn() }, URLSearchParams });
+    const port = { postMessage: vi.fn(), close: vi.fn(), onmessage: (event: unknown) => void event };
+    listeners.message!({ isTrusted: true, source: parent, origin, data: { type: 'ogm.asset.init' }, ports: [port] });
+    port.onmessage({ data: { id: 'runtime', status: 503 } });
+    expect(parent.postMessage.mock.calls).toEqual([[{ type: 'ogm.asset.failed' }, origin]]);
+    expect(port.close).toHaveBeenCalledOnce();
   });
 
   it('uploads all a frame may ask for, lists it by path, and GC keeps it with the build', async () => {

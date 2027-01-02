@@ -103,8 +103,9 @@ it('keeps a running linked build when the server restarts, and closes it on a re
 });
 
 /* The first page of the frame got no answer: nothing in it can ask again. */
-it('loads the frame once more by itself when its first page did not come', async () => {
+it('loads the frame again by itself, a little later each time, when its first page did not come', async () => {
   await open();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const fail = (frame: number) =>
     act(async () =>
       host.mountGameFrame.mock.calls[frame]![0]!.onState!({
@@ -114,10 +115,16 @@ it('loads the frame once more by itself when its first page did not come', async
         dropped: 0,
       }),
     );
-  await fail(0);
-  expect(host.mountGameFrame).toHaveBeenCalledTimes(2);
-  expect(tryAgain()).toBeNull();
-  await fail(1);
-  expect(host.mountGameFrame).toHaveBeenCalledTimes(2);
+  for (const [frame, wait] of [1_000, 2_000, 3_000, 5_000, 8_000].entries()) {
+    await fail(frame);
+    expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeVisible();
+    expect(tryAgain()).toBeNull();
+    await act(async () => void vi.advanceTimersByTime(wait - 1));
+    expect(host.mountGameFrame).toHaveBeenCalledTimes(frame + 1);
+    await act(async () => void vi.advanceTimersByTime(1));
+    expect(host.mountGameFrame).toHaveBeenCalledTimes(frame + 2);
+  }
+  await fail(5);
   expect(tryAgain()).toBeVisible();
+  vi.useRealTimers();
 });

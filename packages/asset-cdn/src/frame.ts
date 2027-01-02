@@ -74,15 +74,20 @@ export function frameEntryHtml(runtimeSha256: string): string {
     const port = event.ports[0];
     let live = true;
     const close = () => { live = false; port.close(); };
+    /* The app starts the game again at once, instead of after a long silence. */
+    const fail = () => {
+      if (live) window.parent.postMessage({ type: 'ogm.asset.failed' }, origin);
+      close();
+    };
     window.addEventListener('pagehide', (event) => { if (!event.persisted) close(); });
     port.onmessage = async ({ data }) => {
       if (data?.type === 'closed') return close();
       if (data?.id !== 'runtime' || data.type) return;
       try {
-        if (data.status !== 200) return close();
+        if (data.status !== 200) return fail();
         port.postMessage({ ack: 'runtime', nonce: data.nonce });
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data.body));
-        if (Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('') !== '${runtimeSha256}') return close();
+        if (Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('') !== '${runtimeSha256}') return fail();
         const script = document.createElement('script');
         script.textContent = new TextDecoder('utf-8', { fatal: true }).decode(data.body);
         document.head.append(script);
@@ -93,7 +98,7 @@ export function frameEntryHtml(runtimeSha256: string): string {
         Reflect.deleteProperty(globalThis, 'OGMFrameRuntime');
         if (live) await runtime.startFrameRuntime({ port, gameId, buildId, rootUrl: new URL('.', location.href).href,
           nonce: 'unused', appOrigin: origin });
-      } catch { close(); }
+      } catch { fail(); }
     };
     port.postMessage({ type: 'ogm.asset.ready', proof });
     port.postMessage({ id: 'runtime', path: '${RUNTIME}', limit: 8 * 1024 * 1024, method: 'GET' });

@@ -312,6 +312,9 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       return;
     }
     if (observedInput(event, overlay, options.onRawKey)) return;
+    /* What its start needs did not come. It stays: a game that has drawn itself goes on. */
+    if (authenticated && event.data?.type === 'ogm.asset.failed')
+      return options.onError?.({ code: 'frame-bootstrap', message: 'The game could not start.' });
     if (typeof event.data !== 'object' || event.data === null || event.data.type !== 'ogm.frame.ready.v2') return;
     if (sdkSignalsFrame === undefined) pendingObservedFrame = true;
     else if (!sdkSignalsFrame) firstFrame();
@@ -441,11 +444,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       dispose();
     });
   }
-  if (navigation) {
-    void navigation.connected.then((connected) => {
-      if (!connected && !disposed) fail('frame-bootstrap');
-    });
-  }
+  void navigation?.connected.then((connected) => connected || disposed || fail('frame-bootstrap'));
   bridge.onError((failure) => options.onError?.(failure));
   bridge.on('replay.input', ({ frame, applied }) => {
     pendingReplayInputs = Math.max(0, pendingReplayInputs - 1);

@@ -145,3 +145,25 @@ describe('a game that is really dead', () => {
     expect(shown()).toMatchObject({ bridgeState: 'error', errorCode: code });
   });
 });
+
+describe('a frame that says its start failed', () => {
+  const lost = { code: 'frame-bootstrap', message: 'The game could not start.' } as const;
+
+  it('fails at once', () => {
+    const { options, shown } = mount();
+    options.onError?.(lost);
+    options.onError?.({ code: 'ready-timeout', message: 'silent since' });
+    expect(shown()).toMatchObject({ bridgeState: 'error', errorCode: 'frame-bootstrap' });
+  });
+
+  it('goes on when it has drawn itself, and keeps a reason it gave before', () => {
+    const { options, shown } = mount();
+    options.onReady?.(manifest, []);
+    options.onLoad?.({ t: 'load.frame', payload: {} });
+    options.onError?.(lost);
+    expect(shown().bridgeState).toBe('ready');
+    options.onError?.({ code: 'boot_failed', message: 'broken' });
+    options.onError?.(lost);
+    expect(shown().errorCode).toBe('boot_failed');
+  });
+});

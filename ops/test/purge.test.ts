@@ -210,9 +210,10 @@ test('a nested repository, a changed tracked file and an unreadable git keep or 
 test('no program that the settings of a workspace name is started', () => {
   writeFileSync(join(ws, 'README.md'), 'local edit\n');
   git(ws, 'commit', '-qam', 'local only');
-  writeFileSync(join(ws, 'README.md'), 'edited after\n');
+  // As long as the committed text: git starts a filter only when the size does not tell already.
+  writeFileSync(join(ws, 'README.md'), 'after edit\n');
   const ran = namePrograms(ws, join(tmp, 'programs'));
-  assert.match(runCli('run'), /^OK .* files=1 bytes=13 patches=1$/mu);
+  assert.match(runCli('run'), /^OK .* files=1 bytes=11 patches=1$/mu);
   assert.deepEqual(ran(), []);
   spawnSync('git', ['-C', ws, 'status'], { env: gitEnv });
   assert.ok(ran().includes('clean'), 'plain git does start them');
