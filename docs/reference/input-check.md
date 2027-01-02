@@ -25,12 +25,13 @@ round may be as short as four seconds.
 
 ## Every control by itself
 
-Every control that the game declares for play has to change it by itself: each way of a stick, each button of the control
-sets, each action with a key (#4896). The check presses all of them in turn, in an order left to chance, and puts looks of
-the same length without a press among them, and asks for the state twice after each: a short jump is over by the second. A control is proven once something (a field of the game's state, more of the
-picture than any wait changed, or play left for another screen) follows its presses so much more often than the waits that
-chance explains it less than once in 5,000 times. That takes five presses or more. One that did nothing in eight fails the
-build, and the reason names it: `"b" did nothing`.
+Every control that the game declares for play has to change it by itself: each way of a stick, each button of the
+control sets, each action with a key (#4896). The check presses all of them in turn, in an order left to chance, and
+puts looks of the same length without a press among them, and asks for the state twice after each: a short jump is over
+by the second. A control is proven once something (a field of the game's state, more of the picture than any wait
+changed, or play left for another screen) follows its presses so much more often than the waits that chance explains it
+less than once in 5,000 times. That takes five presses or more. One that did nothing in eight fails the build, and the
+reason names it: `"b" did nothing`.
 
 - **Many controls:** they share the same waits, so nine take about two minutes and sixteen fit into one play of four. When
   the time is over, the case is inconclusive, names the controls without a result and is played again with twice the time.
