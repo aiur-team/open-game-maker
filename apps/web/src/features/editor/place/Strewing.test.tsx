@@ -79,6 +79,8 @@ it('strews while it is dragged, as one step, and 0 takes only that away', async 
 });
 
 it('keeps what the creator moved, turned or copied when it is reshuffled', async () => {
+  let draw = 0;
+  vi.spyOn(Math, 'random').mockImplementation(() => (draw++ * 0.618) % 1);
   await openScene({ categories: [category] });
   slide(100);
   await letGo();
@@ -88,7 +90,16 @@ it('keeps what the creator moved, turned or copied when it is reshuffled', async
     const { x, y } = present().objects[id]!.pose;
     return { layer: 'objects', cell: `${x},${y}`, objectId: id };
   };
-  const after = rotate(move(present(), pack.adapter, ref(moved), { x: 4, y: 3 }), pack.adapter, ref(turned));
+  /* Into a free cell of the 6 x 6 map: a move onto a piece, onto itself or off the map does nothing. */
+  const taken = new Set(
+    Object.values(present().objects).flatMap(({ pose, props }) =>
+      props?.item === 'floor' ? [] : [`${pose.x},${pose.y}`],
+    ),
+  );
+  const to = Array.from({ length: 36 }, (_, at) => ({ x: at % 6, y: Math.floor(at / 6) })).find(
+    ({ x, y }) => !taken.has(`${x},${y}`),
+  )!;
+  const after = rotate(move(present(), pack.adapter, ref(moved), to), pack.adapter, ref(turned));
   const held = [moved, turned].map((id) => after.objects[id]!);
   expect(held.map(({ props }) => props)).toEqual([{ item: 'crate' }, { item: 'crate' }]);
 
