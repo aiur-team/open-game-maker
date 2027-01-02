@@ -180,7 +180,7 @@ export function ComposerAssetInput({
           </div>
         ),
         /* Not on a phone: the creator, 2027-01-02, "i have no idea what the hand icon is in the message, remove it". */
-        point && !draftOnly && computer && (
+        point && !draftOnly && (computer || pointing) && (
           <GlassOrb
             slot="asset-point"
             className="composer-point"
