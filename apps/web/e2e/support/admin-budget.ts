@@ -1,4 +1,4 @@
-/** What the API answers Settings > Budget when nothing was spent and no limit is set. */
+/** What the API answers Settings > Budget in the browser tests. */
 export const costs = {
   total: {
     spentUsd: 12,
