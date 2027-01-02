@@ -1,4 +1,4 @@
-/* global location, document, URLSearchParams */
+/* global location, document, URLSearchParams, performance, setTimeout, structuredClone */
 // SPDX-License-Identifier: CC0-1.0
 // Three players in one room. It passes messages on as the room server does: stamped, in order, and at most 30 a second.
 import { createGameFrame } from '../../../../../host/src/index.js';

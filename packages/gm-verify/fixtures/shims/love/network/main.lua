@@ -15,6 +15,10 @@ search:settimeout(0)
 search:setoption('broadcast', true)
 log('bind', tostring(search:setsockname('*', 22123)), tostring((socket.udp():setsockname('*', 22123))))
 
+-- A socket with one fixed partner, set before there is a room.
+local probe, answers = assert(socket.udp())
+assert(probe:setpeername('localhost', 22124))
+
 local server, client, link, asked, leader
 local shown = {}
 local big = ('\0\1\2\255'):rep(20000)
@@ -32,6 +36,8 @@ local function serve()
       wanted = wanted + 1
       event.peer:send('echo ' .. event.data)
     elseif event.data == 'kick me' then
+      -- The goodbye has to wait behind all of this.
+      for _ = 1, 5 do event.peer:send(big, 1) end
       event.peer:disconnect(7)
     end
     event = server:service()
@@ -85,8 +91,13 @@ function love.update(dt)
     end
     data, ip, port = search:receivefrom()
   end
+  local answer = probe:receive()
+  if answer then log('probe', answer, tostring(probe:getpeername())) end
+  if answers then data, ip, port = answers:receivefrom() end
+  if data then answers:sendto('back ' .. data, ip, port) end
   if not leader and (not asked or time - asked > 0.5) then
     asked = time
+    probe:send('hello')
     search:sendto('who hosts?', '255.255.255.255', 22123)
   end
   if server then serve() end
@@ -98,6 +109,10 @@ love.ogm.onAction(function(key)
     local why
     server, why = enet.host_create('*:' .. PORT, 8, 2)
     log('host', tostring(server ~= nil), why or '')
+    if server then
+      answers = socket.udp()
+      answers:setsockname('*', 22124)
+    end
     if server then log('twice', tostring((enet.host_create('*:' .. PORT)))) end
   elseif key == 'net.join' then
     client = client or enet.host_create(nil, 1, 2)

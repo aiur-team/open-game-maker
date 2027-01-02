@@ -57,21 +57,24 @@ local function shared(entry, to)
   local found = index and index >= first and queue[index]
   if found and index > math.max(latest[to.seat] or 0, latest[wire.ALL] or 0) and #found.to < 200 then
     found.to[#found.to + 1] = to
+    found.at = entry.at
   else
     enqueue(entry)
     index = last
     latest[key] = index
+    entry.key = key
   end
   latest[to.seat] = index
 end
 
--- `to` is a seat or ALL, `id` what it is for there. `count` gives each part of a packet that must arrive its number.
+-- `to` is a seat or ALL, `id` what it is for there. `count` gives each part of a packet that must arrive its number. Without it a
+-- packet that waited for long is dropped, unless `keep` says that it is still worth sending.
 -- Returns false when so much waits that the packet was not taken.
-function wire.send(kind, to, id, a, b, data, count)
+function wire.send(kind, to, id, a, b, data, count, keep)
   if waiting + #data > MAX_WAITING or #data > PART * MAX_PARTS then return false end
   local parts = math.max(1, math.ceil(#data / PART))
   for part = 1, parts do
-    local entry = { kind = kind, a = a, b = b, part = part, parts = parts, at = now(), sure = count ~= nil }
+    local entry = { kind = kind, a = a, b = b, part = part, parts = parts, at = now(), sure = keep or count ~= nil }
     entry.data = parts == 1 and data or data:sub((part - 1) * PART + 1, part * PART)
     local target = { seat = to, id = id, number = count and count() or 0 }
     entry.to = { target }
@@ -104,6 +107,7 @@ local function envelope()
       end
     end
     waiting = waiting - #entry.data
+    if latest[entry.key] == first then latest[entry.key] = nil end
     queue[first] = nil
     first = first + 1
   end
@@ -197,7 +201,7 @@ function wire.find(address)
   if address == 'localhost' or address == '0.0.0.0' or address == '::1' or address:match('^127%.') then return 'here' end
   if address:match('%.255$') then return 'all' end
   local number = tonumber(address:match('^10%.0%.0%.(%d+)$'))
-  if not number or number == 0 then return end
+  if not number or number < 1 or number > 254 then return end
   return number - 1 == wire.seat() and 'here' or number - 1
 end
 

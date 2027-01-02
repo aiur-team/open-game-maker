@@ -42,7 +42,7 @@ local function post(peer, kind, a, data, sure)
     arrive[kind]({ near = true, a = a, b = peer.role, part = 1, parts = 1, data = data }, peer.id, sure and count() or 0)
     return true
   end
-  return wire.send(kind, peer.seat or wire.ALL, peer.id, a, peer.role, data, sure and count or nil)
+  return wire.send(kind, peer.seat or wire.ALL, peer.id, a, peer.role, data, sure and count or nil, kind < SURE)
 end
 
 -- The place stays taken until the game has read the event, as in ENet.
@@ -53,6 +53,13 @@ local function ended(peer, code)
 end
 
 local function goodbye(peer, code)
+  if peer.role == FROM_SERVER then
+    local over, time = peer.host.over, wire.now()
+    for id, since in pairs(over) do
+      if time - since > GIVE_UP then over[id] = nil end
+    end
+    over[peer.id] = time
+  end
   if peer.now ~= 'disconnected' and peer.now ~= 'zombie' then post(peer, BYE, 0, number(code)) end
 end
 
@@ -93,7 +100,7 @@ local function known(packet, id)
   if not peer then
     if packet.from then
       local role = packet.b == FROM_CLIENT and FROM_SERVER or FROM_CLIENT
-      wire.send(BYE, packet.from, id, 0, role, pack('string', '<I4', 0))
+      wire.send(BYE, packet.from, id, 0, role, number(0), nil, true)
     end
     return
   end
@@ -105,6 +112,10 @@ local function known(packet, id)
   return peer
 end
 
+local function received(peer, channel, data)
+  if channel < peer.channels then push(peer.host, { type = 'receive', peer = peer, data = data, channel = channel }) end
+end
+
 local function broken(peer)
   goodbye(peer)
   ended(peer)
@@ -114,13 +125,15 @@ arrive = {
   [CONNECT] = function(packet, id)
     local peer = find(packet, id)
     if not peer then
+      local hello, channels = unpack('<I4I2', packet.data)
       for host in pairs(hosts) do
-        if host.port == packet.a and host.serves then peer = place(host) end
+        -- A client asks again until it has an answer. What it asked for a talk that is over here comes too late.
+        if host.port == packet.a and host.serves and not host.over[id] then peer = place(host) end
       end
       if not peer then return end
-      peer.port = nil
+      peer.port, peer.channels = nil, channels
       peer.id, peer.role, peer.seat, peer.near = id, FROM_SERVER, packet.from, packet.near
-      opened(peer, (unpack('<I4', packet.data)))
+      opened(peer, hello)
     end
     post(peer, ACCEPT, 0, '')
   end,
@@ -137,13 +150,13 @@ arrive = {
     -- In order and without a hole, or not at all: the game trusts it.
     if number ~= peer.got then return broken(peer) end
     local data = wire.join(peer.held, packet)
-    if data then push(peer.host, { type = 'receive', peer = peer, data = data, channel = packet.a }) end
+    if data then received(peer, packet.a, data) end
   end,
   [LOOSE] = function(packet, id)
     local peer = known(packet, id)
     if not peer then return end
     local data = wire.join(peer.loose, packet)
-    if data then push(peer.host, { type = 'receive', peer = peer, data = data, channel = packet.a }) end
+    if data then received(peer, packet.a, data) end
   end,
   [PING] = function(packet, id)
     local peer = known(packet, id)
@@ -174,7 +187,7 @@ local function look(peer)
   for host in pairs(hosts) do
     if host ~= peer.host and host.serves and host.port == peer.port and (peer.wanted == nil or peer.wanted == 'here') then peer.near = true end
   end
-  if peer.near or wire.seat() then post(peer, CONNECT, peer.port, number(peer.hello)) end
+  if peer.near or wire.seat() then post(peer, CONNECT, peer.port, number(peer.hello) .. pack('string', '<I2', peer.channels)) end
 end
 
 local function tend(peer)
@@ -215,7 +228,7 @@ function Host:service()
 end
 function Host:check_events() return take(self) end
 
-function Host:connect(address, _, data)
+function Host:connect(address, channels, data)
   local name, port = tostring(address):match('^(.*):(%d+)$')
   if not name then error('enet: failed to parse address', 2) end
   local peer = place(self)
@@ -224,6 +237,7 @@ function Host:connect(address, _, data)
   peer.name = nil
   peer.now, peer.role, peer.id = 'connecting', FROM_CLIENT, wire.id()
   peer.port, peer.hello, peer.wanted, peer.since = tonumber(port) % 65536, data or 0, wire.find(name), wire.now()
+  peer.channels = math.max(1, math.min(255, tonumber(channels) or 1))
   -- Any other address is the game's own server somewhere. Here that is whoever in the room serves.
   if type(peer.wanted) == 'number' then peer.seat = peer.wanted end
   look(peer)
@@ -266,7 +280,7 @@ function Peer:send(data, channel, flag)
   local must = sure[flag or 'reliable']
   if must == nil then error('Unknown packet flag: ' .. tostring(flag), 2) end
   channel = channel or 0
-  if self.now ~= 'connected' or channel < 0 or channel > 255 then return -1 end
+  if self.now ~= 'connected' or channel < 0 or channel >= self.channels then return -1 end
   if post(self, must and SURE or LOOSE, channel, tostring(data), must) then return 0 end
   -- The engine's games do not look at the answer, and what comes next would have a hole before it.
   if must then broken(self) end
@@ -284,7 +298,8 @@ function Peer:receive()
 end
 function Peer:disconnect(code)
   goodbye(self, code)
-  ended(self, code)
+  -- The code is for the other side.
+  ended(self)
 end
 Peer.disconnect_later = Peer.disconnect
 function Peer:disconnect_now(code)
@@ -334,7 +349,7 @@ local function create(address, limit)
       if host.port == port then return nil, 'enet: failed to create host (already listening?)' end
     end
   end
-  local host = { port = port, serves = port > 0, limit = limit or 64, peers = {}, events = {}, next = 1, last = 0 }
+  local host = { port = port, serves = port > 0, limit = limit or 64, peers = {}, events = {}, next = 1, last = 0, over = {} }
   hosts[setmetatable(host, Host)] = true
   return host
 end

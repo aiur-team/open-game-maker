@@ -15,11 +15,23 @@ local function bound(port)
   end
 end
 
+-- An address outside the room is the game's own server somewhere, and so is this device when nothing here listens. In
+-- the room that is the first player. Asked anew each time, because the room may come after the socket.
+local function resolve(address, port, asking)
+  local found = wire.find(address)
+  local own = bound(port)
+  if found == 'here' and own and own ~= asking then return 'here' end
+  if found == nil or found == 'here' then found = wire.leader() end
+  return (found == nil or found == wire.seat()) and 'here' or found
+end
+
 -- `from` is a seat, or nil for this device.
 local function arrive(from, fromPort, port, data)
   local socket = bound(port)
   if not socket or socket.last - socket.next >= MAX_WAITING then return end
-  if socket.peer and (socket.peer ~= (from or 'here') or socket.peerPort ~= fromPort) then return end
+  if socket.peer and (resolve(socket.peer, socket.peerPort, socket) ~= (from or 'here') or socket.peerPort ~= fromPort) then
+    return
+  end
   socket.last = socket.last + 1
   socket.waiting[socket.last] = { data = data, from = from, port = fromPort }
 end
@@ -29,12 +41,6 @@ wire.kinds[PACKET] = function(packet, port)
   held[packet.from] = held[packet.from] or {}
   local data = wire.join(held[packet.from], packet)
   if data then arrive(packet.from, packet.a, port, data) end
-end
-
--- An address outside the room is the game's own server somewhere. Here that is the first player of the room.
-local function resolve(address)
-  local found = wire.find(address) or wire.leader()
-  return (found == nil or found == wire.seat()) and 'here' or found
 end
 
 local function bind(socket)
@@ -62,6 +68,7 @@ function Socket:setsockname(_, port)
     bind(self)
     return 1
   end
+  if port < 1 or port > 65535 then return nil, 'invalid port' end
   if bound(port) and bound(port) ~= self then collectgarbage() end
   if bound(port) and bound(port) ~= self then return nil, 'address already in use' end
   self.port = port
@@ -74,16 +81,16 @@ function Socket:setpeername(address, port)
   end
   wire.pump()
   bind(self)
-  self.peer, self.peerPort = resolve(address), tonumber(port)
+  self.peer, self.peerPort = address, tonumber(port)
   return 1
 end
 function Socket:send(data)
   if not self.peer then return nil, 'refused' end
-  return deliver(self, data, self.peer, self.peerPort)
+  return deliver(self, data, resolve(self.peer, self.peerPort, self), self.peerPort)
 end
 function Socket:sendto(data, address, port)
   wire.pump()
-  return deliver(self, data, resolve(address), tonumber(port))
+  return deliver(self, data, resolve(address, tonumber(port), self), tonumber(port))
 end
 -- Never waits, whatever `settimeout` said: waiting would freeze the page.
 local function take(socket, size)
@@ -111,7 +118,8 @@ function Socket:getsockname()
 end
 function Socket:getpeername()
   if not self.peer then return nil, 'not connected' end
-  return wire.address(self.peer == 'here' and wire.seat() or self.peer), self.peerPort
+  local peer = resolve(self.peer, self.peerPort, self)
+  return wire.address(type(peer) == 'number' and peer or wire.seat()), self.peerPort
 end
 function Socket:close()
   sockets[self] = nil

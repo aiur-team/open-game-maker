@@ -163,7 +163,7 @@ through the room, and its code stays as it is. The rest of LuaSocket is the engi
 `net` as above.
 
 - **Who hosts.** Only the room's first player can: `enet.host_create('*:port')` answers `nil` and an error on the other
-  devices. Clients find the host whatever address they connect to. A game can also find it by a UDP broadcast, as in a
+  devices. Clients find the host whatever address they connect to, except another player's `10.0.0.N`. A game can also find it by a UDP broadcast, as in a
   local network. The players have the invented addresses `10.0.0.1` to `10.0.0.9`.
 - **The match.** Nothing here starts one. Packets travel in the room before a match as well as in one, and friends can
   join only before. A game that wants a match calls `love.ogm.online.ready` and `start` **before** it connects, because

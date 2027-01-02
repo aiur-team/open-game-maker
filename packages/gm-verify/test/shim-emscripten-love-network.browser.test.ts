@@ -131,6 +131,7 @@ function networkTests(browser: () => Browser) {
       await sees(0, 'host|true|');
       await sees(0, 'twice|nil');
       for (const seat of [1, 2]) await sees(seat, 'found|10.0.0.1|22123');
+      for (const seat of [1, 2]) await sees(seat, 'probe|back hello|10.0.0.1');
 
       // The host's own client is a player like the others. Everything arrives whole, in order, under the room's limit.
       for (const seat of [0, 1, 2]) await press(page, seat, 'net.join');
@@ -146,9 +147,10 @@ function networkTests(browser: () => Browser) {
       // Leaving, being thrown out and losing the connection: each side hears it once.
       await press(page, 1, 'net.leave');
       await sees(0, 'server|disconnect|10.0.0.2:22122|3');
-      await sees(1, 'client|disconnect|3|disconnected');
+      await sees(1, 'client|disconnect|0|disconnected');
       await press(page, 2, 'net.kick');
       await sees(2, 'client|disconnect|7|disconnected');
+      await sees(2, 'client|big|80000|true', 6);
       await press(page, 2, 'net.join');
       await sees(0, 'server|connect|10.0.0.3:22122|42', 2);
       await connect(page, 2, false);
@@ -161,14 +163,14 @@ function networkTests(browser: () => Browser) {
       await press(page, 1, 'net.kick');
       await page.waitForTimeout(500);
       await page.evaluate(() => (globalThis as unknown as { loveRoom: LoveRoom }).loveRoom.lose());
-      await sees(1, 'client|disconnect|0|disconnected');
+      await sees(1, 'client|disconnect|0|disconnected', 2);
       await sees(0, 'server|disconnect|10.0.0.2:22122|0');
 
       // The match begins: what was on its way is gone, and the next talk works in it.
       await press(page, 1, 'net.join');
       await sees(1, 'client|connect|10.0.0.1:22122|connected', 3);
       await page.evaluate(() => (globalThis as unknown as { loveRoom: LoveRoom }).loveRoom.start());
-      await sees(1, 'client|disconnect|0|disconnected', 2);
+      await sees(1, 'client|disconnect|0|disconnected', 3);
       await press(page, 1, 'net.join');
       await sees(1, 'client|counted|true', 3);
 
