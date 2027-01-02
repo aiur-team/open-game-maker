@@ -44,11 +44,15 @@ function readMix(): { music: number; effects: number; mute?: boolean } {
   }
 }
 
+let settingsMute = mix.mute;
 window.addEventListener('ogm:player-settings', (event) => {
   const value = (event as CustomEvent<{ mute?: boolean; musicVolume?: number; volume: number }>).detail;
   ramp(musicBus, 0.5 * (value.musicVolume ?? value.volume), 0.05);
   ramp(sfxBus, 0.6 * value.volume, 0.05);
-  if (value.mute !== undefined && value.mute !== muted) setMuted(value.mute);
+  // Every setting comes with its Mute. Only a changed one counts, so a text size does not undo the app's own Mute.
+  if (value.mute === undefined || value.mute === settingsMute) return;
+  settingsMute = value.mute;
+  if (value.mute !== muted) setMuted(value.mute);
 });
 
 export type SoundStatus = 'off' | 'on' | 'tap';
