@@ -151,8 +151,8 @@ export function pairsTarget(board, goal = 4) {
 }
 
 /**
- * Choose where to drop the falling pair without ever answering an attack: a clear of two links or more would cancel what
- * is on its way. A single clear earns next to nothing and keeps the board low.
+ * Choose where to drop the falling pair so that an attack can land: a clear of two links or more would cancel what is on
+ * its way. A single clear mostly earns nothing, though a large one can still cancel a little, and keeps the board low.
  */
 export function harmlessTarget(board) {
   const { pair } = board?.engine ?? {};

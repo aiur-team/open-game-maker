@@ -21,7 +21,7 @@ export type View = {
   sums: Record<string, string[]>;
   fps: number[];
 };
-/** What a player tries to do: fire chains, let an attack land, stay alive, lose fast, or nothing. */
+/** What a player tries to do: fire chains, let an attack land (Blobs only), stay alive, lose fast, or nothing. */
 export type Aim = 'attack' | 'take' | 'survive' | 'lose' | 'rest';
 export type Player = { name: string; page: Page; touch: boolean; aim: Aim };
 

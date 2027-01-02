@@ -241,7 +241,7 @@ export async function startMatch(match: Match): Promise<string> {
   return `both boards take input; fighters ${heights.join(', ')}`;
 }
 
-/** One player attacks while the other never answers, as an answer cancels it, until it lands and both apps know of it. */
+/** One player attacks while the other avoids chains, which would cancel it, until it lands and both apps know of it. */
 async function attack(match: Match, from: Player, to: Player): Promise<string> {
   const known = new Set((await view(to)).attacks.map(({ id }) => id));
   [from.aim, to.aim] = ['attack', 'take'];

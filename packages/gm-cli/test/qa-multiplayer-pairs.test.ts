@@ -51,7 +51,7 @@ it('fires what it has when garbage is on its way or the board is nearly full', (
 });
 
 /* An answer cancels the attack, and then the online check waits for a landing that never comes. */
-it('never answers an attack when the check needs it to land, even on a board where it would otherwise fire', () => {
+it('sets off no chain when the check needs an attack to land, even on a board where it would otherwise fire', () => {
   const tall = ['200000', '100000', '100000', '122200', '344556', '455663', '566334', '633445', '344556'];
   const view = board(tall, [1, 3], [4, 4], [{ from: 1, strength: 12 }]);
   expect(chainOf(view, [1, 3], 9)).toBeGreaterThan(1);
