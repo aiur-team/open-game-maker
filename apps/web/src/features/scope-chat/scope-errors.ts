@@ -1,4 +1,5 @@
 import { ApiError } from '../../lib/api/client';
+import { limitRefusalText, type LimitRefusal } from '../energy/api';
 import type { ScopeStatus } from './useScopeSession';
 
 /** A failure that a later attempt can fix: the API's own retryable refusal, a proxy timeout, or a dropped request. */
@@ -28,21 +29,13 @@ export function describeScopeFailure(cause: unknown): { status: ScopeStatus; err
   if (cause instanceof ApiError && cause.body && typeof cause.body === 'object') {
     if (cause.status === 401 && 'error' in cause.body && cause.body.error === 'fresh_sign_in_required')
       return { status: 'reauthenticate', error: '' };
-    if (
-      cause.status === 402 &&
-      'window' in cause.body &&
-      cause.body.window === 'week' &&
-      'resetsAt' in cause.body &&
-      typeof cause.body.resetsAt === 'string'
-    ) {
-      const reset = new Date(cause.body.resetsAt).toLocaleString(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
-      return { status: 'unavailable', error: `This week’s new games are used up. The limit resets ${reset}.` };
-    }
   }
-  if (isTransient(cause) || (cause instanceof ApiError && [402, 404, 503].includes(cause.status)))
+  if (cause instanceof ApiError && cause.status === 402)
+    return {
+      status: 'limited',
+      error: limitRefusalText((cause.body ?? {}) as LimitRefusal) ?? 'Your allowance is used up for now.',
+    };
+  if (isTransient(cause) || (cause instanceof ApiError && [404, 503].includes(cause.status)))
     return { status: 'unavailable', error: 'The builder is unavailable right now. Try again later.' };
   return { status: 'error', error: 'The builder lost the conversation. Try again.' };
 }

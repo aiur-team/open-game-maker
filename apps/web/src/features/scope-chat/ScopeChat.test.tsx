@@ -569,6 +569,24 @@ describe('ScopeChat offers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(tryAgain).toHaveBeenCalledOnce();
   });
+
+  it('says a used-up limit without a Try again that cannot help', () => {
+    mocks.scopeSession.mockReturnValue({
+      sessionId: undefined,
+      jobId: undefined,
+      scope: undefined,
+      turns: [],
+      status: 'limited',
+      error: 'Today’s allowance is used up. The limit resets 2 Jan 2027, 08:00.',
+      send: vi.fn(),
+      addMessage: vi.fn(),
+      tryAgain: vi.fn(),
+    });
+
+    renderChat();
+    expect(screen.getByRole('alert')).toHaveTextContent('Today’s allowance is used up. The limit resets');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
 });
 
 function renderChat(gameId = 'g_1') {

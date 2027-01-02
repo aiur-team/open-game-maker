@@ -145,7 +145,7 @@ describe('useScopeSession', () => {
       new ApiError(402, { error: 'energy_limit_reached', window: 'week', resetsAt: '2026-11-30T08:00:00.000Z' }),
     );
     const { result } = renderHook(() => useScopeSession('g_1', choices, transport));
-    await waitFor(() => expect(result.current.status).toBe('unavailable'));
+    await waitFor(() => expect(result.current.status).toBe('limited'));
     expect(result.current.error).toContain('The limit resets');
     expect(result.current.error).not.toContain('builder is unavailable');
   });
