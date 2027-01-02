@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { reviewRepoPath } from './github.js';
 import { landing, mergeHead, readPull, type PullDetail } from './landing.js';
+import type { PlayCheck } from './nobody-plays.js';
 import type { Promotion } from './promotion-store.js';
 
 // The GitHub side of a creator-edit promotion (#3326): mark its PR ready, merge it once it is green, file repairs.
@@ -15,6 +16,7 @@ export type PromotionContext = {
   deps: AppDeps;
   github: GitHubRequest;
   gm: GmRun;
+  plays: PlayCheck;
   now: () => number;
   runs: Map<string, { code?: number }>;
 };
@@ -89,7 +91,11 @@ export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: Ga
   }
   if (pull.merged_at && pull.merge_commit_sha) {
     recordStage(ctx, game, row.ticket, 'merged', pull.merged_at, pull.merge_commit_sha);
-    return { step: 'publishing', mergeSha: pull.merge_commit_sha } satisfies Partial<Promotion>;
+    return {
+      step: 'publishing',
+      mergeSha: pull.merge_commit_sha,
+      mergedAt: pull.merged_at,
+    } satisfies Partial<Promotion>;
   }
   if (pull.state === 'closed') throw new StepFailure('pr_closed');
   if (ctx.now() - Date.parse(row.stepAt) > MERGE_WAIT_MS) throw new StepFailure('merge_timeout');

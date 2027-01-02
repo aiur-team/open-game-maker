@@ -62,3 +62,13 @@ export function parseSave(text: string): SaveData<unknown> {
     return typeof bytes === 'string' ? new Uint8Array(Buffer.from(bytes, 'base64')) : value;
   }) as SaveData<unknown>;
 }
+
+/** Every path at which two JSON values differ. A list that grew or shrank counts as one path. */
+export function differences(left: unknown, right: unknown, path = ''): string[] {
+  if (JSON.stringify(left) === JSON.stringify(right)) return [];
+  const isBoth = left && right && typeof left === 'object' && typeof right === 'object';
+  if (!isBoth || (Array.isArray(left) && Array.isArray(right) && left.length !== right.length)) return [path || '/'];
+  return [...new Set([...Object.keys(left), ...Object.keys(right)])].flatMap((key) =>
+    differences((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key], `${path}/${key}`),
+  );
+}

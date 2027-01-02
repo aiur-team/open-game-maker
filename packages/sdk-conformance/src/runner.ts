@@ -16,6 +16,7 @@ import {
 } from '@ogm/gm-verify';
 import { type Browser } from 'playwright';
 
+import { CHECKS, EDITOR_CHECKS } from './checks/index.js';
 import { BUILD_KINDS, buildKinds, copyFinished, readBundle } from './build.js';
 import { SAFE_INSETS, STILL_VIEWPORTS } from './checks/c07-stills.js';
 import { message } from './checks/util.js';
@@ -35,6 +36,9 @@ export type RunOptions = {
   /** The published build of a game whose `gameDir` is a finished folder. */
   publishedDir?: string;
   softwareGl?: boolean;
+  /** Also check what the game promises the editor; `only` limits that to one control. */
+  editor?: boolean;
+  only?: string;
   browser?: 'chromium' | 'webkit';
   /** `$XDG_RUNTIME_DIR`, for the host-wide capture semaphore shared with gm-verify. */
   runtimeDir?: string;
@@ -76,6 +80,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
   if (options.outDir !== undefined)
     for (const source of [gameDir, publishedDir]) if (source) await validateOutput(outDir, source);
   await mkdir(join(outDir, '.host'), { recursive: true });
+  const registered = options.editor ? EDITOR_CHECKS : CHECKS;
   const closers: Closer[] = [];
   const slot = await acquireSlot({ runtimeDir: options.runtimeDir });
   closers.push(async () => slot.release());
@@ -106,7 +111,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
       try {
         builds = await (game.finished ? copyFinished(gameDir, outDir, publishedDir) : buildKinds(gameDir, outDir));
       } catch (error) {
-        return bootFailedResults(`build failed: ${message(error)}`);
+        return bootFailedResults(`build failed: ${message(error)}`, registered);
       }
       await copyFile(HOST_BUNDLE, join(outDir, '.host/main.js'));
       await writeFile(join(outDir, '.host/index.html'), HOST_HTML);
@@ -128,7 +133,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
       try {
         await (await open()).close();
       } catch (error) {
-        return bootFailedResults(message(error));
+        return bootFailedResults(message(error), registered);
       }
       const ctx: CheckContext = {
         game,
@@ -137,13 +142,16 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
         saveFixture,
         publishedBundle: game.finished && !publishedDir ? undefined : await readBundle(builds.published),
         outDir,
+        editor: options.editor,
+        only: options.only,
       };
-      return runChecks(ctx);
+      return runChecks(ctx, registered);
     })();
   } catch (error) {
-    checks = bootFailedResults(message(error));
+    checks = bootFailedResults(message(error), registered);
   } finally {
-    if (scopedBrowser && (await pageExceededMemory(scopedBrowser))) checks = bootFailedResults('page exceeded 4 GB');
+    if (scopedBrowser && (await pageExceededMemory(scopedBrowser)))
+      checks = bootFailedResults('page exceeded 4 GB', registered);
     for (const close of closers.reverse()) await close().catch(() => undefined);
   }
 

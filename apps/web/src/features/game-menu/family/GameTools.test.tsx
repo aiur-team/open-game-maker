@@ -328,6 +328,11 @@ it('keeps the invitation address and lets the owner retry after a sending error'
   expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
 });
 
+it('counts who can play or edit the game and nobody it is hidden from (#5261)', async () => {
+  renderCog();
+  expect(await screen.findByText('2 people')).toBeVisible();
+});
+
 // An admin may release another creator's coming-soon game but not manage its people.
 it('leaves Access out for someone who can only release the game', () => {
   const { fetcher } = renderCog({ canManageAccess: false });

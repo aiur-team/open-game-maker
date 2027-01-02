@@ -27,6 +27,8 @@ let pages: string[];
 let grant: string | undefined;
 /** A line that the server no longer returns. */
 let gone: string | undefined;
+/** The newest line there is. */
+let newest: number;
 
 const known = () =>
   Response.json({
@@ -50,6 +52,7 @@ beforeEach(() => {
   pages = [];
   grant = 'a';
   gone = undefined;
+  newest = 100;
   vi.stubEnv('VITE_AIUR_TICKET_DETAILS', '1');
   vi.stubGlobal(
     'fetch',
@@ -59,9 +62,12 @@ beforeEach(() => {
       if (!url.pathname.endsWith('/conversation')) return Response.json({});
       const before = url.searchParams.get('before');
       if (before) pages.push(`${/games\/(\w+)/u.exec(url.pathname)![1]} ${before}`);
+      const all = lines(1, newest).filter(({ id }) => id !== gone);
+      const end = before ? all.findIndex(({ id }) => id === before) : all.length;
+      const start = Math.max(0, end - Number(url.searchParams.get('limit') ?? 60));
       return Response.json({
-        messages: (before ? lines(1, 40) : lines(41, 100)).filter(({ id }) => id !== gone),
-        older: before ? undefined : 'l41',
+        messages: all.slice(start, end),
+        older: start > 0 ? all[start]!.id : undefined,
         workerUnavailable: false,
         access_generation: grant,
       });
@@ -97,6 +103,11 @@ async function open(load: () => Promise<StartController> = loadTicketDetails, cr
   const task = {
     led: () => view.result.current.led,
     history: () => view.result.current.data.history,
+    offersReload: () => view.result.current.data.reloadOlder !== undefined,
+    reload: async () => {
+      await act(async () => view.result.current.data.reloadOlder?.());
+      await settle();
+    },
     count: () => view.result.current.data.messages.length,
     shows: (id: string) => view.result.current.data.messages.some((message) => message.id === id),
     poll: async () => {
@@ -210,3 +221,29 @@ it('lets go of an older line that was taken back, within a minute, while nothing
   await task.poll();
   expect(pages).toEqual(['one l41']);
 });
+
+it.each([
+  ['at once while the newest page still has it', 101, 0],
+  ['with the first Reload', 130, 1],
+  ['with the second, as each brings one page', 170, 2],
+])(
+  'shows the valid line after a taken-back one that was the oldest on screen, %s (#5144)',
+  async (_when, last, reloads) => {
+    detail.send(known());
+    const task = await open();
+    await waitFor(() => expect(task.led()).toBe(true));
+    /* The screen begins with line 41. It is taken back, and nothing of what follows says what came before 42. */
+    gone = 'l41';
+    newest = last;
+    await task.poll();
+    for (let pressed = 0; pressed < reloads; pressed += 1) {
+      expect(task.shows('l42')).toBe(false);
+      expect(task.offersReload()).toBe(true);
+      await task.reload();
+    }
+    expect(task.shows('l42')).toBe(true);
+    await task.reload();
+    expect(task.shows('l42')).toBe(true);
+    expect(task.shows('l41')).toBe(false);
+  },
+);

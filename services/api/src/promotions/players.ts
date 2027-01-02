@@ -11,6 +11,7 @@ import { cleared, playersHad } from '../input-checks/gate.js';
 import { FsBaseDocSource, type BaseDocSource } from '../design/base-doc.js';
 import { releaseCheck, releaseFailed } from '../releases/release-check-store.js';
 import { listReleases } from '../releases/release-response.js';
+import { holdForPlayers } from '../review-rounds/nobody-plays.js';
 import { readBundle } from './bundle.js';
 import { forgetSentListing, sendGameListing } from './listing.js';
 import { verifiedManifest } from './manifest.js';
@@ -197,6 +198,12 @@ async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, game
   const send = async (manifestSha: string) => {
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get()!;
     const bundle = await readBundle(deps, source, game, release.version);
+    // An approved edit waits until nobody plays (#5324). This looks again in a minute.
+    if (!had && (await holdForPlayers(deps, game, buildId))) {
+      // Whatever kept it back before is over; now it waits for the players alone.
+      state.status = { state: 'saving', ...(version && { version }) };
+      return false;
+    }
     if (moved()) return false;
     const { changelog } = here.find((row) => row.id === release.id)!;
     const notes = [changelog.summary, ...changelog.items.map(({ text }) => `- ${text}`)].filter(Boolean).join('\n');

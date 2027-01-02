@@ -578,7 +578,8 @@ def main(argv):
         if '--game' not in args:
             code, output, out = resume_check(gm, repo, apps[0])
             if code == 0:
-                print('resume: ok (simulated WebKit visibility)')
+                where = 'another' if 'browser on another computer' in output else 'this'
+                print(f'resume: ok (simulated WebKit visibility, browser on {where} computer)')
             elif code != 1:
                 host = HOST_PROBLEM
                 line = f'resume: {clean(output, 600)}; report {out}'
