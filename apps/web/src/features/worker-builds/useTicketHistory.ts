@@ -16,12 +16,25 @@ export type TicketConversationPage = {
 // back until they meet what is already shown, at most this many times.
 const MAX_GAP_PAGES = 10;
 const RETRY_MS = 10_000;
+// A line older than the newest page can only be seen to be gone by reading its page again: one request a minute for up
+// to 200 such lines, only while some are shown and the app is on screen (#5144).
+const RECHECK_MS = 45_000;
+const RECHECK_LINES = 200;
 
 const sortKey = (message: TicketMessage) => `${message.at ?? ''}\u0000${message.id ?? ''}`;
 const oldestFirst = (a: TicketMessage, b: TicketMessage) =>
   sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0;
 const withCursor = (path: string, cursor: string) =>
   `${path}${path.includes('?') ? '&' : '?'}before=${encodeURIComponent(cursor)}`;
+
+/** The shown lines from `from` on (all without it) that a whole answer for them no longer has. */
+const takenBack = (shown: Map<string, TicketMessage>, answer: TicketMessage[], from?: string, to?: string) => {
+  const still = new Set(answer.map(({ id }) => id));
+  return [...shown].flatMap(([id, line]) => {
+    const key = sortKey(line);
+    return still.has(id) || (from && key < from) || (to && key >= to) ? [] : [id];
+  });
+};
 
 /** An earlier page that was refused, and when: it takes the whole conversation back, not only that page. */
 function useRefusedPage(path: string) {
@@ -38,18 +51,93 @@ function useRefusedPage(path: string) {
   return [refusal?.path === path ? refusal : undefined, failedPage] as const;
 }
 
+type Lines = ReadonlyMap<string, TicketMessage>;
+
+/** The lines shown, by id. */
+function useLines() {
+  const [lines, setLines] = useState(() => new Map<string, TicketMessage>());
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+  const merge = useCallback((messages: TicketMessage[], replace = false) => {
+    setLines((current) => {
+      const next = new Map(replace ? [] : current);
+      for (const message of messages) next.set(message.id ?? sortKey(message), message);
+      return next;
+    });
+  }, []);
+
+  const remove = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    setLines((current) => {
+      const next = new Map(current);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+  }, []);
+  return { lines, linesRef, merge, remove };
+}
+
+/** Reads the shown lines before the newest page again, and takes off those the server no longer has. */
+function useRecheck(
+  path: string,
+  latest: TicketConversationPage | undefined,
+  lines: { readonly current: Lines },
+  on: {
+    merge(messages: TicketMessage[]): void;
+    remove(ids: string[]): void;
+    failedPage(error: unknown): void;
+  },
+) {
+  const now = useRef({ latest, on });
+  now.current = { latest, on };
+  useEffect(() => {
+    let open = true;
+    let busy = false;
+    const recheck = async () => {
+      const { older, messages } = now.current.latest ?? {};
+      const shown = new Map(lines.current);
+      const to = messages?.[0] && sortKey(messages[0]);
+      const from = [...shown.values()].map(sortKey).sort()[0];
+      if (busy || !older || !to || !from || from >= to || document.visibilityState === 'hidden') return;
+      busy = true;
+      try {
+        const read: TicketMessage[] = [];
+        let cursor: string | undefined = older;
+        for (let page = 0; cursor && page < MAX_GAP_PAGES; page += 1) {
+          const next: TicketConversationPage = await api(`${withCursor(path, cursor)}&limit=${RECHECK_LINES}`);
+          if (!open || next.workerUnavailable) return;
+          read.push(...next.messages);
+          const first = next.messages[0];
+          cursor = first && sortKey(first) > from ? next.older : undefined;
+        }
+        if (cursor) return;
+        now.current.on.remove(takenBack(shown, read, from, to));
+        // A line from before the oldest one shown waits for its own page, or the cursor for it would skip some.
+        now.current.on.merge(read.filter((line) => sortKey(line) >= from));
+      } catch (error) {
+        if (open) now.current.on.failedPage(error);
+      } finally {
+        busy = false;
+      }
+    };
+    const timer = setInterval(() => void recheck(), RECHECK_MS);
+    return () => {
+      open = false;
+      clearInterval(timer);
+    };
+  }, [lines, path]);
+}
+
 /**
  * A ticket's whole conversation, a page at a time (#3518): `latest` is the polled newest page; lines merge by id, so
  * a line that changes (a pending message sent, a step that grew) replaces itself and nothing repeats. `loadOlder` reads
  * the page before the oldest line shown, until the start of the story.
  */
 export function useTicketHistory(path: string, latest: TicketConversationPage | undefined) {
-  const [lines, setLines] = useState(() => new Map<string, TicketMessage>());
+  const { lines, linesRef, merge, remove } = useLines();
   const [older, setOlder] = useState<string | undefined>();
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [refusal, failedPage] = useRefusedPage(path);
-  const linesRef = useRef(lines);
-  linesRef.current = lines;
   const pathRef = useRef(path);
   // A page already read is never read again, even by a call made before its result re-rendered.
   const done = useRef(new Set<string>());
@@ -62,17 +150,9 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
     done.current = new Set();
     // The poll effect below runs next in this commit: it must see the new ticket as unread.
     linesRef.current = new Map();
-    setLines(new Map());
+    merge([], true);
     setOlder(undefined);
-  }, [path]);
-
-  const merge = useCallback((messages: TicketMessage[], replace = false) => {
-    setLines((current) => {
-      const next = new Map(replace ? [] : current);
-      for (const message of messages) next.set(message.id ?? sortKey(message), message);
-      return next;
-    });
-  }, []);
+  }, [linesRef, merge, path]);
 
   useEffect(() => {
     if (!latest) return;
@@ -84,6 +164,12 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
       merge(latest.messages, true);
       setOlder(latest.older);
       return;
+    }
+    // An answer without the worker's part is not whole, so nothing counts as taken back.
+    if (!latest.workerUnavailable) {
+      const from = latest.older && oldestPolled ? sortKey(oldestPolled) : undefined;
+      remove(takenBack(linesRef.current, latest.messages, from));
+      if (!latest.older) setOlder(undefined);
     }
     merge(latest.messages);
     if (!latest.older || !oldestPolled || sortKey(oldestPolled) <= newestKnown) return;
@@ -109,7 +195,9 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
     })()
       .catch(failedPage)
       .finally(() => (filling.current = false));
-  }, [failedPage, latest, merge, path]);
+  }, [failedPage, latest, linesRef, merge, path, remove]);
+
+  useRecheck(path, latest, linesRef, { merge, remove, failedPage });
 
   const reading = useRef(false);
   // After a failed read the log waits before asking again, so a short list does not retry on every render.
