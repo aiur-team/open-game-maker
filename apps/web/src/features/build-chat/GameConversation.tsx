@@ -146,17 +146,6 @@ export function GameConversation({
     startGameConversationVoice(sessionId, { send: sendVoice, observe, spoken: changes.spoken }, callbacks, queries);
   const work = useChatWork(turns, viewerId);
   const working = workingLine(turns, work);
-  const stepFor = (line: WorkingLine) => (
-    <GlassChatStep
-      state="working"
-      live
-      role="status"
-      aria-label={line.title ? `${line.text} ${line.title}` : line.text}
-      onOpen={line.jobId && onOpenJob ? () => onOpenJob(line.jobId!) : undefined}
-    >
-      {line.text}
-    </GlassChatStep>
-  );
   const hasTurns = turns.length > 0;
   useEffect(() => {
     if (hasTurns) onHistory?.();
@@ -296,7 +285,7 @@ export function GameConversation({
           </Fragment>
         );
       })}
-      {working && stepFor(working)}
+      {working && <WorkingStep line={working} onOpenJob={onOpenJob} />}
       {!taskJobId && active && composerVisible && (
         <ChatLimit
           gameId={gameId}
@@ -315,6 +304,20 @@ export function GameConversation({
       {onBack && <ChatHead title={title} gameId={gameId} onBack={onBack} />}
       {views(content, { turns, loading, historyError, reload, jobs: work })}
     </section>
+  );
+}
+
+function WorkingStep({ line, onOpenJob }: { line: WorkingLine; onOpenJob?: GameConversationProps['onOpenJob'] }) {
+  return (
+    <GlassChatStep
+      state="working"
+      live
+      role="status"
+      aria-label={line.title ? `${line.text} ${line.title}` : line.text}
+      onOpen={line.jobId && onOpenJob ? () => onOpenJob(line.jobId!) : undefined}
+    >
+      {line.text}
+    </GlassChatStep>
   );
 }
 
