@@ -37,9 +37,9 @@ export class SilentSeats {
     return this.away.delete(userId);
   }
 
-  /** True when the match had stopped for this user, who is heard again. */
-  backInTime(userId: string): boolean {
-    return this.late.delete(userId);
+  /** The match had stopped for this user, who is heard again. */
+  backInTime(userId: string): void {
+    this.late.delete(userId);
   }
 
   /** A join: the new page has to load the game again. */
@@ -87,6 +87,11 @@ export class SilentSeats {
         !this.late.has(userId) && !gone.includes(userId) && now - (this.heardAt.get(userId) ?? now) > this.lateMs,
     );
     return { gone, late };
+  }
+
+  /** The match has stopped for this user, who has not been heard since. */
+  isLate(userId: string): boolean {
+    return this.late.has(userId);
   }
 
   /** The match stops for this user, until `backInTime`. */

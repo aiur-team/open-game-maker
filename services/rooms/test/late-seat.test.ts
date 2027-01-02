@@ -19,12 +19,12 @@ afterAll(async () => {
   await harness.testServer.shutdown();
 });
 
-async function running() {
+async function running(changed: Partial<typeof timings> = {}) {
   const room = await newRoom(harness.testServer, {
     protocol: 2,
     maxPlayers: 2,
     startLeadMs: 500,
-    timings,
+    timings: { ...timings, ...changed },
     mode: 'per-seat',
   });
   const owner = await connect(harness.testServer, room, 'owner', 'owner');
@@ -40,8 +40,8 @@ async function running() {
   return { room, owner, guest, play, seat };
 }
 
-async function match() {
-  const game = await running();
+async function match(changed?: Partial<typeof timings>) {
+  const game = await running(changed);
   const { room, owner, guest, play } = game;
   const silent = new Set<unknown>();
   for (const page of [owner, guest]) {
@@ -90,6 +90,61 @@ describe('a connected seat that is late', () => {
     await waitFor(() => !names(room).includes('guest'), 'the guest is heard', 1_000);
     await waitFor(() => names(room).includes('guest'), 'waits for the guest again', 4_000);
     expect(seat('guest')).toMatchObject({ connected: true, forfeited: false });
+    stopOwner();
+  }, 20_000);
+
+  it('gives a seat that was heard again the whole time to answer', async () => {
+    const { room, guest, seat, silent, stopOwner, stopGuest } = await match({ seatReconnectSec: 4 });
+    await sleep(1_500);
+    stopGuest();
+    silent.add(guest);
+    await waitFor(() => names(room).includes('guest'), 'waits for the guest', 4_000);
+    // The room asked when it stopped, and its time for an answer ends half a second after this word.
+    await sleep(3_500);
+    guest.send('net.checksum', { epoch: room.state.epoch, scope: 'shared', tick: 2, sum: 1 });
+    await sleep(1_000);
+    expect(seat('guest')).toMatchObject({ connected: true, forfeited: false });
+    stopOwner();
+  }, 20_000);
+
+  it('goes on with another page of the same player, and does not wait for the frozen one', async () => {
+    const { room, guest, play, seat, silent, stopOwner, stopGuest } = await match();
+    const other = await connect(harness.testServer, room, 'guest', 'player');
+    other.onMessage('net.pause.probe', () => other.send('net.pause.position', { epoch: room.state.epoch, tick: 90 }));
+    other.onMessage('net.pause.prepare', ({ tick }: { tick: number }) =>
+      other.send('net.pause.ack', { epoch: room.state.epoch, tick }),
+    );
+    other.send('net.pause.position', { epoch: room.state.epoch, tick: 0 });
+    other.send('match.pause.request', { away: true });
+    await sleep(1_500);
+    stopGuest();
+    silent.add(guest);
+    await waitFor(() => names(room).includes('guest'), 'waits for the guest', 4_000);
+    other.send('match.pause.request', { away: false });
+    const stopOther = play(other);
+    await waitFor(() => room.state.matchPausedBy === '', 'the match goes on', 5_000);
+    expect(seat('guest')).toMatchObject({ connected: true, forfeited: false });
+    stopOther();
+    stopOwner();
+  }, 20_000);
+
+  it('keeps the match stopped for a menu that was opened while it waited', async () => {
+    const { room, owner, guest, play, silent, stopOwner, stopGuest } = await match();
+    await sleep(1_500);
+    stopGuest();
+    silent.add(guest);
+    await waitFor(() => names(room).includes('guest'), 'waits for the guest', 4_000);
+    owner.send('match.pause.request', {});
+    await sleep(200);
+    silent.delete(guest);
+    const stopBack = play(guest);
+    guest.send('net.pause.position', { epoch: room.state.epoch, tick: 90 });
+    await waitFor(() => room.state.matchPausedBy === 'owner', 'the pause is the menu of the owner', 2_000);
+    await sleep(500);
+    expect(room.state.matchResumeAt).toBe(0);
+    owner.send('match.resume.request', {});
+    await waitFor(() => room.state.matchPausedBy === '', 'the match goes on', 5_000);
+    stopBack();
     stopOwner();
   }, 20_000);
 
