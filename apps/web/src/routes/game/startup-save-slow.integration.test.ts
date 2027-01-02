@@ -186,7 +186,13 @@ it('opens the stored save on Try again', async () => {
 it.each<[string, Partial<AwaySnapshot>, object, string | undefined, AwaySnapshot | undefined]>([
   ['a player who was in play under the pause menu', {}, {}, undefined, { buildId: 'build_one', at: 1 }],
   ['a player who was in the menus as usual', { inPlay: false }, {}, undefined, undefined],
-  ['a player of a game that pauses by itself as usual', {}, { comeBack: { run: ['run'] } }, undefined, undefined],
+  [
+    'a player of a game that names its run under the pause menu too (#5229)',
+    {},
+    { comeBack: { run: ['run'] } },
+    undefined,
+    { buildId: 'build_one', at: 1 },
+  ],
   ['a player who is in a room by now as usual', {}, {}, 'room_one', undefined],
 ])('brings %s back on Try again (#5337)', async (_name, left, game, joined, note) => {
   sessionStorage.clear();

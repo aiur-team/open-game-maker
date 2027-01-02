@@ -127,7 +127,9 @@ silently.
 ## Every way of playing
 
 A build that does not start and play with touch, mouse, keyboard and controller never reaches anybody but its builder.
-Put it in the acceptance criteria of the first playable ticket and of each new title or menu: the manifest's `start` and
+A new game starts out declared: it opens in play (`playArea.directToPlay`) and lists its keys (`controlBindings`). Put it
+in the acceptance criteria of the first playable ticket, and of each ticket that adds a title, a menu or an action, to
+keep that true: a title takes `start` in place of `directToPlay`, each new action gets its key in `controlBindings`, and
 a pass of `gm qa inputs <built game dir>` ([the input check](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/input-check.md)).
 
 ## Finish

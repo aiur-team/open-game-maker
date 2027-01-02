@@ -61,7 +61,7 @@ export async function memberResources(
   const { period, work, share } = resourceWork(deps, readings, now);
   const gameIds = new Set(games.map(({ id }) => id));
   const visible = work.filter(({ gameId }) => gameIds.has(gameId));
-  const taskImages = resourceTaskImages(deps.db, deps.config.appOrigin, visible);
+  const taskImages = await resourceTaskImages(deps, deps.config.appOrigin, visible);
   const images = await coverImages(deps, games, viewer);
   const list = resourceGames(games, visible, images, taskImages, share);
   // Games with this period's usage first; the rest keep the games list order.
@@ -94,8 +94,8 @@ export async function adminResources(
       .filter((game) => reviewAdmin || isCurrentGameEditor(deps, game, principal, access))
       .map(({ id }) => id),
   );
-  const taskImages = resourceTaskImages(
-    deps.db,
+  const taskImages = await resourceTaskImages(
+    deps,
     deps.config.appOrigin,
     work.filter(({ gameId }) => readable.has(gameId)),
   );

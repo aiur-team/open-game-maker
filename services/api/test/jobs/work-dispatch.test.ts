@@ -102,5 +102,6 @@ it("wakes the launcher for a queued ticket and records the launcher's start time
   expect(createWorkEventLog(deps.db).list(ref, 'ticket.started')[0]!.detail).toEqual({
     launchedAt: '2099-12-22T00:01:00.000Z',
   });
+  expect(await deps.registry.workerActiveAt!(ref)).toEqual(expect.any(String));
   rmSync(dir, { recursive: true });
 });

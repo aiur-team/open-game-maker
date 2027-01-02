@@ -22,3 +22,15 @@ export function awayFromAll(userId: string, pages: readonly Client[]): Client | 
   const rest = pages.filter((page) => userOf(page) === userId && isOpen(page));
   return rest.every((page) => page.userData?.away === true) ? rest[0] : undefined;
 }
+
+/** The player plays on with `client`, so those of his other pages that stand still count as left. */
+export function leaveFrozen(client: Client, silent: readonly Client[]): void {
+  for (const page of silent)
+    if (page !== client && userOf(page) === userOf(client))
+      page.userData = { ...page.userData, away: true, frozen: true };
+}
+
+/** Its game runs again. It had only counted as left because it stood still. */
+export function unfreeze(page: Client): void {
+  if (page.userData?.frozen) page.userData = { ...page.userData, away: false, frozen: false };
+}

@@ -79,6 +79,8 @@ describe('look-family skills', () => {
     const hits = files('')
       .filter((file) => /\.(?:md|json|ts|py|liquid)$/.test(file))
       .filter((file) => file !== 'gm-core/references/aliases.json')
+      /* Its text is in external-resources.md too, where an entry stands on one line with the link that SOURCES reads. */
+      .filter((file) => file !== 'gm-core/references/resources.json')
       .flatMap((file) => {
         const body = readFileSync(join(skills, file), 'utf8');
         if (!old.some((name) => body.includes(name))) return [];

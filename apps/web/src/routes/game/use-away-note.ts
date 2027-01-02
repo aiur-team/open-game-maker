@@ -42,8 +42,10 @@ export function useAwayNote({ frame, key, buildId, solo, scopeUser, scopeBranch 
       inPlay,
       keep: (save) => {
         if (!solo || buildId === undefined) return;
-        const note = scopedAway(buildId, save, scopeUser, scopeBranch, back ? true : inPlay());
-        writeAway(key, { ...note, at: seen.current ? undefined : back?.at });
+        const playing = back ? true : inPlay();
+        const note = scopedAway(buildId, save, scopeUser, scopeBranch, playing);
+        // Out of play, a run read from an older note stays as old as it is (#5229).
+        writeAway(key, playing ? { ...note, at: seen.current ? undefined : back?.at } : note);
       },
       comesBack: ({ at }) => void (back = { at }),
       waiting: () => back !== undefined,

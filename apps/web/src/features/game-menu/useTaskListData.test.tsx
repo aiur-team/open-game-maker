@@ -6,6 +6,7 @@ import type { TaskScope } from './taskScopes';
 import { useTaskListData } from './useTaskListData';
 
 const past = vi.hoisted(() => ({ games: [] as string[], error: false }));
+const feed = vi.hoisted(() => ({ tasks: [] as object[] }));
 vi.mock('../worker-builds/usePastTickets', () => ({
   usePastTickets: (games: { id: string }[]) => {
     past.games = games.map(({ id }) => id);
@@ -15,15 +16,18 @@ vi.mock('../worker-builds/usePastTickets', () => ({
 vi.mock('../worker-builds/useWorkerReviews', () => ({ useWorkerReviews: () => ({ reviews: [] }) }));
 vi.mock('../worker-builds/useWorkers', () => ({ useWorkers: () => ({ workers: [] }) }));
 vi.mock('./useTaskScopeData', () => ({ useTaskScopeData: () => ({ history: [] }) }));
-vi.mock('./useTaskImages', () => ({ useTaskImages: () => new Map() }));
+vi.mock('./useTaskImages', () => ({ TASK_PICTURE_KEY: 'task-thumbnail', useTaskImages: () => new Map() }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
 
-beforeEach(() => Object.assign(past, { games: [], error: false }));
+beforeEach(() => {
+  Object.assign(past, { games: [], error: false });
+  feed.tasks = [];
+});
 
 function list() {
   const client = new QueryClient();
   const invalidated = vi.spyOn(client, 'invalidateQueries');
-  const { result } = renderHook(
+  const { result, rerender } = renderHook(
     () =>
       useTaskListData({
         gameId: 'g1',
@@ -35,7 +39,7 @@ function list() {
         jobs: [],
         workers: [],
         reviews: [],
-        taskFeed: { tasks: [], denied: false } as unknown as Parameters<typeof useTaskListData>[0]['taskFeed'],
+        taskFeed: { tasks: feed.tasks, denied: false } as unknown as Parameters<typeof useTaskListData>[0]['taskFeed'],
         error: false,
         incomplete: false,
       }),
@@ -47,6 +51,7 @@ function list() {
   );
   return {
     result,
+    rerender,
     invalidated,
     open: (scope: TaskScope) =>
       act(() => {
@@ -92,4 +97,22 @@ it('passes on that finished tasks could not be read, and reads them again on req
   expect(tasks.result.current.props).toMatchObject({ unreadTasks: 'past tasks', error: false });
   act(() => tasks.result.current.props.onRetry());
   expect(tasks.invalidated).toHaveBeenCalledWith({ queryKey: ['completed-tickets'] });
+});
+
+it('reads the tasks’ pictures again once a request came or went, and not otherwise', () => {
+  const request = { identity: { source: 'core', ticket: '1', command_id: 'dec_1' }, command: {} };
+  const tasks = list();
+  tasks.open('all');
+  const again = () =>
+    tasks.invalidated.mock.calls.filter(([query]) => query?.queryKey?.[0] === 'task-thumbnail').length;
+  expect(again()).toBe(0);
+  feed.tasks = [request];
+  tasks.rerender();
+  expect(again()).toBe(1);
+  feed.tasks = [{ ...request }];
+  tasks.rerender();
+  expect(again()).toBe(1);
+  feed.tasks = [];
+  tasks.rerender();
+  expect(again()).toBe(2);
 });

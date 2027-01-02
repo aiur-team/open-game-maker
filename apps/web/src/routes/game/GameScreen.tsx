@@ -1171,7 +1171,7 @@ export function GameScreen({
             },
             canHandleGamepadStart: () => modeRef.current === 'play',
             isHostMenuOpen: () => editMenuOpenRef.current,
-            onPauseRequest: openPause,
+            onPauseRequest: (page, byGame) => void ((byGame && alreadyReturned()) || openPause(page)),
             allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
             onRootRequest: () => void returnToRootRef.current(),
             roomRequests: !isolatedFrame && !framePreview && roomBuildId === snapshot.buildId,
@@ -1905,7 +1905,7 @@ export function GameScreen({
       delete window.__ogmSnapshot;
     }
   }, [snapshotId, snapshotLoaded, snapshotRestored]);
-  const { onSaveSnapshot, onSavePersisted, resetAway } = useAwayPause({
+  const { onSaveSnapshot, onSavePersisted, resetAway, alreadyReturned } = useAwayPause({
     frame: awayFrame,
     gameId: awaySaveIsolated || saveUnavailable ? '' : gameId,
     playerId,

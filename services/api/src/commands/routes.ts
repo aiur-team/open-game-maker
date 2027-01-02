@@ -13,7 +13,7 @@ import type { ApiBindings } from '../app/types.js';
 import { authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { reviewDecisionFields, reviewMessage, reviewProblem } from '../reviews/review-answer.js';
-import { tryRecordReview } from '../reviews/store.js';
+import { tryRecordReview, withPictures } from '../reviews/store.js';
 import { answerKept, dismissKept } from './kept.js';
 import { toGameCommand } from './aiur.js';
 import { currentRung, deliverQueuedAdvance, queueAdvance } from './advance.js';
@@ -275,7 +275,7 @@ export default new Hono<ApiBindings>()
     const ledgerInput =
       review === undefined || older
         ? undefined
-        : { gameId: game.id, command, optionId: selectedOption, review: decisionReview! };
+        : { gameId: game.id, command: withPictures(command, owned), optionId: selectedOption, review: decisionReview! };
     const answerOption = fields === undefined || singlePick ? body.option_id : undefined;
     const guard =
       review === undefined || older

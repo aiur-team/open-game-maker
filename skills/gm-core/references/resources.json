@@ -1,0 +1,4626 @@
+{
+  "about": "The external tools, libraries and services we know. Edit this file only; `node scripts/resources-page.mjs` writes the lists of external-resources.md from it. An entry that can be used needs roles and the words a game maker would say. `engine` and `style` only when it fits no other; `why` is the reason it was turned down, or a limit.",
+  "sections": [
+    {
+      "name": "Pixel art & sprites",
+      "entries": [
+        {
+          "name": "Codex image generation (image_gen.imagegen)",
+          "link": "https://openai.com/codex",
+          "line": "Free signed-in image generation for mocks via broker",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-11-13",
+          "note": "used by gm-image-mock",
+          "roles": ["role:concept", "role:sprite"],
+          "words": ["image mock", "concept art", "picture of the scene", "logo draft"]
+        },
+        {
+          "name": "BiRefNet",
+          "link": "https://github.com/ZhengPeng7/BiRefNet",
+          "line": "Background removal segmentation model (used via rembg)",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:sprite", "role:assets"],
+          "words": ["cut out of a photo", "background of the photo", "transparent background"]
+        },
+        {
+          "name": "jscanify",
+          "link": "https://github.com/puffinsoft/jscanify",
+          "line": "In-browser paper detection and crop for drawing photos",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:sprite", "role:app"],
+          "words": ["photo of my drawing", "paper drawing", "scan a drawing"]
+        },
+        {
+          "name": "OpenCV.js",
+          "line": "Computer vision in the browser (jscanify dependency)",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:sprite", "role:app"],
+          "words": ["find shapes in a photo", "computer vision", "scan a drawing"]
+        },
+        {
+          "name": "rembg",
+          "link": "https://github.com/danielgatis/rembg",
+          "line": "Server-side background removal: paper drawing photo to sprite",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:sprite", "role:assets"],
+          "words": ["background of the photo", "cut out of a photo", "paper drawing to sprite"]
+        },
+        {
+          "name": "U2-Net / IS-Net models",
+          "line": "Background removal models used by rembg",
+          "licence": "Apache-2.0",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:sprite"],
+          "words": ["background of the photo", "cut out of a photo"]
+        },
+        {
+          "name": "Universal LPC Spritesheet Character Generator",
+          "link": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+          "line": "Layered 2D RPG character spritesheet generator",
+          "licence": "per-image CC0/CC-BY/CC-BY-SA/GPL",
+          "status": "available",
+          "date": "2026-10-24",
+          "note": "used by gm packs sync lpc",
+          "roles": ["role:sprite", "role:assets"],
+          "words": ["dress up a character", "armour layers", "hair and clothes", "walking animation", "hero sprite"],
+          "style": "pixel"
+        },
+        {
+          "name": "Aseprite",
+          "link": "https://github.com/aseprite/aseprite",
+          "line": "Pixel art editor and animator",
+          "licence": "EULA (source-available)",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "aseprite-mcp-rust",
+          "link": "https://github.com/asugan/aseprite-mcp-rust",
+          "line": "MCP server so agents draw, animate and export pixel art through Aseprite (144 tools, one Rust binary); needs an Aseprite install",
+          "licence": "no licence file",
+          "status": "reference-only",
+          "date": "2026-12-16",
+          "note": "Kevin 12-16: tagged for pixel art"
+        },
+        {
+          "name": "FoozleCC render_8_direction_sprites",
+          "link": "https://github.com/FoozleCC/blender_scripts/blob/main/render_8_direction_sprites",
+          "line": "Blender script rendering 8-direction sprite sheets",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "Godot Pixel Renderer",
+          "link": "https://github.com/bukkbeek/GodotPixelRenderer",
+          "line": "Godot 3D-to-pixel sprite renderer",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "hitherdither",
+          "link": "https://github.com/hbldh/hitherdither",
+          "line": "Python dithering library",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "libimagequant",
+          "link": "https://github.com/ImageOptim/libimagequant",
+          "line": "Palette quantisation library",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "Lospec Blender toolkit",
+          "link": "https://lospec.com/blender-toolkit",
+          "line": "Blender toolkit for 3D pixel art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "PixelOE",
+          "link": "https://github.com/KohakuBlueleaf/PixelOE",
+          "line": "Image to pixel-art downscaling",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "ProPixelizer",
+          "link": "https://propixelizer.github.io/docs/usage/tips",
+          "line": "3D-to-pixel shader with stepped animation",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Sprite Sheet Generator padding guide",
+          "link": "https://spritesheetgenerator.online/guides/sprite-sheet-packing-padding",
+          "line": "Atlas padding, extrude and nearest-filter guidance",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-12-02",
+          "note": "used by gm-sprite"
+        },
+        {
+          "name": "unfake.js",
+          "link": "https://github.com/jenissimo/unfake.js",
+          "line": "Cleans AI fake pixel art to true grid",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "FLUX.1 [schnell]",
+          "line": "Self-hosted open image model",
+          "licence": "Apache-2.0",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "FLUX.2 [klein] 4B",
+          "line": "Self-hosted open image model, fits ~8 GB VRAM",
+          "licence": "Apache-2.0",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "OpenAI gpt-image",
+          "link": "https://developers.openai.com/api/docs/guides/image-generation",
+          "line": "Paid 2D sprite/background generation; transparent PNG, reference edits",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Pixel Plays",
+          "link": "https://github.com/amirmushichge/pixel-plays",
+          "line": "Isometric pixel dioramas: dither, hue-shifted ramps, edge lines; pixel-finish recipe",
+          "licence": "MIT code, music not MIT",
+          "status": "punted",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "PixelLab",
+          "link": "https://www.pixellab.ai/pixellab-api",
+          "line": "2D pixel sprite generation and animation API",
+          "licence": "commercial OK",
+          "status": "punted",
+          "date": "2026-10-21",
+          "note": "used by core #1282"
+        },
+        {
+          "name": "SpriteCook snow & ice guide",
+          "link": "https://www.spritecook.ai/blog/2d-pixel-art-snow-and-ice",
+          "line": "Per-pixel snow/ice technique; SpriteCook itself is a paid AI generator",
+          "licence": "guide (no tool)",
+          "status": "punted",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "@imgly/background-removal-js",
+          "line": "In-browser background removal",
+          "licence": "AGPL-3.0",
+          "status": "rejected",
+          "why": "AGPL, inactive since 2025-07",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "aseprite-mcp",
+          "link": "https://github.com/diivi/aseprite-mcp",
+          "line": "MCP server driving Aseprite",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "below star bar, paid app",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "BRIA RMBG 1.4/2.0",
+          "line": "Background removal model",
+          "licence": "CC BY-NC",
+          "status": "rejected",
+          "why": "non-commercial",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "FLUX.1 [dev] / FLUX.2 klein 9B",
+          "line": "Self-hosted open image models",
+          "licence": "non-commercial",
+          "status": "rejected",
+          "why": "non-commercial licence",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "God Mode",
+          "line": "AI 2D game art generator",
+          "licence": "?",
+          "status": "rejected",
+          "why": "vendor evidence only; concept only",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Google Gemini image/music (Nano Banana, Imagen, Lyria)",
+          "link": "https://ai.google.dev/gemini-api/terms",
+          "line": "Google image and music generation APIs",
+          "licence": "?",
+          "status": "rejected",
+          "why": "under-18 terms; out until written OK",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "imgly background-removal",
+          "line": "In-browser background removal",
+          "licence": "AGPL",
+          "status": "rejected",
+          "why": "AGPL",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Ludo.ai",
+          "line": "AI 2D game art generator",
+          "licence": "?",
+          "status": "rejected",
+          "why": "vendor evidence only; concept only",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "PixelOver",
+          "link": "https://pixelover.io/",
+          "line": "Paid 3D/2D to pixel-art converter",
+          "licence": "paid",
+          "status": "rejected",
+          "why": "paid, no spending",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "Retro Diffusion",
+          "link": "https://www.retrodiffusion.ai/",
+          "line": "AI pixel-art generator",
+          "licence": "?",
+          "status": "rejected",
+          "why": "48 px default too small; shape drift",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Scenario",
+          "line": "AI 2D game art generator",
+          "licence": "?",
+          "status": "rejected",
+          "why": "vendor evidence only; concept only",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "SDXL + pixel LoRA + ControlNet (local)",
+          "line": "Local diffusion pixel sprite generation",
+          "licence": "OpenRAIL++",
+          "status": "rejected",
+          "why": "weak consistency, CPU too slow",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "Stability image API (Core/Ultra)",
+          "link": "https://docs.stability.ai/pricing",
+          "line": "Paid image generation API",
+          "licence": "?",
+          "status": "rejected",
+          "why": "trains on inputs by default, no advantage over OpenAI",
+          "date": "2026-10-21"
+        }
+      ]
+    },
+    {
+      "name": "3D & render",
+      "entries": [
+        {
+          "name": "Blender",
+          "link": "https://www.blender.org",
+          "line": "Headless 3D render rig for sprite rebuilds",
+          "licence": "GPL",
+          "status": "in-use",
+          "date": "2026-11-19",
+          "note": "used by gm-sprite-forge, gm-3d",
+          "roles": ["role:3d", "role:sprite"],
+          "words": ["3d model", "render a model to sprites", "build a prop", "mesh"],
+          "style": "3d"
+        },
+        {
+          "name": "fal.ai (TRELLIS image-to-3D)",
+          "link": "https://fal.ai",
+          "line": "Hosted generation API; TRELLIS image-to-3D ~$0.02/model",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-11-20",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model", "generate a model"],
+          "style": "3d"
+        },
+        {
+          "name": "glTF Transform",
+          "link": "https://github.com/donmccurdy/glTF-Transform",
+          "line": "glTF optimize/compress/resize CLI and API",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-pack-import, gm build assets",
+          "roles": ["role:3d"],
+          "words": ["smaller model files", "compress models", "model loads slowly"],
+          "style": "3d"
+        },
+        {
+          "name": "meshoptimizer / gltfpack",
+          "link": "https://github.com/zeux/meshoptimizer",
+          "line": "Mesh compression and glTF packing; meshopt decoder",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "roles": ["role:3d"],
+          "words": ["compress models", "fewer polygons", "level of detail"],
+          "style": "3d"
+        },
+        {
+          "name": "recast-navigation-js",
+          "link": "https://github.com/isaac-mason/recast-navigation-js",
+          "line": "3D navmesh for three.js",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-24",
+          "note": "used by packages/sdk",
+          "roles": ["role:gameplay", "role:combat", "role:3d"],
+          "words": ["enemies find their way", "pathfinding", "walk around walls", "navmesh"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "Rodin Gen-2.5 fast (Hyper3D)",
+          "link": "https://fal.ai/models/fal-ai/hyper3d/rodin",
+          "line": "Image-to-3D; routed for foliage and props",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-11-20",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model", "plants", "foliage", "foliage props"],
+          "style": "3d"
+        },
+        {
+          "name": "three.js",
+          "link": "https://github.com/mrdoob/three.js",
+          "line": "3D web engine; wrapped by @gm/sdk/three, code-built low-poly props",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-3d",
+          "roles": ["role:3d"],
+          "words": ["three.js scene", "3d scene", "low poly"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "TRELLIS (fal)",
+          "link": "https://fal.ai/models/fal-ai/trellis",
+          "line": "Image-to-3D; routed for characters (v1 multi) and trees (v2)",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-11-20",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model", "tree model", "character model"],
+          "style": "3d"
+        },
+        {
+          "name": "TRELLIS / TRELLIS.2",
+          "link": "https://github.com/microsoft/TRELLIS.2",
+          "line": "Image-to-3D mesh generation (HF Space or fal)",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-11-19",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model"],
+          "style": "3d"
+        },
+        {
+          "name": "Unity (batch renders)",
+          "link": "https://unity.com",
+          "line": "Headless pack stills/turntables on PC render studio",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-3d",
+          "roles": ["role:3d", "role:assets"],
+          "words": ["pictures of a pack", "turntable", "pack still"],
+          "engine": "unity",
+          "style": "3d"
+        },
+        {
+          "name": "3dviz-pro-max",
+          "link": "https://github.com/viettranx/3dviz-pro-max",
+          "line": "Idea to Three.js or Blender scene; render-studio setup",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-14",
+          "roles": ["role:3d"],
+          "words": ["3d scene from an idea", "product view"],
+          "style": "3d"
+        },
+        {
+          "name": "ambientCG API",
+          "link": "https://docs.ambientcg.com/api/v2/",
+          "line": "CC0 PBR materials and HDRIs API",
+          "licence": "CC0",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:3d", "role:setting"],
+          "words": ["stone texture", "wood texture", "ground texture", "sky light", "stone material"],
+          "style": "3d"
+        },
+        {
+          "name": "building-configurator-threejs",
+          "link": "https://github.com/achrefelouafi/building-configurator-threejs",
+          "line": "Block geometry to detailed building in real time (Three.js); editor-mode idea",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-11-26",
+          "roles": ["role:3d", "role:setting"],
+          "words": ["build a house", "detailed building", "castle from blocks"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "detect-gpu",
+          "link": "https://github.com/pmndrs/detect-gpu",
+          "line": "GPU tier detection from renderer string",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-31",
+          "roles": ["role:vfx", "role:3d"],
+          "words": ["slow phone", "lower quality on weak devices", "quality tiers"],
+          "engine": "browser"
+        },
+        {
+          "name": "Elastic Clothing Fit",
+          "link": "https://github.com/VRC-Staples/Elastic-Clothing-Fit",
+          "line": "Blender add-on refitting outfits to other bodies",
+          "licence": "GPL-3",
+          "status": "available",
+          "date": "2026-11-24",
+          "roles": ["role:3d"],
+          "words": ["clothes fit another body", "armour on another character"],
+          "style": "3d"
+        },
+        {
+          "name": "Hunyuan3D",
+          "link": "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/blob/main/LICENSE",
+          "line": "Image-to-3D mesh generation (v2 via fal)",
+          "licence": "Tencent licence; excludes EU/UK/KR",
+          "status": "available",
+          "date": "2026-11-19",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model"],
+          "style": "3d"
+        },
+        {
+          "name": "Hunyuan3D (fal)",
+          "link": "https://fal.ai/models/fal-ai/hunyuan3d/v2/multi-view",
+          "line": "Image-to-3D candidate arm in bake-off",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-11-20",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model"],
+          "style": "3d"
+        },
+        {
+          "name": "Idol Max turbo (fal)",
+          "link": "https://fal.ai/models/speridlabs/idol/max/turbo",
+          "line": "Image-to-3D with rigged character output",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-11-20",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["picture to character", "rigged character"],
+          "style": "3d"
+        },
+        {
+          "name": "KTX-Software / Basis Universal",
+          "link": "https://github.com/KhronosGroup/KTX-Software/",
+          "line": "KTX2/Basis GPU texture compression",
+          "licence": "Apache-2.0",
+          "status": "available",
+          "date": "2026-10-31",
+          "roles": ["role:3d", "role:vfx"],
+          "words": ["smaller textures", "texture memory", "loads slowly on a phone"],
+          "style": "3d"
+        },
+        {
+          "name": "MCP for Blender (ahujasid)",
+          "link": "https://github.com/ahujasid/mcp-for-blender",
+          "line": "MCP server letting agents build Blender models",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:3d"],
+          "words": ["model it in blender"],
+          "style": "3d"
+        },
+        {
+          "name": "MPFB2 (MakeHuman for Blender)",
+          "link": "https://extensions.blender.org/add-ons/mpfb/",
+          "line": "MakeHuman bodies and CC0 clothing in Blender",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-11-24",
+          "roles": ["role:3d"],
+          "words": ["human body", "realistic person", "clothes for a person"],
+          "style": "3d"
+        },
+        {
+          "name": "Robust Weight Transfer",
+          "link": "https://github.com/sentfromspacevr/robust-weight-transfer",
+          "line": "Blender skin weight transfer fixing armpit/crotch",
+          "licence": "GPL-3",
+          "status": "available",
+          "date": "2026-11-24",
+          "roles": ["role:3d"],
+          "words": ["armpit bends wrong", "skin weights", "clothes clip through"],
+          "style": "3d"
+        },
+        {
+          "name": "sand3d",
+          "link": "https://github.com/Sandflow-ai/sand3d",
+          "line": "Props written as short Python programs over Blender, exported as GLB with named joints; only when no pack has the prop; needs Python 3.11 or 3.13 and 1 GB, then a compression pass",
+          "licence": "Apache-2.0",
+          "status": "available",
+          "date": "2026-11-06",
+          "note": "tried in #546 (`docs/research/sand3d-props.md`)",
+          "roles": ["role:3d"],
+          "words": ["prop with moving parts", "build a prop from code", "lever", "hinge", "moving joint"],
+          "style": "3d"
+        },
+        {
+          "name": "SAM 3D Objects / Body (fal)",
+          "link": "https://fal.ai/models/fal-ai/sam-3/3d-objects",
+          "line": "Cheapest image-to-3D and human body fit candidate",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-11-20",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model", "person from a photo"],
+          "style": "3d"
+        },
+        {
+          "name": "SPAR3D",
+          "link": "https://github.com/Stability-AI/stable-point-aware-3d",
+          "line": "Stability point-aware image-to-3D",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-11-19",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model"],
+          "style": "3d"
+        },
+        {
+          "name": "Stable Fast 3D",
+          "link": "https://github.com/Stability-AI/stable-fast-3d",
+          "line": "CPU image-to-3D mesh",
+          "licence": "Stability community licence",
+          "status": "available",
+          "date": "2026-11-19",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model"],
+          "style": "3d"
+        },
+        {
+          "name": "TerminalSkills blender-scripting",
+          "link": "https://github.com/TerminalSkills/skills",
+          "line": "Headless Blender 5.x CLI scripting skill",
+          "licence": "Apache-2.0",
+          "status": "available",
+          "date": "2026-10-24",
+          "note": "used by gm-pack-import",
+          "roles": ["role:3d"],
+          "words": ["script blender", "render without a window"],
+          "style": "3d"
+        },
+        {
+          "name": "Tripo (fal)",
+          "link": "https://fal.ai/models/tripo3d/h3.1/multiview-to-3d",
+          "line": "Image-to-3D; AnyKit's hard-surface pick",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-11-20",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model", "machine model", "weapon model"],
+          "style": "3d"
+        },
+        {
+          "name": "TripoSR",
+          "link": "https://github.com/VAST-AI-Research/TripoSR",
+          "line": "CPU image-to-3D mesh",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-11-19",
+          "roles": ["role:3d"],
+          "words": ["picture to 3d model"],
+          "style": "3d"
+        },
+        {
+          "name": "camera-controls",
+          "link": "https://github.com/yomotsu/camera-controls",
+          "line": "Smooth three.js camera: damped orbit, dolly, follow, fit to box, collision",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-31",
+          "roles": ["role:3d", "role:gameplay"],
+          "words": ["camera follows", "orbit camera", "camera zoom", "camera goes through walls"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "EZ-Tree",
+          "link": "https://github.com/dgreenheck/ez-tree",
+          "line": "Procedural three.js trees with seed, presets and GLB export; pack trees first, its bark and leaf textures look realistic beside low-poly packs",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-31",
+          "roles": ["role:3d", "role:setting"],
+          "words": ["generate a tree", "tree generator", "forest of trees", "make a forest"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "CozyClay",
+          "link": "https://github.com/HaD0Yun/CozyClay",
+          "line": "Browser scene blockout, posing, camera planning",
+          "licence": "AGPL-3.0",
+          "status": "reference-only",
+          "date": "2026-12-14"
+        },
+        {
+          "name": "Draco",
+          "link": "https://github.com/google/draco",
+          "line": "Mesh compression; slower decode than meshopt",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-31"
+        },
+        {
+          "name": "glTF Tutorials (Khronos skins)",
+          "link": "https://github.com/KhronosGroup/glTF-Tutorials",
+          "line": "glTF skinning tutorial",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-12-02",
+          "note": "used by gm-3d"
+        },
+        {
+          "name": "holokat/game-assets",
+          "link": "https://github.com/holokat/game-assets",
+          "line": "Procedural Three.js armor generator, 168 GLB variants",
+          "licence": "MIT (project-authored)",
+          "status": "reference-only",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "Paprika3D Mixamo retarget guide",
+          "link": "https://paprika3d.com/docs/guides/threejs-retarget-mixamo-animation",
+          "line": "Guide to retarget Mixamo clips in three.js",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-12-02",
+          "note": "used by gm-3d"
+        },
+        {
+          "name": "Poly Haven API",
+          "link": "https://github.com/Poly-Haven/Public-API",
+          "line": "CC0 models/textures/HDRIs API",
+          "licence": "CC0 assets (API terms conflict)",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "ryzomblend",
+          "link": "https://sourceforge.net/projects/ryzomblend/",
+          "line": "Blender conversion tools for Ryzom MMO art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "Lume",
+          "link": "https://github.com/lume/lume",
+          "line": "GPU 3D HTML custom elements on three.js",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread (three.js and @gm/sdk/three cover it)"
+        },
+        {
+          "name": "Spark",
+          "link": "https://github.com/sparkjsdev/spark",
+          "line": "Gaussian splat renderer for three.js, real captured places; measure on a phone before any use",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-31"
+        },
+        {
+          "name": "Blender MCP (ahujasid)",
+          "link": "https://github.com/ahujasid/blender-mcp",
+          "line": "LLM-driven Blender modelling over MCP, sandbox only",
+          "licence": "MIT",
+          "status": "punted",
+          "date": "2026-10-21",
+          "note": "used by gm-pack-import, gm-kitbash-3d"
+        },
+        {
+          "name": "Blender official MCP server",
+          "link": "https://www.blender.org/lab/mcp-server/",
+          "line": "Blender's own MCP server; runs LLM code unguarded",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Jiggle Physics (Blender add-on)",
+          "link": "https://github.com/naelstrof/blender-jiggle-physics",
+          "line": "Bone jiggle physics for robes, capes, hair",
+          "licence": "GPL-3.0",
+          "status": "punted",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Outfit Refit",
+          "link": "https://superhivemarket.com/products/outfit-refit",
+          "line": "Outfit refit reading Mixamo/MakeHuman bones, $19",
+          "licence": "paid",
+          "status": "punted",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "RadFit",
+          "link": "https://superhivemarket.com/products/radfit--fit-any-outfit-to-any-body",
+          "line": "Fits outfits across bodies and rigs, $15",
+          "licence": "paid",
+          "status": "punted",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Rodin / Hyper3D",
+          "line": "Paid image-to-3D with smart low-poly",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "SkyboxMaker",
+          "link": "https://skyboxmaker.com",
+          "line": "Procedural WebGL skybox editor; free 2K, paid 8K/HDR",
+          "licence": "outputs free commercial",
+          "status": "punted",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "Stability SF3D / SPAR3D",
+          "line": "Self-hostable or API image-to-3D with remesh",
+          "licence": "Stability Community License",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Blender Agent MCP (PoBruno)",
+          "link": "https://github.com/PoBruno/mcp-blender-agent",
+          "line": "Blender MCP server, 216 tool schemas",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "more tokens and traps than headless script",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "CLI-Anything cli-anything-blender",
+          "link": "https://github.com/HKUDS/CLI-Anything",
+          "line": "pip REPL generating bpy from JSON scene format",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "needless abstraction, no glTF",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "godogen_assets",
+          "link": "https://github.com/htdt/godogen_assets",
+          "line": "Local GPU asset-gen tools (images, 3D, rig, audio, TTS)",
+          "licence": "none",
+          "status": "rejected",
+          "why": "no licence; needs NVIDIA GPU",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Hunyuan3D 2.1",
+          "line": "Self-hosted image-to-3D model",
+          "licence": "Tencent Hunyuan licence",
+          "status": "rejected",
+          "why": "unlicensed in EU, UK, South Korea",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Master Character Creator (Soft Kitty)",
+          "link": "https://www.fab.com/listings/ff618db0-2120-4d84-af3a-9bb5bb0d7006",
+          "line": "Unity modular character/armor customization toolkit",
+          "licence": "Fab (AI use Yes)",
+          "status": "rejected",
+          "why": "Kevin passed 11-26",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "Meshy",
+          "link": "https://docs.meshy.ai/en/api/pricing",
+          "line": "Hosted text/image-to-3D",
+          "licence": "commercial API",
+          "status": "rejected",
+          "why": "trains on non-Enterprise inputs",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Plating Generator",
+          "link": "https://blendermarket.com/products/plating-generator",
+          "line": "Blender sci-fi hull plating generator",
+          "licence": "paid",
+          "status": "rejected",
+          "why": "sci-fi plating, not armour",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Simply Cloth",
+          "link": "https://superhivemarket.com/products/simply-cloth",
+          "line": "Blender cloth draping, $36",
+          "licence": "paid",
+          "status": "rejected",
+          "why": "over budget",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "TRELLIS.2",
+          "line": "Self-hosted image-to-3D model",
+          "licence": "MIT code; nvdiffrast non-commercial",
+          "status": "rejected",
+          "why": "GLB export needs non-commercial nvdiffrast",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Tripo",
+          "link": "https://www.tripo3d.ai",
+          "line": "Paid text/image-to-3D API and CLI",
+          "licence": "?",
+          "status": "rejected",
+          "why": "paid API",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "VibeCAD gltf-transform skill",
+          "link": "https://github.com/rawwerks/VibeCAD",
+          "line": "Thin gltf-transform CLI skill, CAD oriented",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "thin; write our own",
+          "date": "2026-10-24"
+        }
+      ]
+    },
+    {
+      "name": "VFX",
+      "entries": [
+        {
+          "name": "aura-clash-ui",
+          "link": "https://github.com/finktheartist/aura-clash-ui",
+          "line": "Anime WebGL2 fire/beam-clash UI shader, vendored into Blobs",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-12-01",
+          "note": "used by Blobs (attack bar fire)",
+          "roles": ["role:vfx", "role:combat"],
+          "words": ["fire bar", "energy clash", "beam struggle", "anime aura"],
+          "engine": "browser"
+        },
+        {
+          "name": "Effekseer for WebGL",
+          "link": "https://github.com/effekseer/EffekseerForWebGL",
+          "line": "Particle effect runtime behind @gm/sdk/vfx (1.80.8, vendored)",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-11-24",
+          "note": "used by gm-vfx, Dusk Helm (arena), Goblin Cellar (fire)",
+          "roles": ["role:vfx", "role:3d"],
+          "words": ["explosion", "sparks", "fire effect", "magic spell", "smoke", "slash effect", "particles"],
+          "engine": "browser"
+        },
+        {
+          "name": "Effekseer",
+          "link": "https://github.com/effekseer/Effekseer",
+          "line": "Particle effect editor with headless CLI export",
+          "licence": "MIT; sample textures CC0",
+          "status": "in-use",
+          "date": "2026-11-24",
+          "note": "used by gm-vfx (`scripts/effekseer.sh`)",
+          "roles": ["role:vfx"],
+          "words": ["explosion", "sparks", "fire effect", "magic spell", "smoke", "particles", "particle effect"]
+        },
+        {
+          "name": "pixelfx",
+          "link": "https://github.com/patch-gg/pixelfx",
+          "line": "Pixel VFX generator with agent CLI",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-30",
+          "note": "used by third_party/pixelfx, gm-vfx, Blobs (match sparks)",
+          "roles": ["role:vfx", "role:sprite"],
+          "words": [
+            "rain",
+            "splash",
+            "explosion",
+            "sparks",
+            "fire effect",
+            "smoke",
+            "hit spark",
+            "pickup burst",
+            "pixel effect",
+            "particles"
+          ],
+          "engine": "browser",
+          "style": "pixel"
+        },
+        {
+          "name": "Sprite Fusion pixel-art VFX",
+          "link": "https://www.spritefusion.com/pixel-art-vfx",
+          "line": "Open-source pixel VFX sim adapted inside pixelfx",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-30",
+          "note": "used by gm-vfx",
+          "roles": ["role:vfx", "role:sprite"],
+          "words": ["pixel explosion", "smoke", "pixel effect"],
+          "engine": "browser",
+          "style": "pixel"
+        },
+        {
+          "name": "00GameDevs VFX Library",
+          "link": "https://github.com/00vchannel/00GameDevs-VFX-Library",
+          "line": "100 procedural three.js effects (explosions, beams, vortices, swords), no textures or models, copy-in modules",
+          "licence": "MIT",
+          "status": "available",
+          "ranking": "in-bake-off",
+          "date": "2026-12-22",
+          "note": "used by open-games #2122",
+          "roles": ["role:vfx", "role:3d"],
+          "words": ["explosion", "laser beam", "vortex", "sword slash", "magic effect", "shield effect"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "pmndrs postprocessing",
+          "link": "https://github.com/pmndrs/postprocessing",
+          "line": "three.js postprocessing effects library",
+          "licence": "Zlib",
+          "status": "available",
+          "date": "2026-10-24",
+          "note": "used by gm-vfx",
+          "roles": ["role:vfx", "role:3d"],
+          "words": ["glow", "bloom", "blurred background", "vignette", "film look", "outline around the enemy"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "xprite-phase",
+          "link": "https://github.com/rhinoc/xprite-phase",
+          "line": "Crisp per-pixel weather/weathering, palette-preserving relight (npm @xprite/phase)",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-11-29",
+          "roles": ["role:vfx", "role:sprite"],
+          "words": ["rain", "snow", "weather", "fog", "day and night", "wet street", "rust", "dissolve"],
+          "engine": "browser",
+          "style": "pixel"
+        },
+        {
+          "name": "GameFeelings",
+          "link": "https://www.gamefeelings.net/",
+          "line": "Tagged gameplay and HUD clips. Link the references; keep footage out of builds, captures and training",
+          "licence": "proprietary",
+          "status": "reference-only",
+          "date": "2026-12-16",
+          "note": "gm-game-feel, gm-ui-hud, #3183 · [Hatsumei Robo Battle](https://www.gamefeelings.net/clip/4280d8a4da4a19ba8f12) · feedback: \"i like the direction of the COMBO! but its still flat and we should stick to a single design. you can have different numbers of combo make the style grow more intense but it should still be cohesive. also don’t hide until combo complete\" (2026-12-16, card pr-look-core-3183-arms)"
+        },
+        {
+          "name": "Pixel Composer",
+          "link": "https://github.com/Ttanasart-pt/Pixel-Composer",
+          "line": "Node-based pixel-art VFX/animation tool; technique reference (153 gallery effects)",
+          "licence": "MIT source, paid binaries",
+          "status": "reference-only",
+          "date": "2026-11-26",
+          "note": "used by Open-Games #1044"
+        },
+        {
+          "name": "WebGL Fluid Simulation",
+          "link": "https://github.com/PavelDoGreat/WebGL-Fluid-Simulation",
+          "line": "Real-time 2D fluid in WebGL, smoke and ink technique; no changes since 2024",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-31"
+        }
+      ]
+    },
+    {
+      "name": "Shaders",
+      "entries": [
+        {
+          "name": "glsl-studies",
+          "link": "https://github.com/gokayfem/glsl-studies",
+          "line": "307 WebGL2 GLSL studies (cloth, fur, terrain, optics) with previews",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-11-29",
+          "roles": ["role:vfx", "role:3d"],
+          "words": ["water shader", "cloth shader", "fur shader", "glass shader", "shader", "light through glass"],
+          "engine": "browser"
+        },
+        {
+          "name": "LutLight2D",
+          "link": "https://github.com/NullTale/LutLight2D",
+          "line": "Unity 2D lighting snapped to a palette LUT; technique ports to a Phaser shader",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-01",
+          "note": "used by Dusk Helm (on hold)"
+        },
+        {
+          "name": "matcap (hughsk)",
+          "link": "https://github.com/hughsk/matcap",
+          "line": "GLSL matcap lookup for stylized surfaces like goo",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-11-10",
+          "note": "used by gm-3d"
+        },
+        {
+          "name": "MiniMax shader-dev",
+          "link": "https://github.com/MiniMax-AI/skills",
+          "line": "ShaderToy-style GLSL technique library skill",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-24",
+          "note": "used by gm-vfx"
+        },
+        {
+          "name": "threejs-psx-shader",
+          "link": "https://github.com/lferreira457/threejs-psx-shader",
+          "line": "PSX-style retro shader for three.js",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "webgpu-claude-skill",
+          "link": "https://github.com/dgreenheck/webgpu-claude-skill",
+          "line": "WebGPU three.js TSL skill: post, toon, compute",
+          "licence": "none",
+          "status": "reference-only",
+          "date": "2026-10-24",
+          "note": "used by gm-vfx"
+        },
+        {
+          "name": "LYGIA",
+          "link": "https://github.com/patriciogonzalezvivo/lygia",
+          "line": "Large GLSL/WGSL shader function library (water, lighting, noise)",
+          "licence": "Prosperity 3.0, noncommercial only; study, don't ship",
+          "status": "reference-only",
+          "date": "2026-12-31"
+        }
+      ]
+    },
+    {
+      "name": "Physics",
+      "entries": [
+        {
+          "name": "Rapier",
+          "link": "https://github.com/dimforge/rapier",
+          "line": "Physics engine for 3D bodies that push, stack or tumble, and KayKit collider recipes",
+          "licence": "Apache-2.0",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-genre-*, packages/sdk, gm-new-game",
+          "roles": ["role:gameplay", "role:3d"],
+          "words": ["things fall and stack", "push boxes", "ragdoll", "tumble", "physics"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "planck.js",
+          "link": "https://github.com/piqnt/planck.js",
+          "line": "2D Box2D physics with serializer",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:gameplay"],
+          "words": ["2d physics", "balls bounce", "push boxes", "things fall and bounce"],
+          "engine": "browser"
+        },
+        {
+          "name": "matter-js",
+          "link": "https://github.com/liabru/matter-js",
+          "line": "2D physics, no serializer",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "r3f-skills",
+          "link": "https://github.com/EnzeD/r3f-skills",
+          "line": "React Three Fiber skills; Rapier physics pitfall list",
+          "licence": "none",
+          "status": "reference-only",
+          "date": "2026-10-24",
+          "note": "used by gm-genre-*"
+        }
+      ]
+    },
+    {
+      "name": "Audio, music & voice",
+      "entries": [
+        {
+          "name": "beat_this",
+          "link": "https://github.com/CPJKU/beat_this",
+          "line": "Beat and downbeat tracker",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-27",
+          "note": "used by scripts/audio/analyze.py",
+          "roles": ["role:audio"],
+          "words": ["music on the beat", "rhythm", "beat of a song", "tempo"]
+        },
+        {
+          "name": "BeepBox",
+          "link": "https://github.com/johnnesky/beepbox",
+          "line": "Chiptune music sequencer",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "roles": ["role:audio"],
+          "words": ["chiptune", "8-bit music", "write a melody"]
+        },
+        {
+          "name": "Chromaprint / pyacoustid",
+          "link": "https://pypi.org/project/pyacoustid/",
+          "line": "Audio fingerprinting for duplicate matching",
+          "licence": "LGPL / MIT",
+          "status": "in-use",
+          "date": "2026-10-27",
+          "note": "used by scripts/audio",
+          "roles": ["role:audio"],
+          "words": ["same song twice", "duplicate music"]
+        },
+        {
+          "name": "ElevenLabs",
+          "link": "https://elevenlabs.io/use-policy",
+          "line": "TTS voice provider (V1); Music/SFX APIs held out of V1",
+          "licence": "commercial API",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by aiur voice_converse, gm-voiceover",
+          "roles": ["role:audio"],
+          "words": ["voice", "spoken line", "narrator", "announcer", "character speaks"]
+        },
+        {
+          "name": "Essentia",
+          "link": "https://essentia.upf.edu",
+          "line": "Audio DSP: key, tempo, loudness extraction",
+          "licence": "AGPL-3.0 (TF models NC)",
+          "status": "in-use",
+          "date": "2026-10-27",
+          "note": "used by scripts/audio/analyze.py",
+          "roles": ["role:audio"],
+          "words": ["tempo of a song", "key of a song", "loudness"]
+        },
+        {
+          "name": "LAION-CLAP (clap-htsat-unfused)",
+          "link": "https://huggingface.co/laion/clap-htsat-unfused",
+          "line": "Audio-text embeddings; zero-shot mood/game-fit tagging",
+          "licence": "Apache-2.0",
+          "status": "in-use",
+          "date": "2026-10-27",
+          "note": "used by scripts/audio/build_audio_cards.py",
+          "roles": ["role:audio"],
+          "words": ["mood of a song", "music that fits", "find a sound by words"]
+        },
+        {
+          "name": "PyMusicLooper",
+          "link": "https://github.com/arkrow/PyMusicLooper",
+          "line": "Finds seamless loop points in music",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-27",
+          "note": "used by scripts/audio",
+          "roles": ["role:audio"],
+          "words": ["loop a song", "music without a gap", "seamless loop"]
+        },
+        {
+          "name": "Tone.js",
+          "link": "https://github.com/Tonejs/Tone.js",
+          "line": "Web audio synthesis and music",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-music-compose, packages/sdk",
+          "roles": ["role:audio"],
+          "words": ["music from code", "synth sound", "layered music", "generated music"],
+          "engine": "browser"
+        },
+        {
+          "name": "ZzFX",
+          "link": "https://github.com/KilledByAPixel/ZzFX",
+          "line": "Tiny parametric SFX generator",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-audio, packages/sdk",
+          "roles": ["role:audio"],
+          "words": ["sound effect", "blip", "coin sound", "jump sound", "retro sound"],
+          "engine": "browser"
+        },
+        {
+          "name": "FluidSynth / sfizz",
+          "link": "https://www.fluidsynth.org",
+          "line": "Soundfont/SFZ MIDI renderers",
+          "licence": "LGPL-2.1 / BSD-2",
+          "status": "available",
+          "date": "2026-10-26",
+          "roles": ["role:audio"],
+          "words": ["play a midi", "orchestra from midi"]
+        },
+        {
+          "name": "Freesound API",
+          "link": "https://freesound.org/docs/api/",
+          "line": "CC sound effects search API",
+          "licence": "per sound CC0/CC-BY",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:audio"],
+          "words": ["sound effect", "footsteps", "door sound", "wind sound", "rain sound", "ambience"]
+        },
+        {
+          "name": "GeneralUser GS",
+          "link": "https://schristiancollins.com/generaluser.php",
+          "line": "General MIDI soundfont for rendering MIDI",
+          "licence": "free commercial",
+          "status": "available",
+          "date": "2026-10-27",
+          "roles": ["role:audio"],
+          "words": ["midi instruments", "piano", "instrument sounds"]
+        },
+        {
+          "name": "jsfxr",
+          "link": "https://github.com/chr15m/jsfxr",
+          "line": "Retro SFX generator",
+          "licence": "Unlicense",
+          "status": "available",
+          "date": "2026-10-21",
+          "note": "used by gm-audio",
+          "roles": ["role:audio"],
+          "words": ["retro sound", "8-bit sound", "coin sound", "laser sound"],
+          "engine": "browser"
+        },
+        {
+          "name": "librosa",
+          "link": "https://github.com/librosa/librosa",
+          "line": "Python audio analysis; novelty sections, beats",
+          "licence": "ISC",
+          "status": "available",
+          "date": "2026-10-27",
+          "roles": ["role:audio"],
+          "words": ["parts of a song", "analyse a song"]
+        },
+        {
+          "name": "MSAF",
+          "link": "https://github.com/urinieto/msaf",
+          "line": "Music structure/section segmentation",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-27",
+          "roles": ["role:audio"],
+          "words": ["parts of a song", "verse and chorus"]
+        },
+        {
+          "name": "music21 / pretty_midi",
+          "link": "https://github.com/cuthbertLab/music21",
+          "line": "Python MIDI composition libraries",
+          "licence": "BSD-3 / MIT",
+          "status": "available",
+          "date": "2026-10-26",
+          "roles": ["role:audio"],
+          "words": ["write a melody", "chords", "compose a song"]
+        },
+        {
+          "name": "OpenAI TTS/STT/Realtime",
+          "link": "https://developers.openai.com/api/docs/guides/speech-to-text",
+          "line": "gpt-4o-mini-tts, gpt-live-transcribe, Realtime voice",
+          "licence": "commercial API",
+          "status": "available",
+          "date": "2026-10-21",
+          "note": "used by aiur voice_converse",
+          "roles": ["role:audio", "role:service"],
+          "words": ["voice", "spoken line", "speak to the game", "speech to text"]
+        },
+        {
+          "name": "Rubber Band",
+          "link": "https://breakfastquay.com/rubberband/",
+          "line": "Offline time-stretch/pitch-shift CLI",
+          "licence": "GPL-2.0 (commercial avail.)",
+          "status": "available",
+          "date": "2026-10-26",
+          "roles": ["role:audio"],
+          "words": ["faster song", "slow down music", "change the pitch"]
+        },
+        {
+          "name": "Signalsmith Stretch",
+          "link": "https://github.com/Signalsmith-Audio/signalsmith-stretch",
+          "line": "Time-stretch/pitch-shift with WASM build",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-27",
+          "roles": ["role:audio"],
+          "words": ["faster music while playing", "change the pitch", "slow motion sound"],
+          "engine": "browser"
+        },
+        {
+          "name": "Tonal",
+          "link": "https://github.com/tonaljs/tonal",
+          "line": "Music theory library for code-composed music",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:audio"],
+          "words": ["chords", "scales and chords", "write a melody"],
+          "engine": "browser"
+        },
+        {
+          "name": "VCSL",
+          "link": "https://github.com/sgossner/VCSL",
+          "line": "Versilian community sample library",
+          "licence": "CC0",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:audio"],
+          "words": ["real instruments", "percussion", "instrument sounds"]
+        },
+        {
+          "name": "VSCO-2 CE",
+          "link": "https://github.com/sgossner/VSCO-2-CE",
+          "line": "Orchestral sample library for MIDI rendering",
+          "licence": "CC0",
+          "status": "available",
+          "date": "2026-10-27",
+          "roles": ["role:audio"],
+          "words": ["orchestra", "string orchestra", "epic music", "instrument sounds"]
+        },
+        {
+          "name": "AWS Polly",
+          "link": "https://aws.amazon.com/polly/",
+          "line": "TTS with speech marks",
+          "licence": "commercial API",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Azure Speech (neural TTS/STT)",
+          "link": "https://github.com/microsoft/cognitive-services-speech-sdk-js",
+          "line": "TTS with word boundary events; real-time STT",
+          "licence": "MIT SDK",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Parakeet",
+          "line": "NVIDIA STT model, GPU for speed",
+          "licence": "CC-BY-4.0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Pipecat",
+          "link": "https://github.com/pipecat-ai/pipecat",
+          "line": "Voice agent orchestration framework",
+          "licence": "BSD-2-Clause",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Piper",
+          "link": "https://github.com/OHF-Voice/piper1-gpl",
+          "line": "Local TTS, no timestamps",
+          "licence": "GPL-3.0 (per-voice)",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "ui-sound-design-skill",
+          "link": "https://github.com/dannyjpwilliams/ui-sound-design-skill",
+          "line": "UI sound synthesis with adjective-to-parameter vocabulary bridge",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-24",
+          "note": "used by gm-audio"
+        },
+        {
+          "name": "WhisperX",
+          "link": "https://github.com/m-bain/whisperX",
+          "line": "Forced word alignment for any audio",
+          "licence": "BSD-2",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "ACE-Step 1.5",
+          "link": "https://github.com/ace-step/ACE-Step-1.5",
+          "line": "Self-hosted full-song music generation, under 4 GB VRAM",
+          "licence": "MIT",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "basic-pitch",
+          "link": "https://github.com/spotify/basic-pitch",
+          "line": "Audio-to-MIDI transcription",
+          "licence": "Apache-2.0",
+          "status": "punted",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "Demucs v4",
+          "link": "https://github.com/facebookresearch/demucs",
+          "line": "Music stem separation",
+          "licence": "MIT",
+          "status": "punted",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "faster-whisper",
+          "link": "https://github.com/SYSTRAN/faster-whisper",
+          "line": "CPU int8 Whisper STT, batch",
+          "licence": "MIT",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Kokoro-82M / Kokoro-FastAPI",
+          "link": "https://github.com/hexgrad/kokoro",
+          "line": "Self-hosted CPU TTS with word timestamps",
+          "licence": "Apache-2.0",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Moonshine v2",
+          "link": "https://github.com/usefulsensors/moonshine",
+          "line": "Streaming CPU STT with JS/WASM build",
+          "licence": "MIT",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Stable Audio 2.5 API",
+          "line": "Paid generated ambience and foley clips",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Stable Audio Open",
+          "link": "https://huggingface.co/stabilityai/stable-audio-open-1.0",
+          "line": "Open audio generation model",
+          "licence": "Stability Community License",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "VoxCPM",
+          "link": "https://github.com/OpenBMB/VoxCPM",
+          "line": "Local TTS and character voices, needs GPU",
+          "licence": "Apache-2.0",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "aeneas",
+          "link": "https://github.com/readbeyond/aeneas",
+          "line": "Forced text-audio alignment",
+          "licence": "AGPL-3.0",
+          "status": "rejected",
+          "why": "AGPL",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "audio.cpp",
+          "line": "AI music generator",
+          "licence": "?",
+          "status": "rejected",
+          "why": "Tone.js and BeepBox cover music",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Cartesia Sonic",
+          "link": "https://cartesia.ai",
+          "line": "Low-latency TTS with word/phoneme timing",
+          "licence": "commercial API",
+          "status": "rejected",
+          "why": "stores/trains by default",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "CrispASR",
+          "line": "Desktop speech-to-text app",
+          "licence": "?",
+          "status": "rejected",
+          "why": "not a browser component",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Deepgram",
+          "link": "https://deepgram.com",
+          "line": "STT API",
+          "licence": "commercial API",
+          "status": "rejected",
+          "why": "may use content to improve",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Essentia TF genre/mood models",
+          "link": "https://essentia.upf.edu/models.html",
+          "line": "Pretrained genre/mood/instrument classifiers",
+          "licence": "non-commercial",
+          "status": "rejected",
+          "why": "NC weights, weak scores",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "Gemini Live",
+          "link": "https://ai.google.dev",
+          "line": "Speech-to-speech API",
+          "licence": "commercial API",
+          "status": "rejected",
+          "why": "barred under 18",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Handy",
+          "line": "Desktop speech-to-text app",
+          "licence": "?",
+          "status": "rejected",
+          "why": "not a browser component",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Howler.js",
+          "link": "https://github.com/goldfire/howler.js",
+          "line": "Simple web audio playback",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "unneeded if Tone owns audio",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "LAION larger_clap_music",
+          "link": "https://huggingface.co/laion/larger_clap_music",
+          "line": "Music CLAP checkpoint",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "near-uniform scores under transformers",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "Lyria",
+          "line": "Google paid music generation",
+          "licence": "?",
+          "status": "rejected",
+          "why": "paid, no free tier",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "MiDashengLM-7B",
+          "line": "Audio-language model tested vs CLAP",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "CLAP won 4/4 blind tests",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "MuQ, MERT, Skey, madmom models, Music Flamingo, MusicGen, YuE2",
+          "line": "Music analysis/generation models with non-commercial weights",
+          "licence": "non-commercial",
+          "status": "rejected",
+          "why": "non-commercial weights",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "MusicGen",
+          "line": "Meta music generation model",
+          "licence": "CC-BY-NC 4.0 weights",
+          "status": "rejected",
+          "why": "non-commercial weights",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "OmniVoice",
+          "link": "https://github.com/k2-fsa/OmniVoice",
+          "line": "TTS model",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "non-commercial weights",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "OpenWhispr",
+          "line": "Desktop speech-to-text app",
+          "licence": "?",
+          "status": "rejected",
+          "why": "not a browser component",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Qwen3-Omni-30B-A3B-Instruct",
+          "link": "https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct",
+          "line": "Local audio-language model for track captions",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "replaced by MiDashengLM then CLAP",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "Skill-MCP-Claude audio-playback",
+          "link": "https://github.com/Bbeierle12/Skill-MCP-Claude",
+          "line": "Tone.js audio skill using deprecated Transport",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "deprecated Tone API",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "smplr",
+          "link": "https://github.com/danigb/smplr",
+          "line": "Sampled instruments; fetches unlicensed samples",
+          "licence": "MIT code (samples mixed/GPL)",
+          "status": "rejected",
+          "why": "sample licences unclear",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Strudel",
+          "line": "Live-coding music library",
+          "licence": "AGPL",
+          "status": "rejected",
+          "why": "AGPL",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Suno",
+          "line": "AI song generation service",
+          "licence": "?",
+          "status": "rejected",
+          "why": "no API, personal-use terms",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "tonejs-skill",
+          "link": "https://github.com/plyght/tonejs-skill",
+          "line": "Tone.js skill using deprecated Transport API",
+          "licence": "none",
+          "status": "rejected",
+          "why": "deprecated API, wrong version",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Udio",
+          "link": "https://www.udio.com/terms-of-service",
+          "line": "AI song generation service",
+          "licence": "?",
+          "status": "rejected",
+          "why": "no download, personal non-commercial only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "VoxCPM2",
+          "link": "https://huggingface.co/openbmb/VoxCPM2",
+          "line": "2B GPU TTS model",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "needs GPU",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "YuE2 Studio",
+          "line": "AI music generator",
+          "licence": "?",
+          "status": "rejected",
+          "why": "Tone.js and BeepBox cover music",
+          "date": "2026-10-21"
+        }
+      ]
+    },
+    {
+      "name": "UI & design",
+      "entries": [
+        {
+          "name": "anthropic frontend-design",
+          "link": "https://github.com/anthropics/claude-plugins-official",
+          "line": "Anti-AI-default front-end design guidance",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-24",
+          "note": "gm-ui-hud's new-look.md"
+        },
+        {
+          "name": "Claude Design",
+          "line": "Anthropic design canvas for UX passes",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-12-12",
+          "roles": ["role:ui", "role:app", "role:concept"],
+          "words": ["design a screen", "screen mock", "menu design"]
+        },
+        {
+          "name": "CSS animations / Web Animations API",
+          "link": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Animations_API",
+          "line": "Browser-native DOM motion and the Blobs control in #3135",
+          "licence": "built into browsers, no dependency",
+          "status": "in-use",
+          "date": "2026-12-15",
+          "roles": ["role:ui", "role:app"],
+          "words": ["letters bounce in", "title animation", "menu slides in", "menu fades in", "button reacts"],
+          "engine": "browser"
+        },
+        {
+          "name": "game-icons.net",
+          "link": "https://github.com/game-icons/icons",
+          "line": "4,000+ SVG game icons",
+          "licence": "CC-BY-3.0 (some CC0)",
+          "status": "in-use",
+          "date": "2026-10-24",
+          "note": "used by gm packs sync game-icons",
+          "roles": ["role:ui", "role:assets"],
+          "words": ["icon", "ability icon", "item icon", "weapon icon", "skill symbol"],
+          "style": "drawn"
+        },
+        {
+          "name": "Norigin Spatial Navigation",
+          "link": "https://github.com/NoriginMedia/Norigin-Spatial-Navigation",
+          "line": "Gamepad/D-pad spatial focus navigation",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "roles": ["role:controls", "role:ui", "role:app"],
+          "words": ["menu with a controller", "d-pad moves through the menu", "focus with a controller"],
+          "engine": "browser"
+        },
+        {
+          "name": "Motion",
+          "link": "https://github.com/motiondivision/motion",
+          "line": "React and vanilla JS springs, layout and gesture transitions (v15)",
+          "licence": "MIT core; paid Motion+ is separate",
+          "status": "in-bake-off",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread, #3135",
+          "roles": ["role:ui", "role:app"],
+          "words": ["letters bounce in", "title animation", "springy menu", "smooth transition", "cards move"],
+          "engine": "browser"
+        },
+        {
+          "name": "two.js",
+          "link": "https://github.com/jonobr1/two.js",
+          "line": "Renderer-agnostic 2D vector drawing (SVG, canvas, WebGL); HUD bursts, code-drawn sprites",
+          "licence": "MIT",
+          "status": "in-bake-off",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread; #3135",
+          "roles": ["role:ui", "role:vfx"],
+          "words": ["draw shapes in code", "vector burst", "lines and circles"],
+          "engine": "browser",
+          "style": "drawn"
+        },
+        {
+          "name": "capsule-club-ui",
+          "link": "https://github.com/finktheartist/capsule-club-ui",
+          "line": "Cel-shaded gacha/prize-reveal Web Components, 50 stickers, 78 foley sounds",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-07",
+          "roles": ["role:ui", "role:progression"],
+          "words": ["prize reveal", "gacha", "loot box opens", "sticker", "prize capsule"],
+          "engine": "browser",
+          "style": "drawn"
+        },
+        {
+          "name": "Excalidraw",
+          "line": "Hand-drawn style whiteboard/drawing component",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:app", "role:ui"],
+          "words": ["whiteboard", "sketch", "draw in the app"],
+          "engine": "browser",
+          "style": "drawn"
+        },
+        {
+          "name": "Lucide / Tabler Icons",
+          "link": "https://lucide.dev",
+          "line": "UI icon sets for editor and HUD",
+          "licence": "ISC / MIT",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:ui", "role:app"],
+          "words": ["icon", "menu icon", "settings icon"],
+          "engine": "browser",
+          "style": "drawn"
+        },
+        {
+          "name": "Microsoft Fluent Emoji",
+          "link": "https://github.com/microsoft/fluentui-emoji",
+          "line": "3D and flat emoji art",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:ui", "role:assets"],
+          "words": ["emoji", "smiley", "emoji reaction"]
+        },
+        {
+          "name": "Morphicons",
+          "link": "https://github.com/guillermolg00/morphicons",
+          "line": "Spring-physics icon morphs; controller/button icon changes",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-14",
+          "roles": ["role:ui", "role:controls", "role:app"],
+          "words": ["icon changes into another", "button icon", "animated icon"],
+          "engine": "browser",
+          "style": "drawn"
+        },
+        {
+          "name": "nipplejs",
+          "link": "https://github.com/yoannmoinet/nipplejs",
+          "line": "Virtual touch joystick",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:controls"],
+          "words": ["joystick on the screen", "virtual joystick", "thumb stick"],
+          "engine": "browser"
+        },
+        {
+          "name": "OpenUI (thesysdev)",
+          "link": "https://github.com/thesysdev/openui",
+          "line": "Agent-generated React UI",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:app", "role:ui"],
+          "words": ["screen made by the chat", "generated interface"],
+          "engine": "browser"
+        },
+        {
+          "name": "perfect-freehand",
+          "link": "https://github.com/steveruizok/perfect-freehand",
+          "line": "Freehand stroke drawing library for V2 drawing tool",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:app", "role:ui"],
+          "words": ["draw with a finger", "pen stroke", "drawing tool"],
+          "engine": "browser",
+          "style": "drawn"
+        },
+        {
+          "name": "simple-keyboard",
+          "link": "https://github.com/hodgef/simple-keyboard",
+          "line": "On-screen keyboard with custom layouts",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:ui", "role:controls"],
+          "words": ["type a name", "on-screen keyboard", "enter your name"],
+          "engine": "browser"
+        },
+        {
+          "name": "Tabler Icons",
+          "link": "https://github.com/tabler/tabler-icons",
+          "line": "Plain solid UI icon set",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:ui", "role:app"],
+          "words": ["icon", "menu icon"],
+          "engine": "browser",
+          "style": "drawn"
+        },
+        {
+          "name": "Tweakpane",
+          "link": "https://github.com/cocopon/tweakpane",
+          "line": "Live parameter tweak panel",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:tooling", "role:gameplay"],
+          "words": ["sliders to tune the game", "debug panel", "try values"],
+          "engine": "browser"
+        },
+        {
+          "name": "Inspora",
+          "link": "https://www.inspora.design/",
+          "line": "Gallery of interface designs to look at for a mood board; no right to reuse its pictures",
+          "licence": "no reuse licence",
+          "status": "reference-only",
+          "date": "2026-11-11"
+        },
+        {
+          "name": "lil-gui",
+          "link": "https://github.com/georgealways/lil-gui",
+          "line": "Live tuning GUI panel",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-21",
+          "note": "used by gm-tunables"
+        },
+        {
+          "name": "materia-ui",
+          "link": "https://www.materia-ui.com/",
+          "line": "Retro JRPG window UI for React 19 (45 components, menu sounds); generic style only",
+          "licence": "? (recheck)",
+          "status": "reference-only",
+          "date": "2026-12-08"
+        },
+        {
+          "name": "rexUI (Phaser plugin)",
+          "line": "Phaser UI plugin; thin-plugin prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-01"
+        },
+        {
+          "name": "open-pencil",
+          "link": "https://github.com/open-pencil/open-pencil",
+          "line": "Figma-like AI UI design editor, web app, dev-time mockups",
+          "licence": "MIT",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Recraft",
+          "link": "https://www.recraft.ai/docs/api-reference/pricing",
+          "line": "Paid raster and SVG vector generation for flat UI/icons",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "bbc/lrud",
+          "link": "https://github.com/bbc/lrud",
+          "line": "Left-right-up-down navigation",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "archived",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "FigmaToCode",
+          "link": "https://github.com/bernaferrari/FigmaToCode",
+          "line": "Figma to code",
+          "licence": "GPL",
+          "status": "rejected",
+          "why": "GPL and no Figma use",
+          "date": "2026-12-14"
+        },
+        {
+          "name": "gamecontroller.js / joypad.js",
+          "link": "https://github.com/alvaromontoro/gamecontroller.js",
+          "line": "Gamepad API wrappers",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "stale; raw Gamepad API suffices",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "js-spatial-navigation",
+          "link": "https://github.com/luke-chang/js-spatial-navigation",
+          "line": "Spatial navigation library",
+          "licence": "MPL-2.0",
+          "status": "rejected",
+          "why": "stale, MPL",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Leva",
+          "line": "React developer tweak panel",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "React-only, pre-1.0",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "OpenPencil (ZSeven-W)",
+          "link": "https://github.com/ZSeven-W/openpencil",
+          "line": "AI-native vector UI design editor with MCP server and CLI",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "bus factor 2, young format, ad-laden README",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "react-tv-space-navigation",
+          "link": "https://github.com/bamlab/react-tv-space-navigation",
+          "line": "React Native TV focus navigation",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "React Native TV focus",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Superdesign",
+          "link": "https://github.com/superdesigndev/superdesign",
+          "line": "AI design agent",
+          "licence": "?",
+          "status": "rejected",
+          "why": "design goes through Claude Design",
+          "date": "2026-12-14"
+        },
+        {
+          "name": "Web UI kits (uilayouts, SmoothUI, Canvas UI, ThreeUI, scroll-craft, Pattern Craft)",
+          "line": "General web UI kits",
+          "licence": "various",
+          "status": "rejected",
+          "why": "app keeps the prototype glass design",
+          "date": "2026-12-14"
+        },
+        {
+          "name": "WICG spatial-navigation polyfill",
+          "link": "https://github.com/WICG/spatial-navigation",
+          "line": "CSS spatnav polyfill",
+          "licence": "?",
+          "status": "rejected",
+          "why": "archived",
+          "date": "2026-10-21"
+        }
+      ]
+    },
+    {
+      "name": "Fonts & colour",
+      "entries": [
+        {
+          "name": "Fontsource",
+          "link": "https://fontsource.org",
+          "line": "Self-hosted Google Fonts via npm @fontsource",
+          "licence": "OFL mostly",
+          "status": "in-use",
+          "date": "2026-10-24",
+          "note": "used by gm packs sync fontsource",
+          "roles": ["role:ui", "role:app"],
+          "words": ["font", "lettering of the title", "typeface"],
+          "engine": "browser"
+        },
+        {
+          "name": "Fredoka",
+          "line": "Rounded display font in Goblin Cellar UI",
+          "licence": "OFL-1.1",
+          "status": "in-use",
+          "date": "2026-11-12",
+          "note": "used by game:goblin-cellar",
+          "roles": ["role:ui"],
+          "words": ["round font", "friendly letters", "playful font"],
+          "engine": "browser"
+        },
+        {
+          "name": "Departure Mono",
+          "link": "https://departuremono.com/",
+          "line": "Pixel mono font for pixel-game HUDs and menus",
+          "licence": "SIL OFL 1.1",
+          "status": "available",
+          "date": "2026-12-14",
+          "roles": ["role:ui"],
+          "words": ["pixel font", "retro letters", "8-bit font"],
+          "style": "pixel"
+        },
+        {
+          "name": "Spectral.js",
+          "link": "https://github.com/rvanwijnen/spectral.js",
+          "line": "Paint-like colour mixing; Blobs goo blends, palette work",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-14",
+          "roles": ["role:vfx", "role:sprite"],
+          "words": ["mix colours like paint", "blend colours", "goo colours"],
+          "engine": "browser"
+        },
+        {
+          "name": "Lospec palettes",
+          "link": "https://lospec.com/palette-list",
+          "line": "Pixel art colour palette library",
+          "licence": "no stated licence",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Flexoki, Mona Sans",
+          "line": "Palette and typeface",
+          "licence": "various",
+          "status": "rejected",
+          "why": "app already has palette and type",
+          "date": "2026-12-14"
+        },
+        {
+          "name": "Gruvbox",
+          "link": "https://github.com/morhetz/gruvbox",
+          "line": "Retro colour palette formerly used for the app",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "Kevin prefers brighter prototype palette",
+          "date": "2026-11-13"
+        },
+        {
+          "name": "Maple Mono",
+          "link": "https://github.com/subframe7536/maple-font",
+          "line": "Code font",
+          "licence": "OFL",
+          "status": "rejected",
+          "why": "no game use",
+          "date": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "name": "Motion, animation, video & trailers",
+      "entries": [
+        {
+          "name": "100STYLE dataset",
+          "link": "https://www.ianxmason.com/100style/",
+          "line": "100 walk-style mocap BVHs",
+          "licence": "CC BY 4.0",
+          "status": "in-use",
+          "date": "2026-11-21",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d", "role:sprite"],
+          "words": ["walking animation", "funny walk", "sneak animation", "limp animation", "walk style"],
+          "style": "3d"
+        },
+        {
+          "name": "100style-retarget (orangeduck)",
+          "link": "https://github.com/orangeduck/100style-retarget",
+          "line": "100STYLE retargeted to Geno skeleton",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-11-21",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d", "role:sprite"],
+          "words": ["walking animation", "walk style"],
+          "style": "3d"
+        },
+        {
+          "name": "Bandai Namco Research Motion",
+          "link": "https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset",
+          "line": "Styled walks and slashes mocap dataset",
+          "licence": "CC BY-NC 4.0",
+          "status": "in-use",
+          "date": "2026-11-21",
+          "note": "used by core #1282, gm-sprite-forge",
+          "roles": ["role:3d", "role:sprite"],
+          "words": ["walking animation", "slash animation", "angry walk", "tired walk"],
+          "style": "3d"
+        },
+        {
+          "name": "CMU mocap (BVH mirror)",
+          "link": "https://github.com/una-dinosauria/cmu-mocap",
+          "line": "CMU motion-capture BVH mirror, 120 fps",
+          "licence": "free for any use",
+          "status": "in-use",
+          "date": "2026-11-21",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d", "role:sprite"],
+          "words": ["walking animation", "run animation", "jump animation", "dance animation", "sports moves"],
+          "style": "3d"
+        },
+        {
+          "name": "ffmpeg",
+          "link": "https://ffmpeg.org",
+          "line": "Clip encoding for review MP4s, trailers and frame dumps",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-12-02",
+          "note": "used by gm-3d",
+          "roles": ["role:qa", "role:concept", "role:audio"],
+          "words": ["cut a video", "convert a video", "record gameplay", "trailer"]
+        },
+        {
+          "name": "KayKit Character Animations",
+          "link": "https://kaylousberg.itch.io/kaykit-character-animations",
+          "line": "CC0 combat/dodge/bow/cast clips, on disk",
+          "licence": "CC0",
+          "status": "in-use",
+          "date": "2026-11-24",
+          "note": "used by core #1282, gm-3d",
+          "roles": ["role:3d", "role:combat", "role:sprite"],
+          "words": ["sword attack animation", "dodge animation", "bow animation", "cast a spell", "walking animation"],
+          "style": "3d"
+        },
+        {
+          "name": "LaFAN1 (Ubisoft)",
+          "link": "https://github.com/ubisoft/ubisoft-laforge-animation-dataset",
+          "line": "Long mocap takes incl. fights; output stays private",
+          "licence": "CC BY-NC-ND 4.0",
+          "status": "in-use",
+          "date": "2026-11-21",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["fight animation", "fall down", "crawl animation", "climb over obstacles"],
+          "style": "3d"
+        },
+        {
+          "name": "Meshy (rigging, animation library, image-to-3D)",
+          "link": "https://docs.meshy.ai/en/api/animation-library",
+          "line": "Auto-rig to Mixamo template plus ~600 clips via fal",
+          "licence": "fal/Meshy terms; free plan output CC-BY",
+          "status": "in-use",
+          "date": "2026-11-21",
+          "note": "used by core #1282, gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["make a model move", "rig a character", "animation library"],
+          "style": "3d"
+        },
+        {
+          "name": "Mixamo",
+          "link": "https://www.mixamo.com",
+          "line": "Auto-rigger and widest free humanoid animation clip set",
+          "licence": "free, royalty-free; no redistribution or ML training",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-3d",
+          "roles": ["role:3d", "role:sprite"],
+          "words": ["walking animation", "dance animation", "rig a character", "idle animation", "death animation"],
+          "style": "3d"
+        },
+        {
+          "name": "Quaternius Universal Animation Library",
+          "link": "https://quaternius.com/packs/universalanimationlibrary2.html",
+          "line": "Humanoid locomotion, sword, roll, spell clips",
+          "licence": "CC0",
+          "status": "in-use",
+          "date": "2026-11-24",
+          "note": "used by gm-3d",
+          "roles": ["role:3d", "role:combat"],
+          "words": ["walking animation", "run animation", "sword attack animation", "roll animation", "cast a spell"],
+          "style": "3d"
+        },
+        {
+          "name": "Unreal Engine (Movie Render Queue)",
+          "link": "https://www.unrealengine.com",
+          "line": "Headless pack stills and trailers on PC render studio",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-12-02",
+          "note": "used by gm-3d",
+          "roles": ["role:3d", "role:concept"],
+          "words": ["trailer of a pack", "film a 3d scene"],
+          "engine": "unreal",
+          "style": "3d"
+        },
+        {
+          "name": "HyperFrames",
+          "link": "https://github.com/heygen-com/hyperframes",
+          "line": "Deterministic HTML/CSS to video renderer; set `HYPERFRAMES_NO_TELEMETRY=1`",
+          "licence": "Apache-2.0",
+          "status": "in-use",
+          "date": "2026-11-03",
+          "note": "used by gm-trailer",
+          "roles": ["role:concept"],
+          "words": ["trailer", "video from code", "title card", "video with text"]
+        },
+        {
+          "name": "anime.js",
+          "link": "https://github.com/juliangarnier/anime",
+          "line": "DOM, SVG and JS animation engine: timelines, stagger, SVG draw/morph (v5, 2026-12-01)",
+          "licence": "MIT",
+          "status": "in-bake-off",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread; #3135",
+          "roles": ["role:ui", "role:app"],
+          "words": [
+            "letters bounce in",
+            "title animation",
+            "draw a line",
+            "count up a score",
+            "letters one after another"
+          ],
+          "engine": "browser"
+        },
+        {
+          "name": "animate (cth9191)",
+          "link": "https://github.com/cth9191/animate",
+          "line": "Procedural animation timed to music beats, for trailers",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-14",
+          "roles": ["role:concept"],
+          "words": ["trailer on the beat", "cuts to the music"]
+        },
+        {
+          "name": "app-store-screenshots",
+          "link": "https://github.com/ParthJadhav/app-store-screenshots",
+          "line": "Builds store screenshots end to end; thumbnails and marketing shots",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-14",
+          "roles": ["role:concept"],
+          "words": ["store pictures", "screenshots for the store", "marketing pictures"]
+        },
+        {
+          "name": "CCapture.js",
+          "link": "https://github.com/spite/ccapture.js",
+          "line": "Canvas frame capture to video",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:concept", "role:qa"],
+          "words": ["record the canvas", "canvas to video"],
+          "engine": "browser"
+        },
+        {
+          "name": "Grok / xAI video route",
+          "link": "https://x.ai",
+          "line": "Image-to-video route for sprite clips; not on this host",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-12-13",
+          "roles": ["role:sprite", "role:concept"],
+          "words": ["picture to video", "sprite from a video"]
+        },
+        {
+          "name": "Hyper3D Rodin rigging",
+          "link": "https://fal.ai/models/fal-ai/hyper3d/rigging/llms.txt",
+          "line": "fal auto-rig that retargets our FBX clips",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-11-23",
+          "note": "used by core #1282",
+          "roles": ["role:3d"],
+          "words": ["rig a character", "make a model move"],
+          "style": "3d"
+        },
+        {
+          "name": "Kevin Iglesias animation packs",
+          "link": "https://kevdev.itch.io/",
+          "line": "Free M+F melee/archer/spell samplers; paid full sets",
+          "licence": "? (free sampler; paid $18-130)",
+          "status": "available",
+          "date": "2026-11-24",
+          "roles": ["role:3d", "role:combat"],
+          "words": ["sword attack animation", "archer animation", "spell animation", "villager moves"],
+          "style": "3d"
+        },
+        {
+          "name": "Kevin Iglesias free animation samplers",
+          "link": "https://kevdev.itch.io/human-melee-animatons-free",
+          "line": "Free melee/archer/spell clips with male and female versions",
+          "licence": "free sampler",
+          "status": "available",
+          "date": "2026-12-02",
+          "note": "used by gm-3d",
+          "roles": ["role:3d", "role:combat"],
+          "words": ["sword attack animation", "archer animation", "cast a spell"],
+          "style": "3d"
+        },
+        {
+          "name": "Mesh2Motion",
+          "link": "https://github.com/mesh2motion/mesh2motion-app",
+          "line": "Open-source browser auto-rig plus clip library",
+          "licence": "MIT code; CC0 art",
+          "status": "available",
+          "date": "2026-11-24",
+          "note": "used by gm-3d",
+          "roles": ["role:3d", "role:sprite"],
+          "words": ["rig a character", "make a model move", "walking animation"],
+          "style": "3d"
+        },
+        {
+          "name": "motion-skills",
+          "link": "https://github.com/iart-ai/motion-skills",
+          "line": "56 agent skills for motion graphics and video (trailers, thumbnails)",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-14",
+          "note": "used by core #793",
+          "roles": ["role:concept"],
+          "words": ["trailer", "motion graphics", "thumbnail", "title card"]
+        },
+        {
+          "name": "Rokoko free mocap packs",
+          "link": "https://www.rokoko.com/resources/rokoko-mocap-13-free-fight-animations",
+          "line": "Free fight/walk/idle mocap on Mixamo skeleton",
+          "licence": "free, any project incl. commercial",
+          "status": "available",
+          "date": "2026-11-24",
+          "note": "used by gm-3d",
+          "roles": ["role:3d"],
+          "words": ["fight animation", "walking animation", "idle animation"],
+          "style": "3d"
+        },
+        {
+          "name": "gifenc",
+          "link": "https://github.com/mattdesl/gifenc",
+          "line": "Browser encoder for palette-limited share GIFs (under 1,000 stars at review)",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread",
+          "roles": ["role:app", "role:qa"],
+          "words": ["share a gif", "gif of a moment"],
+          "engine": "browser"
+        },
+        {
+          "name": "Expy Kit",
+          "link": "https://github.com/pKrime/Expy-Kit",
+          "line": "Blender retarget add-on, predecessor of Retarget",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-19"
+        },
+        {
+          "name": "Kimodo",
+          "line": "Motion generation model (via godogen_assets)",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "OpenGame Game Character Database",
+          "link": "https://opengame.io/gcd",
+          "line": "2,375 rigged humanoid characters (GLB/FBX, Mixamo bones), MCP `https://characters.opengame.io/mcp`, no key; median ~189k triangles, so reduce before real-time use",
+          "licence": "free inside a finished game; never in the OGM library, templates or any package",
+          "status": "available",
+          "date": "2026-12-28",
+          "note": "core #4585",
+          "roles": ["role:3d", "role:assets"],
+          "words": ["hero model", "villager model", "enemy model", "rigged character"],
+          "style": "3d"
+        },
+        {
+          "name": "Mesh Avatar Studio",
+          "link": "https://github.com/shinshin86/mesh-avatar-studio",
+          "line": "One drawing to animated WebGL character",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "MixaBridge",
+          "link": "https://godotengine.org/asset-library/asset/5096",
+          "line": "Godot importer for Mixamo clips",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Rigonix3D",
+          "link": "https://rigonix3d.com/",
+          "line": "Claims 300+ free clips with browser preview",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Rokoko Studio Live Blender add-on",
+          "link": "https://github.com/Rokoko/rokoko-studio-live-blender",
+          "line": "Blender retarget add-on, GUI",
+          "licence": "free",
+          "status": "reference-only",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "SFU Motion Capture",
+          "link": "http://mocap.cs.sfu.ca/",
+          "line": "Research BVH mocap",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "lottie-web",
+          "link": "https://github.com/airbnb/lottie-web",
+          "line": "Playback for existing Lottie animation JSON from tools such as Bodymovin",
+          "licence": "MIT player; check each animation's fonts, images and source rights",
+          "status": "reference-only",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread"
+        },
+        {
+          "name": "Manim",
+          "link": "https://github.com/ManimCommunity/manim",
+          "line": "Python maths-explainer animation; diagrams for tutorials at most",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread"
+        },
+        {
+          "name": "Motion Canvas",
+          "link": "https://github.com/motion-canvas/motion-canvas",
+          "line": "Code-driven vector video and audio synchronisation; overlaps HyperFrames",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread"
+        },
+        {
+          "name": "Remotion",
+          "link": "https://github.com/remotion-dev/remotion",
+          "line": "React video renderer considered in [video, voice and 3D tool evaluation](https://github.com/its-everdred/open-game-maker/blob/main/docs/research/video-voice-3d-tools-2026-11-03.md)",
+          "licence": "source-available, [eligibility-based licence](https://www.remotion.dev/docs/license)",
+          "status": "reference-only",
+          "date": "2026-12-15",
+          "note": "companion renderer to Remotion agent skills"
+        },
+        {
+          "name": "Remotion agent skills",
+          "link": "https://github.com/remotion-dev/skills",
+          "line": "Remotion best-practice skills",
+          "licence": "repository declares no licence",
+          "status": "reference-only",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread"
+        },
+        {
+          "name": "Auto-Rig Pro",
+          "link": "https://superhivemarket.com/products/auto-rig-pro/versions",
+          "line": "Blender rig and remap add-on, $50",
+          "licence": "paid",
+          "status": "punted",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Cascadeur",
+          "link": "https://cascadeur.com/plans",
+          "line": "Physics-assisted keyframe animation",
+          "licence": "Indie $19/mo; free no FBX export",
+          "status": "punted",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "FreeMoCap",
+          "link": "https://github.com/freemocap/freemocap",
+          "line": "Open-source multi-camera video motion capture",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-11-24",
+          "note": "used by gm-3d"
+        },
+        {
+          "name": "Make-It-Animatable",
+          "link": "https://github.com/jasongzy/Make-It-Animatable",
+          "line": "Learned Mixamo-layout auto-rig for cartoon bodies",
+          "licence": "MIT",
+          "status": "punted",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Mixamo LLM Mocap (squall01337)",
+          "line": "Agent-run video-to-mocap onto Mixamo character",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Retarget add-on (KBS-DEV)",
+          "link": "https://extensions.blender.org/add-ons/retarget/",
+          "line": "Blender retarget with Mixamo/Rigify/ARP presets",
+          "licence": "GPL",
+          "status": "punted",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Spine",
+          "link": "https://esotericsoftware.com/spine-purchase",
+          "line": "2D skeletal animation with Phaser runtime",
+          "licence": "paid $69-379",
+          "status": "punted",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Tripo (Rig v3.0, image-to-3D)",
+          "link": "https://developers.tripo3d.com/en/models/rig",
+          "line": "REST auto-rig to mixamo/unreal/vrm skeletons",
+          "licence": "free-tier output reportedly non-commercial",
+          "status": "punted",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Uthana",
+          "link": "https://uthana.com/pricing",
+          "line": "Text/video-to-motion API",
+          "licence": "commercial on paid usage",
+          "status": "punted",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "ACCAD Open Motion",
+          "link": "https://accad.osu.edu/research/motion-lab/system-data",
+          "line": "Research mocap incl. martial arts C3D",
+          "licence": "CC BY 3.0",
+          "status": "rejected",
+          "why": "no usable combat",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "ActorCore / AccuRIG 2",
+          "link": "https://actorcore.reallusion.com/",
+          "line": "Reallusion motion store and free Windows auto-rigger",
+          "licence": "Reallusion licence",
+          "status": "rejected",
+          "why": "Windows GUI only; free set tiny",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "AMASS",
+          "link": "https://amass.is.tue.mpg.de/",
+          "line": "Aggregated SMPL-H mocap archive",
+          "licence": "non-commercial research",
+          "status": "rejected",
+          "why": "SMPL, heavy conversion",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Anderson Rohr free mocap",
+          "link": "https://andersonrohr.gumroad.com/l/free_mocap1",
+          "line": "130 free FBX everyday mocap moves",
+          "licence": "commercial, no attribution",
+          "status": "rejected",
+          "why": "no combat",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Anything World",
+          "line": "API auto-rig and animation",
+          "licence": "?",
+          "status": "rejected",
+          "why": "sales-led pricing",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "CMU Graphics Lab mocap",
+          "link": "https://mocap.cs.cmu.edu/",
+          "line": "Classic research mocap, on disk",
+          "licence": "free; no reselling data",
+          "status": "rejected",
+          "why": "little combat, high cleanup",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Creature",
+          "line": "2D skeletal animation tool",
+          "licence": "?",
+          "status": "rejected",
+          "why": "unmaintained",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "DeepMotion",
+          "link": "https://deepmotion.com/animate-3d-api",
+          "line": "Video-to-motion capture",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs filmed footage",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "DragonBones",
+          "line": "2D skeletal animation tool",
+          "licence": "?",
+          "status": "rejected",
+          "why": "unmaintained",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "HumanML3D",
+          "link": "https://github.com/EricGuo5513/HumanML3D",
+          "line": "Text-labelled SMPL motion dataset",
+          "licence": "AMASS terms",
+          "status": "rejected",
+          "why": "SMPL, heavy conversion",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "HY-Motion 1.0",
+          "link": "https://github.com/Tencent-Hunyuan/HY-Motion-1.0",
+          "line": "Text-to-motion on SMPL",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs 24 GB GPU, little combat",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "MDM",
+          "line": "Text-to-motion on SMPL",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs 24 GB GPU, little combat",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "MoMask",
+          "line": "Text-to-motion on SMPL",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs 24 GB GPU, little combat",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Motion-X",
+          "link": "https://github.com/IDEA-Research/Motion-X",
+          "line": "SMPL-X motion from video",
+          "licence": "CC BY-NC-SA 4.0",
+          "status": "rejected",
+          "why": "SMPL, heavy conversion",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "MotionHiFlow",
+          "line": "Text-to-motion on SMPL",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs 24 GB GPU, little combat",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Move One",
+          "line": "Video-to-motion capture",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs filmed footage",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Plask",
+          "line": "Video-to-motion capture",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs filmed footage",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Puppeteer",
+          "line": "Research auto-rigging code",
+          "licence": "?",
+          "status": "rejected",
+          "why": "research code, no standard skeleton",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "RancidMilk CMU library",
+          "link": "https://rancidmilk.itch.io/free-character-animations",
+          "line": "2,000+ CMU clips on a Quaternius character",
+          "licence": "free; no reselling",
+          "status": "rejected",
+          "why": "no combat",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "RigAnything",
+          "link": "https://arxiv.org/abs/2502.09615",
+          "line": "Research auto-rigging code",
+          "licence": "?",
+          "status": "rejected",
+          "why": "research code, no standard skeleton",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "RigNet",
+          "line": "Research auto-rigging code",
+          "licence": "?",
+          "status": "rejected",
+          "why": "research code, no standard skeleton",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Rokoko Studio Live",
+          "link": "https://www.rokoko.com",
+          "line": "Live mocap; needs a Rokoko suit",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs mocap suit",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Rokoko Video",
+          "line": "Video-to-motion capture",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs filmed footage",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "SkinTokens",
+          "link": "https://arxiv.org/html/2602.04805",
+          "line": "Learned skinning research",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs CUDA GPU",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Truebones free mocap",
+          "link": "https://truebones.gumroad.com/p/free-4-mocap-files-in-fbx-bvh-and-i-clone-format",
+          "line": "4 free FBX/BVH mocap files",
+          "licence": "?",
+          "status": "rejected",
+          "why": "too small, terms unclear",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "UniRig",
+          "link": "https://github.com/VAST-AI-Research/UniRig",
+          "line": "Learned auto-rigging",
+          "licence": "?",
+          "status": "rejected",
+          "why": "needs CUDA GPU",
+          "date": "2026-11-23"
+        },
+        {
+          "name": "Unreal Game Animation Sample",
+          "link": "https://www.unrealengine.com/en-US/blog/game-animation-sample-project-is-now-available",
+          "line": "500+ clips on UE5 mannequin",
+          "licence": "Unreal Engine only",
+          "status": "rejected",
+          "why": "licence unclear outside Unreal",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Xsens free mocap",
+          "link": "https://www.xsens.com/entertainment/free-xsens-motion-capture-animation-assets",
+          "line": "Free walk/sport/dance mocap",
+          "licence": "?",
+          "status": "rejected",
+          "why": "no combat",
+          "date": "2026-11-24"
+        },
+        {
+          "name": "Ola",
+          "link": "https://github.com/franciscop/ola",
+          "line": "Number interpolation",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "CSS / Web Animations and engine tweens cover it",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread"
+        },
+        {
+          "name": "Shifty",
+          "link": "https://github.com/jeremyckahn/shifty",
+          "line": "Low-level tween engine",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "overlaps Phaser tweens and Web Animations",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread"
+        },
+        {
+          "name": "TweenJS (CreateJS)",
+          "link": "https://github.com/CreateJS/TweenJS",
+          "line": "CreateJS tweening library",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "existing engine and browser tweens cover new work",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread"
+        }
+      ]
+    },
+    {
+      "name": "QA & testing",
+      "entries": [
+        {
+          "name": "jscpd",
+          "link": "https://github.com/kucherenko/jscpd",
+          "line": "Copy/paste code duplication detector",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-24",
+          "note": "used by tools/skills/eval/m1.ts",
+          "roles": ["role:tooling"],
+          "words": ["copied code", "duplicate code"]
+        },
+        {
+          "name": "Playwright",
+          "link": "https://github.com/microsoft/playwright",
+          "line": "Browser automation, OGM playtest base",
+          "licence": "Apache-2.0",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-verify, gm-performance",
+          "roles": ["role:qa", "role:tooling"],
+          "words": ["play the game by itself", "bot plays the game", "screenshot of the game"],
+          "engine": "browser"
+        },
+        {
+          "name": "agent-browser",
+          "link": "https://github.com/vercel-labs/agent-browser",
+          "line": "Agent browser automation CLI",
+          "licence": "Apache-2.0",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:qa", "role:tooling"],
+          "words": ["open a page", "click through the app"],
+          "engine": "browser"
+        },
+        {
+          "name": "axe-core",
+          "link": "https://github.com/dequelabs/axe-core",
+          "line": "Accessibility audit engine",
+          "licence": "MPL-2.0",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:qa", "role:app", "role:ui"],
+          "words": ["accessible", "colour contrast", "screen reader"],
+          "engine": "browser"
+        },
+        {
+          "name": "CLIP",
+          "link": "https://github.com/openai/CLIP",
+          "line": "Image-text embeddings for diversity metric",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:qa", "role:assets"],
+          "words": ["same picture again", "find a picture by words"]
+        },
+        {
+          "name": "DINOv2",
+          "link": "https://github.com/facebookresearch/dinov2",
+          "line": "Image embeddings for screenshot diversity metric",
+          "licence": "Apache-2.0",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:qa"],
+          "words": ["scenes look the same", "similar screenshots"]
+        },
+        {
+          "name": "ffmpeg ebur128",
+          "line": "Loudness measurement check for audio",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:audio", "role:qa"],
+          "words": ["sound too loud", "sound too quiet", "same loudness"]
+        },
+        {
+          "name": "LPIPS",
+          "line": "Perceptual image similarity metric; optional gm look adapter",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-11-29",
+          "note": "used by gm look score",
+          "roles": ["role:qa"],
+          "words": ["looks like the mock", "compare two pictures"]
+        },
+        {
+          "name": "pixelmatch",
+          "link": "https://github.com/mapbox/pixelmatch",
+          "line": "Pixel-level image diff",
+          "licence": "ISC",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:qa"],
+          "words": ["compare two pictures", "what changed on the screen"]
+        },
+        {
+          "name": "Vendi Score",
+          "link": "https://github.com/vertaix/Vendi-Score",
+          "line": "Diversity score over similarity matrix",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:qa"],
+          "words": ["everything looks the same", "scenes lack variety"]
+        },
+        {
+          "name": "web-vitals",
+          "link": "https://github.com/GoogleChrome/web-vitals",
+          "line": "Core Web Vitals measurement",
+          "licence": "Apache-2.0",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:qa", "role:app"],
+          "words": ["page loads slowly", "first load"],
+          "engine": "browser"
+        },
+        {
+          "name": "Chrome DevTools MCP",
+          "link": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+          "line": "MCP for perf traces, console, network",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Dolos",
+          "link": "https://github.com/dodona-edu/dolos",
+          "line": "Source code plagiarism detection",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "mdn/browser-compat-data",
+          "link": "https://github.com/mdn/browser-compat-data",
+          "line": "Browser API support data",
+          "licence": "CC0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Playwright MCP",
+          "link": "https://github.com/microsoft/playwright-mcp",
+          "line": "MCP browser control via accessibility tree",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "jev-ultrafast",
+          "line": "Browser agent",
+          "licence": "?",
+          "status": "rejected",
+          "why": "new and hyped; Playwright stays",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Moli (lexmount/moli)",
+          "line": "Browser agent",
+          "licence": "?",
+          "status": "rejected",
+          "why": "new and hyped; Playwright stays",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "openai/skills playwright-interactive",
+          "link": "https://github.com/openai/skills",
+          "line": "Interactive Playwright skill requiring sandbox disabled",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "requires sandbox disabled",
+          "date": "2026-10-24",
+          "note": "used by gm-verify, gm-sprites-2d, gm-dialogue-narration"
+        }
+      ]
+    },
+    {
+      "name": "Maps & levels",
+      "entries": [
+        {
+          "name": "Qwen3-VL-2B-Instruct",
+          "link": "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct",
+          "line": "Structured VTT map tags, local inference",
+          "licence": "Apache-2.0",
+          "status": "preferred",
+          "date": "2026-12-20",
+          "note": "#3493 arm C, approved; feedback: \"much more details descriptions but viaduct exchange seems to have failed, didnt include any for many labels. best if we can figure out what happened and fix\" (2026-12-20); 6 images, 4,550.7 s, 6,492 input / 2,379 output tokens, 4,523 MiB peak RSS, $0. Completion validation and retries in #3516.",
+          "roles": ["role:setting", "role:assets"],
+          "words": ["describe a map"]
+        },
+        {
+          "name": "CLIP ViT-L/14",
+          "link": "https://huggingface.co/openai/clip-vit-large-patch14",
+          "line": "Quick local VTT tag fallback",
+          "licence": "MIT",
+          "status": "preferred",
+          "date": "2026-12-20",
+          "note": "#3493 arm A, approved (no note); 6 images, 125.0 s, 2,076 MiB peak RSS, $0.",
+          "roles": ["role:setting", "role:assets"],
+          "words": ["describe a map", "tag a map"]
+        },
+        {
+          "name": "Florence-2-large",
+          "link": "https://huggingface.co/florence-community/Florence-2-large",
+          "line": "Local map caption, OCR and detection",
+          "licence": "MIT",
+          "status": "deprioritized",
+          "date": "2026-12-20",
+          "note": "#3493 arm B, needs changes; feedback: \"mostly empty, bad.\" (2026-12-20); 6 images, 1,166.9 s, 20,994 input / 1,041 output tokens, 4,850 MiB peak RSS, $0.",
+          "roles": ["role:setting", "role:assets"],
+          "words": ["read text on a map", "describe a map"]
+        },
+        {
+          "name": "ProFantasy Campaign Cartographer 3+",
+          "link": "https://www.profantasy.com",
+          "line": "Owned map tool; 2,117 CC3+ layouts searchable via gm maps",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-11-24",
+          "note": "used by gm-map-inspiration",
+          "roles": ["role:setting"],
+          "words": ["dungeon layout", "city map", "fantasy map", "map to learn from"]
+        },
+        {
+          "name": "simplex-noise",
+          "link": "https://github.com/jwagner/simplex-noise.js",
+          "line": "Noise for terrain",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:setting", "role:vfx"],
+          "words": ["hills", "natural terrain", "random landscape", "clouds"],
+          "engine": "browser"
+        },
+        {
+          "name": "Tiled",
+          "link": "https://www.mapeditor.org",
+          "line": "Map editor; Tiled JSON chosen as adapter map format",
+          "licence": "GPL editor / BSD-2 libtiled",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:setting"],
+          "words": ["draw a map", "draw the level", "tile map", "level editor"]
+        },
+        {
+          "name": "Wave Function Collapse (mxgmn) + JS port",
+          "link": "https://github.com/mxgmn/WaveFunctionCollapse",
+          "line": "Tile procgen by constraint propagation",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:setting", "role:gameplay"],
+          "words": ["fill in the rest", "draw the level", "random level", "endless map", "new dungeon every time"],
+          "engine": "browser"
+        },
+        {
+          "name": "Konva",
+          "link": "https://github.com/konvajs/konva",
+          "line": "Canvas scene graph with drag, transform and export for editor-mode 2D layouts",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-15",
+          "note": "ethanm876 thread",
+          "roles": ["role:app", "role:setting"],
+          "words": ["drag and drop", "move and resize", "place objects on a canvas"],
+          "engine": "browser"
+        },
+        {
+          "name": "ProceduralTerrains",
+          "link": "https://github.com/ZyFou/ProceduralTerrains",
+          "line": "three.js mountains and terrain generator; under 1,000 stars, so name the exception",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-12-31",
+          "roles": ["role:setting", "role:3d"],
+          "words": ["mountains", "landscape", "island", "hills"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "Bevy tile/asset crates (bevy_ecs_tilemap, bevy_ecs_ldtk, bevy_asset_loader)",
+          "line": "Format/source adapter crates; closest analogue to pack adapters",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-01"
+        },
+        {
+          "name": "LDtk",
+          "link": "https://github.com/deepnight/ldtk",
+          "line": "Level editor with editor-neutral map JSON",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "RPG Maker",
+          "line": "Fixed tileset/sheet format conventions prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-01"
+        }
+      ]
+    },
+    {
+      "name": "Agent skills & agent tooling",
+      "entries": [
+        {
+          "name": "agent-sprite-forge (Sprite Forge)",
+          "link": "https://github.com/0x0funky/agent-sprite-forge",
+          "line": "2D sprite and code-art skills with scripts (two of its five are in the pack)",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-11-08",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:sprite", "role:vfx"],
+          "words": ["draw a sprite", "sprite sheet", "walking animation", "hero sprite"],
+          "style": "pixel"
+        },
+        {
+          "name": "anthropics/skills",
+          "link": "https://github.com/anthropics/skills",
+          "line": "Anthropic skills incl. frontend-design",
+          "licence": "Apache-2.0",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by skill evals (internal), gm-verify, gm-vfx, gm-props-procedural, gm-ui-hud",
+          "roles": ["role:ui", "role:tooling"],
+          "words": ["how to design a page", "write a skill"]
+        },
+        {
+          "name": "AnyKit",
+          "link": "https://github.com/apekshik/anykit",
+          "line": "Prop-kit method: Tripo/Meshy image-to-3D, pick per item, normalise",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-11-21",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d", "role:assets"],
+          "words": ["set of props", "picture to 3d model", "props that match"],
+          "style": "3d"
+        },
+        {
+          "name": "AnyMachine",
+          "link": "https://github.com/apekshik/anymachine",
+          "line": "Reference-based Blender prop and machine build method",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-11-18",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:3d"],
+          "words": ["machine model", "gears", "vehicle", "prop from a picture"],
+          "style": "3d"
+        },
+        {
+          "name": "awesome-gamedev-agent-skills",
+          "link": "https://github.com/gamedev-skills/awesome-gamedev-agent-skills",
+          "line": "Engine, discipline, genre and workflow game-dev skills; Phaser 4.2/r186",
+          "licence": "Apache-2.0",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-assets, gm-vfx, gm-audio, gm-game-feel, gm-level-design, gm-performance, gm-progression, gm-ui-hud, gm-input, gm-phaser, gm-three",
+          "roles": ["role:gameplay", "role:tooling"],
+          "words": ["guide to a game genre", "game-dev guide"]
+        },
+        {
+          "name": "CloudAI-X threejs-skills",
+          "link": "https://github.com/CloudAI-X/threejs-skills",
+          "line": "13 three.js r186 API reference skills (WebGPU/TSL aware)",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-core, gm-vfx, gm-kitbash-3d, gm-three",
+          "roles": ["role:3d", "role:vfx"],
+          "words": ["three.js guide", "3d code example"],
+          "engine": "browser",
+          "style": "3d"
+        },
+        {
+          "name": "Compound Engineering skills (ce-brainstorm, ce-plan)",
+          "line": "Brainstorm and plan agent skills",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-11-19",
+          "roles": ["role:game-design", "role:tooling"],
+          "words": ["brainstorm", "plan the work"]
+        },
+        {
+          "name": "compound-engineering design-iterator",
+          "link": "https://github.com/EveryInc/compound-engineering-plugin",
+          "line": "Design-iterator agent made a skill (capture and compare loop)",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-05",
+          "note": "its rounds are in gm-core's design-port.md"
+        },
+        {
+          "name": "develop-web-game skill",
+          "line": "Web game dev/test skill that gm-verify builds on",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-verify",
+          "roles": ["role:qa", "role:gameplay"],
+          "words": ["test a web game", "play and check"],
+          "engine": "browser"
+        },
+        {
+          "name": "GameDev Craft",
+          "link": "https://github.com/ndragun92/gamedev-craft",
+          "line": "19 test-first game-dev skills from two shipped browser games: controls, coop, frame pacing, loading, feedback, onboarding, playtesting, audit, shipping",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-12-18",
+          "note": "its checks are rewritten into gm-audio, gm-combat, gm-game-feel, gm-input, gm-level-design, gm-multiplayer-ready, gm-new-game, gm-performance, gm-playtest, gm-progression, gm-qa, gm-sprite, gm-ui-hud, gm-verify",
+          "roles": ["role:gameplay", "role:controls", "role:combat"],
+          "words": ["responsive controls", "frame pacing", "coop controls", "controls feel slow"],
+          "engine": "browser"
+        },
+        {
+          "name": "its-everdred/skills",
+          "link": "https://github.com/its-everdred/skills",
+          "line": "Kevin's general planning skills, kept as pages",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-12-08",
+          "note": "used by gm-research, gm-build-order",
+          "roles": ["role:game-design", "role:tooling"],
+          "words": ["plan the work", "research first"]
+        },
+        {
+          "name": "pbakaus/impeccable",
+          "link": "https://github.com/pbakaus/impeccable",
+          "line": "Design-workflow skill: critique, audit, adapt",
+          "licence": "Apache-2.0",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-ui-hud, gm-glass",
+          "roles": ["role:ui", "role:app"],
+          "words": ["screen looks plain", "nicer layout", "critique a screen"]
+        },
+        {
+          "name": "Phaser official skills",
+          "link": "https://github.com/phaserjs/phaser/tree/master/skills",
+          "line": "28 Phaser 4 API reference skills, edited with engine commits",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-core, gm-sprites-2d, gm-vfx, gm-input, gm-phaser",
+          "roles": ["role:gameplay", "role:sprite", "role:vfx"],
+          "words": ["phaser guide", "2d code example"],
+          "engine": "browser"
+        },
+        {
+          "name": "pixabay-music skill (host `~/.claude/skills/pixabay-music`)",
+          "line": "Machine-level skill to find Pixabay music for games",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-12-08",
+          "roles": ["role:audio"],
+          "words": ["free music", "background music", "find a song"]
+        },
+        {
+          "name": "pixelcore",
+          "link": "https://github.com/xikhar/pixelcore",
+          "line": "Pixel-art agent skill; laws, palette, motion and check bands adapted",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-12-04",
+          "note": "used by gm-pixel-art",
+          "roles": ["role:sprite", "role:setting"],
+          "words": ["better pixel art", "pixel palette", "pixel shading"],
+          "style": "pixel"
+        },
+        {
+          "name": "sprite-stacking",
+          "link": "https://github.com/danielwh2/sprite-stacking",
+          "line": "Four ortho pixel views carved into spinnable fake-3D slice strip",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-11-21",
+          "roles": ["role:sprite", "role:3d"],
+          "words": ["fake 3d sprite", "rotating car", "stacked sprite"],
+          "style": "pixel"
+        },
+        {
+          "name": "video-to-game",
+          "link": "https://github.com/lovisdotio/video-to-game",
+          "line": "Gameplay clip study and side-by-side compare scripts; fal asset guide",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-11-08",
+          "note": "used by gm-sprite-forge",
+          "roles": ["role:qa", "role:sprite"],
+          "words": ["copy a move from a video", "compare with a clip"]
+        },
+        {
+          "name": "Wet Pixels",
+          "link": "https://github.com/DeadInternetStudios/wet-pixels",
+          "line": "Godot stage that gives flat pixel sprites lamps, shadows, reflections, rain and snow",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2027-01-01",
+          "note": "used by gm-pixel-art",
+          "roles": ["role:vfx", "role:setting"],
+          "words": ["rain", "snow", "puddles", "reflection", "lamps light the street", "pixel shadows", "wet street"],
+          "engine": "godot",
+          "style": "pixel"
+        },
+        {
+          "name": "@modelcontextprotocol/sdk",
+          "link": "https://github.com/modelcontextprotocol/typescript-sdk",
+          "line": "MCP SDK; optional transport exposing game manifest as tools",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:tooling", "role:service"],
+          "words": ["agent controls the game", "mcp server"]
+        },
+        {
+          "name": "openai/plugins game-studio",
+          "link": "https://github.com/openai/plugins",
+          "line": "9 web game skills: HUD budgets, playtest checklist, asset pipeline",
+          "licence": "MIT (declared in plugin.json; no LICENSE file)",
+          "status": "available",
+          "date": "2026-10-24",
+          "note": "used by gm-verify, gm-ui-hud, gm-input, gm-pack-import",
+          "roles": ["role:ui", "role:qa", "role:gameplay"],
+          "words": ["hud size", "playtest checklist"],
+          "engine": "browser"
+        },
+        {
+          "name": "android-emulator-skill",
+          "link": "https://github.com/fluxxion82/android-emulator-skill",
+          "line": "adb scripts to boot, map, tap and log an Android emulator; its keyboard script skips the on-screen keyboard",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-23",
+          "note": "read for gm-qa (v0.10.0, 036a8f9)"
+        },
+        {
+          "name": "blender-game-skills",
+          "link": "https://github.com/majidmanzarpour/blender-game-skills",
+          "line": "Blender game-asset skills: gated phases, round-trip checks",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-12-02",
+          "note": "used by gm-3d"
+        },
+        {
+          "name": "blender-skill (6xvl)",
+          "link": "https://github.com/6xvl/blender-skill",
+          "line": "Blender agent skill: FBX and weight-painting traps",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-12-02",
+          "note": "used by gm-3d"
+        },
+        {
+          "name": "claude-dev-suite vfx-2d skill",
+          "link": "https://skills.lc/claude-dev-suite/claude-dev-suite/claude-dev-suite-claude-dev-suite-skills-gamedev-2d-art-vfx-2d-skill-md",
+          "line": "Community 2D VFX skill; frame counts used as cross-check",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-12-02",
+          "note": "used by gm-vfx"
+        },
+        {
+          "name": "ComposioHQ awesome-claude-skills",
+          "link": "https://github.com/ComposioHQ/awesome-claude-skills",
+          "line": "Claude skills directory; no game entries",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "game-autoresearch skill",
+          "link": "https://github.com/gameautoresearch/gameautoresearch.github.io/tree/main/.agents/skills/game-autoresearch",
+          "line": "Game to RL env: Rust sim, replay viewer, PPO, research loop",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-03",
+          "note": "used by .claude/skills/gm (ratchet rule)"
+        },
+        {
+          "name": "game-creator",
+          "link": "https://github.com/PlayableIntelligence/game-creator",
+          "line": "29 game skills; multiplayer rules, Web Audio patterns",
+          "licence": "MIT (frontmatter only)",
+          "status": "reference-only",
+          "date": "2026-10-24",
+          "note": "used by gm-multiplayer-ready, gm-audio"
+        },
+        {
+          "name": "godogen",
+          "link": "https://github.com/htdt/godogen",
+          "line": "Thin game runtime docs; three.js capture traps, visual-qa taxonomy",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-24",
+          "note": "used by gm-verify, gm-assets, gm-music-compose, gm-sprites-2d"
+        },
+        {
+          "name": "phaserjs editor-starter-template",
+          "link": "https://github.com/phaserjs/editor-starter-template-cursor-javascript",
+          "line": "Phaser starter with Cursor agent rules",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "pixijs-skills",
+          "link": "https://github.com/pixijs/pixijs-skills",
+          "line": "26 PixiJS v8 skills; router + references packaging template",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-24",
+          "note": "used by gm-core"
+        },
+        {
+          "name": "story-skills / drama-skills",
+          "link": "https://github.com/danjdewhurst/story-skills",
+          "line": "Story continuity and drama writing skills",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "travisvn awesome-claude-skills",
+          "link": "https://github.com/travisvn/awesome-claude-skills",
+          "line": "Claude skills directory; no game entries",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "ui-ux-pro-max-skill",
+          "link": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+          "line": "UI/UX skill with style database",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "vercel-labs/skills (skills.sh)",
+          "link": "https://github.com/vercel-labs/skills",
+          "line": "npx skills installer and discovery directory",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "VoltAgent awesome-agent-skills",
+          "link": "https://github.com/VoltAgent/awesome-agent-skills",
+          "line": "Agent skills directory",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Caveman",
+          "link": "https://github.com/JuliusBrussee/caveman",
+          "line": "Shorter agent output to cut token cost",
+          "licence": "Apache-2.0",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "OpenSpec",
+          "link": "https://github.com/Fission-AI/OpenSpec",
+          "line": "Idea-to-spec workflow for coding agents",
+          "licence": "MIT",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "addyosmani/agent-skills",
+          "link": "https://github.com/addyosmani/agent-skills",
+          "line": "Agent workflow skill pack",
+          "licence": "?",
+          "status": "rejected",
+          "why": "overlaps aiur and CE skills",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "ag-kit game-development skills",
+          "link": "https://github.com/vudovn/ag-kit",
+          "line": "Generic game-dev decision tables (mirrored in sickn33, davila7)",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "shallow, no code",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "agentic-awesome-skills",
+          "link": "https://github.com/sickn33/agentic-awesome-skills",
+          "line": "Skill collection mirroring ag-kit game-development",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "shallow, no code",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "anti-slop / Taste Skill",
+          "line": "Agent skills pushing a premium UI look",
+          "licence": "?",
+          "status": "rejected",
+          "why": "premium look misfits playful UI",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "awesome-copilot game-engine",
+          "link": "https://github.com/github/awesome-copilot",
+          "line": "Game engine skill with input references; outdated Phaser 2 code",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "Phaser 2 era code",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "babysitter game-development skills",
+          "link": "https://github.com/a5c-ai/babysitter",
+          "line": "138 game-dev skills that are empty stubs",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "empty stubs",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Claude-Code-Game-Studios",
+          "link": "https://github.com/Donchitos/Claude-Code-Game-Studios",
+          "line": "49-agent Claude Code game studio framework",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "mine patterns only, not adopt",
+          "date": "2026-10-21",
+          "note": "used by gm-verify, gm-ui-hud"
+        },
+        {
+          "name": "claude-code-templates",
+          "link": "https://github.com/davila7/claude-code-templates",
+          "line": "Template collection mirroring ag-kit game-development",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "shallow, no code",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "freshtechbro/claudedesignskills",
+          "link": "https://github.com/freshtechbro/claudedesignskills",
+          "line": "Marketing/web-motion skills (GSAP, Spline)",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "stale, no game content",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "gstack",
+          "line": "Agent workflow skill pack",
+          "licence": "?",
+          "status": "rejected",
+          "why": "overlaps aiur and CE skills",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "majid probe_asset_credentials + generator scripts",
+          "link": "https://github.com/majidmanzarpour/threejs-game-skills",
+          "line": "Key probe and Tripo/Gemini/ElevenLabs generator scripts",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "sources shell profiles; paid APIs",
+          "date": "2026-10-24",
+          "note": "used by gm-verify, gm-vfx, gm-repair, gm-tunables"
+        },
+        {
+          "name": "mattpocock/skills",
+          "link": "https://github.com/mattpocock/skills",
+          "line": "Agent workflow skill pack",
+          "licence": "?",
+          "status": "rejected",
+          "why": "overlaps aiur and CE skills",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "phaser-game-agent",
+          "link": "https://github.com/phaserjs/phaser-game-agent",
+          "line": "Installer wiring CLI to paid Phaser cloud MCP",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "paid hosted MCP, not skills",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "plugin87/ux-ui-agent-skills",
+          "link": "https://github.com/plugin87/ux-ui-agent-skills",
+          "line": "a11y-audit and ux-writing skills",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "thin, missing kit files",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "The Agency",
+          "line": "Agent workflow pack",
+          "licence": "?",
+          "status": "rejected",
+          "why": "overlaps aiur and CE skills",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "token-optimizer",
+          "line": "Agent token reduction tool",
+          "licence": "custom",
+          "status": "rejected",
+          "why": "custom non-permissive licence",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "vercel-labs/agent-skills web-design-guidelines",
+          "link": "https://github.com/vercel-labs/agent-skills",
+          "line": "Web design guidelines skill (unpinned remote fetch)",
+          "licence": "?",
+          "status": "rejected",
+          "why": "fetches mutable remote rules",
+          "date": "2026-10-21"
+        }
+      ]
+    },
+    {
+      "name": "Other (engines, infra, libraries)",
+      "entries": [
+        {
+          "name": "Better Auth",
+          "link": "https://github.com/better-auth/better-auth",
+          "line": "Auth library chosen for the app",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by apps/web",
+          "roles": ["role:service", "role:app"],
+          "words": ["sign in with an account", "create an account", "login"]
+        },
+        {
+          "name": "Butano",
+          "link": "https://github.com/GValiente/butano",
+          "line": "GBA C++ engine House of Loki is built with",
+          "licence": "zlib",
+          "status": "in-use",
+          "date": "2026-12-01",
+          "note": "used by game:house-of-loki",
+          "roles": ["role:import-game", "role:gameplay"],
+          "words": ["game boy advance game", "gba"],
+          "engine": "gba",
+          "style": "pixel"
+        },
+        {
+          "name": "Colyseus",
+          "link": "https://github.com/colyseus/colyseus",
+          "line": "Multiplayer room server with prediction/rollback",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "note": "used by gm-multiplayer-ready",
+          "roles": ["role:multiplayer", "role:service"],
+          "words": ["play online", "online rooms", "friends join", "lobby"],
+          "engine": "browser"
+        },
+        {
+          "name": "esbuild",
+          "link": "https://esbuild.github.io",
+          "line": "JS bundler used to bundle title town",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-31",
+          "roles": ["role:tooling"],
+          "words": ["bundle the code", "build faster"]
+        },
+        {
+          "name": "Game Dev Cheat Sheet",
+          "link": "https://gamedev-cheatsheet.com/",
+          "line": "39 animated game-dev concepts with a prompt line each: feel, camera, time, collisions, 3D, textures. Link it; its text, code and animations have no open licence",
+          "licence": "proprietary",
+          "status": "reference-only",
+          "date": "2026-12-29",
+          "note": "used by gm-game-feel"
+        },
+        {
+          "name": "500 game mechanics to mix and match",
+          "link": "https://davidnorman.dev/game-mixer/",
+          "line": "500 cards by David Norman: a mechanic, its example game, rule and design question. Names and examples are in [mechanics.json](mechanics.json); link the card's own texts, they have no open licence",
+          "licence": "proprietary",
+          "status": "reference-only",
+          "date": "2026-12-29",
+          "note": "used by `gm skills search --kind mechanic`"
+        },
+        {
+          "name": "Game Mechanic Compendium",
+          "link": "https://compendium.tallmove.com/",
+          "line": "Mechanics with rules and example games by James West Jr., behind 375 rows of [mechanics.json](mechanics.json)",
+          "licence": "CC BY 4.0 (credit it)",
+          "status": "in-use",
+          "date": "2026-12-29",
+          "note": "used by `gm skills search --kind mechanic`",
+          "roles": ["role:game-design", "role:gameplay"],
+          "words": ["idea for a game mechanic", "new mechanic", "rules of other games"]
+        },
+        {
+          "name": "mGBA",
+          "link": "https://mgba.io",
+          "line": "GBA emulator hosting House of Loki in browser",
+          "licence": "MPL-2.0",
+          "status": "in-use",
+          "date": "2026-12-01",
+          "note": "used by game:house-of-loki",
+          "roles": ["role:import-game"],
+          "words": ["play a gba game", "game boy advance", "emulator"]
+        },
+        {
+          "name": "OpenRouter",
+          "link": "https://openrouter.ai",
+          "line": "Model API backend for some aiur workers (bwrap sandbox)",
+          "licence": "?",
+          "status": "in-use",
+          "date": "2026-11-06",
+          "roles": ["role:service", "role:tooling"],
+          "words": ["another model", "model provider"]
+        },
+        {
+          "name": "Zod",
+          "link": "https://github.com/colinhacks/zod",
+          "line": "Schema validation; manifest, bridge messages, JSON Schema",
+          "licence": "MIT",
+          "status": "in-use",
+          "date": "2026-10-21",
+          "roles": ["role:service", "role:tooling", "role:app"],
+          "words": ["check the data", "wrong data", "schema validation"]
+        },
+        {
+          "name": "@standard-schema/spec",
+          "line": "Common interface keeping validators swappable",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:tooling", "role:service"],
+          "words": ["check the data", "schema validation"]
+        },
+        {
+          "name": "idb",
+          "link": "https://github.com/jakearchibald/idb",
+          "line": "Promise wrapper over IndexedDB; save outbox",
+          "licence": "ISC",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:service", "role:app", "role:progression"],
+          "words": ["save on the device", "save game offline"],
+          "engine": "browser"
+        },
+        {
+          "name": "Immer",
+          "link": "https://github.com/immerjs/immer",
+          "line": "Patch and inverse-patch undo for editor design doc",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:app"],
+          "words": ["undo in the editor", "redo in the editor", "step back in the editor"],
+          "engine": "browser"
+        },
+        {
+          "name": "ink / inkjs",
+          "link": "https://github.com/inkle/ink",
+          "line": "Narrative scripting language and JS runtime",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "note": "used by gm-dialogue-narration",
+          "roles": ["role:game-design", "role:gameplay"],
+          "words": ["dialogue", "branching story", "choices in a conversation", "talk to a character"],
+          "engine": "browser"
+        },
+        {
+          "name": "LiteLLM",
+          "line": "LLM call router across providers",
+          "licence": "?",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:service", "role:tooling"],
+          "words": ["another model", "model provider"]
+        },
+        {
+          "name": "mGBA WASM (@thenick775/mgba-wasm)",
+          "link": "https://www.npmjs.com/package/@thenick775/mgba-wasm",
+          "line": "GBA emulator in WebAssembly for browser play",
+          "licence": "MPL-2.0",
+          "status": "available",
+          "date": "2026-12-01",
+          "note": "used by House of Loki",
+          "roles": ["role:import-game"],
+          "words": ["play a gba game", "emulator in the browser"]
+        },
+        {
+          "name": "Openverse API",
+          "link": "https://openverse.org",
+          "line": "CC image/audio search API",
+          "licence": "per item",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:assets", "role:audio"],
+          "words": ["free pictures", "free photo", "free sound"]
+        },
+        {
+          "name": "PathFinding.js / easystarjs",
+          "link": "https://github.com/qiao/PathFinding.js",
+          "line": "2D grid pathfinding",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:gameplay", "role:combat"],
+          "words": ["enemies find their way", "pathfinding", "walk around walls", "chase the player"],
+          "engine": "browser"
+        },
+        {
+          "name": "rot.js",
+          "link": "https://github.com/ondras/rot.js",
+          "line": "Roguelike toolkit: FOV, dungeons, pathing, RNG",
+          "licence": "BSD-3",
+          "status": "available",
+          "date": "2026-10-24",
+          "roles": ["role:gameplay", "role:setting"],
+          "words": ["roguelike", "field of view", "random dungeon", "new dungeon every time", "turn order"],
+          "engine": "browser"
+        },
+        {
+          "name": "Vite",
+          "link": "https://github.com/vitejs/vite",
+          "line": "Build tool and HMR",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:tooling", "role:app"],
+          "words": ["build the app", "reload while editing"],
+          "engine": "browser"
+        },
+        {
+          "name": "vite-plugin-pwa",
+          "link": "https://github.com/vite-pwa/vite-plugin-pwa",
+          "line": "PWA/service worker plugin for Vite",
+          "licence": "MIT",
+          "status": "available",
+          "date": "2026-10-21",
+          "roles": ["role:app", "role:tooling"],
+          "words": ["install on the home screen", "works offline"],
+          "engine": "browser"
+        },
+        {
+          "name": "Athena Crisis",
+          "link": "https://github.com/nkzw-tech/athena-crisis",
+          "line": "TS turn-based engine: actions as data, replays",
+          "licence": "MIT (art unlicensed)",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Beads",
+          "link": "https://github.com/steveyegge/beads",
+          "line": "Git-backed issue store (JSONL/Dolt) for agents",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-28"
+        },
+        {
+          "name": "CDEvents",
+          "link": "https://github.com/cdevents/spec",
+          "line": "CI/CD event naming spec on CloudEvents",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-11-29"
+        },
+        {
+          "name": "Cloudflare Sandbox SDK",
+          "link": "https://github.com/cloudflare/sandbox-sdk",
+          "line": "Container sandboxes on Cloudflare",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Construct 3",
+          "line": "Behaviours with properties panels as prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Core (Manticore)",
+          "line": "Closed game platform; custom properties prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "DBOS Transact",
+          "link": "https://docs.dbos.dev",
+          "line": "Durable workflows library on Postgres",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-11-28"
+        },
+        {
+          "name": "devkitARM",
+          "link": "https://devkitpro.org",
+          "line": "GBA cross-compiler toolchain",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-12-01"
+        },
+        {
+          "name": "Dexie",
+          "link": "https://github.com/dexie/Dexie.js",
+          "line": "IndexedDB wrapper (heavier)",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "E2B",
+          "link": "https://github.com/e2b-dev/E2B",
+          "line": "Firecracker sandbox VMs for build agents",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "ellisonleao/magictools",
+          "link": "https://github.com/ellisonleao/magictools",
+          "line": "Curated list of game development tools",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Firecracker",
+          "link": "https://github.com/firecracker-microvm/firecracker",
+          "line": "MicroVM isolation",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Gas Town",
+          "link": "https://github.com/gastownhall/gastown",
+          "line": "Go agent orchestrator with Beads store",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-29"
+        },
+        {
+          "name": "geckos.io",
+          "link": "https://github.com/geckosio/geckos.io",
+          "line": "WebRTC unreliable transport for games",
+          "licence": "BSD-3",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "GGPO",
+          "link": "https://github.com/pond3r/ggpo",
+          "line": "Rollback netcode reference",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Godot",
+          "line": "Engine; export hints and addons folder as prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Google Four Keys",
+          "link": "https://github.com/dora-team/fourkeys",
+          "line": "DORA metrics pipeline (archived)",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-11-29"
+        },
+        {
+          "name": "gVisor",
+          "link": "https://github.com/google/gvisor",
+          "line": "User-space kernel sandbox",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Healthchecks.io",
+          "link": "https://healthchecks.io",
+          "line": "Dead-man switch cron monitoring",
+          "licence": "BSD-3",
+          "status": "reference-only",
+          "date": "2026-11-28"
+        },
+        {
+          "name": "llama.cpp",
+          "link": "https://github.com/ggml-org/llama.cpp",
+          "line": "Local GGUF model runtime incl. audio projectors",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "LOVE2D libraries (STI, anim8, bump)",
+          "line": "Single-file map, sprite-grid and collision libs; prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-01"
+        },
+        {
+          "name": "Mergify merge queue",
+          "link": "https://docs.mergify.com/merge-queue/batches",
+          "line": "Batched merge queue with bisection",
+          "licence": "commercial",
+          "status": "reference-only",
+          "date": "2026-11-29"
+        },
+        {
+          "name": "mutative",
+          "line": "Faster Immer-compatible immutable updates",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Nakama",
+          "link": "https://github.com/heroiclabs/nakama",
+          "line": "Game backend server (Go)",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Oban",
+          "link": "https://github.com/oban-bg/oban",
+          "line": "Elixir durable job library",
+          "licence": "Apache-2.0",
+          "status": "reference-only",
+          "date": "2026-11-28"
+        },
+        {
+          "name": "OpenAI Symphony",
+          "link": "https://github.com/openai/symphony",
+          "line": "Issue-to-PR agent orchestration spec + Elixir impl",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-29"
+        },
+        {
+          "name": "OpenHands stuck detector",
+          "link": "https://github.com/OpenHands/software-agent-sdk",
+          "line": "Agent loop/stuck detection patterns",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-11-29"
+        },
+        {
+          "name": "PartyKit",
+          "line": "Durable Objects multiplayer backend used by game-creator",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "PartyServer / PartyKit",
+          "link": "https://github.com/cloudflare/partykit",
+          "line": "Cloudflare realtime room servers",
+          "licence": "ISC",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "pg-boss / graphile-worker",
+          "link": "https://github.com/timgit/pg-boss",
+          "line": "Postgres job queues",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Phaser examples",
+          "link": "https://github.com/phaserjs/examples",
+          "line": "2,541 indexed Phaser 4 examples",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "PICO-8",
+          "line": "Fantasy console; self-contained carts prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-01"
+        },
+        {
+          "name": "Railway Sandboxes",
+          "link": "https://railway.com",
+          "line": "Ephemeral isolated VMs on Railway",
+          "licence": "MIT SDK",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Roblox Studio",
+          "line": "Attributes, tags and ChangeHistory undo transactions as prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Scratch",
+          "line": "Per-sprite variables and selection UX prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Super Mario Maker / Game Builder Garage / Dreams",
+          "line": "Console game makers; place-select-tweak UX prior art",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "symphony-ts (community ports)",
+          "link": "https://github.com/OasAIStudio/symphony-ts",
+          "line": "TypeScript ports of Symphony",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-29"
+        },
+        {
+          "name": "Vibe Kanban",
+          "link": "https://github.com/BloopAI/vibe-kanban",
+          "line": "Rust kanban for coding agents",
+          "licence": "?",
+          "status": "reference-only",
+          "date": "2026-11-29"
+        },
+        {
+          "name": "Workbox",
+          "link": "https://developer.chrome.com/docs/workbox",
+          "line": "Service worker caching library",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-11-02"
+        },
+        {
+          "name": "Trystero",
+          "link": "https://github.com/dmotz/trystero",
+          "line": "Serverless peer-to-peer rooms; shows players each other's IP address, and our rooms service covers the need",
+          "licence": "MIT",
+          "status": "reference-only",
+          "date": "2026-12-31"
+        },
+        {
+          "name": "Automerge",
+          "line": "CRDT for collaborative editing",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "CheerpJ",
+          "link": "https://cheerpj.com",
+          "line": "Java-in-browser runtime (deprecated Mindustry web path)",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "Emscripten",
+          "link": "https://emscripten.org",
+          "line": "C/C++ to WASM toolchain for browser game ports",
+          "licence": "MIT",
+          "status": "punted",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "Gas City / Beads",
+          "line": "Agent orchestration candidate; hybrid spike with aiur",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-12-03"
+        },
+        {
+          "name": "Luanti (Minetest engine)",
+          "link": "https://www.luanti.org",
+          "line": "Voxel game engine; Mineclonia/VoxeLibre adapter candidate",
+          "licence": "LGPL-2.1",
+          "status": "punted",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "TeaVM",
+          "link": "https://teavm.org",
+          "line": "Java bytecode to JS/WASM compiler (Mindustry web path)",
+          "licence": "Apache-2.0",
+          "status": "punted",
+          "date": "2026-11-26"
+        },
+        {
+          "name": "Yjs",
+          "line": "CRDT for collaborative editing",
+          "licence": "?",
+          "status": "punted",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "agentmemory",
+          "line": "Agent memory tool",
+          "licence": "?",
+          "status": "rejected",
+          "why": "not a current need",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Authelia",
+          "line": "Self-hosted auth server",
+          "licence": "?",
+          "status": "rejected",
+          "why": "Better Auth already chosen",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "bitECS",
+          "line": "Entity-component-system library",
+          "licence": "MPL-2.0",
+          "status": "rejected",
+          "why": "ECS alternative not chosen",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "changesets / semantic-release",
+          "link": "https://github.com/changesets/changesets",
+          "line": "Release/versioning tools",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "npm-centric; copy idea only",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Cognee",
+          "line": "Agent memory tool",
+          "licence": "?",
+          "status": "rejected",
+          "why": "not a current need",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Comlink",
+          "link": "https://github.com/GoogleChromeLabs/comlink",
+          "line": "RPC over postMessage",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "proxies arbitrary calls, wrong for validated allowlist",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Daytona",
+          "link": "https://github.com/daytonaio/daytona",
+          "line": "Dev sandbox platform",
+          "licence": "AGPL (archived)",
+          "status": "rejected",
+          "why": "archived, went private",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "fal.ai",
+          "link": "https://fal.ai/terms",
+          "line": "Hosted generative model API",
+          "licence": "?",
+          "status": "rejected",
+          "why": "end users must be 18+",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "FreeLLMAPI",
+          "line": "Agent/AI tool from r/BestGitHubRepos scan",
+          "licence": "?",
+          "status": "rejected",
+          "why": "wrong fit",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "gods-eye-view",
+          "line": "Agent/AI tool from r/BestGitHubRepos scan",
+          "licence": "?",
+          "status": "rejected",
+          "why": "wrong fit",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Hindsight",
+          "line": "Agent memory tool",
+          "licence": "?",
+          "status": "rejected",
+          "why": "not a current need",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Keycloak",
+          "line": "Self-hosted auth server",
+          "licence": "?",
+          "status": "rejected",
+          "why": "Better Auth already chosen",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "koota",
+          "line": "Entity-component-system library",
+          "licence": "ISC",
+          "status": "rejected",
+          "why": "ECS alternative not chosen",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "MCP for Unity",
+          "line": "Agent/AI tool from r/BestGitHubRepos scan",
+          "licence": "?",
+          "status": "rejected",
+          "why": "wrong fit",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "miniplex",
+          "line": "Entity-component-system library",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "ECS alternative not chosen",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Modal",
+          "link": "https://modal.com",
+          "line": "Cloud GPU training platform",
+          "licence": "Apache-2.0",
+          "status": "rejected",
+          "why": "needs spend",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "OmniRoute",
+          "link": "https://github.com/diegosouzapw/OmniRoute",
+          "line": "Routes LLM calls to cheap models",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "stars look inflated; LiteLLM safer",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Penpal",
+          "line": "iframe postMessage RPC",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "below 1k-star rule",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Plausible",
+          "link": "https://github.com/plausible/analytics",
+          "line": "Web analytics",
+          "licence": "AGPL-3.0",
+          "status": "rejected",
+          "why": "AGPL",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Pocket ID",
+          "line": "Self-hosted auth server",
+          "licence": "?",
+          "status": "rejected",
+          "why": "Better Auth already chosen",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "PostHog",
+          "link": "https://github.com/PostHog/posthog",
+          "line": "Product analytics (self-host heavy)",
+          "licence": "MIT (ee proprietary)",
+          "status": "rejected",
+          "why": "too heavy to self-host",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Project AIRI",
+          "line": "Agent/AI tool from r/BestGitHubRepos scan",
+          "licence": "?",
+          "status": "rejected",
+          "why": "wrong fit",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "REA (morluto/rea)",
+          "line": "Binary reverse-engineering agent",
+          "licence": "?",
+          "status": "rejected",
+          "why": "too deep, star count not credible",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "reflect-metadata",
+          "line": "Decorator metadata for live-object inspector",
+          "licence": "?",
+          "status": "rejected",
+          "why": "live-object inspector alternative not chosen",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Replicate",
+          "line": "Hosted generative model API",
+          "licence": "?",
+          "status": "rejected",
+          "why": "terms say not suitable for children",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Restate / Inngest",
+          "link": "https://restate.dev",
+          "line": "Durable execution engines",
+          "licence": "BSL 1.1 / SSPL",
+          "status": "rejected",
+          "why": "licences",
+          "date": "2026-11-28"
+        },
+        {
+          "name": "seedrandom",
+          "link": "https://github.com/davidbau/seedrandom",
+          "line": "Seeded PRNG",
+          "licence": "MIT (unverified)",
+          "status": "rejected",
+          "why": "stale; inline mulberry32",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Temporal",
+          "link": "https://temporal.io",
+          "line": "Durable workflow engine (server + DB)",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "too heavy for one host",
+          "date": "2026-11-28"
+        },
+        {
+          "name": "Umami",
+          "link": "https://github.com/umami-software/umami",
+          "line": "Page-view analytics",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "page views, not gameplay",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "UniMate",
+          "line": "Agent/AI tool from r/BestGitHubRepos scan",
+          "licence": "?",
+          "status": "rejected",
+          "why": "wrong fit",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Valibot",
+          "line": "Smaller schema validator alternative to Zod",
+          "licence": "MIT",
+          "status": "rejected",
+          "why": "not needed, Zod covers it",
+          "date": "2026-10-21"
+        },
+        {
+          "name": "Yarn Spinner / yarn-bound",
+          "link": "https://github.com/YarnSpinnerTool/YarnSpinner",
+          "line": "Dialogue system (C#); yarn-bound JS port",
+          "licence": "MIT / ISC",
+          "status": "rejected",
+          "why": "no maintained JS runtime",
+          "date": "2026-10-21",
+          "note": "used by gm-dialogue-narration"
+        }
+      ]
+    }
+  ]
+}

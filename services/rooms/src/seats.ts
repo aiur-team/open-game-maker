@@ -74,6 +74,20 @@ export function electPrimary(state: GameRoomState): number | undefined {
   return [...state.seats].find((seat) => seat.userId !== '' && seat.connected && !seat.forfeited)?.seat;
 }
 
+/** Who is connected and still plays. */
+export const connectedUsers = (state: GameRoomState): string[] =>
+  [...state.seats].filter((seat) => seat.connected && !seat.forfeited).map((seat) => seat.userId);
+
+/** In whose name a pause from before the match goes on: who paused, or else somebody who is away, or anybody. */
+export function pauserOf(
+  state: GameRoomState,
+  userId: string,
+  away: ReadonlyMap<string, number>,
+): SeatState | undefined {
+  const seats = [...state.seats].filter((row) => row.userId !== '' && !row.forfeited);
+  return seats.find((row) => row.userId === userId) ?? seats.find((row) => away.has(row.userId)) ?? seats[0];
+}
+
 /** Every seat is empty or given up. */
 export const nobodyPlays = (state: GameRoomState): boolean =>
   [...state.seats].every((seat) => seat.userId === '' || seat.forfeited);
