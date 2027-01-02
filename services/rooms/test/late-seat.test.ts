@@ -159,15 +159,20 @@ describe('a match that waits for a late seat', () => {
     stopOwner();
   }, 20_000);
 
-  it('goes on with another page of the same player, and does not wait for the frozen one', async () => {
+  /** A second page of the guest, which answers the room. */
+  async function secondPage(room: Awaited<ReturnType<typeof match>>['room']) {
+    const page = await connect(harness.testServer, room, 'guest', 'player');
+    const { epoch } = room.state;
+    page.onMessage('net.pause.probe', () => page.send('net.pause.position', { epoch, tick: 90 }));
+    page.onMessage('net.pause.prepare', ({ tick }: { tick: number }) => page.send('net.pause.ack', { epoch, tick }));
+    page.send('net.pause.position', { epoch, tick: 0 });
+    page.send('match.pause.request', { away: true });
+    return page;
+  }
+
+  it('goes on with another page of the same player, and with the frozen one once that is heard again', async () => {
     const { room, guest, play, seat, silent, stopOwner, stopGuest } = await match();
-    const other = await connect(harness.testServer, room, 'guest', 'player');
-    other.onMessage('net.pause.probe', () => other.send('net.pause.position', { epoch: room.state.epoch, tick: 90 }));
-    other.onMessage('net.pause.prepare', ({ tick }: { tick: number }) =>
-      other.send('net.pause.ack', { epoch: room.state.epoch, tick }),
-    );
-    other.send('net.pause.position', { epoch: room.state.epoch, tick: 0 });
-    other.send('match.pause.request', { away: true });
+    const other = await secondPage(room);
     await sleep(1_500);
     stopGuest();
     silent.add(guest);
@@ -176,7 +181,29 @@ describe('a match that waits for a late seat', () => {
     const stopOther = play(other);
     await waitFor(() => room.state.matchPausedBy === '', 'the match goes on', 5_000);
     expect(seat('guest')).toMatchObject({ connected: true, forfeited: false });
+
+    silent.delete(guest);
+    const stopBack = play(guest);
+    await sleep(500);
     stopOther();
+    await other.leave();
+    await sleep(500);
+    expect(room.state.matchPausedBy).toBe('');
+    stopBack();
+    stopOwner();
+  }, 20_000);
+
+  it('takes a page that hides for no menu, also with a second page open', async () => {
+    const { room, guest, stopOwner, stopGuest } = await match();
+    await secondPage(room);
+    await sleep(1_000);
+    guest.send('match.pause.request', {});
+    guest.send('match.pause.request', { away: true });
+    await waitFor(() => room.state.matchPausedBy === 'guest', 'paused for the guest', 2_000);
+    await sleep(500);
+    guest.send('match.pause.request', { away: false });
+    await waitFor(() => room.state.matchPausedBy === '', 'the match goes on', 6_000);
+    stopGuest();
     stopOwner();
   }, 20_000);
 

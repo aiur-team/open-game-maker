@@ -21,7 +21,7 @@ import { clientGrant, rejection, sendDesign } from './room-errors.js';
 import { canStart, matchNews, mintEpoch, resumeAt, startPayload, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
 import { AwayVote } from './away-vote.js';
-import { awayFromAll, isLeftBehind } from './left-behind.js';
+import { awayFromAll, isLeftBehind, leaveFrozen, unfreeze } from './left-behind.js';
 import { awayToGiveUp, awayTooLong, type EndReason, postEnded, rejoinWaitMs, roomTimings } from './lifecycle.js';
 import { type RoomTimings, shortWaitMs } from './lifecycle.js';
 import { isGamesUrl, normalizePayload, payloadOf, restamp, withoutType } from './messages.js';
@@ -487,6 +487,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private handleNetMessage(client: Client, message: NetClientMessage): void {
+    unfreeze(client);
     // A page he left behind does not speak for the one he plays on.
     if (!isLeftBehind(client, this.clients)) this.hear(client);
     switch (message.t) {
@@ -710,7 +711,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private pauseMatch(client: Client, away = false): void {
     const seat = this.isV2 && this.pauseOnDisconnect ? this.seatFor(client) : undefined;
     if (seat === undefined || seat.forfeited) return;
-    if (away) client.userData = { ...client.userData, away };
+    if (away) client.userData = { ...client.userData, away, frozen: false };
     if (isLeftBehind(client, this.clients)) return this.stopOrResumeWhenReady();
     if (away) {
       // Not again: a page that nobody looks at also says so each time it has lost its connection.
@@ -726,7 +727,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const pause = () => this.state.phase === 'playing' && inUse() && this.pauseSeat(seat, away, inUse);
     // A hidden page asks for an ordinary pause first and says that it is away right after.
     if (away || sessionsOf(this.clients, seat.userId).length === 1) pause();
-    else this.clock.setTimeout(pause, 250);
+    else this.clock.setTimeout(() => void (client.userData?.away || pause()), 250);
   }
 
   private pauseSeat(seat: SeatState, away: boolean, available: () => boolean): void {
@@ -889,10 +890,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   /** This is the page he looks at. One of his that made the match stop is frozen, and nobody waits for it any more. */
   private playsOn(client: Client): void {
     client.userData = { ...client.userData, away: false };
-    const { sub } = clientGrant(client);
-    const frozen = this.silence.isLate(sub) ? this.awaitedPages() : [];
-    for (const page of frozen)
-      if (page !== client && clientGrant(page).sub === sub) page.userData = { ...page.userData, away: true };
+    if (this.silence.isLate(clientGrant(client).sub)) leaveFrozen(client, this.awaitedPages());
   }
 
   /** He looks at the page again. */
@@ -913,10 +911,11 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const occupied = [...this.state.seats].filter((row) => row.userId !== '' && !row.forfeited);
     // Where the others vote, a Resume gives nobody up.
     const late = this.awayVote.decides ? [] : awayToGiveUp(this.timings, this.state, this.matchAwayHolds, seat.userId);
-    const pauserSeated = occupied.some((row) => row.userId === this.state.matchPausedBy && !late.includes(row.userId));
-    const allowed = seat.userId === this.state.matchPausedBy || occupied.length === 2 || !pauserSeated;
+    const pauser = this.matchMenuPause?.userId ?? this.state.matchPausedBy;
+    const pauserSeated = occupied.some((row) => row.userId === pauser && !late.includes(row.userId));
+    const allowed = seat.userId === pauser || occupied.length === 2 || !pauserSeated;
     // He looks at the page again, and his game still has to run up to the common stop.
-    if (allowed || this.matchMenuPause?.userId === seat.userId) this.matchMenuPause = undefined;
+    if (allowed) this.matchMenuPause = undefined;
     this.endAbsence(seat.userId);
     if (allowed) this.matchResumeRequested = true;
     if (allowed) late.forEach((userId) => this.sendAwayLate(userId));
