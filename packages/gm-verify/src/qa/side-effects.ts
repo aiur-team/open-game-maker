@@ -52,6 +52,9 @@ const MOST_PRESSES = 20;
 /** What changes by itself in this share of the looks or less is an event, such as a piece that lands. */
 const RARE = 0.5;
 
+/** Chance explains a change so badly that a person should know of it, though it is no fault. */
+const DOUBT = 0.01;
+
 type Extra = { name: string; change: Change; chance: number; hits: number; of: number };
 const value = (json = 'nothing'): string => (json.length > 40 ? `${json.slice(0, 40)}...` : json);
 
@@ -130,12 +133,12 @@ export class SideEffects {
     );
   }
 
-  /** As sure as a control is proven: one of many fields changes by chance more easily than the one that was asked for. */
-  #sure(extras: readonly Extra[]): Extra[] {
-    return extras.filter(({ chance }) => chance * extras.length <= ALONE.chance);
+  /** One of many fields changes by chance more easily than the one that was asked for. */
+  #sure(extras: readonly Extra[], chance = ALONE.chance): Extra[] {
+    return extras.filter((extra) => extra.chance * extras.length <= chance);
   }
 
-  /** What is wrong with the control, in words. */
+  /** What is wrong with the control, in words; as sure as a control is proven. */
   fault(control: string, may: readonly string[]): string | undefined {
     const sure = this.#sure(this.#extras(control, may)).filter(({ hits, of }) => hits >= SHARE * of);
     if (!sure.length) return undefined;
@@ -148,7 +151,7 @@ export class SideEffects {
 
   /** What it may change beside that, where only a person can tell it from what the game does by itself. */
   doubt(control: string, may: readonly string[]): string | undefined {
-    const [most] = this.#sure(this.#extras(control, may, true));
+    const [most] = this.#sure(this.#extras(control, may, true), DOUBT);
     return (
       most &&
       `"${control}" may also change ${most.name}: it changed with ${most.hits} of ${most.of} presses, but perhaps by itself`
