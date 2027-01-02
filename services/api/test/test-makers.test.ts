@@ -72,7 +72,7 @@ it('lets a second test maker find, copy and offer to a test game, and its maker 
   expect(sent.status).toBe(201);
   const { id } = (await sent.json()) as { id: string };
   expect((await offersOf(makerA.userId)).map((waiting) => waiting.id)).toEqual([id]);
-  expect((await decide(id, 'take')).status).toBe(200);
+  expect((await decide(id, 'take')).status).toBe(201);
 });
 
 it('keeps test games from a real maker and out of every list of an administrator', async () => {

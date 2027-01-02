@@ -1,5 +1,5 @@
 import { authorize } from '@ogm/policy';
-import { schema } from '@ogm/db';
+import { schema, type Db } from '@ogm/db';
 import { eq, isNull } from 'drizzle-orm';
 
 import { GameCommand, type CreatorCommandsPage, type GameCommandsPage, type Principal } from '@ogm/contracts';
@@ -270,6 +270,8 @@ export async function listProductQuestions(deps: AppDeps, game: GameRow, origin?
     .sort((left, right) => left.opened_at.localeCompare(right.opened_at));
 }
 
+const undelistedGames = (db: Db) => db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all();
+
 // The menu's decision inbox: every game the caller may edit, in priority order. A Command that blocks its build comes
 // first, then the one that has waited longest. Product questions are not listed one by one: a game with at least the
 // threshold of them queued gets one voice-session entry instead (never pushed or opened on its own, #596).
@@ -287,12 +289,7 @@ export async function listCreatorCommands(
   const actor = actorFromPrincipal(principal);
   const games =
     includeQuestions && !ownOnly && isReviewAdmin(deps, principal)
-      ? deps.db
-          .select()
-          .from(schema.games)
-          .where(isNull(schema.games.delistedAt))
-          .all()
-          .filter(listsGame(deps.db, actor))
+      ? undelistedGames(deps.db).filter(listsGame(deps.db, actor))
       : listGames(deps.db, actor).filter(
           (game) =>
             (!ownOnly ||
