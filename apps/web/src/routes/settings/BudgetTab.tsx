@@ -1,13 +1,15 @@
 import { useSearchParams } from 'react-router';
 
 import { GlassSegmented } from '../../components/glass';
-import { EnergyAdmin } from '../../features/energy/EnergyAdmin';
 import { EnergyScreen } from '../../features/energy/EnergyScreen';
-import { ResourceShares } from '../../features/energy/ResourcesScreen';
+import { UsedByGame, UsedByPerson } from '../../features/energy/UsedBy';
 import { useCapability } from '../../lib/api/capability';
 import { realRole } from '../../lib/api/view-as';
 import { AdminGate } from '../admin/AdminGate';
-import { Budgets } from '../admin/Budgets';
+import { AdminError } from '../admin/AdminError';
+import { BuildLimits } from '../admin/BuildLimits';
+import { ProviderCosts } from '../admin/costs/ProviderCosts';
+import { useAdminCosts } from '../admin/costs/useCosts';
 
 const MINE = 'me';
 
@@ -41,18 +43,21 @@ export function BudgetTab() {
       )}
       {everyone ? (
         <AdminGate>
-          <div className="admin-content">
-            <Budgets />
-            <ResourceShares of="everyone" />
-            <EnergyAdmin />
-          </div>
+          <Everyone />
         </AdminGate>
       ) : (
         <>
           <EnergyScreen />
-          <ResourceShares of="my-games" />
+          <UsedByGame />
         </>
       )}
     </>
   );
+}
+
+function Everyone() {
+  const costs = useAdminCosts();
+  if (costs.isPending) return <p role="status">Loading…</p>;
+  if (costs.isError) return <AdminError errors={[costs.error]} />;
+  return <ProviderCosts costs={costs.data} people={<UsedByPerson />} limits={<BuildLimits />} />;
 }

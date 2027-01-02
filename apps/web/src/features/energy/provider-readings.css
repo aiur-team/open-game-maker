@@ -1,0 +1,23 @@
+/* A reading over the last 30 days, under its bar. */
+.energy-spark {
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+}
+.energy-spark polyline {
+  fill: none;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.energy-spark-reported {
+  stroke: var(--ogm-role-working);
+  fill: var(--ogm-role-working);
+}
+.energy-spark-estimate {
+  stroke: var(--ogm-role-create);
+  fill: var(--ogm-role-create);
+  stroke-dasharray: 4 3;
+}
+.energy-spark-band {
+  fill: color-mix(in srgb, var(--ogm-role-create) 35%, transparent);
+}

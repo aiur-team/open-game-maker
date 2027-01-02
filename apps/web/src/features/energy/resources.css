@@ -36,8 +36,3 @@
   --studio-orb-top: calc(var(--safe-t) + 24px);
   --studio-orb-right: max(40px, var(--safe-r));
 }
-/* Inside Settings > Budget the shares lie on the page itself. */
-.ogm-board.rs-inline {
-  overflow: visible;
-  background: none;
-}

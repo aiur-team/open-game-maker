@@ -50,8 +50,9 @@ export function useResourceContexts() {
   });
 }
 
-export function useResourceAdminContexts() {
+export function useResourceAdminContexts(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: energyKeys.resources('admin'),
     queryFn: () => api<ResourceAdminContexts>('/energy/resources/admin'),
     refetchInterval: REFRESH_MS,
@@ -63,37 +64,23 @@ export function useSetPreference() {
   return useMutation({
     mutationFn: (preference: EnergyPreference) =>
       api<EnergyView>('/energy/preference', { method: 'PUT', reauthenticate: true, json: { preference } }),
-    onSuccess: (view) => {
-      queryClient.setQueryData(energyKeys.view(), view);
-      return queryClient.invalidateQueries({ queryKey: energyKeys.admin() });
-    },
+    onSuccess: (view) => queryClient.setQueryData(energyKeys.view(), view),
   });
 }
 
-export function useSaveLimits() {
+/** What all builds together may use, and what the agent plans cost: both are instance-wide and an admin's to set. */
+export function useSaveEnergy() {
   return useMutation({
-    mutationFn: (limits: EnergyLimits) =>
-      api<EnergyAdminView>('/energy/admin/limits', { method: 'PUT', reauthenticate: true, json: limits }),
+    mutationFn: ({ limits, caps }: { limits?: EnergyLimits; caps?: EnergyCapsUpdate }) =>
+      limits
+        ? api<EnergyAdminView>('/energy/admin/limits', { method: 'PUT', reauthenticate: true, json: limits })
+        : api<EnergyAdminView>('/energy/admin/caps', { method: 'PUT', reauthenticate: true, json: caps }),
     onSuccess: (view) => {
       queryClient.setQueryData(energyKeys.admin(), view);
       return queryClient.invalidateQueries({ queryKey: energyKeys.view(), exact: true });
     },
   });
 }
-
-export function useSaveCaps() {
-  return useMutation({
-    mutationFn: (caps: EnergyCapsUpdate) =>
-      api<EnergyAdminView>('/energy/admin/caps', { method: 'PUT', reauthenticate: true, json: caps }),
-    onSuccess: (view) => queryClient.setQueryData(energyKeys.admin(), view),
-  });
-}
-
-export const WINDOW_LABELS: Record<EnergyWindowName, string> = {
-  day: 'Today',
-  week: 'This week',
-  month: 'This month',
-};
 
 const WINDOW_PHRASES: Record<EnergyWindowName, string> = { day: 'today', week: 'this week', month: 'this month' };
 
