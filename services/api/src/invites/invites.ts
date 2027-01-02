@@ -220,6 +220,17 @@ export function invitedAddresses(db: AppDeps['db'], gameId: string, nowMs = Date
   return [...new Set(waiting.map(({ email }) => email.toLowerCase()))];
 }
 
+/** Takes back every invitation to this game that still waits for the address; false when none did. */
+export function withdrawInvitations(db: AppDeps['db'], gameId: string, email: string, nowMs = Date.now()): boolean {
+  const { invitations } = schema;
+  const withdrawn = db
+    .update(invitations)
+    .set({ revokedAt: new Date(nowMs).toISOString() })
+    .where(and(eq(sql`lower(${invitations.email})`, email.trim().toLowerCase()), unopened(gameId, nowMs)))
+    .run();
+  return withdrawn.changes > 0;
+}
+
 function isTestInvitation(db: AppDeps['db'], gameId: string): boolean {
   return Boolean(
     db.select({ test: schema.games.test }).from(schema.games).where(eq(schema.games.id, gameId)).get()?.test,

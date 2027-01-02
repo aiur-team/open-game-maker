@@ -58,6 +58,13 @@ cloud sessions and check-ins. Never delete with a variable and a wildcard in one
 write each run to a new folder from `mktemp -d` instead. If another tool asks, find another way or leave that part open
 and say so on the pull request.
 
+## Taking and landing work
+
+`node scripts/next-ticket.mjs --claim "<your name>"` gives you the next free ticket (`--list 10` only looks). The order and
+the rules are in [docs/build-order](docs/build-order/README.md). You may review and merge your own pull request: review it
+with a fresh subagent, with another model where that costs no waiting, and merge when the checks pass. Nobody has to
+approve it, and a missing review by another model never holds it up. Research goes into `docs/research/<date>-<topic>/`.
+
 ## Where a new thing goes
 
 Decide this yourself, before writing it; it is never a question for the user. Take the first line that fits:

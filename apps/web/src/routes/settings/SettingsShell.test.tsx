@@ -100,7 +100,7 @@ it.each([
   ['/settings/energy?from=games', '/settings/budget?from=games&for=me'],
   ['/admin', '/settings/people'],
   ['/admin/users', '/settings/people'],
-  ['/admin/invites', '/settings/tools/invites'],
+  ['/admin/invites', '/settings/people'],
   ['/admin/budgets?test=1', '/settings/budget?test=1&for=everyone'],
   ['/admin/resources', '/settings/budget?for=everyone'],
   ['/admin/energy', '/settings/budget?for=everyone'],

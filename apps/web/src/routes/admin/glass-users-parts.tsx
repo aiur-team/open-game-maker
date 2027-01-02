@@ -1,7 +1,17 @@
-import { useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useSyncExternalStore } from 'react';
 
-import type { AdminAllowedUser } from './types';
+import { GlassSegmented } from '../../components/glass/GlassForms';
+import type { AdminAllowedUser, AllowListRole } from './types';
+
+const roles: AllowListRole[] = ['player', 'maker', 'admin'];
+export const userRoleLabel: Record<AllowListRole | 'qa', string> = {
+  player: 'Player',
+  maker: 'Maker',
+  admin: 'Admin',
+  qa: 'QA',
+};
+export const personName = (user: AdminAllowedUser) => user.name || user.email;
+export const hasJoined = (user: AdminAllowedUser) => user.name != null || user.lastSignInAt !== null;
 
 const landscapeQuery = '(orientation: landscape) and (max-height: 600px)';
 function subscribeLandscape(onChange: () => void) {
@@ -13,50 +23,45 @@ function landscapeSnapshot() {
   return window.matchMedia?.(landscapeQuery).matches ?? false;
 }
 
-const sentDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+const shortDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 
 /** When the invite went out: adding a user sends it at once, and Resend sends it again. */
 export function sentText(user: AdminAllowedUser, resent: boolean): string {
   const added = new Date(user.addedAt);
   if (resent || added.toDateString() === new Date().toDateString()) return 'sent today';
-  return Number.isNaN(added.getTime()) ? 'invited' : `sent ${sentDate.format(added)}`;
+  return Number.isNaN(added.getTime()) ? 'invited' : `sent ${shortDate.format(added)}`;
 }
 
-/** Over the whole page, the Menu button included, as on UserType.dc.html. */
-export function UserSheetHost({ landscape, children }: { landscape: boolean; children: ReactNode }) {
-  return createPortal(
-    <div className="glass-users glass-users-overlay" data-landscape={landscape || undefined}>
-      {children}
-    </div>,
-    document.body,
-  );
+/** When this person last signed in. */
+export function signedInText(user: AdminAllowedUser, now = new Date()): string | null {
+  const at = user.lastSignInAt ? new Date(user.lastSignInAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return null;
+  const midnight = (date: Date) => new Date(date).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
+  if (days <= 0) return 'signed in today';
+  return days === 1 ? 'signed in yesterday' : `signed in ${shortDate.format(at)}`;
 }
 
 /** The boards' sideways layout, with the invite form beside the list. */
 export const useLandscapeUsers = () => useSyncExternalStore(subscribeLandscape, landscapeSnapshot, () => false);
 
-/** Escape closes the sheet; Tab goes round its buttons. */
-export function keepKeysInSheet(event: KeyboardEvent<HTMLElement>, close: () => void) {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    close();
-  }
-  if (event.key !== 'Tab') return;
-  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
-  if (!buttons.length) {
-    event.preventDefault();
-    return;
-  }
-  if (event.target === event.currentTarget) {
-    event.preventDefault();
-    (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
-    return;
-  }
-  if (event.shiftKey && document.activeElement === buttons[0]) {
-    event.preventDefault();
-    buttons.at(-1)?.focus();
-  } else if (!event.shiftKey && document.activeElement === buttons.at(-1)) {
-    event.preventDefault();
-    buttons[0]?.focus();
-  }
+export function RoleChoice({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: AllowListRole;
+  disabled: boolean;
+  onChange(role: AllowListRole): void;
+}) {
+  return (
+    <GlassSegmented
+      label="Role"
+      value={value}
+      disabled={disabled}
+      block
+      options={roles.map((role) => ({ value: role, label: userRoleLabel[role] }))}
+      onValueChange={(role) => onChange(role as AllowListRole)}
+    />
+  );
 }

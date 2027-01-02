@@ -24,7 +24,6 @@ import type {
   AdminGame,
   AdminImportGameInput,
   AdminImportGameResult,
-  AdminInvitation,
   AdminMailMessage,
   AdminMe,
   AdminSettings,
@@ -34,7 +33,6 @@ import type {
 
 export const adminKeys = {
   me: () => ['admin', 'me'] as const,
-  invites: () => ['admin', 'invites'] as const,
   users: () => ['admin', 'users'] as const,
   settings: () => ['admin', 'settings'] as const,
   budget: () => ['admin', 'budget'] as const,
@@ -145,14 +143,6 @@ export function useAllowedUsers(refetchOnMount?: 'always') {
       ),
     retry: retryTransientOnce,
     ...(refetchOnMount && { refetchOnMount }),
-  });
-}
-
-export function useInvites() {
-  return useQuery({
-    queryKey: adminKeys.invites(),
-    queryFn: () => adminRequest<{ invitations: AdminInvitation[] }>('/admin/invites'),
-    retry: false,
   });
 }
 

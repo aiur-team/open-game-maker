@@ -31,7 +31,7 @@ it('opens the People dialog outside the scrolling directory and returns focus on
           currentEmail="owner@example.test"
           busy={false}
           onInvite={vi.fn()}
-          onChange={vi.fn()}
+          onSave={vi.fn()}
           onRemove={vi.fn()}
           onResend={vi.fn()}
         />
@@ -56,8 +56,8 @@ it('draws the rows of People as its board: arrows, own row and when an invite we
       <GlassUsers
         users={[
           person('Olive', 'admin', 'owner@example.test'),
-          person('Ari', 'maker', 'ari@example.test'),
-          person('[Player]', 'player', 'player@example.test'),
+          { ...person('Ari', 'maker', 'ari@example.test'), weeklyBudget: { newGames: 1 } },
+          { ...person('[Player]', 'player', 'player@example.test'), weeklyBudget: { newGames: 2 } },
           person(undefined, 'player', 'new@example.test', new Date().toISOString()),
           person(undefined, 'maker', 'older@example.test', '2020-03-04T12:00:00Z'),
           person(undefined, 'maker', 'again@example.test', '2020-03-04T12:00:00Z'),
@@ -66,7 +66,7 @@ it('draws the rows of People as its board: arrows, own row and when an invite we
         resentEmails={['again@example.test']}
         busy={false}
         onInvite={vi.fn()}
-        onChange={vi.fn()}
+        onSave={vi.fn()}
         onRemove={vi.fn()}
         onResend={vi.fn()}
       />
@@ -85,9 +85,8 @@ it('draws the rows of People as its board: arrows, own row and when an invite we
   expect(older).toHaveTextContent(/Maker · sent .*4/);
   expect(older).not.toHaveTextContent('today');
   expect(again).toHaveTextContent('Maker · sent today');
-  // The sheet covers the whole page, its Menu button included.
-  fireEvent.click(within(player!).getByRole('button'));
-  expect(screen.getByRole('dialog', { name: '[Player]' }).closest('.glass-users-overlay')!.parentElement).toBe(
-    document.body,
-  );
+  // An admin has no limit until one is set, and a player starts no games.
+  expect(own).toHaveTextContent('Admin · you');
+  expect(maker).toHaveTextContent('Maker · 1 game a week');
+  expect(player).not.toHaveTextContent('week');
 });

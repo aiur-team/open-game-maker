@@ -327,7 +327,7 @@ jobs:
       - run: pnpm exec prettier --check .
       - run: node .github/scripts/check-ignore.mjs
       - run: node .github/scripts/check-host-names.mjs
-      - run: node .github/scripts/check-pack-imports.mjs && node --test .github/scripts/check-pack-imports.test.mjs
+      - run: node .github/scripts/check-pack-imports.mjs && node --test .github/scripts/check-pack-imports.test.mjs && node --test scripts/test/next-ticket.test.mjs
       # UI library gate (core #2424): no new raw colours, glass recipes or raw controls outside the library.
       - name: UI library gate
         env:
