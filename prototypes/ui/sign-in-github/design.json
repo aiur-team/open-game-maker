@@ -1,0 +1,91 @@
+{
+  "approval": null,
+  "note": "Proposed, not approved. Only the sign-in itself: nothing here is about access to games.",
+  "code": [
+    "prototype.html",
+    "page-desktop.html",
+    "google-phone.html",
+    "google-desktop.html",
+    "refused-phone.html",
+    "refused-desktop.html",
+    "invite-phone.html",
+    "invite-desktop.html"
+  ],
+  "pages": [
+    {
+      "name": "page-phone",
+      "shows": "The sign-in page with GitHub as another way",
+      "code": "prototype.html",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "page-desktop",
+      "shows": "The sign-in page with GitHub as another way",
+      "code": "page-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "google-phone",
+      "shows": "The same page where Google is the first way",
+      "code": "google-phone.html",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "google-desktop",
+      "shows": "The same page where Google is the first way",
+      "code": "google-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "refused-phone",
+      "shows": "An account that is not invited is refused",
+      "code": "refused-phone.html",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "refused-desktop",
+      "shows": "An account that is not invited is refused",
+      "code": "refused-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "invite-phone",
+      "shows": "The page an invitation opens",
+      "code": "invite-phone.html",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "invite-desktop",
+      "shows": "The page an invitation opens",
+      "code": "invite-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    }
+  ],
+  "title": "Sign in with GitHub",
+  "ticket": 4916,
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/4916"
+  },
+  "date": "2027-01-02",
+  "version": "d9109cfbafde"
+}

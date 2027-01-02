@@ -145,6 +145,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       waiting: Sha.optional(),
       // Offers of this copy that the original took, the newest first: this one goes on from there.
       taken: OffersTaken.optional(),
+      // What this copy took over from the original, as commits of the copy, the newest first.
+      takeovers: OffersTaken.optional(),
       // Like in `save_editor_files`, of the copy's repository.
       unreleased: z.literal(true).optional(),
     })
@@ -158,6 +160,28 @@ export const CommitOp = z.discriminatedUnion('kind', [
       from: Sha.optional(),
       design: z.string(),
       taken: OffersTaken.optional(),
+      // What this copy took over from the original, as commits of the copy, the newest first.
+      takeovers: OffersTaken.optional(),
+    })
+    .strict(),
+  /*
+   * The other direction (#4996): keeps what the original released since as one commit in the copy's repository, on top of
+   * the last commit that both have. `compare_offer` and what follows then take it like an offer. The copy's `main` and
+   * the original's repository are never touched.
+   */
+  z
+    .object({
+      kind: z.literal('take_over'),
+      // The copy.
+      gameId: Identifier,
+      originalId: Identifier,
+      // The commit of the original's release.
+      sha: Sha,
+      // Without it, this only says what would come.
+      offer: OfferRef.optional(),
+      // Like in `bring_offer`.
+      taken: OffersTaken.optional(),
+      takeovers: OffersTaken.optional(),
     })
     .strict(),
   // Says what taking the offer into the commit `from` meets, and refuses what the original may not hold. Changes no branch.
@@ -186,7 +210,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
       // The commit is the offer itself, not a version that took it: a public original may have no commit of the version.
       offer: z.literal(true).optional(),
       check: z.literal(true).optional(),
-      // The assets that both changed and that its owner took from the offer. Any other stays as it is in Main.
+      // The assets and files of code that both changed and that its owner took from the offer. Any other stays as in Main.
       take: z.array(z.strictObject({ id: z.string(), seen: z.string() })).optional(),
     })
     .strict(),
@@ -350,11 +374,17 @@ export const CommitResult = z.discriminatedUnion('ok', [
       saves: z.array(EditorSaveFile).optional(),
       // Set for a `bring_offer` that stays with the copy until it is taken: everyone can read the original's repository.
       stays: z.literal(true).optional(),
-      // What is in the offer of a `bring_offer` or a `read_offer`.
+      // What is in the offer of a `bring_offer` or a `read_offer`, or what a `take_over` brings.
       contents: OfferContents.optional(),
-      // What a `compare_offer` met: the design of the last commit that both have, and what its owner has to choose.
+      // What a `compare_offer` met: the design of the last commit that both have, the `others` that count as much where an
+      // offer and a takeover crossed, the copy's `own` from before it offered anything, and what its owner has to choose.
       comparison: z
-        .object({ design: z.string(), saved: z.array(SavedClash) })
+        .object({
+          design: z.string(),
+          others: z.array(z.string()).optional(),
+          own: z.array(z.string()).optional(),
+          saved: z.array(SavedClash),
+        })
         .strict()
         .optional(),
       // What a `land_offer` with `check` would bring into Main, which of it changed there too, and whether it takes a build.

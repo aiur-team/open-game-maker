@@ -14,6 +14,8 @@ type Save = {
   liveReleaseId?: string | null;
   actor: string;
   changelog?: Changelog;
+  /** The release's scenes as they were finished at the save (`releaseScenes`). */
+  scenes: string | null;
 };
 
 /** The row of a waiting save in `publish_checks`: which design it is of, and which version it takes the place of. */
@@ -37,7 +39,7 @@ export function requireShown(
 
 /** Asks the release check to publish exactly this revision once it passes. False when a passed check would not do that. */
 export function publishWhenChecked(deps: AppDeps, save: Save): boolean {
-  const { gameId, buildId, rev, actor, changelog } = save;
+  const { gameId, buildId, rev, actor, changelog, scenes } = save;
   return deps.sqlite
     .transaction(() => {
       const build = deps.db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get();
@@ -49,6 +51,7 @@ export function publishWhenChecked(deps: AppDeps, save: Save): boolean {
       if (save.liveReleaseId !== undefined && save.liveReleaseId !== game.publishedReleaseId)
         throw new ReleaseError('pointer_moved', 409);
       const id = saveId(buildId, rev, game.publishedReleaseId);
+      forgetEndedScenes(deps);
       deps.db
         .insert(schema.publishChecks)
         .values({
@@ -69,10 +72,22 @@ export function publishWhenChecked(deps: AppDeps, save: Save): boolean {
         .prepare(
           'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
         )
-        .run(wordsKey(id), JSON.stringify({ actor, changelog }));
+        .run(wordsKey(id), JSON.stringify({ actor, changelog, scenes }));
       return true;
     })
     .immediate();
+}
+
+/** The scenes of a save can be 2 MiB, and nobody reads them once it has ended. */
+function forgetEndedScenes(deps: AppDeps): void {
+  deps.sqlite
+    .prepare(
+      `UPDATE app_meta SET value = json_remove(value, '$.scenes')
+       WHERE key >= 'game-save:' AND key < 'game-save;' AND json_type(value, '$.scenes') = 'text'
+         AND NOT EXISTS (SELECT 1 FROM publish_checks p
+           WHERE 'game-' || p.id = app_meta.key AND p.publish_result = 'pending')`,
+    )
+    .run();
 }
 
 /**
@@ -103,7 +118,9 @@ export function checkedBy(deps: AppDeps, gameId: string, buildId: string, rev: n
     .get();
   const words = deps.sqlite.prepare<[string], string>('SELECT value FROM app_meta WHERE key = ?').pluck();
   const saved = waiting && words.get(wordsKey(id));
-  return saved ? (JSON.parse(saved) as Pick<Save, 'actor' | 'changelog'>) : { actor: releaseCheckActor };
+  return saved
+    ? (JSON.parse(saved) as Pick<Save, 'actor' | 'changelog'> & Partial<Pick<Save, 'scenes'>>)
+    : { actor: releaseCheckActor };
 }
 
 function liveRelease(deps: AppDeps, gameId: string): string | null {

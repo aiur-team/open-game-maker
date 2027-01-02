@@ -62,7 +62,15 @@ export function PersonSheet({
   const wrongDaily = limits && account !== undefined && microUsd === null;
   const when = hasJoined(person) ? signedInText(person) : sentText(person, false);
   const save = (
-    <GlassButton tone="go" labelStyle="display" type="submit" form={formId} block disabled={busy || wrongDaily}>
+    <GlassButton
+      size="sm"
+      tone="go"
+      labelStyle="display"
+      type="submit"
+      form={formId}
+      block
+      disabled={busy || wrongDaily}
+    >
       Save
     </GlassButton>
   );
@@ -82,7 +90,15 @@ export function PersonSheet({
           save
         ) : (
           <div className="settings-sheet-two">
-            <GlassButton tone="danger" material="canvas" labelStyle="display" disabled={busy} onClick={onRemove}>
+            <GlassButton
+              size="sm"
+              tone="ghost"
+              accent="danger"
+              className="person-remove"
+              labelStyle="display"
+              disabled={busy}
+              onClick={onRemove}
+            >
               Remove
             </GlassButton>
             {save}
@@ -114,23 +130,27 @@ export function PersonSheet({
           <section className="people-sheet" aria-label="Limits">
             <h3 className="settings-cap">Limits</h3>
             <div className="settings-group">
-              <GlassRow className="settings-row">
+              <GlassRow className="settings-row person-weekly">
                 <span className="settings-grow">New games a week</span>
-                <GlassOrb
-                  aria-label="Fewer"
-                  disabled={busy || games === 0}
-                  onClick={() => setGames(games === null ? MOST_GAMES : games - 1)}
-                >
-                  <Icon name="minus" />
-                </GlassOrb>
-                <output className="person-games">{games ?? 'No limit'}</output>
-                <GlassOrb
-                  aria-label="More"
-                  disabled={busy || games === null}
-                  onClick={() => setGames(games === null || games === MOST_GAMES ? null : games + 1)}
-                >
-                  <Icon name="plus" />
-                </GlassOrb>
+                <span className="person-steps">
+                  <GlassOrb
+                    size="sm"
+                    aria-label="Fewer"
+                    disabled={busy || games === 0}
+                    onClick={() => setGames(games === null ? MOST_GAMES : games - 1)}
+                  >
+                    <Icon name="minus" />
+                  </GlassOrb>
+                  <output className="person-games">{games ?? 'No limit'}</output>
+                  <GlassOrb
+                    size="sm"
+                    aria-label="More"
+                    disabled={busy || games === null}
+                    onClick={() => setGames(games === null || games === MOST_GAMES ? null : games + 1)}
+                  >
+                    <Icon name="plus" />
+                  </GlassOrb>
+                </span>
               </GlassRow>
               {account && (
                 <GlassRow className="settings-row person-daily">

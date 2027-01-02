@@ -15,17 +15,17 @@ export function ToolsTab() {
       <div>
         <Group title="Games">
           <Tool page="import" icon="download" label="Import a game" />
-          <Tool page="builds" icon="activity" label="Build history" />
+          <Tool page="builds" icon="clock" label="Build history" />
         </Group>
         <Group title="Assets">
-          <Tool page="intake" icon="assets" label="Asset intake" />
+          <Tool page="intake" icon="box" label="Asset intake" />
           <OriginalsSetting />
         </Group>
       </div>
       <div>
         <Group title="App">
           <Tool page="mail" icon="mail" label="Mail" count={mail} />
-          <Tool page="ui" icon="layers" label="UI library" />
+          <Tool page="ui" icon="sheets" label="UI library" />
         </Group>
       </div>
     </div>
@@ -49,10 +49,10 @@ function Tool({ page, icon, label, count }: { page: string; icon: string; label:
       aria-label={count ? `${label}, ${count} unopened` : undefined}
     >
       <span className="settings-icon" aria-hidden="true">
-        <Icon name={icon} />
+        <Icon name={icon} uncentred />
       </span>
       <span className="settings-grow">{label}</span>
-      {count && <span className={kit.cnt}>{count}</span>}
+      {count && <span className={`${kit.cnt} settings-count`}>{count}</span>}
       <Icon name="forward" />
     </Link>
   );

@@ -58,3 +58,22 @@ it('withholds cached foreign games while a new session is rechecked', async () =
   unmount();
   client.clear();
 });
+
+it('reads the games again for a page that learns only after it opened that this is an administrator', async () => {
+  api.mockResolvedValue({ games: [{ id: 'foreign', ownerId: 'other', title: 'Game', slug: null }] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const menu = renderHook(() => useAdminReviewGames('user', true), { wrapper });
+  await waitFor(() => expect(menu.result.current.data?.games).toHaveLength(1));
+  const page = renderHook(({ admin }) => useAdminReviewGames('user', admin), {
+    initialProps: { admin: false },
+    wrapper,
+  });
+  page.rerender({ admin: true });
+  await waitFor(() => expect(page.result.current.data?.games).toHaveLength(1));
+  page.unmount();
+  menu.unmount();
+  client.clear();
+});

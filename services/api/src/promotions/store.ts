@@ -94,8 +94,8 @@ export function servedBuild(db: Db, { game, build, manifest }: PromotionBundle):
   return rows.some((row) => filesHash(bundleOf(row)!.manifest) === filesHash(manifest));
 }
 
-/** The promotion that last brought this build, or undefined when prod never served it. */
-export function promotionOfBuild(db: Db, gameId: string, buildId: string): string | undefined {
+/** The promotions that brought this build, newest first: none when prod never served it. */
+export function promotionsOfBuild(db: Db, gameId: string, buildId: string, limit: number): string[] {
   const { gamePromotions: table, releases } = schema;
   const versions = db
     .select({ version: releases.version })
@@ -106,8 +106,9 @@ export function promotionOfBuild(db: Db, gameId: string, buildId: string): strin
     .from(table)
     .where(and(eq(table.gameId, gameId), inArray(table.version, versions)))
     .orderBy(desc(table.seq))
-    .limit(1)
-    .get()?.id;
+    .limit(limit)
+    .all()
+    .map(({ id }) => id);
 }
 
 /** The scene pool that came with a promotion, as text. */

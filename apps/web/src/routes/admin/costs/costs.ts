@@ -48,7 +48,7 @@ export const PROVIDERS: Record<ProviderId, ProviderWords> = {
     name: 'Agent plans',
     stop: 'Stop agents',
     off: 'Agents paused',
-    icon: 'M5 8h14v11H5zM12 8V4M9 13v1M15 13v1M2 13v3M22 13v3',
+    icon: 'M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM12 8V4M9 14h.01M15 14h.01',
     stops: 'Agents and new builds',
   },
   openrouter: {
@@ -93,7 +93,7 @@ export const PROVIDERS: Record<ProviderId, ProviderWords> = {
     stops: 'New generated images',
   },
   cloudflare: {
-    name: 'Cloudflare R2 and Workers',
+    name: 'Cloudflare',
     stop: 'Stop uploads',
     off: 'Files still load',
     offPill: 'Uploads stopped',

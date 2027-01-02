@@ -188,12 +188,13 @@ export function externalSideDelta(baseDoc: DesignDoc, targetDoc: DesignDoc, ours
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** A chunk of a map and the layout of the on-screen controls are each one value: half of one and half of another is none. */
+export const isWhole = (path: string[]): boolean =>
+  path.at(-2) === 'chunks' || (path[0] === 'globals' && path[1] === CONTROLLER_CONTROL.id);
+
 /** What differs between two designs, whoever changed it and however: one side of a merge by a common ancestor. */
 export function docDelta(before: DesignDoc, after: DesignDoc): SideDelta {
   const result: SideDelta = {};
-  /* A chunk of a map and the layout of the on-screen controls are each one value: half of one and half of another is none. */
-  const isWhole = (path: string[]) =>
-    path.at(-2) === 'chunks' || (path[0] === 'globals' && path[1] === CONTROLLER_CONTROL.id);
   const compare = (path: string[], was: unknown, is: unknown): void => {
     if (isDeepStrictEqual(was, is)) return;
     const pointer = toPointer(path);

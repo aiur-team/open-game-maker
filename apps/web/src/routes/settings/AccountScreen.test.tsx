@@ -81,7 +81,7 @@ it('lays out the Account board from library parts, with the name editable in pla
   expect(screen.getByRole('region', { name: 'Devices' })).toBeVisible();
   const name = screen.getByRole('textbox', { name: 'Name' });
   expect(name).toHaveClass('ogm-glass-input');
-  expect(name.closest('.account-profile')).toHaveClass('ogm-glass-pane');
+  expect(name.closest('.account-profile')).toHaveClass('ogm-glass-row');
   expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-glass-menu-item');
 });
 

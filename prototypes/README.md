@@ -25,3 +25,7 @@ The prototype-only capture scripts are superseded by OGM-090's `@ogm/gm-verify` 
 ## `neo-tokyo-mobile-spike` (spike, #1372)
 
 Export, viewer and measurement scripts for one Neo Tokyo street block on a phone profile. Findings: [`docs/research/neo-tokyo-mobile-spike.md`](../docs/research/neo-tokyo-mobile-spike.md). The pack and its exports stay host-local.
+
+## `2d-on-3d` (proof, #5218)
+
+The 2D starter's level drawn by three.js, measured beside the 2D starter, with a recommended default: [`2d-on-3d/README.md`](2d-on-3d/README.md).
