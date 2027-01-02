@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { refusal } from '../../lib/api/client';
-import { endUnfinished, inTurn, saveUnfinished, type UnfinishedCopy } from './unfinished-copy';
+import { withDeadline } from '../../lib/api/deadline';
+import { endUnfinished, inTurn, readUnfinished, saveUnfinished, type UnfinishedAnswer } from './unfinished-copy';
 
 /**
  * Raise the number when a kept value changes shape: the app can reload onto a new build with the wizard open, and another
@@ -13,6 +14,7 @@ const KEPT_FOR = 7 * 24 * 60 * 60 * 1000;
 
 /** Picks often come in quick succession, so the server gets them once the maker pauses. */
 const SEND_AFTER = 800;
+const RENEW_AFTER = 24 * 60 * 60 * 1000;
 
 export type WizardMemory = {
   read<T>(name: string): T | undefined;
@@ -24,12 +26,15 @@ export type WizardMemory = {
 
 type Kept = {
   userId: string;
+  /** The last visit. */
   at: number;
+  /** The last answer that changed. */
+  changedAt?: number;
   values: Record<string, unknown>;
   /** The server's version these answers go on from; none while the server has never had them. */
   base?: string;
-  /** A version on its way: the server may have it although its answer got lost. */
-  sent?: string;
+  /** Versions on their way: the server may have one although its answer got lost. */
+  sent?: string[];
   /** Some of these answers are on this device only. */
   unsent?: boolean;
 };
@@ -53,31 +58,80 @@ function keepHere(kept: Kept): void {
   }
 }
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Opening New Game is not yet a game to go on with elsewhere. */
+const untouched = ({ step, choices }: Record<string, unknown>) => step === 'genre' && same(choices, {});
+
 const stored = (userId: string) => keptHere(userId)?.values ?? {};
 
+/** What a maker ended here although the server has not confirmed it, so that it is not offered to them again. */
+const ENDED_KEY = 'ogm.newGame.ended';
+function endedHere(userId: string): string[] {
+  try {
+    const ended = JSON.parse(localStorage.getItem(ENDED_KEY) ?? 'null') as {
+      userId: string;
+      versions: string[];
+    } | null;
+    return ended?.userId === userId ? ended.versions : [];
+  } catch {
+    return [];
+  }
+}
+async function endEverywhere(userId: string, versions: string[]): Promise<void> {
+  try {
+    localStorage.setItem(ENDED_KEY, JSON.stringify({ userId, versions }));
+  } catch {
+    // Without the note only a request that fails now could bring the game back.
+  }
+  await endUnfinished(userId);
+  localStorage.removeItem(ENDED_KEY);
+}
+
+/** What the server has, or undefined without an answer soon: then the device goes on with what it has. */
+export async function askUnfinished(userId: string): Promise<UnfinishedAnswer | undefined> {
+  const ask = async () => {
+    const answer = await readUnfinished(userId);
+    if (answer?.unfinished === undefined) return undefined;
+    const version = answer.unfinished?.version;
+    if (version === undefined || !endedHere(userId).includes(version)) return answer;
+    await endEverywhere(userId, [version]);
+    return { unfinished: null, ended: version };
+  };
+  return withDeadline(undefined, ask, 5_000).catch(() => undefined);
+}
+
 /**
- * Brings this device up to the server's copy (`null`: there is none). True when the game went on or ended on another
- * device, so the wizard opens from that copy rather than where this device left it (#5135).
+ * Brings this device up to the server's copy. True when the game went on or ended on another device, so the wizard
+ * opens from that copy rather than where this device left it (#5135).
  */
-export function takeUnfinished(userId: string, copy: UnfinishedCopy | null): boolean {
+export function takeUnfinished(userId: string, { unfinished: copy, ended }: UnfinishedAnswer): boolean {
   const here = keptHere(userId);
+  const sent = here?.sent ?? [];
   if (!copy) {
-    if (here?.base === undefined) return false;
+    if (!here || (here.base === undefined && !(ended && sent.includes(ended)))) return false;
     forgetNewGame();
     return true;
   }
   const values = copy.picks[KEY] as Record<string, unknown> | undefined;
-  // Another build's answers, which this one cannot read.
-  if (!values) return false;
-  const savedAt = Date.parse(copy.savedAt);
-  const sameGame = here && (copy.version === here.base || copy.version === here.sent);
-  // A game begun while the server could not be asked: the later of the two is the maker's one unfinished game.
-  const begunSince = here && here.base === undefined && here.at > savedAt;
-  if (sameGame || begunSince) {
-    keepHere({ ...here, base: copy.version, sent: undefined });
+  if (!values) {
+    // Another build's answers, which this one cannot read: this device goes on by itself and leaves them alone.
+    if (here) keepHere({ ...here, base: undefined, sent: undefined });
     return false;
   }
-  keepHere({ userId, at: savedAt, values, base: copy.version });
+  const savedAt = Date.parse(copy.savedAt);
+  if (here && (copy.version === here.base || sent.includes(copy.version))) {
+    // The server's week starts anew with a save, this device's with every visit.
+    const unsent = here.unsent === true || Date.now() - savedAt > RENEW_AFTER;
+    keepHere({ ...here, base: copy.version, sent: undefined, unsent });
+    return false;
+  }
+  // A game begun while the server could not be asked: the later of the two is the maker's one unfinished game.
+  if (here && here.base === undefined && !untouched(here.values) && (here.changedAt ?? here.at) > savedAt) {
+    keepHere({ ...here, base: copy.version, sent: undefined, unsent: true });
+    return false;
+  }
+  keepHere({ userId, at: savedAt, changedAt: savedAt, values, base: copy.version });
   return true;
 }
 
@@ -96,11 +150,6 @@ export function keptStep(userId: string): string | undefined {
   return typeof step === 'string' ? step : undefined;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Opening New Game is not yet a game to go on with elsewhere. */
-const untouched = ({ step, choices }: Record<string, unknown>) => step === 'genre' && same(choices, {});
-
 /**
  * The New Game wizard's answers and draft. A refresh, a phone dropping the tab, closing the app, stepping out to another
  * page or a reload onto a new build brings them back (#3257, #3256); "Start over", a made game and signing out forget
@@ -111,24 +160,26 @@ export function wizardMemory(userId: string, resume: boolean, onMoved?: () => vo
   const kept = resume ? keptHere(userId) : undefined;
   let values = kept?.values ?? {};
   let base = kept?.base;
-  let sent = kept?.sent;
+  let sent = kept?.sent ?? [];
+  let changedAt = kept ? (kept.changedAt ?? kept.at) : Date.now();
   let unsent = !kept || kept.base === undefined || kept.unsent === true;
   let shared = onMoved !== undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const keep = () => keepHere({ userId, at: Date.now(), values, base, sent, unsent });
+  const keep = () => keepHere({ userId, at: Date.now(), changedAt, values, base, sent, unsent });
   // Signing out empties the device, and from then on nothing of this wizard may leave it.
   const toSend = () => shared && unsent && keptHere(userId) && !(base === undefined && untouched(values));
 
   async function save() {
     if (!toSend()) return;
     const picks = values;
-    // After a lost answer the same version goes again, so the server knows its own copy is not another device's.
-    const version = (sent ??= crypto.randomUUID());
+    const version = crypto.randomUUID();
+    const before = sent;
+    sent = [...sent, version].slice(-20);
     keep();
     try {
-      await saveUnfinished(userId, { base, version, picks: { [KEY]: picks } });
+      await saveUnfinished(userId, { base, sent: before, version, picks: { [KEY]: picks } });
       base = version;
-      sent = undefined;
+      sent = [];
       unsent = values !== picks;
     } catch (error) {
       if (shared && refusal(error, 'unfinished_game_moved')) {
@@ -150,6 +201,7 @@ export function wizardMemory(userId: string, resume: boolean, onMoved?: () => vo
       if (!same(values[name], value)) {
         values = { ...values, [name]: value };
         unsent = true;
+        changedAt = Date.now();
       }
       keep();
       clearTimeout(timer);
@@ -159,7 +211,8 @@ export function wizardMemory(userId: string, resume: boolean, onMoved?: () => vo
       values = {};
       clearTimeout(timer);
       forgetNewGame();
-      if (onMoved) void endUnfinished(userId).catch(() => undefined);
+      const versions = base === undefined ? sent : [base, ...sent];
+      if (onMoved) void endEverywhere(userId, versions).catch(() => undefined);
       shared = false;
     },
     send,

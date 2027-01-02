@@ -3,8 +3,13 @@ import type { ScreenRoute } from '../../app/screen';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 import { scopeTransport } from '../../features/scope-chat/transport';
-import { readUnfinished } from '../../features/scope-chat/unfinished-copy';
-import { keptStep, takeUnfinished, wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
+import {
+  askUnfinished,
+  keptStep,
+  takeUnfinished,
+  wizardMemory,
+  WizardMemoryContext,
+} from '../../features/scope-chat/wizard-memory';
 import { GlassButton, GlassDialog } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../admin/api';
@@ -38,8 +43,8 @@ function UpToDate({ userId, children }: { userId: string; children: ReactNode })
   useEffect(() => {
     if (state !== 'asking') return;
     let here = true;
-    void readUnfinished(userId).then((copy) => {
-      if (here) setState(copy !== undefined && takeUnfinished(userId, copy) ? 'moved' : 'ready');
+    void askUnfinished(userId).then((answer) => {
+      if (here) setState(answer && takeUnfinished(userId, answer) ? 'moved' : 'ready');
     });
     return () => {
       here = false;

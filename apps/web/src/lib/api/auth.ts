@@ -95,10 +95,9 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
  * the sign-ins can tell which is the last, and another one keeps the game. Signing out never waits long for it.
  */
 async function endNewGameWithLastSignIn(expectedSessionId?: string): Promise<void> {
-  const { data } = await authClient.listSessions();
-  const [only, another] = data ?? [];
-  if (!only || another || (expectedSessionId && only.id !== expectedSessionId)) return;
-  await endUnfinished(only.userId);
+  const here = await api<{ userId: string; sessionId: string; others: number }>('/me/sign-ins');
+  if (here.others !== 0 || (expectedSessionId && here.sessionId !== expectedSessionId)) return;
+  await endUnfinished(here.userId);
 }
 
 export async function signOut(expectedSessionId?: string): Promise<void> {

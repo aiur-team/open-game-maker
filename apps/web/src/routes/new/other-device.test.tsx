@@ -15,7 +15,7 @@ vi.mock('../admin/api', () => ({
 beforeAll(() => NewGameScreen.load());
 
 /** The studio's answers, as services/api/src/unfinished-new-game/routes.ts gives them. */
-type Save = { base?: string; version: string; picks: unknown };
+type Save = { base?: string; sent: string[]; version: string; picks: unknown };
 let copies: Map<string, Save & { savedAt: string }>;
 let online: boolean;
 async function studio(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -26,7 +26,7 @@ async function studio(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const copy = copies.get(id);
   if (init?.method === 'PUT') {
     const save = JSON.parse(String(init.body)) as Save;
-    if (copy ? ![save.base, save.version].includes(copy.version) : save.base)
+    if (copy ? ![save.base, ...save.sent, save.version].includes(copy.version) : save.base)
       return Response.json({ error: 'unfinished_game_moved' }, { status: 409, headers });
     copies.set(id, { ...save, savedAt: new Date().toISOString() });
   } else if (init?.method === 'DELETE') copies.delete(id);
@@ -141,4 +141,19 @@ it('works as before without the network, and hands the picks over once it is bac
   online = true;
   fireEvent.click(button('Next'));
   await saved('adventure');
+});
+
+it('does not offer a game again whose end the server never heard of (#5135)', async () => {
+  const phone: Device = {};
+  await openOn(phone);
+  fireEvent.click(button('Adventure'));
+  await saved('adventure');
+  await openOn(phone);
+  online = false;
+  fireEvent.click(button('Start over'));
+  await waitFor(() => expect(button('Adventure')).toHaveAttribute('aria-pressed', 'false'));
+  online = true;
+  await openOn(phone);
+  expect(screen.getByText('Adventure').closest('button')).toHaveAttribute('aria-pressed', 'false');
+  expect(copies.size).toBe(0);
 });

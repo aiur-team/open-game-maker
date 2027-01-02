@@ -63,7 +63,7 @@ it('refuses a device that did not see the latest copy, and never brings an ended
   expect(await ask('kim', 'GET')).toMatchObject({ body: { unfinished: { version: 'b', picks } } });
   expect((await ask('kim', 'DELETE')).status).toBe(204);
   expect(await ask('kim', 'PUT', { base: 'b', version: 'd', picks })).toEqual(moved);
-  expect(await ask('kim', 'GET')).toEqual(none);
+  expect(await ask('kim', 'GET')).toMatchObject({ body: { unfinished: null } });
 });
 
 it('does not save one account’s picks for the account that signed in since', async () => {
@@ -81,18 +81,29 @@ it('forgets it after a week', async () => {
   expect((await ask('kim', 'PUT', { version: 'b', picks })).status).toBe(204);
 });
 
+it('tells a device whose save was never answered that the game ended, and takes a new one', async () => {
+  const ask = await makers();
+  await ask('kim', 'PUT', { version: 'a', picks });
+  await ask('kim', 'DELETE');
+  expect(await ask('kim', 'GET')).toEqual({ status: 200, body: { unfinished: null, ended: 'a' } });
+  expect(await ask('kim', 'PUT', { sent: ['a'], version: 'b', picks })).toEqual(moved);
+  expect((await ask('kim', 'PUT', { version: 'c', picks })).status).toBe(204);
+  // The answer to `d` was lost, so the next save names it.
+  await ask('kim', 'PUT', { base: 'c', version: 'd', picks });
+  expect((await ask('kim', 'PUT', { base: 'c', sent: ['d'], version: 'e', picks })).status).toBe(204);
+});
+
 // The app ends the game with the last sign-in by this answer (apps/web/src/lib/api/auth.ts).
-it('tells a maker which of their sign-ins are live', async () => {
+it('tells a maker how many other devices are signed in, also days after signing in', async () => {
   const { app, deps } = await makeApp();
   const outbox = () => deps.sqlite.prepare('SELECT * FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
   const phone = await signIn(app, outbox, 'kim@example.com');
-  const live = async () => {
-    const response = await app.request('/auth/list-sessions', { headers: { cookie: phone.session } });
-    return (await response.json()) as { id: string; userId: string }[];
+  const signIns = async () => {
+    const response = await app.request('/api/v1/me/sign-ins', { headers: { cookie: phone.session } });
+    return (await response.json()) as unknown;
   };
-  const [only, ...others] = await live();
-  expect(only).toMatchObject({ id: expect.any(String), userId: expect.any(String) });
-  expect(others).toEqual([]);
+  deps.sqlite.prepare('UPDATE session SET created_at = ?').run(Date.now() - 3 * 24 * 60 * 60 * 1000);
+  expect(await signIns()).toEqual({ userId: expect.any(String), sessionId: expect.any(String), others: 0 });
   await signIn(app, outbox, 'kim@example.com');
-  expect(await live()).toHaveLength(2);
+  expect(await signIns()).toMatchObject({ others: 1 });
 });

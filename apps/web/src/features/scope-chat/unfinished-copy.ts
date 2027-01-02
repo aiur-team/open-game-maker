@@ -4,6 +4,9 @@ import { withDeadline } from '../../lib/api/deadline';
 /** The server's copy of a maker's unfinished New Game, which their other devices go on from (#5135). */
 export type UnfinishedCopy = { version: string; savedAt: string; picks: Record<string, unknown> };
 
+/** Without a copy, `ended` names the one that was there until the maker ended it. */
+export type UnfinishedAnswer = { unfinished: UnfinishedCopy | null; ended?: string };
+
 const PATH = '/new-game/unfinished';
 /** A page closing now may still send this much; the browser refuses more than 64 KB. */
 const SENT_WHILE_CLOSING = 16_000;
@@ -16,22 +19,15 @@ export function inTurn<T>(request: () => Promise<T>): Promise<T> {
   return turn;
 }
 
-/** `null` is the server's word that there is none; without an answer soon the device goes on with what it has. */
-export function readUnfinished(userId: string): Promise<UnfinishedCopy | null | undefined> {
-  const read = inTurn(() =>
-    withDeadline(undefined, (signal) =>
-      api<{ unfinished?: UnfinishedCopy | null }>(PATH, { signal, expectedUserId: userId }),
-    ),
-  );
-  return withDeadline(undefined, () => read, 5_000).then(
-    (answer) => answer?.unfinished,
-    () => undefined,
+export function readUnfinished(userId: string): Promise<UnfinishedAnswer> {
+  return inTurn(() =>
+    withDeadline(undefined, (signal) => api<UnfinishedAnswer>(PATH, { signal, expectedUserId: userId })),
   );
 }
 
 export function saveUnfinished(
   userId: string,
-  save: { base?: string; version: string; picks: Record<string, unknown> },
+  save: { base?: string; sent: string[]; version: string; picks: Record<string, unknown> },
 ): Promise<void> {
   const keepalive = JSON.stringify(save).length < SENT_WHILE_CLOSING;
   return withDeadline(undefined, (signal) =>
