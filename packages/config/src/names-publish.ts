@@ -49,4 +49,10 @@ export const OGM_PUBLISH_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'free disk space in GB below which uploads of finished builds are refused (default 50)',
   },
+  {
+    name: 'OGM_PUBLISH_COMMAND',
+    unit: 'api',
+    kind: 'path',
+    doc: "host program that runs gm for the studio's publishes, called with gm's path and arguments; 75 means another publish of the game ran, look again (#5211)",
+  },
 ];
