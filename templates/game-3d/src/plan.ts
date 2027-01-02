@@ -1,6 +1,6 @@
 import type { Box } from '@gm/sdk/motion';
 import { boundary, checkSpace, type BoundaryEdge, type Cell } from '@gm/sdk/nav';
-import type { SceneDoc, SceneFindings } from '@ogm/contracts';
+import { sceneItemAsset, type SceneDoc, type SceneFindings } from '@ogm/contracts/browser';
 
 /*
  * The place the game is played in, as the creator drew it on the map: cells of one metre, by the items of the category
@@ -41,17 +41,24 @@ export function planOf({ bounds, objects }: Pick<SceneDoc, 'bounds' | 'objects'>
   };
 }
 
-/** The room of a game nobody has drawn a place for. */
-export const DEFAULT_PLAN: Plan = {
-  cells: Array.from({ length: 13 * 13 }, (_, index) => ({ x: (index % 13) - 6, y: Math.floor(index / 13) - 6 })),
-  walls: [],
-  openings: [],
-  starts: [
-    { x: -3, y: 0 },
-    { x: 3, y: 0 },
-  ],
-  middle: { x: 0, y: 0 },
+const SIZE = 13;
+const piece = (item: string, x: number, y: number) => [
+  `${item}-${x}-${y}`,
+  { asset: sceneItemAsset(item), layer: 'objects', pose: { x, y }, rotation: 0, props: { item } },
+];
+
+/** The room of a game nobody has drawn a place for, as the map would save it. */
+export const DEFAULT_ROOM: SceneDoc = {
+  ...{ schemaVersion: 1, game: 'game', scene: 'start', packAdapter: 'models-3d', hd2d: {} },
+  bounds: { width: SIZE, height: SIZE },
+  layers: { objects: { kind: 'objects', order: 0 } },
+  objects: Object.fromEntries([
+    ...Array.from({ length: SIZE * SIZE }, (_, index) => piece('floor', index % SIZE, Math.floor(index / SIZE))),
+    piece('start', 3, 6),
+    piece('start', 9, 6),
+  ]),
 };
+export const DEFAULT_PLAN = planOf(DEFAULT_ROOM);
 
 /** Why this place can't be played, and the cells that are to blame. */
 export function findings({ cells, walls, openings, starts, middle }: Plan): SceneFindings {

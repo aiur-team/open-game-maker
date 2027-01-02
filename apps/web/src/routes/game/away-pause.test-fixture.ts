@@ -4,9 +4,9 @@ import type { SaveData } from '@ogm/contracts/browser';
 import type { GameFrameController } from '../../features/editor/frame';
 import { useAwayPause } from './away-pause';
 
-export function fakeFrame() {
+/** A game in play unless told otherwise; `{}` is a game that never says (#4945). */
+export function fakeFrame(said: { inPlay?: boolean } = { inPlay: true }) {
   const saveListeners = new Set<(save: SaveData<unknown>) => void>();
-  const said: { inPlay?: boolean } = {};
   const frame = {
     state: () => said,
     pause: vi.fn(),

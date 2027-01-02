@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import type { EditorCategory, EditorIcon } from '@ogm/contracts/browser';
+import { sceneItemAsset, type EditorCategory, type EditorIcon } from '@ogm/contracts/browser';
 
 import type { AssetBrowserItem } from '../../../components/glass';
 import type { Enemy } from '../arena';
@@ -27,6 +27,10 @@ export type PlaceCard = {
   /** What it is in the chat, with its picture. */
   attachment: AssetBrowserItem;
 };
+
+/** What a scene keeps of a card: what it looks like, or its name where it has no picture and never had one. */
+export const sceneAsset = ({ art, asset, item }: PlaceCard): string | undefined =>
+  art ?? (asset === undefined ? sceneItemAsset(item.id) : undefined);
 
 export type Item = NonNullable<AssetsChip['items']>[number];
 

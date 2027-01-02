@@ -71,7 +71,8 @@ test('a card is carried onto a cell of the open scene, which keeps it', async ({
   await button(page, 'Floors & walls').click();
   await card(page, 'Doorway').click();
   await hand.tap(await cell(7, 8));
-  await expect(ghost(page)).toHaveAttribute('data-refused', 'true');
+  /* A tap carries nothing, so the refusal is the game's own word beside the scene, not the mark under a held card. */
+  await expect(page.getByRole('status').filter({ hasText: 'no doorway' })).toBeVisible();
   await unchanged();
 });
 

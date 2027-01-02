@@ -131,6 +131,8 @@ agent:
         - gm-design-loop
         - gm-design-implement
         - gm-ui-hud
+        - gm-glass
+        - impeccable
         - gm-input
         - gm-verify
       role:concept:
@@ -183,6 +185,8 @@ agent:
         - gm-design-loop
         - gm-design-implement
         - gm-ui-hud
+        - gm-glass
+        - impeccable
         - gm-input
         - gm-verify
       role:visual:

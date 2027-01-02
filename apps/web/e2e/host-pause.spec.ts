@@ -29,14 +29,14 @@ for (const viewport of [
     const pause = page.getByRole('button', { name: 'Menu' });
     await expect(pause).toBeVisible();
 
-    await tellHost(page, false);
+    await tellHost(page, 'host.pause.visible', { visible: false });
     await expect(pause).toBeVisible();
     await artifactShot(page, {
       path: testInfo.outputPath(`game-menu-${viewport.width}x${viewport.height}.png`),
       timeout: 90_000,
     });
 
-    await tellHost(page, true);
+    await tellHost(page, 'host.pause.visible', { visible: true });
     await expect(pause).toBeVisible();
     await artifactShot(page, {
       path: testInfo.outputPath(`play-${viewport.width}x${viewport.height}.png`),
@@ -44,8 +44,10 @@ for (const viewport of [
     });
 
     /* A reload must never strand the player on a hidden control. */
-    await tellHost(page, false);
+    await tellHost(page, 'host.pause.visible', { visible: false });
     await expect(pause).toBeVisible();
+    // Only a game that said it is in play comes back paused (#4945).
+    await tellHost(page, 'host.inPlay', { inPlay: true });
     await page.reload();
     await expect.poll(() => gameState(page).then((state) => state?.bridgeState), { timeout: 30_000 }).toBe('ready');
     await signalFirstFrame(page);
@@ -73,11 +75,11 @@ function gameState(page: Page): Promise<GameHook | undefined> {
   return page.evaluate(() => (window as Window & { __ogmHost?: { game?: GameHook } }).__ogmHost?.game);
 }
 
-async function tellHost(page: Page, visible: boolean): Promise<void> {
+async function tellHost(page: Page, t: string, payload: unknown): Promise<void> {
   const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame) throw new Error('game frame missing');
   await frame.evaluate(
-    (value) => (window as Window & { __fixture: FixtureHook }).__fixture.send('host.pause.visible', { visible: value }),
-    visible,
+    ([type, body]) => (window as Window & { __fixture: FixtureHook }).__fixture.send(type as string, body),
+    [t, payload],
   );
 }

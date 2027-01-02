@@ -10,7 +10,10 @@ export function useEarlyAwayHold(
   hold: { current: boolean },
   openMenu: () => void,
   playerId?: string,
-  /** The frame `useAwayPause` follows; it handles a player who leaves from the game's title or menus. */
+  /**
+   * The frame `useAwayPause` follows (solo play only). It holds a running game only when the game says the player is
+   * in play; a game that says nothing counts as in its menus (#4945).
+   */
   frame?: GameFrameController,
 ): void {
   const key = storageKey(gameId, playerId);
@@ -18,13 +21,15 @@ export function useEarlyAwayHold(
   openRef.current = openMenu;
   useLayoutEffect(() => {
     if (!active) return;
+    // Without a frame (a room, still loading, a playtest) nothing can say yet, so the hold stays as before.
+    const inMenus = () => frame !== undefined && frame.state().inPlay !== true;
     const onVisibility = () => {
-      if (document.visibilityState !== 'hidden' || frame?.state().inPlay === false) return;
+      if (document.visibilityState !== 'hidden' || inMenus()) return;
       hold.current = true;
       openRef.current();
     };
     const onPageHide = () => {
-      if (frame?.state().inPlay === false) return;
+      if (inMenus()) return;
       hold.current = true;
       openRef.current();
       if (!gameId) return;

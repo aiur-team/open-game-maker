@@ -1,4 +1,11 @@
-import { editorItems, editorSubcategories, thingOf, type EditorCategory, type SceneDoc } from '@ogm/contracts/browser';
+import {
+  editorItems,
+  editorSubcategories,
+  sceneItemAsset,
+  thingOf,
+  type EditorCategory,
+  type SceneDoc,
+} from '@ogm/contracts/browser';
 
 import { BOX_PX, isBetween, RING } from '../canvas-view';
 import { parseCell, pieceOf, tileAt, unitOf } from '../map/edit';
@@ -12,12 +19,15 @@ import { cardLabel, chipOf, isRecord, type CanvasThings, type PlacedThings } fro
 
 /**
  * What a box is about: the pieces that stand on the ground, or the ground where nothing stands. The ground is a floor
- * of tiles, and what a brush paints.
+ * of tiles, blocks without a height, and what a brush paints.
  */
 function meant(categories: readonly EditorCategory[], boxed: readonly SceneDrawPiece[]): string[] {
   const brushes = categories.flatMap(editorSubcategories).filter((entry) => entry.kind === 'assets' && entry.brush);
   const painted = editorItems({ subcategories: brushes }).map(({ asset }) => asset);
-  const raised = boxed.filter(({ floor }) => !floor);
+  const flat = categories
+    .flatMap(editorItems)
+    .flatMap(({ id, asset, block }) => (asset === undefined && block?.height === 0 ? sceneItemAsset(id) : []));
+  const raised = boxed.filter(({ asset, floor }) => !floor && !flat.includes(asset));
   const standing = raised.filter(({ asset }) => !painted.includes(asset));
   return (standing.length ? standing : raised.length ? raised : boxed).map(({ unit }) => unit);
 }
