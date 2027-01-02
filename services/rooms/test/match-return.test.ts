@@ -126,6 +126,8 @@ describe('a player whose connection breaks', () => {
       // From Wi-Fi to mobile data: the new page is there before the room knows that the old connection is dead.
       const page = await enter(room, 'guest');
       answers(host, page, ...(when === 'after it' ? [old] : []));
+      for (const client of [host, page])
+        client.onMessage('net.pause.prepare', (target: object) => client.send('net.pause.ack', target));
       const stop = host.waitForMessage('net.pause.prepare', 4_000);
       host.send('match.pause.request', {});
       host.send('match.resume.request', {});
@@ -133,8 +135,7 @@ describe('a player whose connection breaks', () => {
         await sleep(150);
         await old.leave(false);
       }
-      const target = await stop;
-      for (const client of [host, page]) client.send('net.pause.ack', target);
+      await stop;
       if (when === 'after it') {
         await sleep(150);
         expect(room.state.matchResumeAt).toBe(0);

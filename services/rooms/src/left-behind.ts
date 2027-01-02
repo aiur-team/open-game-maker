@@ -1,17 +1,19 @@
 import type { Client, ClientPrivate } from '@colyseus/core';
 import type { RoomGrant } from '@ogm/contracts';
 
-const userOf = (page: Client) => (page.auth as RoomGrant).sub;
-const isOpen = (page: Client) => (page as Client & ClientPrivate).readyState === WebSocket.OPEN;
+export const userOf = (page: Client) => (page.auth as RoomGrant).sub;
+export const isOpen = (page: Client) => (page as Client & ClientPrivate).readyState === WebSocket.OPEN;
+
+/** 0 is a page in use, 1 one that he has left, 2 one beside the page he plays on. */
+const disuse = (page: Client) => (page.userData?.aside ? 2 : page.userData?.away ? 1 : 0);
 
 /**
- * A page whose player has gone on to another one of his in the same room (#3988). A hidden page draws no frame, so its
- * game never reaches the tick where a match stops, and a pause that waits for it holds everybody up.
+ * A page whose player has gone on to another one of his in the same room (#3988), or plays on another one (#4008). A
+ * hidden page draws no frame, so its game never reaches the tick where a match stops, and a pause that waits for it holds
+ * everybody up.
  */
 export function isLeftBehind(client: Client, pages: readonly Client[]): boolean {
-  return (
-    client.userData?.away === true && pages.some((page) => !page.userData?.away && userOf(page) === userOf(client))
-  );
+  return pages.some((page) => disuse(page) < disuse(client) && userOf(page) === userOf(client));
 }
 
 /**

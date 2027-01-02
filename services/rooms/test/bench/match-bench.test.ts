@@ -101,3 +101,82 @@ describe('a page that misses the resume', () => {
     await expectOneMatch(host, guest);
   });
 });
+
+describe('a player with two pages in sight', () => {
+  /** He plays on the first one, and opens the second in the middle of the match. */
+  async function twoPages() {
+    const [host, phone] = (await enter('host', 'guest')) as [BenchPage, BenchPage];
+    await bench.start();
+    const laptop = await bench.open('guest');
+    laptop.press((now) => now % 500 < 250);
+    await bench.run(2_000);
+    return { host, phone, laptop };
+  }
+
+  it('plays on the one he played on, and the other one stands still and offers Resume', async () => {
+    const { host, phone, laptop } = await twoPages();
+    const stands = laptop.tick;
+    await expectOneMatch(host, phone);
+    expect(differences(host, phone)).toEqual([]);
+    expect(laptop.tick).toBe(stands);
+    expect(laptop.store.getState().matchPause).toMatchObject({ by: 'guest', name: 'guest' });
+    expect(phone.store.getState().matchPause).toBeUndefined();
+  });
+
+  it.each([0, 10_000])(
+    'goes on with the match on the other one when he presses Resume there after %i ms',
+    async (ms) => {
+      const { host, phone, laptop } = await twoPages();
+      await bench.run(ms);
+      laptop.resume();
+      await bench.run(3_000);
+      await expectOneMatch(host, laptop);
+      expect(laptop.store.getState().matchPause).toBeUndefined();
+      expect(phone.store.getState().matchPause).toMatchObject({ by: 'guest' });
+      phone.resume();
+      await bench.run(3_000);
+      await expectOneMatch(host, phone);
+    },
+  );
+
+  it('plays on the page where he was ready, when both were open at the start', async () => {
+    const [host, idle, ready] = (await enter('host', 'guest', 'guest')) as [BenchPage, BenchPage, BenchPage];
+    ready.client.send({ t: 'net.ready', ready: true });
+    await bench.start();
+    await expectOneMatch(host, ready);
+    expect(differences(host, ready)).toEqual([]);
+    expect(idle.store.getState().matchPause).toMatchObject({ by: 'guest' });
+  });
+
+  it('goes on with the match on the other one when he closes or leaves the first', async () => {
+    const { host, phone, laptop } = await twoPages();
+    phone.hide();
+    await bench.run(3_000);
+    await expectOneMatch(host, laptop);
+    expect(bench.room.state.matchPausedBy).toBe('');
+  });
+
+  it('stops and goes on for everybody while the other page stands by', async () => {
+    const { host, phone, laptop } = await twoPages();
+    host.pause();
+    await bench.run(2_000);
+    expect(laptop.store.getState().matchPause).toMatchObject({ by: 'host' });
+    laptop.resume();
+    host.resume();
+    await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 8_000);
+    await bench.run(2_000);
+    await expectOneMatch(host, laptop);
+    expect(phone.store.getState().matchPause).toMatchObject({ by: 'guest' });
+  });
+
+  it('is back at once on a page whose old connection is dead', async () => {
+    const [host, guest] = (await enter('host', 'guest')) as [BenchPage, BenchPage];
+    await bench.start();
+    guest.loseNetwork();
+    await bench.run(3_000);
+    guest.findNetwork();
+    await bench.run(1_000);
+    await expectOneMatch(host, guest);
+    expect(guest.store.getState().matchPause).toBeUndefined();
+  });
+});
