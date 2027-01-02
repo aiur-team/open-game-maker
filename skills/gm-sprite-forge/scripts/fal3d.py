@@ -33,7 +33,7 @@ def ledger_path():
 
 
 def not_stopped():
-    """An admin can pause generated images on Admin > Resources; the API writes the file (core #3721)."""
+    """An admin can pause generated images on Settings > Budget; the API writes the file (core #3721)."""
     path = os.environ.get('OGM_COST_STOPS_FILE') or os.path.expanduser('~/.local/share/ogm/cost-stops.json')
     try:
         with open(path) as f:

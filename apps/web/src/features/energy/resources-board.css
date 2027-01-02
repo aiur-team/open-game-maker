@@ -136,18 +136,6 @@
 .ogm-board .rs-v.none {
   color: var(--faint);
 }
-.ogm-board .rs-share {
-  height: 4px;
-  border-radius: 2px;
-  margin-top: 6px;
-  background: var(--board-track);
-  overflow: hidden;
-}
-.ogm-board .rs-share > b {
-  display: block;
-  height: 100%;
-  background: var(--ogm-component-minerals-gradient);
-}
 .ogm-board .rs-more {
   display: flex;
   align-items: center;
@@ -184,47 +172,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.ogm-board .rs-src {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.ogm-board .rs-src .meter {
-  padding: 10px 12px;
-}
-.ogm-board .rs-src .meter .hd {
-  font-size: calc(15px * var(--ogm-text-scale, 1));
-}
-.ogm-board .rs-src .meter .hd b {
-  font-size: calc(15px * var(--ogm-text-scale, 1));
-}
-.ogm-board .rs-src .meter .bar.min > b {
-  background: var(--ogm-component-minerals-gradient);
-}
-.ogm-board .rs-src .meter .bar.gas > b {
-  background: var(--ogm-component-gas-gradient);
-}
-.ogm-board .rs-ini {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  flex: none;
-  font: 700 calc(16px * var(--ogm-text-scale, 1))/1 var(--display);
-  color: var(--dark);
-  background: var(--aqua);
-}
-.ogm-board .rs-kind {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: var(--ogm-component-field-fill);
-  color: var(--gas-1);
 }
 .ogm-board .rs-tot {
   display: flex;

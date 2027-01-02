@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useRef, type ComponentProps, type ReactNode, type Ref } from 'react';
 
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { GlassSheet } from '../../components/glass';
+import { AssetBrowserCarryContext, type AssetBrowserCarry } from '../../components/glass/asset-browser/carry';
 import { EditorAssetOverlay } from './EditorAssetOverlay';
 import { usePanelHeight } from './shell/panel-height';
 import type { EditorGame } from './UiLibraryPanel';
@@ -35,6 +36,10 @@ export function EditorAssetBrowser({
   host = document.body,
   loading,
   onClose,
+  beside,
+  cards,
+  tools,
+  carry,
   ...browser
 }: Omit<ComponentProps<typeof AssetBrowser>, 'surface' | 'use' | 'game'> & {
   /** What the assets are for. */
@@ -46,23 +51,42 @@ export function EditorAssetBrowser({
   /** Shows the sheet, with its way back, before the browser can start. */
   loading?: boolean;
   onClose(): void;
+  /** In the right panel's place instead of on a sheet. */
+  beside?: boolean;
+  /** The element the cards are in. */
+  cards?: Ref<HTMLDivElement>;
+  /** Before the button that closes it. */
+  tools?: ReactNode;
+  /** Carries an asset's picture out of the browser, such as into a room of the game. */
+  carry?: AssetBrowserCarry;
 }) {
   useOnlySheet(onClose);
   const height = usePanelHeight({ onFold: onClose });
   return (
-    <EditorAssetOverlay opener={opener} host={host} onClose={onClose}>
-      <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label={label} {...height}>
-        <div className="editor-asset-browser-grab" aria-hidden="true" />
+    <EditorAssetOverlay opener={opener} host={host} beside={beside} onClose={onClose}>
+      <GlassSheet
+        placement="bottom"
+        className={beside ? 'editor-asset-browser beside' : 'editor-asset-browser'}
+        role="region"
+        aria-label={label}
+        {...(beside ? {} : height)}
+      >
+        {beside ? null : <div className="editor-asset-browser-grab" aria-hidden="true" />}
+        {tools}
         {/* The browser takes its selection when it starts, so it waits for a slot to learn what it holds. */}
         {loading ? (
           <p role="status">Loading assets…</p>
         ) : (
-          <AssetBrowser
-            {...browser}
-            surface="picks"
-            use="in-game"
-            game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}
-          />
+          <div ref={cards} className="editor-asset-browser-cards">
+            <AssetBrowserCarryContext value={carry}>
+              <AssetBrowser
+                {...browser}
+                surface="picks"
+                use="in-game"
+                game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}
+              />
+            </AssetBrowserCarryContext>
+          </div>
         )}
       </GlassSheet>
     </EditorAssetOverlay>

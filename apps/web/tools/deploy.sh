@@ -349,7 +349,7 @@ if ! source_unchanged "$ROOT" "$BUILD_GIT_SHA"; then
 fi
 # Asked again: the build took minutes.
 if cost_stopped netlify; then
-  printf 'deploy: paused by an admin (Admin > Resources, Netlify); nothing was uploaded\n' >&2
+  printf 'deploy: paused by an admin (Settings > Budget, Netlify); nothing was uploaded\n' >&2
   exit 1
 fi
 # Reserve before contacting Netlify so an interrupted upload cannot leave the daily slot open.

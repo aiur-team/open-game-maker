@@ -12,7 +12,7 @@ import { resumeCosts, stopCosts } from './sync.js';
 import { costsView } from './view.js';
 
 /**
- * What each provider costs, its limit and its emergency stop, on Admin > Resources (#3721). Administrators only. Reading
+ * What each provider costs, its limit and its emergency stop, on Settings > Budget (#3721). Administrators only. Reading
  * is open to an administrator's agent; the changes are not (app/agent-table.ts), so no agent lifts a stop.
  */
 export const prefix = '/api/v1/admin/costs';

@@ -20,7 +20,7 @@ fi
 # shellcheck source=../../../ops/bin/cost-stop.sh
 source "$SITE/../../ops/bin/cost-stop.sh"
 if [[ "$DRY_RUN" == false && ${#TARGET[@]} -gt 0 ]] && cost_stopped netlify; then
-  printf 'paused by an admin (Admin > Resources, Netlify); nothing was uploaded\n' >&2
+  printf 'paused by an admin (Settings > Budget, Netlify); nothing was uploaded\n' >&2
   exit 1
 fi
 

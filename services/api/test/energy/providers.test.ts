@@ -636,7 +636,7 @@ describe('Energy with provider readings', () => {
     expect(JSON.stringify(view)).not.toMatch(/MicroUsd/);
   });
 
-  it('uses the tightest known service cap and ignores stale service readings', () => {
+  it('takes the share of a service from its provider and ignores stale readings', () => {
     const snapshot = energySource({
       db: worked().db,
       zone: ZONE,
@@ -645,8 +645,6 @@ describe('Energy with provider readings', () => {
         reading('fal', 100, { stale: true, basis: 'unknown' }),
       ],
     }).snapshot(NOW);
-    snapshot.usage.voice = 75;
-    snapshot.limits.voice = 100;
     expect(playerView(snapshot, 'balanced').services).toEqual([
       { service: 'voice', usedPercent: 90 },
       { service: 'images', usedPercent: null },

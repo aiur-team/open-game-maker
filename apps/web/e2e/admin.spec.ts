@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 
 import type { AdminAllowedUser, AllowListRole } from '../src/routes/admin/types';
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { costs, energy } from './support/admin-budget';
 import { expectAlignedHeader } from './support/admin-header';
 import { artifactShot } from './support/artifact-shot';
 import { taskCommandId, taskItem } from './support/task-fixtures';
@@ -53,12 +54,6 @@ const job = {
 
 test.use({ serviceWorkers: 'block' });
 
-/** The build allowances are folded on a phone and open on a computer (AdminCosts.dc.html). */
-async function openAllowances(page: Page) {
-  const fold = page.getByRole('button', { name: 'Build allowances' });
-  if ((await fold.getAttribute('aria-expanded')) === 'false') await activate(fold);
-}
-
 test('sends someone who is not an admin from an admin page to their own account', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page, 'none');
@@ -108,14 +103,17 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await installAuthRoutes(page, { signedIn: true });
   const requests = await installAdminRoutes(page);
 
+  await page.route('**/api/v1/energy/admin', (route) => json(route, energy));
+  await page.route('**/api/v1/admin/costs', (route) => json(route, costs));
   await page.goto('/settings/budget?test');
-  await openAllowances(page);
-  await page.getByLabel('Creation slots').fill('3');
-  await activate(page.getByRole('button', { name: 'Save settings' }));
-  await activate(page.getByRole('button', { name: 'Confirm' }));
+  const row = page.getByRole('button', { name: /^New games at once/ });
+  await activate(row);
+  await activate(page.getByRole('button', { name: 'More' }));
+  await activate(page.getByRole('button', { name: 'Save' }));
   await expect.poll(() => requests.settingsPatches).toHaveLength(1);
-  expect(requests.settingsPatches[0]).toEqual({ resetZone: 'UTC', slots: { new_game: 3, edit: 2 } });
-  await expect(page.getByLabel('Creation slots')).toHaveValue('3');
+  expect(requests.settingsPatches[0]).toEqual({ slots: { new_game: 3 } });
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(row).toContainText('3');
 });
 
 test('relists a delisted game after confirmation and refreshes its visibility', async ({ page }) => {
@@ -393,7 +391,7 @@ async function installAdminRoutes(
       currentSettings = {
         ...currentSettings,
         ...payload,
-        slots: payload.slots ? { ...payload.slots } : currentSettings.slots,
+        slots: { ...currentSettings.slots, ...payload.slots },
       };
       return json(route, currentSettings);
     }

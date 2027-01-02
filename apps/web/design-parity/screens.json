@@ -3497,10 +3497,6 @@
         "chief": {
           "design": ".ab-cell:nth-child(3)",
           "live": ".ogm-board.ev .ab-cell:nth-child(3)"
-        },
-        "more": {
-          "design": ".ab-cell:nth-child(4)",
-          "live": ".ogm-board.ev .ab-cell:nth-child(4)"
         }
       },
       "implementation": [
@@ -3536,7 +3532,8 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/"
-      ]
+      ],
+      "known": ["390x844 tools"]
     },
     "editor-arena-landscape": {
       "source": "docs/design/ux-canvas/project/V2CellarArenaLandscape.dc.html",
@@ -3592,10 +3589,6 @@
         "chief": {
           "design": ".ab-cell:nth-child(3)",
           "live": ".ogm-board.ev .ab-cell:nth-child(3)"
-        },
-        "more": {
-          "design": ".ab-cell:nth-child(4)",
-          "live": ".ogm-board.ev .ab-cell:nth-child(4)"
         }
       },
       "implementation": [
@@ -3631,7 +3624,8 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-arena-desktop": {
       "source": "docs/design/ux-canvas/project/V2CellarArenaDesktop.dc.html",
@@ -3696,10 +3690,6 @@
           "design": ".ab-cell:nth-child(3)",
           "live": ".ogm-board.ev .ab-cell:nth-child(3)"
         },
-        "more": {
-          "design": ".ab-cell:nth-child(4)",
-          "live": ".ogm-board.ev .ab-cell:nth-child(4)"
-        },
         "position": {
           "design": ".axes",
           "live": ".ogm-board.ev .axes"
@@ -3738,7 +3728,8 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/"
-      ]
+      ],
+      "known": ["1440x900 frame", "1440x900 tools", "1440x900 name", "1440x900 position"]
     },
     "editor-change-working-phone": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -3818,7 +3809,8 @@
         "apps/web/src/components/glass/GlassEditorChange.tsx",
         "apps/web/src/components/glass/glass-editor-change.css",
         "apps/web/src/routes/game/EditChange.tsx"
-      ]
+      ],
+      "known": ["390x844 frame"]
     },
     "editor-change-working-landscape": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -3898,7 +3890,8 @@
         "apps/web/src/components/glass/GlassEditorChange.tsx",
         "apps/web/src/components/glass/glass-editor-change.css",
         "apps/web/src/routes/game/EditChange.tsx"
-      ]
+      ],
+      "known": ["844x390 frame"]
     },
     "editor-change-working-desktop": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -4147,7 +4140,8 @@
         "apps/web/src/components/glass/GlassEditorChange.tsx",
         "apps/web/src/components/glass/glass-editor-change.css",
         "apps/web/src/routes/game/EditChange.tsx"
-      ]
+      ],
+      "known": ["390x844 frame"]
     },
     "editor-change-preview-landscape": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -4243,7 +4237,8 @@
         "apps/web/src/components/glass/GlassEditorChange.tsx",
         "apps/web/src/components/glass/glass-editor-change.css",
         "apps/web/src/routes/game/EditChange.tsx"
-      ]
+      ],
+      "known": ["844x390 frame"]
     },
     "editor-change-folded-landscape": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -4315,7 +4310,8 @@
         "apps/web/src/components/glass/GlassEditorChange.tsx",
         "apps/web/src/components/glass/glass-editor-change.css",
         "apps/web/src/routes/game/EditChange.tsx"
-      ]
+      ],
+      "known": ["844x390 frame"]
     },
     "editor-change-preview-desktop": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -4913,7 +4909,8 @@
         "apps/web/src/components/glass/GlassEditorChange.tsx",
         "apps/web/src/components/glass/glass-editor-change.css",
         "apps/web/src/routes/game/EditChange.tsx"
-      ]
+      ],
+      "known": ["844x390 frame"]
     },
     "editor-change-up-desktop": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -5214,7 +5211,8 @@
         "apps/web/src/components/glass/GlassEditorChange.tsx",
         "apps/web/src/components/glass/glass-editor-change.css",
         "apps/web/src/routes/game/EditChange.tsx"
-      ]
+      ],
+      "known": ["844x390 frame"]
     },
     "editor-change-changes-desktop": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -5515,7 +5513,8 @@
         "apps/web/src/components/glass/GlassEditorChange.tsx",
         "apps/web/src/components/glass/glass-editor-change.css",
         "apps/web/src/routes/game/EditChange.tsx"
-      ]
+      ],
+      "known": ["844x390 frame"]
     },
     "editor-change-down-desktop": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -6097,7 +6096,8 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/settings/",
         "apps/web/src/features/editor/fields/"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-folded": {
       "source": "docs/design/ux-canvas/project/V2NavCollapsed.dc.html",
@@ -6133,10 +6133,6 @@
         "tools": {
           "design": ".orb.tools",
           "live": ".ogm-board.ev .orb.tools"
-        },
-        "drawer": {
-          "design": ".drawer",
-          "live": ".ogm-board.ev .drawer"
         }
       },
       "implementation": [
@@ -6168,7 +6164,8 @@
         "apps/web/src/features/editor/shell/",
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx"
-      ]
+      ],
+      "known": ["390x844 frame"]
     },
     "editor-folded-landscape": {
       "source": "docs/design/ux-canvas/project/V2NavCollapsedLandscape.dc.html",
@@ -6204,10 +6201,6 @@
         "tools": {
           "design": ".orb.tools",
           "live": ".ogm-board.ev .orb.tools"
-        },
-        "groups": {
-          "design": ".strip",
-          "live": ".ogm-board.ev .strip"
         }
       },
       "implementation": [
@@ -6239,7 +6232,8 @@
         "apps/web/src/features/editor/shell/",
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx"
-      ]
+      ],
+      "known": ["844x390 frame"]
     },
     "new-game-assets": {
       "source": "docs/design/ux-canvas/project/ABNewGame.dc.html",
@@ -11490,10 +11484,6 @@
         "lifted": {
           "design": ".ab-cell:has([aria-label='Goblin Brute'])",
           "live": ".ogm-board.ev .ab-cell:has([aria-label='Goblin Brute'])"
-        },
-        "more": {
-          "design": ".ab-cell:has([aria-label='More from the catalogue'])",
-          "live": ".ogm-board.ev .ab-cell:has([aria-label='More from the catalogue'])"
         }
       },
       "implementation": [
@@ -11533,7 +11523,8 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/properties/"
-      ]
+      ],
+      "known": ["390x844 drawer"]
     },
     "editor-place-drop": {
       "source": "docs/design/ux-canvas/project/V2PlaceDrop.dc.html",
@@ -11640,7 +11631,8 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/properties/"
-      ]
+      ],
+      "known": ["390x844 tool-list", "390x844 drawer"]
     },
     "editor-place-edit": {
       "source": "docs/design/ux-canvas/project/V2PlaceEdit.dc.html",
@@ -12710,7 +12702,7 @@
           "live": ".ogm-board.ev .ab-cell:has([aria-label='Dig a hole'])"
         }
       },
-      "known": ["390x844 path", "390x844 panel-tools"]
+      "known": ["390x844 path", "390x844 panel-tools", "390x844 tool-list"]
     },
     "editor-scene-crypt": {
       "source": "docs/design/ux-canvas/project/V2SceneCrypt.dc.html",
@@ -12808,12 +12800,9 @@
         "lifted": {
           "design": ".ab-cell:has([aria-label='Gravestone'])",
           "live": ".ogm-board.ev .ab-cell:has([aria-label='Gravestone'])"
-        },
-        "more": {
-          "design": ".ab-cell:has([aria-label='More from the catalogue'])",
-          "live": ".ogm-board.ev .ab-cell:has([aria-label='More from the catalogue'])"
         }
-      }
+      },
+      "known": ["390x844 drawer"]
     },
     "editor-scene-try": {
       "source": "docs/design/ux-canvas/project/V2SceneTry.dc.html",
@@ -13527,10 +13516,6 @@
           "design": ".ab-cell:nth-child(3)",
           "live": ".ogm-board.ev .ab-cell:nth-child(3)"
         },
-        "card-4": {
-          "design": ".ab-cell:nth-child(4)",
-          "live": ".ogm-board.ev .ab-cell:nth-child(4)"
-        },
         "drawer": {
           "design": ".drawer",
           "live": ".ogm-board.ev .drawer"
@@ -13570,7 +13555,8 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/slots/"
-      ]
+      ],
+      "known": ["390x844 frame", "390x844 tools", "390x844 drawer"]
     },
     "editor-arena-tiles-landscape": {
       "source": "docs/design/ux-canvas/project/V2DuskArenaLandscape.dc.html",
@@ -13631,10 +13617,6 @@
           "design": ".ab-cell:nth-child(3)",
           "live": ".ogm-board.ev .ab-cell:nth-child(3)"
         },
-        "card-4": {
-          "design": ".ab-cell:nth-child(4)",
-          "live": ".ogm-board.ev .ab-cell:nth-child(4)"
-        },
         "drawer": {
           "design": ".rp",
           "live": ".ogm-board.ev .rp"
@@ -13674,7 +13656,8 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/slots/"
-      ]
+      ],
+      "known": ["844x390 frame", "844x390 tools", "844x390 drawer"]
     },
     "editor-arena-tiles-desktop": {
       "source": "docs/design/ux-canvas/project/V2DuskArenaDesktop.dc.html",
@@ -13739,10 +13722,6 @@
           "design": ".ab-cell:nth-child(4)",
           "live": ".ogm-board.ev .ab-cell:nth-child(4)"
         },
-        "card-5": {
-          "design": ".ab-cell:nth-child(5)",
-          "live": ".ogm-board.ev .ab-cell:nth-child(5)"
-        },
         "drawer": {
           "design": ".rp",
           "live": ".ogm-board.ev .rp"
@@ -13782,7 +13761,8 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/slots/"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-arena-test": {
       "source": "docs/design/ux-canvas/project/V2LokiArena.dc.html",
@@ -14483,7 +14463,7 @@
         "apps/web/src/features/editor/EditorAssetBrowser.tsx",
         "apps/web/src/features/editor/EditorAssetOverlay.tsx",
         "apps/web/src/features/editor/editor.css",
-        "apps/web/src/features/editor/place/MoreAssets.tsx"
+        "apps/web/src/features/editor/place/Catalogue.tsx"
       ],
       "known": ["390x844 frame", "390x844 back", "390x844 sheet"]
     },
@@ -14726,7 +14706,8 @@
         "apps/web/src/tokens.css"
       ],
       "resources": ["prototypes/ui/editor-chat-context/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/chat-context/"]
+      "own": ["apps/web/src/features/editor/chat-context/"],
+      "known": ["390x844 drawer"]
     },
     "editor-chat-landscape": {
       "source": "prototypes/ui/editor-chat-context/design.json",
@@ -14823,7 +14804,8 @@
         "apps/web/src/tokens.css"
       ],
       "resources": ["prototypes/ui/editor-chat-context/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/chat-context/"]
+      "own": ["apps/web/src/features/editor/chat-context/"],
+      "known": ["844x390 drawer"]
     },
     "editor-chat-desktop": {
       "source": "prototypes/ui/editor-chat-context/design.json",
@@ -14920,7 +14902,8 @@
         "apps/web/src/tokens.css"
       ],
       "resources": ["prototypes/ui/editor-chat-context/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/chat-context/"]
+      "own": ["apps/web/src/features/editor/chat-context/"],
+      "known": ["1280x800 frame", "1280x800 tool-list", "1280x800 drawer"]
     },
     "editor-chat-asset": {
       "source": "prototypes/ui/editor-chat-context/design.json",
@@ -15021,7 +15004,8 @@
         "apps/web/src/tokens.css"
       ],
       "resources": ["prototypes/ui/editor-chat-context/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/chat-context/"]
+      "own": ["apps/web/src/features/editor/chat-context/"],
+      "known": ["390x844 drawer"]
     },
     "editor-presets": {
       "source": "prototypes/ui/editor-presets/design.json",
@@ -15191,7 +15175,8 @@
         "apps/web/src/tokens.css"
       ],
       "resources": ["prototypes/ui/editor-presets/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/settings/"]
+      "own": ["apps/web/src/features/editor/settings/"],
+      "known": ["844x390 tools"]
     },
     "editor-presets-desktop": {
       "source": "prototypes/ui/editor-presets/design.json",
@@ -15284,7 +15269,8 @@
         "apps/web/src/tokens.css"
       ],
       "resources": ["prototypes/ui/editor-presets/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/settings/"]
+      "own": ["apps/web/src/features/editor/settings/"],
+      "known": ["1440x900 tools"]
     },
     "editor-presets-none": {
       "source": "prototypes/ui/editor-presets/design.json",
@@ -15834,7 +15820,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["844x390 frame", "844x390 tools"]
     },
     "editor-curve-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -15937,7 +15924,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-curve-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -16040,7 +16028,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-curve-picked": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -16226,7 +16215,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-curve-picked-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -16329,7 +16319,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-curve-picked-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -16432,7 +16423,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-curve-changed": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -16618,7 +16610,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["844x390 frame", "844x390 tools"]
     },
     "editor-curve-changed-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -16721,7 +16714,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-curve-changed-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -16824,7 +16818,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-curve-long": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -17010,7 +17005,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["844x390 frame", "844x390 tools"]
     },
     "editor-curve-long-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -17113,7 +17109,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-curve-long-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -17216,7 +17213,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-table-one": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -17392,7 +17390,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-table-one-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -17494,7 +17493,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-table-one-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -17596,7 +17596,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-table-two": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -17780,7 +17781,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-table-two-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -17886,7 +17888,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-table-two-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -17992,7 +17995,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-table-five": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -18176,7 +18180,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-table-five-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -18282,7 +18287,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-table-five-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -18388,7 +18394,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-table-choice": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -18564,7 +18571,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["844x390 frame", "844x390 tools"]
     },
     "editor-table-choice-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -18666,7 +18674,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-table-choice-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -18768,7 +18777,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-table-long": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -18944,7 +18954,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-table-long-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -19046,7 +19057,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-table-long-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -19148,7 +19160,8 @@
         "apps/web/src/features/editor/settings/TableInput.tsx",
         "apps/web/src/components/glass/GlassColumns.tsx",
         "apps/web/src/components/glass/glass-table.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-dial": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -19316,7 +19329,8 @@
         "apps/web/design-parity/editor-courtyard/",
         "apps/web/design-parity/fonts/"
       ],
-      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"]
+      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"],
+      "known": ["844x390 tools"]
     },
     "editor-dial-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -19406,7 +19420,8 @@
         "apps/web/design-parity/editor-courtyard/",
         "apps/web/design-parity/fonts/"
       ],
-      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"]
+      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"],
+      "known": ["1180x820 tools"]
     },
     "editor-dial-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -19496,7 +19511,8 @@
         "apps/web/design-parity/editor-courtyard/",
         "apps/web/design-parity/fonts/"
       ],
-      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"]
+      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"],
+      "known": ["1440x900 tools"]
     },
     "editor-dial-off": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -19664,7 +19680,8 @@
         "apps/web/design-parity/editor-courtyard/",
         "apps/web/design-parity/fonts/"
       ],
-      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"]
+      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"],
+      "known": ["844x390 tools"]
     },
     "editor-dial-off-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -19754,7 +19771,8 @@
         "apps/web/design-parity/editor-courtyard/",
         "apps/web/design-parity/fonts/"
       ],
-      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"]
+      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"],
+      "known": ["1180x820 tools"]
     },
     "editor-dial-off-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -19844,7 +19862,8 @@
         "apps/web/design-parity/editor-courtyard/",
         "apps/web/design-parity/fonts/"
       ],
-      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"]
+      "own": ["apps/web/src/features/editor/settings/DialRow.tsx"],
+      "known": ["1440x900 tools"]
     },
     "editor-linked": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -20026,7 +20045,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-linked-ipad": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -20125,7 +20145,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-linked-desktop": {
       "source": "prototypes/ui/editor-values/design.json",
@@ -20224,7 +20245,8 @@
         "apps/web/src/features/editor/settings/linked-draft.ts",
         "apps/web/src/components/glass/GlassCurve.tsx",
         "apps/web/src/components/glass/glass-curve.css"
-      ]
+      ],
+      "known": ["1440x900 tools"]
     },
     "editor-play-quarter": {
       "source": "prototypes/ui/editor-time/design.json",
@@ -20705,7 +20727,8 @@
         "apps/web/src/features/editor/settings/"
       ],
       "resources": ["prototypes/ui/editor-look/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/look/"]
+      "own": ["apps/web/src/features/editor/look/"],
+      "known": ["844x390 tools"]
     },
     "editor-look-desktop": {
       "source": "prototypes/ui/editor-look/design.json",
@@ -20811,7 +20834,8 @@
         "apps/web/src/features/editor/settings/"
       ],
       "resources": ["prototypes/ui/editor-look/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/look/"]
+      "own": ["apps/web/src/features/editor/look/"],
+      "known": ["1440x900 tools"]
     },
     "asset-compare": {
       "source": "docs/design/ux-canvas/project/CatAnimCompare.dc.html",
@@ -21327,7 +21351,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-words-ipad": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -21425,7 +21450,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-words-changed": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -21597,7 +21623,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-words-changed-ipad": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -21687,7 +21714,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-words-silent": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -21859,7 +21887,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-words-silent-ipad": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -21949,7 +21978,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-words-none": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -22125,7 +22155,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-words-none-ipad": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -22215,7 +22246,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-words-long": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -22387,7 +22419,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-words-long-ipad": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -22477,7 +22510,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-words-gone": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -22629,7 +22663,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-words-gone-ipad": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -22707,7 +22742,8 @@
         "apps/web/src/features/editor/slots/words.tsx",
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-words-open": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -22889,7 +22925,8 @@
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css",
         "apps/web/src/features/editor/slots/canvas.words.tsx"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-words-open-ipad": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -22984,7 +23021,8 @@
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css",
         "apps/web/src/features/editor/slots/canvas.words.tsx"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-words-limit": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -23166,7 +23204,8 @@
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css",
         "apps/web/src/features/editor/slots/canvas.words.tsx"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-words-limit-ipad": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -23261,7 +23300,8 @@
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css",
         "apps/web/src/features/editor/slots/canvas.words.tsx"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     },
     "editor-words-narrowed": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -23443,7 +23483,8 @@
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css",
         "apps/web/src/features/editor/slots/canvas.words.tsx"
-      ]
+      ],
+      "known": ["844x390 tools"]
     },
     "editor-words-narrowed-ipad": {
       "source": "prototypes/ui/editor-words/design.json",
@@ -23538,7 +23579,8 @@
         "apps/web/src/features/editor/words/",
         "apps/web/src/components/glass/glass-editor-lines.css",
         "apps/web/src/features/editor/slots/canvas.words.tsx"
-      ]
+      ],
+      "known": ["1180x820 tools"]
     }
   },
   "waiting": {

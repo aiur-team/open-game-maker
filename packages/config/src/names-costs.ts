@@ -1,6 +1,6 @@
 import type { EnvName } from './names.js';
 
-/** Read-only billing keys for Admin > Resources (#3721). All optional: without one, that provider has no reading. */
+/** Read-only billing keys for Settings > Budget (#3721). All optional: without one, that provider has no reading. */
 export const OGM_COSTS_ENV_NAMES: readonly EnvName[] = [
   {
     name: 'OGM_COSTS_CLOUDFLARE_TOKEN',
