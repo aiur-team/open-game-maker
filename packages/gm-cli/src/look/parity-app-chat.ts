@@ -189,7 +189,12 @@ const chat = (stageText: string, arrive: AppFixture['arrive']): AppFixture => ({
     };
   },
   post: { ...editor.post, '/api/v1/voice/dictation-token': TOKEN, ...answers(CHAT_CALL) },
-  arrive,
+  async arrive(page) {
+    /* The working line breathes, and says "Starting…" until the agent's step is read. */
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await arrive(page);
+    await page.locator('.edit-workspace-chat').getByText(`${stageText}…`, { exact: true }).waitFor(timeout);
+  },
 });
 const ASKED: Turn = {
   message: 'The torches look too cold. Make them warmer.',

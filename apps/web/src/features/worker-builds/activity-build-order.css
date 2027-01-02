@@ -22,6 +22,40 @@
   grid-row: 1;
   margin: 0;
 }
+/* The pencil that shows the handles of the steps, and the steps beside them (prototypes/ui/build-order-move, A). */
+.activity-build-head {
+  position: relative;
+}
+.ogm-glass-orb.activity-build-arrange {
+  position: absolute;
+  inset: 50% 0 auto auto;
+  translate: 0 -50%;
+}
+.activity-build-step {
+  display: contents;
+}
+[data-grips] > [data-grip-row] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+[data-grips] .ogm-glass-grip {
+  margin: 0 4px 0 -8px;
+}
+[data-grips] :is(.activity-build-noted, .ogm-work-card-build-order-wave) {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 999px) {
+  [data-grips] .ogm-work-card.ogm-work-card-build-order-wave {
+    min-height: 76px;
+  }
+}
+@media (max-width: 599px) {
+  .activity-build-cards[data-grips] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .activity-build-graph {
   position: relative;
   display: grid;

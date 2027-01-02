@@ -1,6 +1,7 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, type QueryClient } from '@tanstack/react-query';
 import { readList } from '../../lib/api/read-list';
 import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
+import { withPendingMoves } from './step-moves';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
 const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
@@ -13,10 +14,16 @@ const featuresQuery = (gameId: string | undefined, creatorId: string | undefined
   enabled: Boolean(creatorId && gameId),
   staleTime: 60_000,
 });
-const documentQuery = (gameId: string | undefined, creatorId: string | undefined, feature: string | undefined) => ({
+export const documentQuery = (
+  gameId: string | undefined,
+  creatorId: string | undefined,
+  feature: string | undefined,
+) => ({
   queryKey: ['build-order', creatorId, gameId, feature],
-  queryFn: ({ signal }: { signal: AbortSignal }) =>
-    readList<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal }),
+  queryFn: async ({ signal, client }: { signal: AbortSignal; client: QueryClient }) => {
+    const order = await readList<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal });
+    return withPendingMoves(client, gameId, order);
+  },
   enabled: Boolean(creatorId && gameId && feature),
   staleTime: 15_000,
 });
@@ -65,6 +72,8 @@ export function useBuildOrder(
     unreadable: parsed?.ok === false && !features.isError && !order.isError,
     /* With no game picked the reads are switched off, which counts as pending too. */
     loading: plan ? waiting : Boolean(gameId) && waiting,
+    /* Only the plan that OGM keeps itself has an order of the maker's own (#4852). */
+    ...(off && feature !== undefined && feature === features.data?.plan && { isOwnPlan: true }),
     error: features.isError || order.isError || parsed?.ok === false,
     retry: () => {
       if (features.isError) void features.refetch();

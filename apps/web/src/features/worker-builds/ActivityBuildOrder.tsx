@@ -1,7 +1,8 @@
-import { Fragment, useRef } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
 import { GlassPane, GlassStatus, GlassTag, GlassWorkCard, placeholderLooks } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { useArrange, type MoveStep } from './arrange-steps';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import type { WorkerBuild } from './worker-build';
 import './activity-build-order.css';
@@ -14,6 +15,7 @@ type Props = {
   gameId: string;
   media?: ActivityBuildMedia;
   desktop: boolean;
+  onMove?: MoveStep;
   onOpen(ticket: BuildOrderTicket): void;
 };
 
@@ -67,26 +69,33 @@ function TicketState({ status }: { status: string }) {
   return <GlassStatus tone={tone}>{label}</GlassStatus>;
 }
 
-export function BuildOrderTotals({ progress }: Pick<BuildOrderDocument, 'progress'>) {
+export function BuildOrderTotals({
+  progress,
+  children,
+}: Pick<BuildOrderDocument, 'progress'> & { children?: ReactNode }) {
   const metrics = [
     ['Complete', progress.percent == null ? 'N/A' : `${Math.round(progress.percent)}%`, 'work'],
     ['Total', progress.total ?? 'N/A', undefined],
   ] as const;
   return (
-    <dl className="activity-build-metrics">
-      {metrics.map(([label, value, tone]) => (
-        <div key={label}>
-          <dt className="activity-caption">{label}</dt>
-          <dd className="activity-number" data-tone={tone}>
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="activity-build-head">
+      <dl className="activity-build-metrics">
+        {metrics.map(([label, value, tone]) => (
+          <div key={label}>
+            <dt className="activity-caption">{label}</dt>
+            <dd className="activity-number" data-tone={tone}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {children}
+    </div>
   );
 }
 
-export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Props) {
+export function ActivityBuildOrder({ order, gameId, media, desktop, onMove, onOpen }: Props) {
+  const arrange = useArrange(order.tickets, onMove);
   const graph = useRef<HTMLDivElement>(null);
   const findTickets = (ids: string[]) =>
     ids.flatMap((id) => {
@@ -155,11 +164,12 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                 {wave.label} <GlassTag size="sm">{wave.tickets.length}</GlassTag>
                 {hours && <small>{hours}</small>}
               </h3>
-              <div className="activity-build-cards">
+              <div className="activity-build-cards" data-grips={arrange.grips}>
                 {wave.tickets.map((ticket, row) => {
                   const { status, ...bar } = work(ticket);
                   return (
-                    <div key={ticket.id} data-build-ticket={ticket.id}>
+                    <div key={ticket.id} data-build-ticket={ticket.id} data-grip-row>
+                      {arrange.grip(ticket)}
                       <GlassWorkCard
                         {...cover(ticket)}
                         fallbackLook={looks[row]}
@@ -227,7 +237,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       {order.status !== 'known' && (
         <p role="status">{order.statusReason ?? 'Build order information may be incomplete.'}</p>
       )}
-      <BuildOrderTotals progress={order.progress} />
+      <BuildOrderTotals progress={order.progress}>{arrange.button}</BuildOrderTotals>
       {!hasPath ? wavesPane : desktop ? [wavesPane, pathPane] : [pathPane, wavesPane]}
     </div>
   );

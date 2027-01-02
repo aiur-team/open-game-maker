@@ -24,6 +24,8 @@ export type AppScreen = {
   from?: { design: string; live: string };
   /** The pictures Kevin approved, when his last yes was to a build and not to a board; `{size}` is the viewport. */
   picture?: string;
+  /** Why the differences in the screen's `known` list stay, for people; the check does not read it. */
+  knownWhy?: string;
 };
 
 type Inventory = Record<string, unknown>;

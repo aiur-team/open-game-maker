@@ -2619,7 +2619,8 @@
           "live": ".set .two"
         }
       },
-      "known": ["390x844 frame", "390x844 drawer", "390x844 scene-picture", "390x844 refused-picture"]
+      "known": ["390x844 frame", "390x844 drawer", "390x844 scene-picture", "390x844 refused-picture"],
+      "knownWhy": "each scene shows its own picture, drawn from its pieces, where the board has painted samples; the tick beside the layers stays (#3936); on a phone the message bar has no hand (the creator, January 2: \"remove it\", #5151)"
     },
     "editor-scene-settings": {
       "source": "docs/design/ux-canvas/project/V2SceneSettings.dc.html",
@@ -2701,7 +2702,8 @@
           "live": ".set .two"
         }
       },
-      "known": ["390x844 frame", "390x844 drawer", "390x844 floors"]
+      "known": ["390x844 frame", "390x844 drawer", "390x844 floors"],
+      "knownWhy": "Floors is a range, so its slider has two handles; the tick beside the layers stays (#3936); on a phone the message bar has no hand (the creator, January 2: \"remove it\", #5151)"
     },
     "game-resources": {
       "source": "docs/design/ux-canvas/project/Resources.dc.html",
@@ -9986,8 +9988,7 @@
           "design": ".vl-ctl .orb:nth-child(3)",
           "live": ".voice-live-controls button:nth-child(3)"
         }
-      },
-      "known": ["390x844 speaking"]
+      }
     },
     "voice-live-full-landscape": {
       "source": "docs/design/ux-canvas/project/VoiceLiveFullLandscape.dc.html",
@@ -10057,8 +10058,7 @@
           "design": ".vl-ctl .orb:nth-child(3)",
           "live": ".voice-live-controls button:nth-child(3)"
         }
-      },
-      "known": ["844x390 speaking"]
+      }
     },
     "voice-live-full-desktop": {
       "source": "docs/design/ux-canvas/project/VoiceLiveFullDesktop.dc.html",
@@ -10128,8 +10128,7 @@
           "design": ".vl-ctl .orb:nth-child(3)",
           "live": ".voice-live-controls button:nth-child(3)"
         }
-      },
-      "known": ["1440x900 speaking"]
+      }
     },
     "agent-chat": {
       "source": "docs/design/ux-canvas/project/AgentChat.dc.html",
@@ -13351,7 +13350,8 @@
           "live": ".ogm-board.ev .ab-album[aria-label='Draft scenes'] .ab-track.dis .ab-tmid"
         }
       },
-      "known": ["390x844 frame", "390x844 drawer"]
+      "known": ["390x844 frame", "390x844 drawer"],
+      "knownWhy": "each scene shows its own picture, drawn from its pieces, where the board has painted samples; the tick beside the layers stays (#3936); on a phone the message bar has no hand (the creator, January 2: \"remove it\", #5151)"
     },
     "editor-scene-floors": {
       "source": "docs/design/ux-canvas/project/V2SceneFloors.dc.html",
@@ -13455,7 +13455,8 @@
           "live": ".ogm-board.ev .ab-cell:has([aria-label='Dig a hole'])"
         }
       },
-      "known": ["390x844 path", "390x844 panel-tools", "390x844 tool-list", "390x844 frame"]
+      "known": ["390x844 path", "390x844 panel-tools", "390x844 tool-list", "390x844 frame"],
+      "knownWhy": "'Attach to the chat' stays beside Search; the catalogue opens from the left bar (#5151); the tick beside the layers stays (#3936); on a phone the message bar has no hand (the creator, January 2: \"remove it\", #5151)"
     },
     "editor-scene-crypt": {
       "source": "docs/design/ux-canvas/project/V2SceneCrypt.dc.html",
@@ -15221,7 +15222,8 @@
         "apps/web/src/features/editor/editor.css",
         "apps/web/src/features/editor/place/Catalogue.tsx"
       ],
-      "known": ["390x844 frame", "390x844 back", "390x844 sheet"]
+      "known": ["390x844 frame", "390x844 back", "390x844 sheet"],
+      "knownWhy": "the sheet lies over the running editor, whose own bars and back button stay; the board draws the sheet alone"
     },
     "catalogue-rate": {
       "source": "docs/design/ux-canvas/project/ABCatalogueStates.dc.html",
