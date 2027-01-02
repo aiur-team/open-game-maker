@@ -149,6 +149,25 @@ gm instance init <dir>
 The destination must be empty. The command creates one pnpm workspace with `games/*` and `packages/*`, root scripts,
 asset-reference-only ignore rules, and CI that typechecks, tests, and builds the packages changed by a pull request.
 
+## Set up the instance's repository
+
+```text
+gm instance setup [--app <address>] [--name <name>] [--org <organization>] [--dir <dir>]
+gm instance connect [the same flags]
+```
+
+`setup` makes the instance's private repository on GitHub from the files `instance init` writes, uploads them to `main`
+and writes `OGM_INSTANCE_REPO` to `api.env`. It uses the account signed in to `gh`, or the organization in `--org`. The
+name comes from the app's address, `--app` or `OGM_APP_ORIGIN`: `https://play.example.com` gives `play-example-com`. The
+local copy is `~/games/<name>`, or `--dir`.
+
+- A second run changes nothing and says so. After a stop halfway it goes on with the same repository, which it knows by
+  the description `Open Game Maker instance <host>`.
+- It refuses, with exit 2, when `api.env` names another repository, when something else has the name, and when `gh` may
+  not do it: then it names the missing permission and how to get it. `gh` needs the scopes `repo` and `workflow`.
+- Without `gh` or without a sign-in it makes the local copy only and exits with 0. After `gh auth login`,
+  `gm instance connect` uploads that copy with everything committed there since.
+
 ## Add a game
 
 ```text

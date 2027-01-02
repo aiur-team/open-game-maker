@@ -188,15 +188,23 @@ steps:
     title: Set up the instance repository
     time: ~30 min, mostly hand steps
     outcome: Builder and intake automation can update games and shared packages in one private instance repository, with the GitHub App installed on that repository only.
-    preconditions: Step 3 is complete and a GitHub owner is chosen.
+    preconditions: Step 3 is complete and the app's address is chosen.
     agent_prompt: *agent_prompt
     substeps:
       - kind: hand
-        text: Choose the GitHub account or free organization and create one private <github-owner>/<instance-repo> repository for this running Game Maker instance. Games live under games/<game-slug>/ and components shared by this instance's games live under packages/<name>/.
-        command: '# In GitHub, choose or create <github-owner>, then create one private <github-owner>/<instance-repo> repository.'
-        writes: ['<github-owner>/<instance-repo>']
-        check: <github-owner>/<instance-repo> is recorded in the instance environment for the remaining setup steps
-        cites: [services/builder/src/provision.ts, packages/game-repo-template, packages/config/src/names.ts]
+        text: Install gh and sign in to GitHub with the account that will own the instance repository, or that may create repositories in its organization. Without a GitHub account skip this; the next step then keeps the repository on this machine.
+        command: |-
+          sudo apt install gh
+          gh auth login -h github.com -s workflow
+        writes: [~/.config/gh]
+        check: gh auth status
+        cites: [docs/reference/cli.md]
+      - kind: run
+        text: Make the private instance repository for this running Game Maker instance and record it. Games live under games/<game-slug>/ and components shared by this instance's games live under packages/<name>/. The command names it after the app's address, and a second run changes nothing. Add --org <github-owner> for an organization. If it made the repository on this machine only, run gm instance connect with the same flags after signing in.
+        command: pnpm --filter @ogm/gm-cli exec gm instance setup --app <app-origin>
+        writes: ['<github-owner>/<instance-repo>', ~/games/<instance-repo>, ~/.config/ogm/env/api.env]
+        check: grep '^OGM_INSTANCE_REPO=.' ~/.config/ogm/env/api.env, or the command said the repository is on this computer only
+        cites: [packages/gm-cli/src/instance-setup.ts, packages/game-repo-template, packages/config/src/names.ts]
       - kind: hand
         text: Create a free machine user with repo-and-issues access for intake and builder work, or use separate machine users if desired. Put only the selected tokens and logins in api.env and ~/.aiur/.env; one bot account may supply both roles.
         command: |-
@@ -207,7 +215,7 @@ steps:
         check: grep -E '^(OGM_INTAKE_BOT_LOGIN|OGM_BUILDER_BOT_LOGIN)=' ~/.config/ogm/env/api.env
         cites: [.env.example, docs/ops/runbook.md]
       - kind: hand
-        text: Create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create repositories. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation.
+        text: Create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create this repository; it creates others only for games that get a repository of their own, which needs the wider access in services/commit/README.md. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation.
         command: |-
           # Open https://github.com/settings/apps/new; Setup URL: <app-origin>/connect/github, tick Redirect on update and Request user authorization (OAuth) during installation; install the App only on <github-owner>/<instance-repo>.
           # Copy the App's client id and client secret into GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET.

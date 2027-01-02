@@ -317,23 +317,36 @@ Outcome: Builder and intake automation can update games and shared packages in o
 
 Time: ~30 min, mostly hand steps
 
-Preconditions: Step 3 is complete and a GitHub owner is chosen.
+Preconditions: Step 3 is complete and the app's address is chosen.
 
-### 4.1 Choose the GitHub account or free organization and create one private <github-owner>/<instance-repo> repository for this running Game Maker instance. Games live under games/<game-slug>/ and components shared by this instance's games live under packages/<name>/. (HAND)
+### 4.1 Install gh and sign in to GitHub with the account that will own the instance repository, or that may create repositories in its organization. Without a GitHub account skip this; the next step then keeps the repository on this machine. (HAND)
 
 Command:
 
 ```sh
-# In GitHub, choose or create <github-owner>, then create one private <github-owner>/<instance-repo> repository.
+sudo apt install gh
+gh auth login -h github.com -s workflow
 ```
 
-Writes: `<github-owner>/<instance-repo>`
+Writes: `~/.config/gh`
 
-Check: <github-owner>/<instance-repo> is recorded in the instance environment for the remaining setup steps
+Check: gh auth status
 
-Hand back to the human: Choose the GitHub account or free organization and create one private <github-owner>/<instance-repo> repository for this running Game Maker instance. Games live under games/<game-slug>/ and components shared by this instance's games live under packages/<name>/.
+Hand back to the human: Install gh and sign in to GitHub with the account that will own the instance repository, or that may create repositories in its organization. Without a GitHub account skip this; the next step then keeps the repository on this machine.
 
-### 4.2 Create a free machine user with repo-and-issues access for intake and builder work, or use separate machine users if desired. Put only the selected tokens and logins in api.env and ~/.aiur/.env; one bot account may supply both roles. (HAND)
+### 4.2 Make the private instance repository for this running Game Maker instance and record it. Games live under games/<game-slug>/ and components shared by this instance's games live under packages/<name>/. The command names it after the app's address, and a second run changes nothing. Add --org <github-owner> for an organization. If it made the repository on this machine only, run gm instance connect with the same flags after signing in.
+
+Command:
+
+```sh
+pnpm --filter @ogm/gm-cli exec gm instance setup --app <app-origin>
+```
+
+Writes: `<github-owner>/<instance-repo>`, `~/games/<instance-repo>`, `~/.config/ogm/env/api.env`
+
+Check: grep '^OGM_INSTANCE_REPO=.' ~/.config/ogm/env/api.env, or the command said the repository is on this computer only
+
+### 4.3 Create a free machine user with repo-and-issues access for intake and builder work, or use separate machine users if desired. Put only the selected tokens and logins in api.env and ~/.aiur/.env; one bot account may supply both roles. (HAND)
 
 Command:
 
@@ -349,7 +362,7 @@ Check: grep -E '^(OGM_INTAKE_BOT_LOGIN|OGM_BUILDER_BOT_LOGIN)=' ~/.config/ogm/en
 
 Hand back to the human: Create a free machine user with repo-and-issues access for intake and builder work, or use separate machine users if desired. Put only the selected tokens and logins in api.env and ~/.aiur/.env; one bot account may supply both roles.
 
-### 4.3 Create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create repositories. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation. (HAND)
+### 4.4 Create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create this repository; it creates others only for games that get a repository of their own, which needs the wider access in services/commit/README.md. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation. (HAND)
 
 Command:
 
@@ -365,9 +378,9 @@ Writes: `~/.config/ogm/ogm-github-app.pem`, `~/.config/ogm/env/ogm-commit.env`
 
 Check: journalctl --user -u ogm-commit -n 20 shows the App resolved an installation and no github-oauth-not-configured warning
 
-Hand back to the human: Create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create repositories. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation.
+Hand back to the human: Create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create this repository; it creates others only for games that get a repository of their own, which needs the wider access in services/commit/README.md. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation.
 
-### 4.4 Put identical OGM_COMMIT_SERVICE_TOKEN and OGM_INTERNAL_TOKEN values in api.env and ogm-commit.env without printing them.
+### 4.5 Put identical OGM_COMMIT_SERVICE_TOKEN and OGM_INTERNAL_TOKEN values in api.env and ogm-commit.env without printing them.
 
 Command:
 
@@ -379,7 +392,7 @@ Writes: `~/.config/ogm/env/api.env`, `~/.config/ogm/env/ogm-commit.env`
 
 Check: grep -l '^OGM_INTERNAL_TOKEN=' ~/.config/ogm/env/*.env lists both files
 
-### 4.5 Before starting the API and games host, make sure api.env and games.env contain the same independently generated OGM_ARTIFACT_PROOF_SECRET.
+### 4.6 Before starting the API and games host, make sure api.env and games.env contain the same independently generated OGM_ARTIFACT_PROOF_SECRET.
 
 Command:
 
@@ -415,7 +428,7 @@ Check: Both files contain the same OGM_ARTIFACT_PROOF_SECRET and have mode 0600.
 
 > You are setting up Open Game Maker on this machine for me. Clone `https://github.com/its-everdred/open-game-maker` (I have access) if it is not at `~/games/open-game-maker-2000`, read `SETUP.md` at its root, and do **step 4, Set up the instance repository**, sub-steps in order. Run each step's Check before moving on. Stop when you reach a hand step and print it for me exactly as written (sudo, browser sign-ins and consoles are mine); continue after I say done. Never add a provider API key, never authorise spending, never print a secret, and never commit anything under `assets-local/` or `~/.config/ogm`. Report each sub-step as done, skipped (why) or blocked (what you need from me).
 >
-> Hand steps in this step: `Choose the GitHub account or free organization and create one private <github-owner>/<instance-repo> repository for this running Game Maker instance. Games live under games/<game-slug>/ and components shared by this instance's games live under packages/<name>/`; `Create a free machine user with repo-and-issues access for intake and builder work, or use separate machine users if desired. Put only the selected tokens and logins in api.env and ~/.aiur/.env; one bot account may supply both roles`; `Create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create repositories. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation`.
+> Hand steps in this step: `Install gh and sign in to GitHub with the account that will own the instance repository, or that may create repositories in its organization. Without a GitHub account skip this; the next step then keeps the repository on this machine`; `Create a free machine user with repo-and-issues access for intake and builder work, or use separate machine users if desired. Put only the selected tokens and logins in api.env and ~/.aiur/.env; one bot account may supply both roles`; `Create the GitHub App, grant the permissions the commit service uses, install it on <github-owner>/<instance-repo> only, and store its private key outside the repo. The App does not create this repository; it creates others only for games that get a repository of their own, which needs the wider access in services/commit/README.md. Set its Setup URL to <app-origin>/connect/github with Redirect on update ticked, tick Request user authorization (OAuth) during installation so GitHub returns the code that proves which account a creator controls, put the App's client id and client secret in ogm-commit.env, and build the web app with VITE_GITHUB_APP_SLUG=<app-slug> so Connect GitHub opens the App installation`.
 
 ## 5. Find assets
 
