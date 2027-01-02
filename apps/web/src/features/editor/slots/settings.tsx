@@ -5,6 +5,7 @@ import { thingOf, type EditorCategory } from '@ogm/contracts/browser';
 import { LayoutName, LoadLayout, SavedLayouts, SaveLayout } from '../fights/SavedLayouts';
 import { PlayAnswerRow } from '../play/PlayAnswer';
 import { ButtonRow, PanelButton } from '../settings/ButtonRow';
+import { DefaultControls } from '../settings/DefaultControls';
 import { SettingsList } from '../settings/SettingsList';
 import { TestRows } from '../settings/TestRows';
 import { SearchAssets } from '../SearchAssets';
@@ -13,7 +14,8 @@ import { showsTests } from '../test-values';
 
 /** The gear of a category (V2SettingsArena.dc.html, its Landscape, and V2SettingsMap.dc.html). */
 export default function Settings({ category, grid }: { category: EditorCategory; grid?: ReactNode }) {
-  const { arena } = useEditorShell().editor;
+  const { editor, hasDefaultControls } = useEditorShell();
+  const { arena } = editor;
   const isArena = category.canvas === 'arena';
   const [layouts, setLayouts] = useState<{ open?: 'load' | 'save'; focus?: 'load' | 'save' }>({});
   const layoutButton = (what: 'load' | 'save') => ({
@@ -42,6 +44,7 @@ export default function Settings({ category, grid }: { category: EditorCategory;
         {...(category.settings ?? { controls: [] })}
         grid={grid}
         isGridBelow={isArena}
+        designer={hasDefaultControls ? <DefaultControls /> : undefined}
       >
         {/* Their key gives the button the focus back when what it opened is closed. */}
         {isArena ? (

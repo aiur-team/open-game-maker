@@ -65,7 +65,6 @@ for (const { title, todo, run } of sheetTests([
       await expect(panel.getByRole('button', { name: 'Load layout' })).toBeEnabled();
       return panel;
     },
-    known: [{ ticket: '#4993', fault: /^d-pad never reaches button "Search assets"$/, sizes: ['phone sideways'] }],
   },
   {
     name: 'Editor, saved layouts',
