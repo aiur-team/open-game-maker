@@ -255,6 +255,11 @@
 .edit-workspace:has(> .ogm-board.ev[data-size='portrait']) .map-topbar {
   top: calc(var(--safe-t) + 133px);
 }
+/* Clear of Replay, in a game that has it. */
+.edit-workspace:has(> .ogm-board.ev[data-size='portrait']) .game-stage:has(> .replay-viewer-toggle) .map-topbar {
+  left: calc(var(--safe-l) + 12px);
+  transform: none;
+}
 
 .edit-workspace:has(> .ogm-board.ev[data-size='portrait']) .map-editor > .map-tray {
   right: 12px;

@@ -10,8 +10,12 @@
 .scene-strip-layer > .scene-strip-toggle {
   position: absolute;
   z-index: 3;
-  top: calc(var(--safe-t) + 12px);
+  top: calc(var(--safe-t) + 15px);
   left: 12px;
+}
+/* It stands where the editor's bar has Back at other times. */
+.edit-workspace:has(.scene-strip-layer) > .ogm-board.ev .ctop > .r:first-child {
+  padding-left: 54px;
 }
 
 .scene-strip-layer > .scene-strip {

@@ -27,7 +27,6 @@ const manifest = {
 };
 
 beforeEach(() => {
-  localStorage.setItem('ogm.editor.shell', 'preview');
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 400, 800));
 });
 

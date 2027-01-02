@@ -364,6 +364,10 @@ it('frames a game with a fixed, wide shape between the navs until it is played',
   });
   expect(document.querySelector('.ev')).toHaveAttribute('data-framed', 'wide');
   withoutTools.unmount();
+  /* Nothing stands beside a game that declares no category. */
+  const alone = renderEditor({ ...(presentation('fixed', 240, 160) as object), categories: [] });
+  expect(document.querySelector('.ev')).not.toHaveAttribute('data-framed');
+  alone.unmount();
   for (const shape of [presentation('fixed', 160, 240), presentation('responsive', 240, 160)]) {
     const { unmount } = renderEditor(shape);
     expect(ratio()).toBe('');

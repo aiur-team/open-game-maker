@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 import type { GameToHost, HostToGame } from '@ogm/contracts/bridge';
 import type { SceneDoc, SceneHead, SceneRevision } from '@ogm/contracts/browser';
@@ -10,6 +10,7 @@ import { commitScene, emptyScene, sha256Canonical } from '@ogm/design-log';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 import { spritePng, type Shape } from './support/map-sprites';
+import { bridgeOrigin, bridgeState } from './support/visibility';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -336,6 +337,19 @@ test('places and saves a 3D model scene for the running game to read', async ({ 
   );
 });
 
+/** All four corners of the button's middle half are its own. */
+const expectReachable = (button: Locator) =>
+  expect
+    .poll(() =>
+      button.evaluate((node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [0.25, 0.75].flatMap((across) =>
+          [0.25, 0.75].map((down) => node.contains(document.elementFromPoint(x + width * across, y + height * down))),
+        );
+      }),
+    )
+    .toEqual([true, true, true, true]);
+
 async function still(
   page: Page,
   name: string,
@@ -380,6 +394,7 @@ for (const viewport of [
     await page.goto('/g/game?mode=edit&scene=goblin-cave&test', { waitUntil: 'domcontentloaded' });
     /* The app shell boots first; a loaded runner can take a while. */
     await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
+    for (const name of ['Saved', 'Replay']) await expectReachable(page.getByRole('button', { name, exact: true }));
     await still(page, `${viewport.name}-1-open`, testInfo);
 
     // Place: pick the chest from the tray and tap a cell.
@@ -469,6 +484,27 @@ for (const viewport of [
     await recording?.close();
   });
 }
+
+test('the map opens, and can be saved, when the game does not start', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop' || real, 'one synthetic run covers a game that fails');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const store = agentScene();
+  await openEditor(page);
+  const saves = await installScene(page, store);
+  await page.route(`${bridgeOrigin}/frame-bootstrap/**`, (route) => route.fulfill({ status: 403, body: 'Forbidden' }));
+  await page.goto('/g/game?mode=edit&scene=goblin-cave&test', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toMatch(/^error/u);
+  /* The other scenes have their button where Back was, beside Play. */
+  for (const name of ['Scenes', 'Play', 'Edit']) await expectReachable(page.getByRole('button', { name, exact: true }));
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
+  await page.getByRole('tab', { name: 'Decor' }).click();
+  await page.getByRole('option', { name: /^Chest a1$/i }).click();
+  await tap(page, ...(at.place as [number, number]));
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
+  expect(saves).toHaveLength(1);
+  await still(page, 'game-failed', testInfo);
+});
 
 test('edits made while a save is on its way are kept for the next save', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop' || real, 'one synthetic run covers the race');

@@ -85,8 +85,7 @@ export function panelSlot(
 }
 
 /**
- * The places these categories use that no module fills yet. A stand-in there is for building the other places, so a game
- * opens in this shell only when there are none (`usesEditorShell`).
+ * The places these categories use that no module fills yet. A stand-in there is for building the other places.
  */
 export function unfilledSlots(
   categories: readonly EditorCategory[],

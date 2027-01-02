@@ -219,9 +219,9 @@ export function EditorShell({
       : (size === 'landscape' && keyboard > 0) || (nav.collapsed.tools ?? (size === 'landscape' && hasChips));
   const shows = settings ? 'settings' : bare ? 'properties' : chip && panelSlot(chip, controls);
   /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). Without
-     the tools it has their room as well (V2LokiArena). */
+     the tools it has their room as well (V2LokiArena), and without a category there is nothing to stand beside. */
   const { fit, minLogical } = manifest.presentation;
-  const framed = fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
+  const framed = category !== undefined && fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
   const stage = editor.compareRoot;
   useHudRoom(stage, !framed && !bar.playing);
   useLayoutEffect(() => {
