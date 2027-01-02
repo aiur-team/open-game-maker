@@ -68,7 +68,7 @@ export async function authorizedGrantRole(
     const currentBuild = deps.db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get();
     if (
       !latest ||
-      !mayReachTestGame(latest, actorFromPrincipal(principal)) ||
+      !mayReachTestGame(deps.db, latest, actorFromPrincipal(principal)) ||
       !currentBuild ||
       currentBuild.gameId !== gameId ||
       currentBuild.artifact !== 'present'

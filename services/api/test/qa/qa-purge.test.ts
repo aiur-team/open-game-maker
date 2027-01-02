@@ -29,6 +29,7 @@ function seededHost() {
   account('u_old', 'qa@app.example.test', 'qa');
   account('u_player', 'qa-player@app.example.test', 'u_owner');
   account('u_maker', 'qa-health-maker@app.example.test', 'qa-health');
+  account('u_maker_2', 'qa-health-maker-2@app.example.test', 'qa-health');
   for (const [id, ownerId] of [
     ['g_real', 'u_owner'],
     ['g_qa', 'u_old'],
@@ -111,7 +112,7 @@ describe('ogm-qa-accounts-purge', () => {
     run('--apply');
     expect(invitations()).toEqual(['i_from_qa']);
     expect(state()).toEqual({
-      users: ['u_maker', 'u_owner'],
+      users: ['u_maker', 'u_maker_2', 'u_owner'],
       games: ['g_real'],
       sessions: ['u_owner'],
       reports: ['archived'],

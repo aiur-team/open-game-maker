@@ -18,7 +18,7 @@ type GameRow = typeof schema.games.$inferSelect;
 // A room is open to anyone who may play its game: no other gate (core#2270).
 export function requirePlayAccess(deps: AppDeps, principal: RoomPrincipal, game: GameRow): void {
   const actor = actorFromPrincipal(principal);
-  requireGameVisibility(game, actor);
+  requireGameVisibility(deps.db, game, actor);
   requireAuthorization(
     authorize(actor, 'game.play', {
       ownerId: game.ownerId,

@@ -54,7 +54,7 @@ export function canAccessDraft(
   game: typeof schema.games.$inferSelect,
   principal: Extract<Principal, { kind: 'user' }>,
 ): boolean {
-  if (!mayReachTestGame(game, actorFromPrincipal(principal))) return false;
+  if (!mayReachTestGame(deps.db, game, actorFromPrincipal(principal))) return false;
   if (principal.platformRole === 'qa') return game.delistedAt === null;
   if (principal.capability !== 'creator') return false;
   if (principal.userId === game.ownerId) return true;
@@ -96,7 +96,7 @@ export function canPlayPreview(
   game: typeof schema.games.$inferSelect,
   principal: Extract<Principal, { kind: 'user' }>,
 ): boolean {
-  if (!mayReachTestGame(game, actorFromPrincipal(principal))) return false;
+  if (!mayReachTestGame(deps.db, game, actorFromPrincipal(principal))) return false;
   if (canAccessDraft(deps, game, principal) || isReviewAdmin(deps, principal)) return true;
   if (principal.platformRole === 'qa' || game.delistedAt !== null) return false;
   // A preview does not say whether it holds granted files, so listing the game opens none of them (#3732).
@@ -347,7 +347,7 @@ async function validOwner(deps: AppDeps, grant: Grant): Promise<boolean> {
   if (
     principal?.kind !== 'user' ||
     principal.userId !== grant.userId ||
-    !mayReachTestGame(game, actorFromPrincipal(principal))
+    !mayReachTestGame(deps.db, game, actorFromPrincipal(principal))
   )
     return false;
   const allowed =

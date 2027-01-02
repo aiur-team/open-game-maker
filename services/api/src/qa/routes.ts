@@ -9,9 +9,9 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { parseEmailList } from '../auth/access.js';
 import { authContextFor } from '../auth/routes.js';
-import { QA_ACCOUNT_ROLES } from '../auth/qa-accounts.js';
+import { qaAccountEmail, QA_ACCOUNT_ROLES } from '../auth/qa-accounts.js';
 import { ensureQaAccount, provisionQaReviewGame } from './account.js';
-import { mintQaSession } from './fixed-accounts.js';
+import { ensureFixedQaAccount, mintQaSession } from './fixed-accounts.js';
 import { healthSession } from './health-account.js';
 import { runPinnedPreviewPlay } from './preview-play.js';
 import { activeEnergyProbe, beginEnergyProbe, endEnergyProbe } from './energy-probe.js';
@@ -204,14 +204,21 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const auth = authContextFor(deps);
     if (!auth) throw new HttpError(503, 'auth_unavailable');
-    const state = ensureQaAccount(deps.db, {
+    const account = {
       email: body.email,
       appOrigin: deps.config.appOrigin,
       maintainers: parseEmailList(auth.env.OGM_MAINTAINER_EMAILS),
       log: deps.log,
-    });
-    if (body.provisionReviewGame) await provisionQaReviewGame(deps, state);
+    };
     c.header('cache-control', 'no-store');
+    // The second maker starts without a game: it copies one or makes its own.
+    if (body.email === qaAccountEmail('maker-2', deps.config.appOrigin)) {
+      const second = ensureFixedQaAccount(deps.db, { ...account, role: 'maker-2' });
+      const session = await mintQaSession(deps.db, auth.auth, second.userId, deps.log, { agentProof: true });
+      return c.json({ ...second, ...session });
+    }
+    const state = ensureQaAccount(deps.db, account);
+    if (body.provisionReviewGame) await provisionQaReviewGame(deps, state);
     const session = await mintQaSession(deps.db, auth.auth, state.userId, deps.log, { agentProof: true });
     return c.json({ userId: state.userId, email: state.email, gameId: state.gameId, ...session });
   })
