@@ -53,7 +53,12 @@ export interface EditorTools {
   rollPool(seed: number): Promise<PoolRoll | undefined> | undefined;
   /** The way through the scene that was tried last. */
   sceneTrail(): Promise<SceneTrail | undefined> | undefined;
+  /** The game as it is drawn now, as a small WebP data URL; undefined where it has none. Rejects after 700 ms. */
+  picture(): Promise<string | undefined> | undefined;
 }
+
+/** A message waits for its picture, so this is short. */
+const PICTURE_MS = 700;
 
 /** `changed` hears of what makes a replay of this run impossible. */
 export function editorTools(bridge: HostBridge, changed: () => void): EditorTools {
@@ -94,6 +99,10 @@ export function editorTools(bridge: HostBridge, changed: () => void): EditorTool
     sceneTrail: () =>
       supports('trail')
         ? bridge.ask('editor.trail', {}, 'editor.trailed', 3_000).then(({ trail }) => trail)
+        : undefined,
+    picture: () =>
+      supports('picture')
+        ? bridge.ask('editor.picture', {}, 'editor.pictured', PICTURE_MS).then(({ image }) => image)
         : undefined,
     rollPool: (seed) =>
       supports('pool')

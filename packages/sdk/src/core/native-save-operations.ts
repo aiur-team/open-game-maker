@@ -60,6 +60,8 @@ export function savePrivacy(capabilities: string[], isMini: boolean) {
   return {
     canCaptureFrames,
     canTakePicture,
+    /** The editor may ask for one too. */
+    pictures: canCaptureFrames || canTakePicture,
     /** What `ready` says about report pictures. */
     reportSupport: isMini
       ? {}

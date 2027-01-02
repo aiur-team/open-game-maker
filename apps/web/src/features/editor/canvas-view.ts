@@ -37,7 +37,7 @@ export const useCanvasView = create<CanvasView>()(() => ({ x: 0, y: 0, zoom: 1, 
 export const BOX_PX: Record<EditorSize, number> = { portrait: 90, landscape: 90, desktop: 150 };
 export const RING = 0.83;
 
-const pictureOf = (stage: HTMLElement | null | undefined) =>
+export const pictureOf = (stage: HTMLElement | null | undefined) =>
   stage && (stage.querySelector('.game-frame') ?? stage).getBoundingClientRect();
 
 /** A page point as 0..1 of the game's picture, wherever Hand has moved it. Nothing beside the picture. */

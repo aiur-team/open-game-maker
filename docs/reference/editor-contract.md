@@ -108,8 +108,9 @@ not `locked`: every save by a person stamps it. Scene schemas are strict in ever
 | `from` | `playFrom` and `screenToWorld` | `editor.start { at: { x, y } }` |
 | `lines` | `lines` | `editor.lines` |
 | `line.show` | `lines` and `showLine` | `editor.line.show`, in edit mode only |
+| `picture` | the SDK itself; no hook | `editor.picture` |
 
-`editor.test`, `editor.time`, `editor.mark`, `editor.start`, `editor.lines`, `editor.line.show` and `editor.scene.check` need edit access. The first four do nothing
+`editor.test`, `editor.time`, `editor.mark`, `editor.start`, `editor.lines`, `editor.line.show`, `editor.picture` and `editor.scene.check` need edit access. The first four do nothing
 in a room. The host asks through the `GameFrame` of `@gm/host`: `supports(name)`, `setTest`, `setTime`, `mark`, `startAt`,
 `lines` and `showLine`. The app shows the values in
 the gear of a category that fights, and in play those named in `editor.play`, and sends the whole set with the arena's `play`; it passes the other tools on with the
@@ -166,6 +167,11 @@ first screen that uses them.
 - **The last way.** When play ends with a scene open the app asks `sceneTrail()` once: `{ scene, points: [[x, y], …] }`, up to
   2,000 points in the scene's own cells, fractions too. A game that turned or moved the scene turns them back. The line goes
   with the first change, the next play or when the scene closes, and one of another scene is not drawn.
+- **A picture.** `editor.picture` answers `{ image? }`: the next frame the game draws, as WebP, 768 px on its longest side. It
+  works while the game stands still and holds no input. It is all of the frame, so a place in the frame (`screen`, 0..1) is
+  the same place in the picture. Only canvases are in it: what a game draws with HTML is black there. There is none in a room
+  and none of a player's own game files. The app asks when a message about a selected thing, a place pointed at or a test
+  fight is sent, waits 700 ms, and sends the message without one after that.
 - **A spot.** The app has no button for it: Play in the top bar starts a game. In the arena `editor.start` is refused.
   `playFrom` gets the point `screenToWorld` gives there: stand the player on it, still, and refuse with a few words a
   creator understands.
@@ -191,5 +197,5 @@ first screen that uses them.
 
 ## Reserved
 
-Not built; do not use these names for anything else: message `editor.looks` with support name `looks`; support names `camera`,
-`picture`; widget `attack`; `ArenaPlacement.tested`.
+Not built; do not use these names for anything else: message `editor.looks` with support name `looks`; support name `camera`;
+widget `attack`; `ArenaPlacement.tested`.

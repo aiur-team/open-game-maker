@@ -37,6 +37,19 @@ const editorOperationResult = z.discriminatedUnion('ok', [
 const testValues = z.record(z.string().max(64), z.unknown());
 const share = z.number().min(0).max(1);
 
+/** A picture of the game for its chat: small, so that it fits in one message of the bridge with its envelope. */
+export const EDITOR_PICTURE_MAX_CHARS = 250_000;
+/** The longest side of that picture, in pixels. */
+export const EDITOR_PICTURE_SIDE = 768;
+const pictureSchema = z.looseObject({
+  /** Missing when the game has none to give: nothing was drawn, or it is in a room. */
+  image: z
+    .string()
+    .max(EDITOR_PICTURE_MAX_CHARS)
+    .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/u)
+    .optional(),
+});
+
 /** How fast the game runs in a test. 0 stands still, and then `step` runs that many fixed steps. */
 export const editorTimeSchema = z
   .looseObject({
@@ -99,6 +112,8 @@ export const editorToGame = [
   envelope('editor.lines', z.looseObject({ ids: z.array(lineIdSchema).max(1_000).optional() })),
   /** Show this line where a player would read it. Only while the game is edited. */
   envelope('editor.line.show', z.looseObject({ id: lineIdSchema })),
+  /** The game as it is drawn now, all of its frame. It changes nothing and holds nobody's input. Never in a room. */
+  envelope('editor.picture', z.looseObject({})),
 ] as const;
 
 /** What a game answers its editor. */
@@ -121,4 +136,5 @@ export const gameToEditor = [
   envelope('editor.started', editorOperationResult),
   envelope('editor.linesFound', z.looseObject({ lines: z.array(editorLineSchema).max(1_000) })),
   envelope('editor.line.shown', editorOperationResult),
+  envelope('editor.pictured', pictureSchema),
 ] as const;

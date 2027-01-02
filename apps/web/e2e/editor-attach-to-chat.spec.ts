@@ -56,8 +56,8 @@ test('the second of two gravestones goes to the chat and out with the message', 
   /* The page read its history before the answer above was there. */
   await button('Retry history').click();
   await expect(button('Retry history')).toHaveCount(0);
-  /* It is attached and selected, and shows once. The two steps show beside it. */
-  await expect(chosen).toHaveText('2 changes');
+  /* It is attached and selected, and shows once. The two steps and its picture (#4444) show beside it. */
+  await expect(chosen).toHaveText('2 changesPicture');
   await page.screenshot({ path: info.outputPath('attached.png') });
   await button('Remove Gravestone').click();
   await expect(chips).toHaveCount(0);

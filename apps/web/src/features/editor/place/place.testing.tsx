@@ -133,6 +133,7 @@ export function openEditor({
   scene,
   holds,
   running,
+  at = '/',
   slots = { assets: AssetCards, layers: [PlaceLayer] },
   ...props
 }: Parameters<typeof renderEditor>[0] & {
@@ -143,6 +144,8 @@ export function openEditor({
   holds?: Pick<GameFrameController, 'holdThing' | 'releaseThing'>;
   /** What else the running build answers. */
   running?: Partial<GameFrameController>;
+  /** The page's address. */
+  at?: string;
 } = {}) {
   usePlacing.setState({}, true);
   const stage = document.createElement('div');
@@ -195,7 +198,7 @@ export function openEditor({
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (seen?: Partial<Seen>) => (
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[at]}>
         <Editor {...seen} />
       </MemoryRouter>
     </QueryClientProvider>

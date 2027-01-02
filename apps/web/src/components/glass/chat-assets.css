@@ -27,6 +27,10 @@
   background: var(--ogm-ground-night-2);
   object-fit: contain;
 }
+/* The game as it looks now (prototypes/ui/editor-chat-context, `.chip img.view`). */
+.ogm-glass-asset-chip > img[data-view] {
+  object-fit: cover;
+}
 .ogm-glass-asset-chip > span {
   overflow: hidden;
   text-overflow: ellipsis;

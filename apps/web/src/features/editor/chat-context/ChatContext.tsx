@@ -22,6 +22,7 @@ import {
   type SceneStep,
 } from './build';
 import { changeHistory } from './change-history';
+import { useGamePicture } from './picture';
 import { usePlayRecord } from './use-play-record';
 
 const MAX_STEPS = 20;
@@ -153,7 +154,10 @@ export function ChatContext() {
   latest.current = source;
 
   const one = selection.length === 1 ? find(selection[0]) : undefined;
-  const chips = JSON.stringify(chipsOf(source, useThing(one?.id, one?.asset), one?.label));
+  const about = chipsOf(source, useThing(one?.id, one?.asset), one?.label);
+  const subject = about.filter(({ part }) => part !== 'changes').map(({ state }) => state);
+  const picture = useGamePicture(frame, editor.compareRoot, subject.length ? subject.join() : undefined);
+  const chips = JSON.stringify(picture.chip ? [...about, picture.chip] : about);
   /* What is only tried out in a side version is no setting of the main one. */
   const isTrial = session.ephemeral;
   const next = editor.manifest.editor?.next;
@@ -182,10 +186,11 @@ export function ChatContext() {
         const pointing = heard && source.pointing && heardPointing(source.pointing, heard);
         return buildContext(pointing ? { ...source, pointing } : source, Date.now(), without);
       },
+      picture: picture.take,
       editor: settings,
       point,
     });
-  }, [chatKey, chips, settings, point]);
+  }, [chatKey, chips, picture.take, settings, point]);
 
   /* A step stops being recent by itself. */
   const steps = session.steps;

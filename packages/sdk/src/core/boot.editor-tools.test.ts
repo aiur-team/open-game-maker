@@ -97,7 +97,7 @@ describe('what a build says the editor can do', () => {
 
   it('names the hooks that are there and nothing else', async () => {
     const { runtime } = await start(() => ({ worldToScreen: () => null, setTest: undefined, editorArena: undefined }));
-    expect(list()).toEqual(['track', 'pick', 'time']);
+    expect(list()).toEqual(['track', 'pick', 'time', 'picture']);
     /* Apps from before the list read these. */
     expect(answers('ready')[0]).toMatchObject({ screenTracking: true });
     runtime.dispose();

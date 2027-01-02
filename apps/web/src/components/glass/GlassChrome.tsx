@@ -192,6 +192,7 @@ export function GlassComposerChrome({ className, ...props }: HTMLAttributes<HTML
 export function GlassAssetChip({
   label,
   image,
+  view,
   review,
   note,
   onRemove,
@@ -202,6 +203,8 @@ export function GlassAssetChip({
   /** The number a thing pointed at has in the words (#4467). */
   no?: number;
   image?: string;
+  /** The image is the game itself, not a thing in it: wider, and filled to its edges. */
+  view?: boolean;
   review?: 'want' | 'avoid';
   note?: string;
   onRemove?(): void;
@@ -220,7 +223,7 @@ export function GlassAssetChip({
         />
       )}
       {no !== undefined && <span className="ogm-glass-asset-chip-no">{no}</span>}
-      {image && <img src={image} alt="" width={24} height={24} />}
+      {image && <img src={image} alt="" data-view={view ? '' : undefined} width={view ? 36 : 24} height={24} />}
       {review && (
         <span
           className="ogm-glass-asset-chip-vote"

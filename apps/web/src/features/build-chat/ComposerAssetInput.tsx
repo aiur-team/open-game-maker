@@ -173,6 +173,7 @@ export function ComposerAssetInput({
                     label={label}
                     image={image}
                     no={no}
+                    view={part === 'picture'}
                     onRemove={() => (part === 'pointed' ? unpoint(no) : removeContextPart(draftKey, part))}
                   />
                 ))}

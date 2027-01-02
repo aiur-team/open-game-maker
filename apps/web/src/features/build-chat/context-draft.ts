@@ -15,8 +15,8 @@ import {
   type ChatAsset,
 } from './asset-draft';
 
-/** What of the editor can be taken off a message: the selection, the changes and the test fights. */
-export type ContextPart = 'selected' | 'changes' | 'play' | 'pointed';
+/** What of the editor can be taken off a message: the selection, the changes, the test fights and the picture of them. */
+export type ContextPart = 'selected' | 'changes' | 'play' | 'pointed' | 'picture';
 export type ContextChip = {
   part: ContextPart;
   label: string;
@@ -32,6 +32,8 @@ type Offer = {
   chips: readonly ContextChip[];
   /** The context as it is now, without some parts. */
   read(without: ReadonlySet<ContextPart>, heard?: Heard): EditorContext;
+  /** Takes the picture of the chip `picture`: what is on the canvas now (#4444). */
+  picture?(): Promise<File | undefined>;
   /** The editor whose settings the chat can change. */
   editor?: ChangeEditor;
   /** The running game can be pointed at from the message box, until the message goes. */
@@ -56,6 +58,12 @@ const senders = create<Record<string, number | undefined>>()(() => ({}));
 const removals = create<Record<string, Removed | undefined>>()(() => ({}));
 const none: readonly ContextChip[] = [];
 const isOff = (removed: Removed | undefined, { part, state }: ContextChip) => removed?.[part] === state;
+const SUBJECTS: readonly ContextPart[] = ['selected', 'pointed', 'play'];
+/** What was not taken off. A picture is of a subject: without one left it does not go by itself. */
+function stillOn(chips: readonly ContextChip[], removed: Removed | undefined): readonly ContextChip[] {
+  const on = chips.filter((chip) => !isOff(removed, chip));
+  return on.some(({ part }) => SUBJECTS.includes(part)) ? on : on.filter(({ part }) => part !== 'picture');
+}
 
 /** The open editor says what a message of this chat can carry, until the returned function is called. */
 export function offerContext(key: string, offer: Offer): () => void {
@@ -84,7 +92,7 @@ export function useContextChips(key: string): readonly ContextChip[] {
   const isSent = senders((state) => state[key]);
   const chips = offers((state) => (isSent ? state[key]?.chips : undefined)) ?? none;
   const removed = removals((state) => state[key]);
-  return chips.filter((chip) => !isOff(removed, chip));
+  return stillOn(chips, removed);
 }
 
 /** Whether something waits over the words of this chat, which makes its message bar taller. */
@@ -108,6 +116,8 @@ export function takeContext(
   heard?: Heard,
 ): {
   context?: EditorContext;
+  /** Takes the picture, where one goes. Ask before it `goes`. */
+  picture?(): Promise<File | undefined>;
   goes(): void;
   putBack(): void;
 } {
@@ -117,6 +127,7 @@ export function takeContext(
   const without = new Set(offer.chips.filter((chip) => isOff(removed, chip)).map(({ part }) => part));
   return {
     context: offer.read(without, heard),
+    picture: stillOn(offer.chips, removed).some(({ part }) => part === 'picture') ? offer.picture : undefined,
     goes: () => {
       removals.setState({ [key]: undefined });
       offer.point?.sent(heard);
@@ -128,10 +139,11 @@ export function takeContext(
 /** Everything that waits in the box beside the words, for the message that is sent now: see `takeContext`. */
 export function takeDraft(assetKey: string | undefined, contextKey: string | undefined, heard?: Heard) {
   const assets: readonly ChatAsset[] = assetKey === undefined ? [] : readChatAssets(assetKey);
-  const { context, goes, putBack } = takeContext(contextKey, heard);
+  const { context, picture, goes, putBack } = takeContext(contextKey, heard);
   return {
     assets,
     context,
+    picture,
     /** It leaves the box as the message does, so that no other send takes it too. */
     goes() {
       if (assetKey !== undefined) removeChatAssets(assetKey, assets);

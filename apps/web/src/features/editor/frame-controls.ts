@@ -29,6 +29,7 @@ export type FrameControlSource = {
   checkScene?: GameFrame['checkScene'];
   rollPool?: GameFrame['rollPool'];
   sceneTrail?: GameFrame['sceneTrail'];
+  picture?: GameFrame['picture'];
   on?: GameFrame['on'];
 };
 
@@ -75,6 +76,8 @@ export type FrameControls = {
   rollPool?: GameFrame['rollPool'];
   /** The way through the scene that was tried last. */
   sceneTrail?: GameFrame['sceneTrail'];
+  /** The game as it is drawn now, also while it stands still. */
+  picture?: GameFrame['picture'];
   /** The layout of the on-screen controls that the maker of the running game gives every player. */
   makerLayout?(): ControllerLayout | undefined;
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
@@ -140,6 +143,7 @@ export function frameControls(frame: FrameControlSource, switched = () => Promis
     checkScene: frame.checkScene,
     rollPool: frame.rollPool,
     sceneTrail: frame.sceneTrail,
+    picture: frame.picture,
     makerLayout: () => frame.overlay?.placement?.makerLayout,
     controlInput:
       modality && frame.inputProfile

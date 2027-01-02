@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { EDITOR_PICTURE_MAX_CHARS } from '../src/bridge-editor.js';
 import { gameToHostSchema, hostToGameSchema } from '../src/bridge.js';
 import { emittedValidator } from './json-schema.js';
 
@@ -62,4 +63,16 @@ describe('placed things on the bridge', () => {
     expect(place(270)).toBe(true);
     expect(place('270')).toBe(false);
   });
+});
+
+it('carries a small WebP of the game, or none', () => {
+  const pictured = (image?: string) => accepts(gameToHostSchema, 'editor.pictured', { image });
+  const start = 'data:image/webp;base64,';
+  expect(accepts(hostToGameSchema, 'editor.picture', {})).toBe(true);
+  expect(pictured(`${start}UklGRg==`)).toBe(true);
+  expect(accepts(gameToHostSchema, 'editor.pictured', {})).toBe(true);
+  expect(pictured('data:image/svg+xml;base64,UklGRg==')).toBe(false);
+  expect(pictured('https://example.test/picture.webp')).toBe(false);
+  expect(pictured(start.padEnd(EDITOR_PICTURE_MAX_CHARS, 'A'))).toBe(true);
+  expect(pictured(start.padEnd(EDITOR_PICTURE_MAX_CHARS + 1, 'A'))).toBe(false);
 });

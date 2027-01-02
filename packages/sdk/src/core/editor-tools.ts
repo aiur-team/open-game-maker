@@ -5,6 +5,7 @@ import { declaresEditorAction, readEditor } from './editor-declarations.js';
 import { createEditorMoments } from './editor-moment.js';
 import { createEditorView } from './editor-view.js';
 import type { SendEnvelope } from './host-api.js';
+import { answerPicture } from './editor-picture.js';
 import { neutralActions } from './neutral-actions.js';
 import type { GameMode, RuntimeImpl } from './runtime.js';
 import { createTestValues } from './test-values.js';
@@ -18,6 +19,7 @@ const TOOLS = [
   'editor.start',
   'editor.lines',
   'editor.line.show',
+  'editor.picture',
 ] as const;
 type ToolEnvelope = Extract<HostToGame, { t: (typeof TOOLS)[number] }>;
 export const isTool = (envelope: HostToGame): envelope is ToolEnvelope =>
@@ -26,9 +28,10 @@ export const isTool = (envelope: HostToGame): envelope is ToolEnvelope =>
 /** The bridge takes 262,144 characters a message, and a list that is dropped would leave the editor waiting. */
 const MAX_LINES_CHARS = 200_000;
 
-function fitting(lines: readonly EditorLine[] = []): EditorLine[] {
+function fitting(all: readonly EditorLine[] = []): { lines: EditorLine[] } {
   let size = 0;
-  return lines.slice(0, 1_000).filter((line) => (size += JSON.stringify(line).length + 1) <= MAX_LINES_CHARS);
+  const fits = (line: EditorLine) => (size += JSON.stringify(line).length + 1) <= MAX_LINES_CHARS;
+  return { lines: all.slice(0, 1_000).filter(fits) };
 }
 
 /** In play a shown line would talk over what is really said. */
@@ -47,6 +50,7 @@ export function createEditorTools<D, S>(options: {
   inRoom: () => boolean;
   /** A native save is being made, of the run as it was. */
   saving: () => boolean;
+  pictures: boolean;
   onRestored: () => void;
   send: SendEnvelope;
 }) {
@@ -124,13 +128,13 @@ export function createEditorTools<D, S>(options: {
           return void send('editor.marked', moments.mark(active), envelope.id);
         case 'editor.start':
           return void send('editor.started', moments.start(active, envelope.payload.at), envelope.id);
-        case 'editor.lines': {
-          const lines = fitting(instance.lines?.(envelope.payload.ids));
-          return void send('editor.linesFound', { lines }, envelope.id);
-        }
+        case 'editor.lines':
+          return void send('editor.linesFound', fitting(instance.lines?.(envelope.payload.ids)), envelope.id);
         case 'editor.line.show':
           if (!instance.showLine) return unsupported('showing a line is unavailable');
           return void send('editor.line.shown', showLine(active, envelope.payload.id), envelope.id);
+        case 'editor.picture':
+          return answerPicture(active, envelope.id, options);
       }
     },
   };
