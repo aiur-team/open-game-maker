@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { buildHistory } from '../design/snapshot.js';
 import { closedByFileGrants } from '../games/file-grants.js';
 import { cleared, clearedAt, playersHad } from '../input-checks/gate.js';
+import { heldBack, holdEndedAt } from '../releases/build-hold.js';
 import {
   failedReleasePrefix,
   failedReleaseSnapshotPrefix,
@@ -57,9 +58,10 @@ const releasedBuildQuery = prepared((sqlite: Sqlite) =>
 const releasedBuild = (deps: AppDeps, gameId: string) =>
   releasedBuildQuery(deps.sqlite).get(gameId, releaseCheckPrefix);
 
-/** Whether people who did not make this build may play it: it passed the input check (#4531), or was released. */
+/** Whether people who did not make this build may play it: it was released, or passed the input check (#4531) and nobody
+ * holds it back (#4868). */
 const openToPlayers = (deps: AppDeps, gameId: string, buildId: string): boolean =>
-  cleared(deps, buildId) || playersHad(deps, gameId, buildId);
+  playersHad(deps, gameId, buildId) || (cleared(deps, buildId) && !heldBack(deps, buildId));
 
 /**
  * Main's build for people who did not make it: the newest one that passed the input check (#4531), or that was released,
@@ -199,7 +201,9 @@ export function buildSupersededAt(
   // replaced nothing.
   const moved = newer
     .filter(({ id }) => openToPlayers(deps, gameId, id))
-    .map(({ id, created_at }) => Math.max(Date.parse(created_at), clearedAt(deps, id) ?? 0));
+    .map(({ id, created_at }) =>
+      Math.max(Date.parse(created_at), clearedAt(deps, id) ?? 0, holdEndedAt(deps, id) ?? 0),
+    );
   return moved.length ? Math.min(...moved) : undefined;
 }
 
