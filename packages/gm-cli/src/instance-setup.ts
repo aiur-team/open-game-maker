@@ -19,6 +19,9 @@ export const SETUP_FLAGS: FlagSpec = {
 };
 
 const NAME = 'OGM_INSTANCE_REPO';
+/** pnpm links no command of a package into that package, so this is what runs in the checkout. */
+const GM = 'node packages/gm-cli/dist/index.js instance';
+const LOOPBACK = /^(?:(?:.+\.)?localhost|127\.[\d.]+|0\.0\.0\.0|\[::1?\])$/u;
 const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
 const BOT = [
   ...['-c', 'user.name=open-game-maker[bot]'],
@@ -28,6 +31,7 @@ const BOT = [
 type Plan = {
   /** What the first commit and the repository's description say: nothing without it is taken for this instance's. */
   marker: string;
+  host: string;
   name: string;
   /** Unknown until the account is, unless a flag or api.env names it. */
   owner?: string;
@@ -37,6 +41,8 @@ type Plan = {
   recorded: boolean;
   /** api.env or the environment does. */
   configured: boolean;
+  /** A repository made for this address is this instance's, although no local copy says so. */
+  useExisting: boolean;
   /** The flags of this call, for the command the person runs next. */
   again: string;
 };
@@ -47,10 +53,15 @@ function plan(ctx: GmContext, flags: Record<string, unknown>): Plan {
   const envFile = join(ctx.env?.OGM_ENV_DIR || join(home, '.config', 'ogm', 'env'), 'api.env');
   const file = readEnvFile(envFile);
   const app = flag('app') ?? (ctx.env?.OGM_APP_ORIGIN || file.OGM_APP_ORIGIN || '');
-  const host = URL.canParse(app) ? new URL(app).hostname : '';
+  const { host, hostname } = URL.canParse(app) ? new URL(app) : { host: '', hostname: '' };
   if (!host)
     throw new UsageError('no address of the app to name the repository after', 'pass --app https://<app-host>');
-  const name = flag('name') ?? host.replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '');
+  const configured = [file[NAME], ctx.env?.[NAME]].filter((value) => value !== undefined && value !== '');
+  const [namedOwner, namedName] = configured[0]?.split('/') ?? [];
+  const local = LOOPBACK.test(hostname);
+  if (local && !flag('name') && !namedName)
+    throw new UsageError(`${host} is an address of this computer only, as on any other`, 'pass --name <repository>');
+  const name = flag('name') ?? namedName ?? host.replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '');
   if (!/^(?!\.{1,2}$)[\w.-]{1,100}$/u.test(name))
     throw new UsageError(`not a repository name: ${name}`, 'use letters, digits, ".", "-" and "_"');
   const org = flag('org');
@@ -58,23 +69,24 @@ function plan(ctx: GmContext, flags: Record<string, unknown>): Plan {
     throw new UsageError(`not a GitHub organization: ${org}`, 'pass its name as in github.com/<name>');
 
   const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
-  const configured = [file[NAME], ctx.env?.[NAME]].filter((value) => value !== undefined && value !== '');
-  const owner = org ?? configured[0]?.split('/')[0];
+  const owner = org ?? namedOwner;
   const other = configured.find((value) => !same(value, `${owner}/${name}`));
   if (other)
     throw new UsageError(
       `${NAME} already names ${other}, not ${org ? `${org}/` : ''}${name}; nothing was changed`,
-      `keep that repository, or empty ${NAME} in ${envFile} to make a new one`,
+      `leave out --name and --org to keep it, or empty ${NAME} in ${envFile} to make a new one`,
     );
   const given = ['app', 'name', 'org', 'dir'].filter((key) => flag(key) !== undefined);
   return {
-    marker: `Open Game Maker instance ${host}`,
+    marker: `Open Game Maker instance ${host}${local ? ` ${name}` : ''}`,
+    host,
     name,
     owner,
     directory: resolve(ctx.cwd, flag('dir') ?? join(home, 'games', name)),
     envFile,
     recorded: Boolean(file[NAME]),
     configured: configured.length > 0,
+    useExisting: flags['use-existing'] === true,
     again: given.map((key) => ` --${key} ${flag(key)}`).join(''),
   };
 }
@@ -100,7 +112,7 @@ function makeLocal(ctx: GmContext, { directory, marker }: Plan): void {
   });
 }
 
-function upload(ctx: GmContext, { directory }: Plan, repository: string): void {
+function upload(ctx: GmContext, { directory, again }: Plan, repository: string): void {
   const git = splitGit(directory, ctx.env ?? {});
   const url = `https://github.com/${repository}.git`;
   if (!git.ok(['config', '--get', 'remote.origin.url'])) git.bytes(['remote', 'add', 'origin', url]);
@@ -110,8 +122,8 @@ function upload(ctx: GmContext, { directory }: Plan, repository: string): void {
     const { message } = error as Error;
     const state = `${repository} is made, but still empty`;
     if (/\bworkflows?\b.*\b(?:scope|permission)/u.test(message))
-      throw new UsageError(`${state}: the GitHub sign-in of gh lacks the permission workflow`, github.SCOPES_FIX);
-    throw new CommandError(`${state}; run this again to upload its files. ${message}`);
+      throw new UsageError(`${state}: the GitHub sign-in of gh lacks the permission workflow`, github.scopesFix(ctx));
+    throw new CommandError(`${state}. To upload its files: ${GM} setup${again}. ${message}`);
   }
 }
 
@@ -130,19 +142,31 @@ function record({ envFile }: Plan, repository: string): void {
 
 /** Whether the repository on GitHub is complete. Throws when it is not this instance's. */
 function completeOnGitHub(ctx: GmContext, target: Plan, repository: string, remote: github.InstanceRemote): boolean {
-  const { marker, configured, directory } = target;
+  const { marker, configured, directory, envFile } = target;
   const complete = github.hasMain(ctx, repository);
   /* GitHub answers an old name with the repository that moved away from it. */
-  const named = remote.full_name.toLowerCase() === repository.toLowerCase();
-  if (!named || !(remote.description === marker || (configured && complete)))
+  const moved = remote.full_name.toLowerCase() !== repository.toLowerCase();
+  if (configured && moved)
+    throw new UsageError(`${repository} is now ${remote.full_name} on GitHub`, `write that to ${NAME} in ${envFile}`);
+  if (configured && !complete && remote.description !== marker)
+    throw new UsageError(
+      `${NAME} names ${repository}, which has no branch main`,
+      `push main to it, or empty ${NAME} in ${envFile} to make another`,
+    );
+  if (!configured && (moved || remote.description !== marker))
     throw new UsageError(
       `the name ${repository} is taken by a repository that was not made for this instance`,
       'pass --name <another name>',
     );
   if (!remote.private)
     throw new UsageError(`${repository} is public`, 'make it private in its settings on GitHub, then run this again');
-  const local = complete ? localCopy(ctx, target) : null;
-  if (local && local !== 'other' && !github.hasCommit(ctx, repository, local))
+  const local = localCopy(ctx, target);
+  if (!configured && !target.useExisting && (!local || local === 'other'))
+    throw new UsageError(
+      `found ${repository} on GitHub, made for ${target.host}, but no local copy of it in ${directory}`,
+      `${GM} setup${target.again} --use-existing if it is this instance's, or --name <another name>`,
+    );
+  if (complete && local && local !== 'other' && !github.hasCommit(ctx, repository, local))
     throw new UsageError(
       `${repository} already has other content than ${directory}`,
       'pass --name <another name> to upload that folder, or move it away to keep what is on GitHub',
@@ -160,7 +184,7 @@ function withoutAccount(ctx: GmContext, target: Plan, reason: string): number {
       : `made this instance's repository in ${target.directory}`,
   );
   ctx.out(`It is on this computer only: ${reason}. To upload it: gh auth login, then`);
-  ctx.out(`gm instance connect${target.again}`);
+  ctx.out(`${GM} connect${target.again}`);
   return EXIT.ok;
 }
 
@@ -176,14 +200,18 @@ export function setUpInstance(ctx: GmContext, flags: Record<string, unknown>, co
     return withoutAccount(ctx, target, account);
   }
   const local = localCopy(ctx, target);
-  if (connect && !local)
-    throw new UsageError(`nothing to upload in ${target.directory}`, `gm instance setup${target.again}`);
+  if (connect && !local) throw new UsageError(`nothing to upload in ${target.directory}`, `${GM} setup${target.again}`);
   if (connect && local === 'other') throw notOurs(target);
   if (!target.recorded && !existsSync(target.envFile))
-    throw new UsageError(`no ${target.envFile}`, 'pnpm --filter @ogm/config exec ogm-env-init api');
+    throw new UsageError(`no ${target.envFile}`, 'node packages/config/bin/ogm-env-init.mjs api');
 
   const repository = `${target.owner ?? account.login}/${target.name}`;
   const remote = github.remoteRepository(ctx, repository);
+  if (!remote && target.configured && target.owner?.toLowerCase() !== account.login.toLowerCase())
+    throw new UsageError(
+      `${NAME} names ${repository}, but gh is signed in as ${account.login}, who cannot see it`,
+      `sign in as ${target.owner} or a member (${github.signInFix(ctx)}), or empty ${NAME} in ${target.envFile}`,
+    );
   const complete = remote !== undefined && completeOnGitHub(ctx, target, repository, remote);
   if (complete && target.recorded) {
     ctx.out(`${repository} is already set up; nothing changed`);
@@ -191,7 +219,7 @@ export function setUpInstance(ctx: GmContext, flags: Record<string, unknown>, co
   }
   if (!complete) {
     if (local === 'other') throw notOurs(target);
-    github.checkScopes(account.scopes);
+    github.checkScopes(ctx, account.scopes);
     if (!remote) github.createRemote(ctx, account.login, repository, target.marker);
     if (!local) makeLocal(ctx, target);
     upload(ctx, target, repository);

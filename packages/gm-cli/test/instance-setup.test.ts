@@ -60,7 +60,7 @@ describe('gm instance setup', () => {
     const made = studio();
     const stopped = await stopBeforeUpload(made);
     expect(stopped.code).toBe(1);
-    expect(stopped.err.join()).toContain(`${REPO} is made, but still empty; run this again`);
+    expect(stopped.err.join()).toContain(`${REPO} is made, but still empty. To upload its files: node`);
     expect(made.apiEnv()).toContain('OGM_INSTANCE_REPO=\n');
     expect(await made.run('setup')).toMatchObject({ code: 0, err: [] });
     expect(made.git(made.bare(REPO), 'log', '--format=%s', 'main')).toBe(MARKER);
@@ -87,9 +87,9 @@ describe('gm instance setup', () => {
   it('refuses when api.env names another repository', async () => {
     const made = studio();
     writeFileSync(made.path('env/api.env'), 'OGM_INSTANCE_REPO=maker/old-games\n');
-    const result = await made.run('setup', '--app', 'https://play.example.com');
+    const result = await made.run('setup', '--app', 'https://play.example.com', '--name', 'new-games');
     expect(result.code).toBe(2);
-    expect(result.err.join()).toContain('OGM_INSTANCE_REPO already names maker/old-games, not play-example-com');
+    expect(result.err.join()).toContain('OGM_INSTANCE_REPO already names maker/old-games, not new-games');
     expect(made.repos()).toEqual({});
     expect(made.apiEnv()).toBe('OGM_INSTANCE_REPO=maker/old-games\n');
   });
@@ -147,7 +147,7 @@ describe('gm instance setup without a permission', () => {
     expect((await made.run('setup')).err.join()).toContain("holds something else than this instance's repository");
     made.env.OGM_ENV_DIR = made.path('none');
     const result = await made.run('setup', '--app', 'https://play.example.com', '--dir', 'copy');
-    expect(result.err.join()).toContain('ogm-env-init api');
+    expect(result.err.join()).toContain('ogm-env-init.mjs api');
     expectUntouched(made);
   });
 });

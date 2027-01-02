@@ -2,6 +2,15 @@ import { spawnSync } from 'node:child_process';
 
 import { CommandError, UsageError, type GmContext } from './command.js';
 
+/** gh takes a token from the environment over its own sign-in, and then signing in again changes nothing. */
+function tokenFix(ctx: GmContext): string | undefined {
+  const name = ['GH_TOKEN', 'GITHUB_TOKEN'].find((variable) => ctx.env?.[variable]);
+  return name && `replace ${name} with a token that has the scopes repo and workflow, or unset it`;
+}
+export const signInFix = (ctx: GmContext) => tokenFix(ctx) ?? 'gh auth login';
+export const scopesFix = (ctx: GmContext) =>
+  `${tokenFix(ctx) ?? 'gh auth refresh -h github.com -s repo,workflow'}, then run this again`;
+
 type Answer = { status: number; scopes: string[]; body: unknown };
 export type InstanceRemote = { full_name: string; private: boolean; description: string | null };
 
@@ -64,18 +73,16 @@ export function githubAccount(ctx: GmContext): { login: string; scopes: string[]
   const answer = call(ctx, 'GET', 'user');
   if (typeof answer === 'string') return answer;
   if (answer.status === 401)
-    throw new UsageError('GitHub no longer accepts the sign-in of gh', 'gh auth login, then run this again');
+    throw new UsageError('GitHub no longer accepts the sign-in of gh', `${signInFix(ctx)}, then run this again`);
   if (answer.status !== 200) throw new CommandError(`cannot read the GitHub account: ${said(answer)}`);
   return { login: (answer.body as { login: string }).login, scopes: answer.scopes };
 }
 
-export const SCOPES_FIX = 'gh auth refresh -h github.com -s repo,workflow, then run this again';
-
 /** Only some tokens list their scopes; for the others GitHub's answer to the create and the upload tells. */
-export function checkScopes(scopes: string[]): void {
+export function checkScopes(ctx: GmContext, scopes: string[]): void {
   const missing = ['repo', 'workflow'].filter((scope) => scopes.length > 0 && !scopes.includes(scope));
   if (missing.length > 0)
-    throw new UsageError(`the GitHub sign-in of gh lacks the permission ${missing.join(' and ')}`, SCOPES_FIX);
+    throw new UsageError(`the GitHub sign-in of gh lacks the permission ${missing.join(' and ')}`, scopesFix(ctx));
 }
 
 export function createRemote(ctx: GmContext, login: string, repository: string, description: string): void {
@@ -93,7 +100,7 @@ export function createRemote(ctx: GmContext, login: string, repository: string, 
     );
   if (answer.status === 403 || answer.status === 404)
     throw own
-      ? new UsageError(`the GitHub sign-in of gh may not create repositories (${said(answer)})`, SCOPES_FIX)
+      ? new UsageError(`the GitHub sign-in of gh may not create repositories (${said(answer)})`, scopesFix(ctx))
       : new UsageError(
           `${login} may not create repositories in the organization ${owner}, or there is none (${said(answer)})`,
           `ask an owner of ${owner} to allow it, or leave out --org to use ${login}`,
