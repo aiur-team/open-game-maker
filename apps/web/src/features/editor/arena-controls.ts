@@ -28,6 +28,8 @@ export type ArenaControls = {
   disarm(): void;
   /** Change the layout as one step, opening the arena where it is closed. False where it cannot change now. */
   edit(change: (layout: ArenaPlacement[]) => ArenaPlacement[]): boolean;
+  /** The game shows its things so while one is in hand. The layout stays as it is, and so do its steps. */
+  preview(change: (entry: ArenaPlacement) => ArenaPlacement): void;
   watch(listener: ArenaListener): () => void;
   remove(id: string): void;
   /** Start the arena. With `orRun`, one with nothing in it closes instead, and the creator's own run goes on. */

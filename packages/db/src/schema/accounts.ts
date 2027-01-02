@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const createdAt = () => text('created_at').notNull();
-type LogoReservation = { title: string; expiresAt: number };
+type LogoReservation = { expiresAt: number };
 
 export const games = sqliteTable(
   'games',

@@ -412,7 +412,7 @@ async function runViewport(
     idleChange: null,
     inputChange: null,
     input: null,
-    expectsStick: manifest ? expectsHostStick(manifest) : false,
+    expectsStick: manifest ? expectsHostStick(manifest, viewport.width > viewport.height) : false,
     target: `game ${gameId}, build ${buildId}`,
   };
   if (!manifest || !doc) {

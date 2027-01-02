@@ -29,6 +29,9 @@ const SLOW_TIMEOUTS_MS: Partial<Record<CommitOp['kind'], number>> = {
   fold_design: 240_000,
   save_editor_files: 240_000,
   save_version: 240_000,
+  // A song from a new pack: reads every file of the game's packs to refresh its inventory (#4964). The editor waits
+  // 120 s for its answer, and after a longer one the same save again finds the song locked.
+  lock_slot_assets: 110_000,
   // Fetches both repositories.
   bring_offer: 5 * 60_000,
   read_offer: 5 * 60_000,

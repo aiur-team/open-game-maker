@@ -60,6 +60,7 @@ const TOOL_PROJECTION_VERSION = '4';
 const TOOL_CARD_DIRECTORY = `${join('packs', TOOLS_PACK, 'cards')}${sep}`;
 
 type Dep = [path: string, mtimeMs: number, size: number];
+type OpenSnapshot = { db: DatabaseSync; meta: Record<string, string>; fresh: boolean; verify: boolean };
 type RowState = {
   status?: boolean;
   kinds?: CatalogKind[];
@@ -328,9 +329,7 @@ export async function writeCatalogSnapshot(
  * Directory stamps and a check of the returned cards cover changes without reading the whole file list.
  * A snapshot without current stamps can still answer with a stale warning.
  */
-async function openSnapshot(
-  root: string,
-): Promise<{ db: DatabaseSync; meta: Record<string, string>; fresh: boolean; verify: boolean } | undefined> {
+async function openSnapshot(root: string): Promise<OpenSnapshot | undefined> {
   const path = join(root, CATALOG_SNAPSHOT_PATH);
   if (!existsSync(path)) return undefined;
   let db: DatabaseSync | undefined;
@@ -342,15 +341,16 @@ async function openSnapshot(
       ),
     );
     if (meta.version === SNAPSHOT_VERSION) {
-      const built = Number(meta.built);
       const toolsCurrent = meta.toolProjection === TOOL_PROJECTION_VERSION;
-      const inputsUnchanged = (JSON.parse(meta.deps!) as Dep[]).every((dep) => {
-        const now = stamp(root, dep[0]);
-        return now[1] === dep[1] && now[2] === dep[2];
-      });
-      const stamped = inputsUnchanged ? await indexStampsCurrent(root) : false;
+      const changed = () => changedInput(root, JSON.parse(meta.deps!) as Dep[]) !== undefined;
+      const stamped = changed() ? false : await indexStampsCurrent(root);
+      // A rebuild switched in meanwhile answered for its own index, not for this older snapshot (#5349).
+      if (stamped !== false && changed()) {
+        db.close();
+        return await openSnapshot(root);
+      }
       const current = toolsCurrent && meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION;
-      const fresh = current && (stamped ?? legacyInputsUnchanged(root, db, built));
+      const fresh = current && (stamped ?? legacyInputsUnchanged(root, db, Number(meta.built)));
       return { db, meta, fresh, verify: stamped === true };
     }
   } catch {
@@ -756,7 +756,7 @@ function refreshFailure(root: string, built: number): string | undefined {
 /** Search an open snapshot; undefined when it is damaged. A stale one answers with a warning and starts a rebuild. */
 async function searchOpen(
   root: string,
-  open: NonNullable<Awaited<ReturnType<typeof openSnapshot>>>,
+  open: OpenSnapshot,
   query: CatalogQuery,
   limit: number,
   matches?: Record<string, number>,

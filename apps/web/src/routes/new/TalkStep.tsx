@@ -4,6 +4,7 @@ import { GlassTag } from '../../components/glass';
 import { ScopeChat } from '../../features/scope-chat';
 import { ScopeSessionContext } from '../../features/scope-chat/ScopeSessionContext';
 import { FinishedCard, type CardArt } from './FinishedCard';
+import type { LogoOffer } from './useRenamedLogo';
 import type { FinishNewGame } from './useNewGameFinish';
 import { choiceLabels, scopeChoicesFrom, type ChoiceKey, type NewGameChoices } from './options';
 
@@ -23,7 +24,7 @@ export function TalkStep({
   choices,
   scopeChoices,
   lookLabel,
-  art,
+  logo,
   canAnswerCommands,
   onFinish,
   onSession,
@@ -31,7 +32,7 @@ export function TalkStep({
   choices: NewGameChoices;
   scopeChoices?: ScopeChoices;
   lookLabel?: string;
-  art: CardArt;
+  logo: { art: CardArt; renamed(title: string): LogoOffer | undefined };
   canAnswerCommands: boolean;
   onFinish: FinishNewGame;
   onSession(sessionId: string): void;
@@ -56,7 +57,13 @@ export function TalkStep({
   return (
     <div className={scope ? 'talk-step finished' : 'talk-step'}>
       {scope ? (
-        <FinishedCard scope={scope} art={art} font={font} picks={[...new Set(rows.flatMap(({ labels }) => labels))]} />
+        <FinishedCard
+          scope={scope}
+          art={logo.art}
+          offer={logo.renamed(scope.title)}
+          font={font}
+          picks={[...new Set(rows.flatMap(({ labels }) => labels))]}
+        />
       ) : rows.length > 0 ? (
         <div className="talk-picks" role="group" aria-label="Your picks">
           {rows.flatMap((row) => row.labels.map((label) => <GlassTag key={`${row.key}-${label}`}>{label}</GlassTag>))}

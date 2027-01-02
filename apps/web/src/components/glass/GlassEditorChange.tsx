@@ -7,15 +7,18 @@ export function GlassEditorChange({
   zone,
   reviewing,
   open,
+  pressable,
   dockRef,
   children,
 }: {
-  /** The shoulder buttons' name for the open request. */
+  /** The shoulder buttons' name for the open request, or the card with buttons. */
   zone: string;
   /** An open request has this place; without one it is the working step's. */
   reviewing: boolean;
   /** Unfolded, it has the message bar's place. */
   open: boolean;
+  /** Without a request the card has something to press. */
+  pressable?: boolean;
   dockRef: Ref<HTMLDivElement>;
   children?: ReactNode;
 }) {
@@ -26,10 +29,10 @@ export function GlassEditorChange({
       data-open={open || undefined}
       onFocus={focusFirstControl}
     >
-      <FocusZone id={zone} focusable={reviewing}>
+      <FocusZone id={zone} focusable={reviewing || !!pressable}>
         <div ref={dockRef} />
+        {!reviewing && children}
       </FocusZone>
-      {!reviewing && children}
     </div>
   );
 }

@@ -43,6 +43,7 @@
   "components/glass/glass-edge.css: .ticket-workflow .pane::before",
   "components/glass/glass-edge.css: .title-sound-orb::before",
   "components/glass/glass-edge.css: .title-sound::before",
+  "components/glass/glass-editor-change.css: .editor-change .rl .btn::after",
   "components/glass/glass-request-list.css: .request-screen .top :is(.orb, .seg)::after",
   "components/glass/glass-request-list.css: :is(.task-screen .task-list, .task-screen.task-list) .request-card.request-past::after",
   "components/glass/glass-review-card.css: .history-part .rv .btn.sm::after",

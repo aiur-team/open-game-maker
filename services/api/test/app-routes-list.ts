@@ -158,6 +158,10 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
   },
   'routes/activity/ActivityScreen.tsx': { why: 'tasks', asks: ['GET /api/v1/games/*/tickets/*/detail'] },
   'routes/activity/useActivityGames.ts': { why: 'tasks', asks: ['GET /api/v1/jobs'] },
+  'routes/game/EditRelease.tsx': {
+    why: 'an approved change on its way to players, in the editor',
+    asks: ['GET /api/v1/games/*/change-release', 'POST /api/v1/games/*/review-rounds/*/promotion/retry'],
+  },
   'routes/game/LoadingLayer.tsx': {
     why: 'a smaller loading picture for an old version; without it the game loads without one',
     asks: ['* /api/v1/artifacts/media/d/*/*/*', '* /api/v1/artifacts/media/d/*/*/a/*'],
@@ -174,6 +178,10 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
   'routes/games/GameModerationActions.tsx': {
     why: 'what administrators do with a game',
     asks: ['POST /api/v1/admin/games/*/*', 'PATCH /api/v1/games/*'],
+  },
+  'routes/games/GameNameField.tsx': {
+    why: 'the name and logo of a game, for its maker',
+    asks: ['PATCH /api/v1/games/*'],
   },
   'routes/games/useActiveJobs.ts': { why: 'running work of a maker', asks: ['GET /api/v1/jobs'] },
   'routes/games/useBranches.ts': {

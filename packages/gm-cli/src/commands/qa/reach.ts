@@ -3,6 +3,7 @@ import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SCENARIO_NAME } from '@ogm/contracts';
+import { askedControls } from '@ogm/contracts/input';
 import type { ReachInput, ReachRun, ReachWay } from '@ogm/gm-verify';
 import { z } from 'zod';
 
@@ -24,6 +25,7 @@ const builtManifest = z.looseObject({
         .record(
           z.string(),
           z.looseObject({
+            landscape: z.string().optional(),
             stick: z.string().optional(),
             secondStick: z.string().optional(),
             secondStickMode: z.string().optional(),
@@ -108,7 +110,7 @@ export const command: GmCommand = {
     const manifest = readManifest(dist);
     const inputs: Record<ReachWay, ReachInput[]> = {
       keyboard: keyboardInputs(manifest.controlBindings ?? {}),
-      touch: touchInputs(Object.values(manifest.inputs?.controls ?? {})),
+      touch: touchInputs(Object.values(askedControls(manifest.inputs?.controls ?? {}))),
     };
     const out = resolve(ctx.cwd, flags.out as string);
     rejectSymlinkDirectories(out);
