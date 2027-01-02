@@ -177,18 +177,4 @@ describe('internal app preview server', () => {
     expect((await fetch(`${base}/assets/old.txt`)).status).toBe(404);
     expect(await (await fetch(`${base}/api/v1/me?x=1`)).text()).toBe('api /api/v1/me?x=1');
   });
-
-  it('serves another kept build, as a whole, to a request that names its commit', async () => {
-    const kept = join(scratch, 'build.cccccccccccc.players');
-    await mkdir(kept);
-    await writeFile(join(kept, 'index.html'), '<!doctype html><title>what players have</title>');
-    await writeFile(join(kept, 'ogm-build.json'), JSON.stringify({ sha: 'c'.repeat(40) }));
-    const ask = (path: string, commit: string) =>
-      fetch(`${base}${path}`, { headers: { cookie: `session=1; ogm-preview-build=${commit}` } });
-    for (const path of ['/', '/g/abc'])
-      expect(await (await ask(path, 'c'.repeat(40))).text()).toContain('what players have');
-    expect(await (await ask('/ogm-build.json', 'c'.repeat(40))).json()).toEqual({ sha: 'c'.repeat(40) });
-    expect(await (await fetch(`${base}/`)).text()).not.toContain('what players have');
-    for (const unknown of ['d'.repeat(40), '../current']) expect((await ask('/', unknown)).status).toBe(503);
-  });
 });

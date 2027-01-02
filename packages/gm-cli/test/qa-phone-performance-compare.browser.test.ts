@@ -5,6 +5,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { env as processEnv } from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createPreviewServer } from '../../../apps/web/tools/preview-server.mjs';
@@ -65,7 +66,7 @@ beforeAll(async () => {
   database.exec(`create table games (id, slug, delisted_at, release_state);
     insert into games values ('blobs', 'blobs', null, 'released')`);
   database.close();
-  env = { ...process.env, OGM_ENV_DIR: scratch, OGM_QA_ROOT: join(scratch, 'qa'), OGM_TEST_API: String(api) };
+  env = { ...processEnv, OGM_ENV_DIR: scratch, OGM_QA_ROOT: join(scratch, 'qa'), OGM_TEST_API: String(api) };
 });
 afterAll(() => servers.forEach((server) => server.close()));
 
