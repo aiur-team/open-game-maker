@@ -8,6 +8,7 @@ import { OrthographicCamera, type Camera } from 'three';
 import { createGame, type GameSave, type LevelDesign } from './game.js';
 import { carriedBy, startMusic } from './music.js';
 import { frameAll } from './place-view.js';
+import { createPlayCamera } from './play-camera.js';
 import { DEFAULT_PLAN, reach } from './plan.js';
 import { createScene, type SceneHandle } from './scene.js';
 import { attachScenery } from './scenery.js';
@@ -123,9 +124,11 @@ async function start() {
     });
     sceneHandle = createScene(DEFAULT_PLAN);
     let plan = DEFAULT_PLAN;
+    const playCamera = createPlayCamera(plan);
     const frameEditorCamera = () => editorCamera && frameAll(editorCamera.camera as OrthographicCamera, canvas, plan);
     const offPlace = controller.onPlace((next, drawing) => {
       plan = next;
+      playCamera.setPlan(plan);
       sceneHandle?.setPlan(plan, drawing);
       if (!drawing) frameEditorCamera(); // The picture stands still while the creator changes it.
     });
@@ -154,14 +157,14 @@ async function start() {
       runtime.localPlayerIndex,
     );
     let appliedCamera = '';
-    /* Edit mode obeys bridge `editor.camera` (follow tracks the target, free pans/zooms); otherwise the manifest rig. */
+    /* Edit mode obeys bridge `editor.camera` (follow tracks the target, free pans/zooms); play comes close to the place. */
     const viewCamera = (): Camera => {
       const command = runtime?.mode === 'edit' ? (controller.camera() ?? { mode: 'free' as const }) : undefined;
       if (!command) {
         editorCamera?.dispose();
         editorCamera = undefined;
         appliedCamera = '';
-        return (cameraRigs!.active as ThreeCameraRig).camera;
+        return playCamera.frame((cameraRigs!.active as ThreeCameraRig).camera);
       }
       if (!editorCamera) {
         const camera = frameAll(new OrthographicCamera(-1, 1, 1, -1, 0.1, 200), canvas, plan);
@@ -188,14 +191,14 @@ async function start() {
       for (const player of Object.values(controller.state().players)) {
         if (attachedPlayers.has(player.playerIndex)) continue;
         const id = player.id;
-        cameraRigs?.attach(player.playerIndex, {
-          position: () => controller.state().players[id]?.position ?? [0, 0, 0],
-        });
+        const position = () => controller.position(id) ?? [0, 0, 0];
+        const rig = cameraRigs!.attach(player.playerIndex, { position }) as ThreeCameraRig;
+        playCamera.attach(rig.camera, position);
         attachedPlayers.add(player.playerIndex);
       }
     };
     attachPlayers();
-    sceneHandle.setCamera((cameraRigs.active as ThreeCameraRig).camera);
+    sceneHandle.setCamera(viewCamera());
     runtime.attachInput({
       canvas,
       mapping: cameraRigs.active.inputMapping,
@@ -229,6 +232,7 @@ async function start() {
     const resize = (width: number, height: number, dpr: number) => {
       rendererHandle?.resize(width, height, dpr);
       sceneHandle?.resize(width, height);
+      playCamera.resize(width, height, runtime!.host.viewport.current().safe);
       scenery.resize(width, height);
       frameEditorCamera();
     };
@@ -246,15 +250,11 @@ async function start() {
       if (rendererHandle && sceneHandle) rendererHandle.renderer.render(sceneHandle.scene, sceneHandle.camera);
     });
     sceneHandle.sync(controller.state());
-    const initialTick = runtime.clock.tick;
+    const { dt, tick } = runtime.clock;
+    const still = { tick, source: 'keyboard' as const, actions: {} };
     cameraRigs.update(
-      runtime.clock.dt,
-      [...attachedPlayers].map((playerIndex) => ({
-        playerIndex,
-        tick: initialTick,
-        source: 'keyboard' as const,
-        actions: {},
-      })),
+      dt,
+      [...attachedPlayers].map((playerIndex) => ({ playerIndex, ...still })),
     );
     document.documentElement.dataset.bootStage = 'compile';
     await rendererHandle.compile(sceneHandle.scene, sceneHandle.camera);

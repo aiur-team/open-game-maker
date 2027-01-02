@@ -25,6 +25,10 @@ export type Promotion = {
   failedStep?: PromotionStep;
   error?: string;
   repairTicket?: number;
+  /** What keeps it waiting, since when, and that the operator has heard of it (#5324). */
+  waitsFor?: 'somebody' | 'unknown';
+  waitsSince?: string;
+  saidWaiting?: true;
 };
 
 const PREFIX = 'creator-promotion:';
@@ -102,21 +106,37 @@ export function writePromotion(db: Db, promotion: Promotion): void {
 
 /** The `error` of a promotion whose request the creator stopped: there is nothing to repair. */
 export const STOPPED = 'stopped';
+/** The `error` of an edit that was released, and then the game went back to a version without it. */
+export const TAKEN_BACK = 'taken_back';
 
-/** Promotions still moving, and failed ones whose repair ticket is not filed yet. */
-export function openPromotions(db: Db): Promotion[] {
-  return db
+const allPromotions = (db: Db): Promotion[] =>
+  db
     .select()
     .from(schema.appMeta)
     .where(like(schema.appMeta.key, `${PREFIX}%`))
     .all()
-    .map((row) => JSON.parse(row.value) as Promotion)
-    .filter(
-      (row) =>
-        row.step !== 'live' &&
-        row.step !== 'drafted' &&
-        !(row.step === 'failed' && (row.repairTicket || row.error === STOPPED)),
-    );
+    .map((row) => JSON.parse(row.value) as Promotion);
+
+/** Promotions still moving, and failed ones whose repair ticket is not filed yet. */
+export function openPromotions(db: Db): Promotion[] {
+  return allPromotions(db).filter(
+    (row) =>
+      row.step !== 'live' &&
+      row.step !== 'drafted' &&
+      !(row.step === 'failed' && (row.repairTicket || [STOPPED, TAKEN_BACK].includes(row.error ?? ''))),
+  );
+}
+
+/** Whether it waits for people who play the game, or for somebody to say that nobody does. */
+export const isWaiting = ({ step, waitsFor }: Promotion) =>
+  waitsFor !== undefined && (step === 'publishing' || step === 'promoting');
+
+/** The approved edit that this build was made from, until players have it, also when its promotion failed. */
+export function approvedEdit(db: Db, gameId: string, buildId: string): Promotion | undefined {
+  const sha = db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get()?.gitSha;
+  return allPromotions(db).find(
+    (row) => row.gameId === gameId && row.mergeSha === sha && !row.kind && row.step !== 'live',
+  );
 }
 
 /** What the review card shows. A first build goes to no player, so its card says nothing about going live. */
@@ -126,6 +146,7 @@ export function promotionStatus(promotion: Promotion | undefined) {
         step: promotion.step,
         ...(promotion.version ? { version: promotion.version } : {}),
         ...(promotion.failedStep ? { failedStep: promotion.failedStep } : {}),
+        ...(isWaiting(promotion) ? { waitsFor: promotion.waitsFor } : {}),
       }
     : undefined;
 }

@@ -56,6 +56,16 @@ export async function readChangeState(deps: AppDeps, gameId: string, change: num
   return state.data;
 }
 
+const VisibilitySchema = z.object({ visibility: z.enum(['private', 'public', 'unknown']) });
+
+/** What GitHub says about a repository now; `unknown` also when nobody answers. */
+export async function readRepositoryVisibility(deps: AppDeps, owner: string, name: string) {
+  const path = `/internal/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/visibility`;
+  const response = await read(deps, path, 'visibility_unavailable', STATE_MS).catch(() => undefined);
+  const answer = VisibilitySchema.safeParse(response?.ok ? await response.json().catch(() => null) : null);
+  return answer.success ? answer.data.visibility : 'unknown';
+}
+
 const CheckoutSchema = z.object({ path: z.string().min(1), commit: z.string() });
 
 /** Where the studio keeps `main` of a game in a repository of its own, brought up to date. */
@@ -79,4 +89,15 @@ export async function readCommitPlace(
   const place = CommitPlaceSchema.safeParse(response.ok ? await response.json().catch(() => null) : null);
   if (!place.success) throw new HttpError(503, 'commit_unavailable');
   return place.data;
+}
+
+const PlaceSchema = z.object({ place: z.boolean() });
+
+/** Whether a copy of this release has a place on the account: beside the other games, or a repository we may make. */
+export async function readCopyPlace(deps: AppDeps, gameId: string, sha: string, owner: string): Promise<boolean> {
+  const path = `/internal/games/${encodeURIComponent(gameId)}/copies/${encodeURIComponent(owner)}/${sha}`;
+  const response = await read(deps, path, 'copy_place_unavailable', STATE_MS);
+  const answer = PlaceSchema.safeParse(response.ok ? await response.json().catch(() => null) : null);
+  if (!answer.success) throw new HttpError(503, 'copy_place_unavailable');
+  return answer.data.place;
 }

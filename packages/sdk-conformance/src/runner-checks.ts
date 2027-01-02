@@ -17,7 +17,8 @@ export async function runChecks(
     let outcome: Omit<CheckResult, 'id' | 'name'>;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs} ms`)), timeoutMs);
+      const limit = Math.max(timeoutMs, check.timeoutMs?.(ctx) ?? 0);
+      timer = setTimeout(() => reject(new Error(`timed out after ${limit} ms`)), limit);
     });
     try {
       outcome = await Promise.race([check.run(ctx), deadline]);

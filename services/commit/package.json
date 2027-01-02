@@ -13,7 +13,7 @@
     "build": "tsc -b",
     "dev": "tsx src/index.ts",
     "lint": "eslint src",
-    "pretest": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/asset-cards --filter @ogm/game-repo-template --filter @gm/sdk build",
+    "pretest": "pnpm --filter '@ogm/api^...' build",
     "pretypecheck": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/asset-cards --filter @ogm/game-repo-template --filter @gm/sdk build",
     "start": "node dist/index.js",
     "test": "vitest run",

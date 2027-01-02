@@ -149,7 +149,15 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
   /* The opened game of GamesOpen.dc.html with its cog open. */
   'game-settings': {
     ...maker,
-    get: { ...maker.get, '/api/v1/games': { games: [renamed, ...others] } },
+    get: {
+      ...maker.get,
+      '/api/v1/games': { games: [renamed, ...others] },
+      /* Five who can open it; the tile leaves out somebody it is hidden from, whom the Access board has (#5261). */
+      '/api/v1/games/g_blobs/access': {
+        users: [...people.slice(0, 4), person('u5', '[Tester]', 'player', 'play')],
+        invited: [],
+      },
+    },
     async arrive(page) {
       await gamePage(renamed.title).arrive(page);
       await page.getByRole('button', { name: 'Goblin Feast settings' }).click(timeout);

@@ -393,6 +393,10 @@
   color: var(--ogm-ink-ink);
   font: var(--ogm-component-row-title-font);
 }
+/* On the light cards the theme's red is too pale to read. */
+:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .settings-glass :is(.account-sign-out, .ogm-accent-danger) {
+  color: color-mix(in srgb, var(--ogm-role-danger-ink) 60%, black);
+}
 .settings-glass .icon {
   display: block;
   width: 18px;

@@ -83,7 +83,17 @@ const normal = {
   fits: true,
   allowance: { rangePercent: [2, 4], remainingPercent: 40, overBalance: false },
 };
-type State = 'tree' | 'detail' | 'detail-open' | 'over-budget' | 'unavailable' | 'player' | 'empty' | 'merging';
+type State =
+  | 'tree'
+  | 'detail'
+  | 'detail-open'
+  | 'over-budget'
+  | 'unavailable'
+  | 'player'
+  | 'empty'
+  | 'merging'
+  | 'refused'
+  | 'checking';
 
 // The board's Fredoka and Nunito, served from the repo's offline copies so captures match the board render.
 const fonts = new URL('../design-parity/fonts/', import.meta.url);
@@ -101,6 +111,11 @@ async function localFonts(page: Page) {
         });
   });
 }
+
+const COPY_CHECKS: Partial<Record<State, object>> = {
+  refused: { state: 'ready', refusal: 'rights', files: ['assets/lantern.png', 'assets/music/night.ogg'] },
+  checking: { state: 'checking' },
+};
 
 async function openForks(page: Page, state: State) {
   await page.route('**/*', (route) => {
@@ -153,6 +168,9 @@ async function openForks(page: Page, state: State) {
       },
     }),
   );
+  await page.route('**/api/v1/games/*/fork-check', (route) =>
+    route.fulfill({ json: COPY_CHECKS[state] ?? { state: 'ready', refusal: null } }),
+  );
   await page.route('**/api/v1/budget/estimate', (route) =>
     state === 'unavailable'
       ? route.fulfill({ status: 503, json: { error: 'unavailable' } })
@@ -171,7 +189,8 @@ async function openForks(page: Page, state: State) {
   await page.getByRole('button', { name: 'Midnight Crumbs settings' }).click();
   await page.getByRole('button', { name: /^Forks/ }).click();
   await expect(page.getByRole('dialog', { name: 'Forks' })).toBeVisible();
-  if (state !== 'tree' && state !== 'empty') await page.getByRole('button', { name: /Night Mode/ }).click();
+  if (!['tree', 'empty', 'refused', 'checking'].includes(state))
+    await page.getByRole('button', { name: /Night Mode/ }).click();
   if (state === 'detail-open') await page.getByText('After-dark arena').click();
 }
 
@@ -183,6 +202,9 @@ const captures: Array<{ state: State; width: number; height: number }> = [
   { state: 'player', width: 390, height: 844 },
   { state: 'empty', width: 390, height: 844 },
   { state: 'merging', width: 390, height: 844 },
+  { state: 'refused', width: 390, height: 844 },
+  { state: 'refused', width: 1280, height: 800 },
+  { state: 'checking', width: 390, height: 844 },
   { state: 'detail', width: 1280, height: 800 },
   { state: 'detail-open', width: 390, height: 844 },
   { state: 'tree', width: 1280, height: 800 },
@@ -216,6 +238,11 @@ for (const { state, width, height } of captures) {
       await expect(page.getByRole('button', { name: /Zen/ })).toBeVisible();
     }
     if (state === 'empty') await expect(page.getByText('No forks yet')).toBeVisible();
+    if (state === 'refused') {
+      await expect(page.getByText('This game uses assets that can’t be copied')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Fork this game' })).toHaveCount(0);
+    }
+    if (state === 'checking') await expect(page.getByRole('button', { name: 'Fork this game' })).toBeDisabled();
     if (state === 'detail-open') await expect(page.getByText('A darker arena with glowing hazards')).toBeVisible();
     if (state === 'player') await expect(page.getByRole('button', { name: 'Merge into main' })).toHaveCount(0);
     if (state === 'over-budget')

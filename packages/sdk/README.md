@@ -57,6 +57,18 @@ pick. When the creator then plays from the editor, the app plays that song with 
 own music is silent, so a song that was just picked is heard before the next version. An effect with `missing` only gets
 the mark "In the next version". `slot` changes nothing in what the game plays, and in a player's own run nothing is sent.
 
+## What a game promises the editor
+
+`gm-sdk check <game> --editor` also names each thing that cannot be placed, moved or undone, each hook that is missing
+for something the game declares, and each setting that does nothing in four seconds of play. `--only <control>` looks at
+one setting. Where a setting cannot show in the normal start or in a scenario, say why in `design/editor-check.json`:
+
+```json
+{ "noEffectSeen": { "rules.targeting": "only with three or more players" } }
+```
+
+An excuse without a reason, or for a setting that works, fails.
+
 ## Colours of figures
 
 A game that lists its kinds of figures once lets the creator recolour one kind or a whole group ("all enemies blue") as

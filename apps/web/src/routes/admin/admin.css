@@ -235,6 +235,11 @@ form.admin-card > .ogm-glass-button {
   font-weight: 800;
 }
 
+/* On the coloured phases. */
+.admin-timeline .phase + text {
+  fill: var(--ogm-ink-dark);
+}
+
 .admin-timeline .phase-0 {
   fill: var(--purple-b);
 }
@@ -313,6 +318,12 @@ form.admin-card > .ogm-glass-button {
   width: 10px;
   height: 10px;
   border-radius: 3px;
+}
+
+/* Cream on a light card needs an edge. */
+:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .admin-rollup-legend i {
+  outline: 1px solid color-mix(in srgb, var(--ogm-ink-ink) 45%, transparent);
+  outline-offset: -1px;
 }
 
 .admin-rollup-row {

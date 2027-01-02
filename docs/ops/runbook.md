@@ -244,6 +244,15 @@ players, and a game that is already listed is left alone. An approved edit is me
   the API's own slice. It is called with gm's path and arguments and keeps stdout for gm. Exit 75 says that another publish
   of the game ran while it waited: the API looks again. Empty: the API runs `gm` itself.
 
+An approved edit of a listed game goes out only while nobody plays it (#5324): the API asks before it publishes the edit,
+and, where production is another server, once more after the build, before production gets it. `OGM_PLAY_CHECK_COMMAND` in `api.env`
+names the host program that knows: **the same one the host's own release script asks**, so the two never disagree. It is
+called with the game's id and short name. Exit 0 says nobody plays, 75 that somebody does, and anything else, or no answer
+within a minute, that it can't tell. On everything but 0 the edit waits, the card says so, and the API asks again every
+minute. After two hours the log says `promotion_still_waits` and `OGM_ASSET_CDN_ATTENTION` gets one line; the edit goes on
+waiting. Empty counts as "can't tell", so set it before you release this, or no approved edit of a listed game goes out.
+First builds of new games don't ask.
+
 ## Status
 
 ```
@@ -439,8 +448,8 @@ systemctl --user restart ogm-api
 The sign-in allow list is data, not config: table `allowed_users` holds a lowercase email, its role (`player`,
 `maker`, `admin`), who added it and when. Manage it at `<app-origin>/settings/people` — add an
 address with a role, change a role, remove an address (which ends its sessions) or resend the invite mail. Each
-addition mails a sign-in link through the instance's mail sender, and the one URL to share with testers is
-`<app-origin>/login`.
+addition mails a link to the "You're invited" page through the instance's mail sender, where the person signs in, and
+the one URL to share with testers is `<app-origin>/login`.
 
 `OGM_ALLOWED_EMAILS` and `OGM_MAINTAINER_EMAILS` seed that table on the first start only: the allowed addresses
 become makers and the maintainers become admins. Editing either list afterwards changes nothing.
@@ -670,9 +679,19 @@ and the game's inbox read that instance's aiur and no other's.
 The row's `status` defaults to `running`, because the instance the game is registered against is already up. Nothing
 else changes — the game appears in the games picker and opens from its play link as soon as it is registered.
 
+## Let the daily check read a private original
+
+The API compares each imported game with its original once a day
+([Source and updates](../reference/external-game-import.md#source-and-updates-in-games)). For a private original, install the
+GitHub App on the account that owns it and select that repository. The game's owner must be the instance's owner, or must
+have connected that GitHub account; otherwise the original stays unread. No token is stored. The API
+log has `external_update_check_failed` when a check got no answer (it is repeated after two hours),
+`external_update_record_unreadable` for a damaged import record, and `external_update_check_behind` when there are more than
+68 imported games, which is more than one day holds.
+
 ## Register an existing game as an operator
 
-Run `gm games register <slug> --repo <owner>/<repo> --folder games/<slug> --title "<title>"` on the API host. It reads the API token from `api.env` and the daemon port from the checkout's `.aiur/config`; the checkout defaults to `~/games/<repo>` and can be set with `--checkout`. The repository origin must match `--repo`. Without `--owner`, a game already registered keeps its owner; a new game takes `OGM_INSTANCE_OWNER_ID` from the API environment, or the one owner of the repository's other games, and is refused when neither settles it. The owner must be a signed-up maker or admin on the allow list. Use `--visibility listed` to show the game in the picker (the default is private). The repository's visibility is read from GitHub with `gh`; when `gh` cannot read it, the command stops and asks for `--repo-visibility public|private`. Repeating the command updates the title, owner, visibility, repository visibility and daemon details for the same game; conflicting slugs or daemon registrations are refused. To change only the owner, on production too, use [`gm games owner`](../reference/cli.md#give-a-game-to-another-owner). Before you make a repository public on GitHub, run the command with `--repo-visibility public`: from then on unreleased work stays in the studio, and the command stops with the versions and draft scenes that the repository already holds. Name them to the games' owners, then repeat it with `--unreleased-named` and change the repository. Daemon endpoint changes are refused while an open or agreed New Game draft uses that repository; finish or abandon the draft before changing the endpoint.
+Run `gm games register <slug> --repo <owner>/<repo> --folder games/<slug> --title "<title>"` on the API host. It reads the API token from `api.env` and the daemon port from the checkout's `.aiur/config`; the checkout defaults to `~/games/<repo>` and can be set with `--checkout`. The repository origin must match `--repo`. Without `--owner`, a game already registered keeps its owner; a new game takes `OGM_INSTANCE_OWNER_ID` from the API environment, or the one owner of the repository's other games, and is refused when neither settles it. The owner must be a signed-up maker or admin on the allow list. Use `--visibility listed` to show the game in the picker (the default is private). The repository's visibility is read from GitHub with `gh`; when `gh` cannot read it, the command stops and asks for `--repo-visibility public|private`. Repeating the command updates the title, owner, visibility, repository visibility and daemon details for the same game; conflicting slugs or daemon registrations are refused. To change only the owner, on production too, use [`gm games owner`](../reference/cli.md#give-a-game-to-another-owner). Before you make a repository public on GitHub, run the command with `--repo-visibility public`: from then on unreleased work stays in the studio, and the command stops with the versions and draft scenes that the repository already holds. Name them to the games' owners, then repeat it with `--unreleased-named` and change the repository. When somebody makes a game's own repository public on GitHub without this command, the studio's record follows within five minutes and the owner is told what everyone can read. Making it private again on GitHub does not change the record back: run the command with `--repo-visibility private` then. Daemon endpoint changes are refused while an open or agreed New Game draft uses that repository; finish or abandon the draft before changing the endpoint.
 
 A standalone game whose source is its whole repository (an imported fork, for example) registers with `--folder .`. Its slug is the one you pass, not a folder name; publish builds from the repository root, and the pull-request boundary lets that game's changes touch any file in the repository except protected paths such as workflows. A standalone game never shares its repository with another game: registering one into a repository that already has games is refused, and so is the reverse. Its daemon runs from the operator's full checkout; the fleet does not render a sparse `games/<slug>` profile for it.
 
@@ -786,6 +805,7 @@ gm publish blobs                 # build the registered game "blobs" at its repo
 cd games/blobs && gm publish     # the same, from the game's folder
 gm publish blobs --sha <sha>     # build a specific commit
 gm publish blobs --keep          # keep the worktree and the archive for inspection
+gm publish blobs --hold          # no version until gm build release <build>; its makers can play it
 gm publish blobs --dry-run       # confirm registration without building or publishing
 gm publish blobs --json          # one JSON line with build details, exact-build play URL and prototypeReview status
 ```
@@ -1315,6 +1335,8 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    one in WebKit and one in Chromium: room and Copy link, join, start, attacks both ways, 10 seconds without a
    connection, one winner, rematch, leave and return. It takes at most about six minutes and spends one of an account's
    ten room invitations a day. Exit 75 is inconclusive (a slow machine, no session or no invitation left), never a pass.
+   An attack passes when it landed, or when the other player's clear cancelled it and both pages name the same attack and
+   state; `report.json` says which, and an attack that one page earned and the other never got fails as lost (#5079).
    Pictures and traces of a step that did not pass are in `~/.local/state/ogm/qa/blobs-online/`; the traces hold
    session cookies, so they stay on the host. `--public` runs it once against the public app, and `--chromium --minutes 28`
    looks into a fault on a machine too slow for the real run; no hook passes either.
@@ -1991,9 +2013,14 @@ Each cause is said at most once a day. Set `OGM_DISK_SAY` to the command that de
 `~/.config/ogm/env/disk-watch.env`, run `ops/bin/ogm-host-setup.sh`, then `systemctl --user enable --now
 ogm-disk-watch.timer`. Test: `ops/test/disk-watch.sh`.
 
-### Set the initial creator names
+### Set creator names
 
-After deploying the display-name migration, an operator can set the requested initial names. Stop the API first, take a database backup, and identify the target owner account ID and game IDs for RestoreBound and House of Loki from the production database. With `OGM_DATA_DIR` set to the API data directory, run `node services/api/dist/operator/set-creators.js <owner-user-id> <restorebound-game-id> <house-of-loki-game-id>` and retain its JSON output in the operator log. The command checks both game titles and applies all three updates in one transaction. Restart the API afterward. Other games owned by that account use its current display name unless they have an explicit override.
+`set-creators` writes the display names in `OGM_CREATOR_NAMES` to the database. Put the setting in `api.env`, never in the
+repository: `OGM_CREATOR_NAMES={"accounts":{"<account id>":"<name>"},"games":{"<game id>":"<name>"}}`. A game without a name of
+its own shows its owner's. Stop the API, back up the database, run
+`node --env-file=$HOME/.config/ogm/env/api.env services/api/dist/operator/set-creators.js`, and start the API again. Don't
+source the file in a shell, which takes the quotes out of the JSON. The command writes all names or, when an ID is unknown,
+none. Without the setting it changes nothing. Names written before stay as they are.
 
 ### Coordinate web and API releases
 

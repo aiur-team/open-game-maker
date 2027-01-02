@@ -1,0 +1,6 @@
+{
+  "noEffectSeen": {
+    "scenery.depth": "only on painted scenery, and the starter level has none",
+    "scenery.parallax": "only on painted scenery, and the starter level has none"
+  }
+}

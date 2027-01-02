@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
-import { clearAway, readAway, rememberStored, storageKey, type AwayScope } from './away-storage';
+import { clearAway, leavesAgain, readAway, rememberStored, storageKey, type AwayScope } from './away-storage';
 import { useActiveFrame } from './use-active-frame';
 import { useAwayEvents } from './use-away-events';
 import { useAwayNote } from './use-away-note';
@@ -75,32 +75,31 @@ export function useAwayPause({
 
   useEffect(() => {
     const restoreKey = `${key}\n${buildId}\n${scopeUser}\n${scopeBranch}`;
-    if (!gameId || !frame || buildId === undefined || !solo || restoredFor.current === restoreKey) return;
+    if (!gameId || !frame || buildId === undefined || !solo) return;
+    if (!leavesAgain.delete(key) && restoredFor.current === restoreKey) return;
     restoredFor.current = restoreKey;
-    const snapshot = readAway(
-      gameId,
-      buildId,
-      playerId,
-      scopeUser === undefined ? undefined : { userId: scopeUser, branch: scopeBranch ?? '' },
-    );
+    const whose = scopeUser === undefined ? undefined : { userId: scopeUser, branch: scopeBranch ?? '' };
+    const snapshot = readAway(gameId, buildId, playerId, whose);
     restoredSave.current = snapshot?.inPlay === false ? undefined : snapshot?.save;
     latestSave.current = snapshot?.save;
     awaitingPersistence.current = Boolean(snapshot?.save);
     if (!snapshot || snapshot.inPlay === false) return;
     away.current = true;
+    note.comesBack(snapshot);
     frame.pause();
     openMenuRef.current();
-  }, [buildId, frame, gameId, key, playerId, solo, scopeUser, scopeBranch]);
+  }, [buildId, frame, gameId, key, note, playerId, solo, scopeUser, scopeBranch]);
 
   useEffect(() => {
     if (wasOpen.current && !menuOpen) {
       away.current = false;
+      note.wentOn();
       releaseHold?.();
       restoredSave.current = undefined;
       if (frame && !awaitingPersistence.current) clearAway(key); // Without a frame no game has read it yet.
     }
     wasOpen.current = menuOpen;
-  }, [frame, key, menuOpen, releaseHold]);
+  }, [frame, key, menuOpen, note, releaseHold]);
 
   useEffect(() => {
     if (!frame || buildId === undefined || !captureSaves) return;
@@ -172,13 +171,14 @@ export function useAwayPause({
   const resetAway = useCallback(
     (stored?: SaveData<unknown>) => {
       away.current = false;
+      note.wentOn();
       restoredSave.current = undefined;
       latestSave.current = undefined;
       awaitingPersistence.current = false;
       clearAway(key);
       if (stored) rememberStored(key, stored);
     },
-    [key],
+    [key, note],
   );
   return { onSaveSnapshot, onSavePersisted, resetAway };
 }

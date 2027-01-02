@@ -339,19 +339,22 @@
 /* The shell is part of the screen (design-port.md): on a board-ported screen the app's menu orb is the board's .orb
    (glass.css:56-58), whose gloss has a hard horizon (glass.css:12), with no idle track ring (build progress still shows,
    as on admin tools, settings.css). Boards stay dark in the light themes, but this button's icon doesn't, so its ring and
-   fill follow the theme. The UI library's board specimen (.ui-demo-row) keeps the default orb. */
-.app-chrome:has(.ogm-board:not(.ui-demo-row)) > .studio-menu-control > .studio-menu-button {
+   fill follow the theme. The UI library's specimens keep the default orb. */
+.app-chrome:has(.ogm-board:not(.ui-demo-row, .ui-specimen *)) > .studio-menu-control > .studio-menu-button {
   border: 1px solid transparent;
   background: var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
 }
 /* The board's menu icon: a 22px box, lines from 4 to 20 and at 7, 12 and 17 of 24 units, stroke 2. The app's icon (256
    units: 40 to 216, at 72, 128 and 184) is scaled onto the same lines in the same box. */
-.app-chrome:has(:is(.ogm-board:not(.ui-demo-row), .ogm-nav-canvas)) > .studio-menu-control > .studio-menu-button .icon {
+.app-chrome:has(:is(.ogm-board:not(.ui-demo-row, .ui-specimen *), .ogm-nav-canvas))
+  > .studio-menu-control
+  > .studio-menu-button
+  .icon {
   width: 22px;
   height: 22px;
 }
-.app-chrome:has(:is(.ogm-board:not(.ui-demo-row), .ogm-nav-canvas))
+.app-chrome:has(:is(.ogm-board:not(.ui-demo-row, .ui-specimen *), .ogm-nav-canvas))
   > .studio-menu-control
   > .studio-menu-button
   .icon
@@ -360,7 +363,7 @@
   transform-origin: 128px 128px;
   stroke-width: calc(21.33 * 176 / 170.67);
 }
-.app-chrome:has(.ogm-board:not(.ui-demo-row))
+.app-chrome:has(.ogm-board:not(.ui-demo-row, .ui-specimen *))
   > .studio-menu-control
   > .studio-menu-button
   .menu-circle-ring:has(circle:only-child) {

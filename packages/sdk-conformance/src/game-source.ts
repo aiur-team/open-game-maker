@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 import { gameManifestSchema, type ControlDecl, type GameModule, type SaveData } from '@ogm/contracts/game';
 import { build } from 'esbuild';
+import { z } from 'zod';
 
 import type { GameSource, PreviousBuild } from './types.js';
 
@@ -72,8 +73,19 @@ export async function loadGame(gameDir: string, workDir: string): Promise<GameSo
     controls: module.controls,
     design: module.designSchema.parse({}) as Record<string, unknown>,
     entityIds: await designEntityIds(join(gameDir, 'design')),
+    scenarios: Object.keys(module.scenarios ?? {}),
+    noEffectSeen: await readExcuses(gameDir),
     hasMigrateOverride: typeof module.migrateOverride === 'function',
   };
+}
+
+const excuses = z.strictObject({ noEffectSeen: z.record(z.string(), z.string()).default({}) });
+
+/** `design/editor-check.json`: the controls that the editor check cannot see doing anything, each with the reason. */
+async function readExcuses(gameDir: string): Promise<Record<string, string>> {
+  const file = excuses.safeParse((await readJsonIfPresent(join(gameDir, 'design/editor-check.json'))) ?? {});
+  if (!file.success) throw new Error('design/editor-check.json needs {"noEffectSeen":{"<control>":"<reason>"}}');
+  return file.data.noEffectSeen;
 }
 
 /** Records this run so its out dir can be the next run's `--previous`. */

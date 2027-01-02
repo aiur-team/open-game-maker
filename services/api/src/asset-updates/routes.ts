@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { BlobHash } from '@ogm/blob-store';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -9,7 +8,7 @@ import { readBoundedBody } from '../app/read-body.js';
 import type { ApiBindings } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
 import { getNotifyRuntime } from '../notify/routes.js';
-import { insertNotification } from '../notify/store.js';
+import { insertNotification, stableNoticeId } from '../notify/store.js';
 
 export const prefix = '/';
 const Input = z
@@ -85,10 +84,7 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const owner = deps.config.instanceOwnerId;
     if (!owner) throw new HttpError(503, 'owner_unavailable');
-    const key = createHash('sha256')
-      .update(JSON.stringify([input.packId, versionKey(input.newVersion)]))
-      .digest('hex');
-    const id = `n_${key.slice(0, 8)}-${key.slice(8, 12)}-${key.slice(12, 16)}-${key.slice(16, 20)}-${key.slice(20, 32)}`;
+    const id = stableNoticeId([input.packId, versionKey(input.newVersion)]);
     if (deps.sqlite.prepare('SELECT 1 FROM notifications WHERE id = ?').get(id)) return c.json({ id }, 200);
     const image = await deps.blobStore.put(png, 'image/png');
     const notice = insertNotification(

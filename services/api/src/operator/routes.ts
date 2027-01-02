@@ -10,12 +10,13 @@ import { schema } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
 import { PUBLISH_ACTOR, requireOperator } from '../app/internal-auth.js';
-import type { ApiBindings, AppDeps } from '../app/types.js';
+import type { ApiBindings } from '../app/types.js';
 import { ARCHIVE_LIMITS } from '../builds/untar.js';
-import { findGameBySlugOrId } from '../games/slug.js';
+import { gameFor } from './game-for.js';
 import { reviewNumber } from '../reviews/numbers.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { gameResponse } from '../games/games.js';
+import { buildHoldRoutes, holdUpload } from './build-holds.js';
 import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
 import { rebindWithAccess } from './rebind-game.js';
@@ -68,16 +69,11 @@ const releaseCheckBody = z.union([
   z.object({ result: z.literal('failed'), releaseId: z.string().min(1).max(200) }).strict(),
 ]);
 
-function gameFor(deps: AppDeps, ref: string) {
-  const game = findGameBySlugOrId(deps.db, ref);
-  if (!game) throw new HttpError(404, 'game_not_found');
-  return game;
-}
-
 const routes = new Hono<ApiBindings>()
   .route('/game-imports', operatorGameImportRoutes)
   .route('/', changelogBackfillRoutes)
   .route('/', operatorReviewCloseRoutes)
+  .route('/', buildHoldRoutes)
   .get('/games/:ref/review-change/:pr', (c) => {
     requireOperator(c);
     const deps = c.get('deps');
@@ -475,12 +471,13 @@ const routes = new Hono<ApiBindings>()
       const checkId = c.req.header('x-gm-check-id') ?? '';
       const archive = Buffer.from(await c.req.arrayBuffer());
       const hash = createHash('sha256').update(archive).digest('hex');
-      if (checkId !== '' && !passedChecks(deps, checkId, game.id, gitSha, hash))
+      if (checkId ? !passedChecks(deps, checkId, game.id, gitSha, hash) : c.req.header('x-gm-hold'))
         return c.json({ error: { code: 'checks_required' } }, 422);
       const requestId = c.req.header('x-gm-request-id');
       if (requestId && !/^j_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(requestId))
         return c.json({ error: { code: 'invalid_request_id' } }, 400);
       const binding = c.req.header('x-gm-expected-binding');
+      holdUpload(deps, game.id, checkId, c.req.header('x-gm-hold'));
       const result = await publishArchive(deps, game, gitSha, archive, requestId, checkId, binding);
       if (result.state === 'refused') {
         deps.log({ event: 'build_upload_refused', jobId: result.jobId, gameId: game.id, reason: result.reason });

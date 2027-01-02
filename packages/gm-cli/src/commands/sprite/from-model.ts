@@ -11,6 +11,7 @@ import { buildPackIndex, cardById, type CardIndex, type ResolvedCard } from '@og
 import { gameIdOf, scanGames } from '../../assets-export/plan.js';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { repoVisibility, requireAssetsRoot } from '../../context.js';
+import { overlayFolder } from '../../outbox.js';
 import { pythonEnv } from '../../python-env.js';
 import { intersectLockRights } from '../../rules.js';
 import { catalogRoot } from '../../skills/catalog.js';
@@ -82,8 +83,7 @@ export const command: GmCommand = {
   },
   async run(ctx, args, flags) {
     if (args.length !== 1) throw new UsageError('provide one model asset card id', help);
-    const dirs = flags.dirs as number;
-    const frames = flags.frames as number;
+    const { dirs, frames } = flags as { dirs: number; frames: number };
     const badPx = (value: unknown): boolean =>
       typeof value !== 'number' || !Number.isFinite(value) || value < 1 || value > 512;
     let heightPx = flags['height-px'] as number | undefined;
@@ -99,7 +99,7 @@ export const command: GmCommand = {
     if (!animations.length || animations.some((name) => !/^[a-zA-Z0-9_-]+$/.test(name)))
       throw new UsageError('animation names must contain only letters, digits, underscores or hyphens', help);
     if (new Set(animations).size !== animations.length) throw new UsageError('duplicate animations', help);
-    let gameDir = ctx.cwd;
+    let gameDir = overlayFolder(ctx.cwd) ?? ctx.cwd;
     if (typeof flags['games-dir'] === 'string') {
       if (typeof flags.game !== 'string') throw new UsageError('--games-dir requires --game', help);
       const games = await scanGames(resolve(ctx.cwd, flags['games-dir']));

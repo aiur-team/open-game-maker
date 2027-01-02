@@ -59,7 +59,8 @@ export function GameToolTiles({
   const access = useAccess(game.id, game.canManageAccess === true);
   // Queued work is not working: the menu counts as Activity does (#5184).
   const working = activity.rows.filter((row) => row.state === 'work' && !activity.queued.has(row.key)).length;
-  const people = access.data?.users.length;
+  /* Who can open the game: someone hidden is in the list, where they can be let in again (#5261). */
+  const people = access.data?.users.filter((user) => user.access !== 'hide').length;
   const detail: Partial<Record<ToolName, string>> = {
     activity: working ? `${working} working` : undefined,
     versions: game.version ? `v${game.version}` : undefined,

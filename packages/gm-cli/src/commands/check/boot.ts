@@ -1,8 +1,9 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, join, relative } from 'node:path';
 
 import type { BootViewport, GateResult } from '@ogm/gm-verify';
 
+import { captureFolders, gameFolder } from '../../capture-folders.js';
 import { UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printGate } from './index.js';
 import { testSoftwareRenderer } from '../../test-renderer.js';
@@ -16,16 +17,17 @@ export async function checkBoot(
 ): Promise<GateResult> {
   const started = Date.now();
   const verify = await import('@ogm/gm-verify');
-  const outDir = resolve(ctx.cwd, 'shots/boot');
+  const { workspace, out: outDir } = captureFolders(ctx.cwd, 'shots/boot', 'shots/boot');
+  const served = gameFolder(ctx.cwd, dist, 'dist');
   try {
     if (ctx.config.verifyQueue) {
-      const dir = verify.submitRequest(ctx.cwd, {
+      const dir = verify.submitRequest(workspace, {
         v: 1,
         runId: verify.newRunId(),
         ...(ctx.config.jobId ? { jobId: ctx.config.jobId } : {}),
         ...(ctx.config.aiurIssue !== undefined ? { aiurIssue: ctx.config.aiurIssue } : {}),
         ...(ctx.config.aiurRunId ? { aiurRunId: ctx.config.aiurRunId } : {}),
-        serveDir: relative(ctx.cwd, resolve(ctx.cwd, dist)) || '.',
+        serveDir: relative(workspace, served) || '.',
         ...(deadlineAt !== undefined ? { deadlineAt } : {}),
         args: { boot: true, viewport: viewports.length === 2 ? 'both' : viewports[0]!, tier: 'mobile' },
       });
@@ -39,7 +41,7 @@ export async function checkBoot(
         checks: [{ id: 'boot', ok: report.verdict === 'pass', ...(report.error ? { detail: report.error } : {}) }],
       };
     }
-    const server = await verify.serveStatic(resolve(ctx.cwd, dist), { game: true });
+    const server = await verify.serveStatic(served, { game: true });
     try {
       return await verify.runBoot({
         url: server.url,

@@ -821,6 +821,9 @@ importers:
       '@ogm/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@ogm/design-log':
+        specifier: workspace:*
+        version: link:../design-log
       '@ogm/gm-verify':
         specifier: workspace:*
         version: link:../gm-verify
@@ -834,6 +837,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@gm/template-game-2d':
+        specifier: workspace:*
+        version: link:../../templates/game-2d
+      '@gm/template-game-3d':
+        specifier: workspace:*
+        version: link:../../templates/game-3d
       vitest:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))

@@ -61,4 +61,10 @@ export const OGM_PUBLISH_ENV_NAMES: readonly EnvName[] = [
     kind: 'path',
     doc: "host program that runs gm for the studio's publishes, called with gm's path and arguments; 75 means another publish of the game ran, look again (#5211)",
   },
+  {
+    name: 'OGM_PLAY_CHECK_COMMAND',
+    unit: 'api',
+    kind: 'path',
+    doc: 'host program that says whether anybody plays a game, called with its id and short name; 0 nobody, 75 somebody, else unknown. An approved edit of a listed game waits for 0, also while this is empty (#5324)',
+  },
 ];

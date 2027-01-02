@@ -23,6 +23,14 @@ export class BrowserStoppedError extends Error {
   }
 }
 
+export class FrameControlError extends Error {}
+
+/** Only a browser that is gone or stalled says nothing; any other error of the page is a selection that is missing. */
+export function stopWithoutAnswer(name: string, error: unknown, browser: { isConnected(): boolean }): void {
+  if (error instanceof BrowserStoppedError || !browser.isConnected())
+    throw new FrameControlError(`inconclusive: ${name}: no answer: ${(error as Error).message}`);
+}
+
 /** Executed inside the page: preserve an already-visible selection without waiting for a new frame. */
 export async function sampleResumeSelection(gameId: string): Promise<number | null> {
   const start = performance.now();
@@ -89,4 +97,31 @@ export function resumeFailures(samples: ResumeSample[]): string[] {
       ? [`${viewport}: selected game did not return within 1 s after ${backgroundMs / 1000} s`]
       : [],
   );
+}
+
+export const VIEWPORTS = [
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'tablet', width: 820, height: 1180 },
+];
+
+/** What a run leaves behind. The next one removes it first, so nobody takes an old result for a new one. */
+export const RESUME_RESULTS = [
+  'resume-check.json',
+  ...VIEWPORTS.flatMap(({ name }) => [`${name}-30000.png`, `${name}-300000.png`]),
+];
+
+/** When the other computer ended its browser, a selection that was not seen says nothing about the app. */
+export const withoutLostSamples = (samples: ResumeSample[]): ResumeSample[] =>
+  samples.filter(({ elapsedMs }) => elapsedMs !== null);
+
+/** The computer that was to draw the page is off, busy or refuses, so nothing can be said. */
+export class NoBrowserElsewhere extends Error {}
+
+/** WebKit on the computer at `elsewhere`, which gets the app's pages through this one, or else on this computer. */
+export async function openResumeBrowser(app: string, elsewhere?: string) {
+  const verify = await import('@ogm/gm-verify');
+  if (!elsewhere) return verify.launchWebkit();
+  return verify.connectWebkit(elsewhere, [new URL(app).hostname]).catch((error: unknown) => {
+    throw error instanceof verify.BrowserElsewhereError ? new NoBrowserElsewhere(error.message) : error;
+  });
 }
