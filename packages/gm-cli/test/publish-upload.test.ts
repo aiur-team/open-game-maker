@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 import type { BuildUpload } from '@ogm/contracts';
@@ -98,7 +99,11 @@ async function app(over: Partial<BuildUpload> = {}) {
 it('builds here, and uploads the finished files with their commit', async () => {
   const { run, calls, archives, commit, origin, cwd } = await app();
   const { code, out, err } = await run('publish', 'star-garden');
-  expect([code, err]).toEqual([75, []]);
+  expect(code).toBe(75);
+  /* The fixture's manifest says nothing of how it is played, and whoever publishes it reads that before anybody else. */
+  expect(err[0]).toContain('players will not get this build');
+  expect(err.join('\n')).toContain('the manifest does not say how the game starts');
+  expect(err.join('\n')).toContain('controlBindings names no key');
   expect(out.slice(1)).toEqual([
     `preview, for the game's editors only: ${origin}/g/g1/review-play-test?build=b_9`,
     'the app checks it now; nobody else gets it before you release it:',
@@ -111,11 +116,37 @@ it('builds here, and uploads the finished files with their commit', async () => 
     './manifest.json',
   ]);
   /* The game's own scripts do not get the sign-in. */
-  expect(readFileSync(join(cwd, 'bin/asked'), 'utf8')).toBe('run build -- --base=./ --mode=published token=\n');
+  expect(readFileSync(join(cwd, 'bin/asked'), 'utf8')).toBe('run build --base=./ --mode=published token=\n');
   /* The same build again is the same archive, so an upload that broke off can be run again. */
   await run('publish', 'star-garden');
   expect(archives[1]!.equals(archives[0]!)).toBe(true);
 });
+
+/* Only the real pnpm shows what it hands on: with a `--` before them, Vite ignored the options (#5297). */
+it('builds a game that sets no base of its own with the real pnpm and Vite', async () => {
+  const { run, cwd } = await app();
+  const vite = fileURLToPath(new URL('../../../templates/game-2d/node_modules/vite/bin/vite.js', import.meta.url));
+  const files = {
+    'package.json': JSON.stringify({ private: true, scripts: { build: `node ${vite} build` } }),
+    'index.html': '<script type="module" src="/main.js"></script>',
+    'main.js': 'document.title = import.meta.env.MODE;',
+    'public/credits.json': '{}',
+    'public/design/design.json': '{}',
+  };
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), content);
+  }
+  renameSync(join(cwd, 'bin/pnpm'), join(cwd, 'bin/unused'));
+  const git = (...args: string[]) => execFileSync('git', ['-C', cwd, ...args]);
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'a Vite game');
+  const { code, out, err } = await run('publish', 'star-garden', '--dry-run');
+  expect([code, out.join()], err.join('\n')).toEqual([0, expect.stringContaining('not uploaded')]);
+  expect(readFileSync(join(cwd, 'dist/index.html'), 'utf8')).toContain('src="./assets/');
+  const [script] = readdirSync(join(cwd, 'dist/assets'));
+  expect(readFileSync(join(cwd, 'dist/assets', script!), 'utf8')).toContain('published');
+}, 60_000);
 
 it('uploads nothing that is in no commit, and nothing with --dry-run', async () => {
   const { run, calls, cwd } = await app();

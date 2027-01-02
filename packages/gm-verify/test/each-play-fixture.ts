@@ -4,9 +4,9 @@ import { clock, fakePlayer, startClock, type Game } from './input-play-fixture.j
 
 /**
  * What a control does: nothing, something at each press, only after `opens` was pressed in this round, or it leaves play.
- * `cools` answers, and takes no press in a third of the time. `covered` is drawn and takes no press; `absent` is drawn on another screen.
+ * `hops` is over 0.2 s after the release, as a short jump is. `cools` answers, and takes no press in a third of the time. `covered` is drawn and takes no press; `absent` is drawn on another screen.
  */
-export type Does = 'nothing' | 'answers' | 'after' | 'leaves' | 'covered' | 'absent' | 'cools';
+export type Does = 'nothing' | 'answers' | 'after' | 'leaves' | 'covered' | 'absent' | 'cools' | 'hops';
 export type Pad = Record<string, Does>;
 
 /** What else the hand offers: the sets that have a control, and why one cannot be tried. "opens" brings up `boat`. */
@@ -29,6 +29,10 @@ export function padPlayer(seed: number, game: Game, pad: Pad, doesNothing: objec
     if (name === 'opens') openIn = w.rounds;
     const does = pad[name]!;
     if (does === 'leaves') w.roundEnd = clock;
+    if (does === 'hops') {
+      const lands = clock + 200;
+      Object.defineProperty(state, name, { get: () => clock < lands, enumerable: true, configurable: true });
+    }
     if (does !== 'answers' && does !== 'cools' && !(does === 'after' && openIn === w.rounds)) return true;
     const at = names.indexOf(name) * ANSWER;
     for (let cell = at; cell < at + ANSWER; cell += 1) grid[cell] = (grid[cell]! + 90) % 256;
