@@ -1,4 +1,5 @@
 import { GlassDevSwatches } from '../../../components/glass';
+import { useSuggested } from '../chat-context/show-request';
 import { AssetField } from '../fields/AssetField';
 import { ControlWidget, type ControlContext } from '../Inspector';
 import { countAsSlider } from './control-inputs';
@@ -25,10 +26,12 @@ function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
     kind === 'text' || kind === 'color' ? 1_000 : undefined,
   );
   const shown = frame.compared ?? draft;
+  const suggested = useSuggested(context.control.id, shown ? shown.value : context.value);
   const input = (slider: SliderState) => (
     <ValueInput
       context={shown ? { ...context, value: shown.value } : context}
       slider={slider}
+      suggested={suggested}
       disabled={disabled || frame.compared !== undefined}
       move={move}
       pick={(value) => (value === undefined ? frame.onReset?.() : pick(value))}
@@ -47,12 +50,14 @@ function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
 function ValueInput({
   context,
   slider,
+  suggested,
   disabled,
   move,
   pick,
 }: {
   context: ControlContext;
   slider: SliderState;
+  suggested?: unknown;
   disabled?: boolean;
   /** A step on the way to the value the creator wants. */
   move(value: unknown): void;
@@ -66,7 +71,12 @@ function ValueInput({
     return <AssetField field={field} value={value} onChange={pick} disabled={disabled} />;
   }
   if (widget.kind === 'color' && widget.palette?.length) {
-    const options = widget.palette.map((color) => ({ value: color, label: `${label}: ${color}`, color }));
+    const options = widget.palette.map((color) => ({
+      value: color,
+      label: `${label}: ${color}`,
+      color,
+      suggested: color === suggested,
+    }));
     const picked = typeof value === 'string' ? value : undefined;
     return <GlassDevSwatches label={label} value={picked} options={options} onValueChange={pick} disabled={disabled} />;
   }
@@ -75,6 +85,7 @@ function ValueInput({
     <ControlWidget
       context={countAsSlider(context)}
       sliderState={slider}
+      suggested={suggested}
       disabled={disabled}
       onCommand={(command) => command.op === 'set' && change(command.value)}
     />

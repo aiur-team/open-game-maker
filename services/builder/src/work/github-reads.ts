@@ -42,6 +42,20 @@ export async function hasComment(request: GitHubRequest, ref: WorkRef, marker: s
   return false;
 }
 
+/** The open PRs from the worker's own branch of this ticket. A PR that only names the ticket is someone else's. */
+export async function workerPulls(request: GitHubRequest, ref: WorkRef): Promise<number[]> {
+  const branch = `aiur/${ref.issue}`;
+  const found: number[] = [];
+  for await (const pull of pages(request, 'GET /repos/{owner}/{repo}/pulls', { ...split(ref), state: 'open' })) {
+    const head = record(pull.head);
+    const home = record(head.repo).full_name;
+    if (typeof home !== 'string' || home.toLowerCase() !== ref.repo.toLowerCase()) continue;
+    if (typeof pull.number !== 'number' || typeof head.ref !== 'string') continue;
+    if (head.ref === branch || head.ref.startsWith(`${branch}-`)) found.push(pull.number);
+  }
+  return found;
+}
+
 /**
  * The PR that names a ticket and which opening of the ticket this is, from one read of its timeline. `isLate` when the
  * ticket was closed or reopened between its own read, which said `state`, and this one: its opening is not known then.

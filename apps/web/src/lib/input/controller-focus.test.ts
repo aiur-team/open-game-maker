@@ -7,6 +7,8 @@ let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.();
   document.body.replaceChildren();
+  /* jsdom has none; a test that needs one sets it. */
+  Reflect.deleteProperty(document, 'elementFromPoint');
 });
 
 function place(element: HTMLElement, x: number, y: number) {
@@ -356,6 +358,70 @@ describe('controller focus on long pages and lists', () => {
   });
 });
 
+describe('controller focus beside what has scrolled away', () => {
+  it('goes along a pinned bar, not to a page row that lies under it', () => {
+    document.body.innerHTML =
+      '<button>Row under the bar</button><div style="position: fixed"><button>Chat</button><button>Message</button><button>Point</button></div>';
+    const [row, chat, message, point] = document.querySelectorAll('button');
+    box(document.querySelector('div')!, 12, 776, 366, 56);
+    box(row!, 15, 757, 360, 68);
+    box(chat!, 17, 782, 44, 44);
+    box(message!, 69, 782, 252, 44);
+    box(point!, 329, 782, 44, 44);
+    dispose = installControllerFocus();
+    chat!.focus();
+
+    fireEvent.keyDown(chat!, { key: 'ArrowRight' });
+    expect(message).toHaveFocus();
+    fireEvent.keyDown(message!, { key: 'ArrowRight' });
+    expect(point).toHaveFocus();
+    fireEvent.keyDown(point!, { key: 'ArrowUp' });
+    expect(row).toHaveFocus();
+  });
+
+  it('goes from the top of a pinned sheet to its list before the button below the list', () => {
+    document.body.innerHTML =
+      '<div style="position: fixed"><button>Close</button><ul style="overflow-y: auto"><li><button>Row</button></li></ul><button>Save</button></div>';
+    const [close, row, save] = document.querySelectorAll('button');
+    const list = document.querySelector('ul')!;
+    Object.defineProperties(list, { scrollHeight: { value: 900 }, clientHeight: { value: 400 } });
+    box(document.querySelector('div')!, 0, 0, 390, 600);
+    box(list, 0, 60, 390, 400);
+    box(close!, 0, 0, 390, 40);
+    box(row!, 0, 80, 390, 40);
+    box(save!, 0, 500, 390, 40);
+    dispose = installControllerFocus();
+    close!.focus();
+
+    fireEvent.keyDown(close!, { key: 'ArrowDown' });
+    expect(row).toHaveFocus();
+  });
+
+  it('leaves a list row that is scrolled out of sight for last, except from inside the list', () => {
+    document.body.innerHTML =
+      '<button>Search</button><button>Collapse</button><div style="overflow-y: auto"><input type="range"><button>Row</button><button>Below</button></div>';
+    const [search, collapse, row, below] = document.querySelectorAll('button');
+    const hidden = document.querySelector('input')!;
+    const list = document.querySelector('div')!;
+    Object.defineProperties(list, { scrollHeight: { value: 900 }, clientHeight: { value: 140 } });
+    box(list, 496, 166, 340, 140);
+    box(search!, 732, 71, 44, 38);
+    box(collapse!, 782, 71, 44, 38);
+    box(hidden, 623, 78, 154, 26); // behind the panel's head, and its end is nearer than Search's
+    box(row!, 623, 180, 154, 26);
+    box(below!, 623, 400, 154, 26);
+    dispose = installControllerFocus();
+    collapse!.focus();
+
+    fireEvent.keyDown(collapse!, { key: 'ArrowLeft' });
+    expect(search).toHaveFocus();
+    fireEvent.keyDown(search!, { key: 'ArrowDown' });
+    expect(row).toHaveFocus();
+    fireEvent.keyDown(row!, { key: 'ArrowDown' });
+    expect(below).toHaveFocus();
+  });
+});
+
 describe('controller focus over controls that overlap', () => {
   it('goes down a tool column, not to a canvas the tools sit on', () => {
     document.body.innerHTML =
@@ -371,6 +437,30 @@ describe('controller focus over controls that overlap', () => {
     fireEvent.keyDown(select!, { key: 'ArrowDown' });
 
     expect(hand).toHaveFocus();
+  });
+
+  it('goes on inside a panel over the canvas, while the canvas in sight beside a panel is still a step', () => {
+    document.body.innerHTML =
+      '<main><div tabindex="0" aria-label="Canvas"></div><section><button>Chip</button><button>Add</button></section></main>';
+    const canvas = document.querySelector<HTMLElement>('[aria-label="Canvas"]')!;
+    const panel = document.querySelector('section')!;
+    const [chip, add] = document.querySelectorAll('button');
+    box(canvas, 0, 0, 390, 844);
+    box(chip!, 24, 274, 61, 36);
+    box(add!, 312, 365, 44, 44); // ahead, but far to the side
+    const atMiddle = vi.fn<() => Element>(() => panel);
+    document.elementFromPoint = atMiddle;
+    dispose = installControllerFocus();
+
+    chip!.focus();
+    fireEvent.keyDown(chip!, { key: 'ArrowDown' });
+    expect(add).toHaveFocus();
+    expect(atMiddle).toHaveBeenCalledWith(195, 422);
+
+    atMiddle.mockReturnValue(canvas);
+    chip!.focus();
+    fireEvent.keyDown(chip!, { key: 'ArrowDown' });
+    expect(canvas).toHaveFocus();
   });
 
   it('goes up from a card to the button inside its corner before a control above the card', () => {

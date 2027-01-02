@@ -10,7 +10,12 @@ import { listSince } from '../src/build-chat/store.js';
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
 import { APOLOGY } from '../src/game-conversation/headless.js';
 import { beginTurn } from '../src/game-conversation/store.js';
-import { resumeTaskAnswers, STOP_FAILED_TEXT, TASK_LIMIT_TEXT } from '../src/game-conversation/task-turns.js';
+import {
+  resumeTaskAnswers,
+  STOP_FAILED_TEXT,
+  STOP_LATE_TEXT,
+  TASK_LIMIT_TEXT,
+} from '../src/game-conversation/task-turns.js';
 import { ids, insertJob, NOW, plan } from './budget/fixture.js';
 import { asUser, installUsers, makeApp, makeDeps, seedAccounts, type TestUser } from './helpers.js';
 
@@ -184,6 +189,18 @@ it('stops a running task when its owner asks, and says so when it could not', as
   await send('Stop it.');
   await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'Stopping it.']));
   expect(jobs()).toEqual([{ state: 'cancelled' }]);
+});
+
+// #3682
+it('says that a stop came too late once the change is merged', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'Stopping it.', stop: true });
+  const { runner, send, chat, jobs } = await setup(answer, 'running', 'filed');
+  runner.cancel.mockResolvedValueOnce({ applied: false });
+  const pr = { number: 50, merged: true };
+  Object.assign(runner, { read: async () => ({ state: 'closed', outcome: 'delivered', pr }) });
+  await send('Stop this, please.');
+  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', STOP_LATE_TEXT]));
+  expect(jobs()).toEqual([{ state: 'running' }]);
 });
 
 it('drops a task that is not filed yet when its owner says never mind, twice if need be', async () => {

@@ -197,3 +197,31 @@ it('closes its own tickets when it is stopped, never one it points at', SLOW, as
   // The same plan again would be no news, so it must not look as if it were handed in.
   expect(await t.submit()).toMatchObject({ status: 409, body: { error: 'plan_closed' } });
 });
+
+// #4852: the steps were always listed by their numbers, so by when they were filed.
+it('keeps the order the maker gave the steps, also when one is added', SLOW, async () => {
+  const t = await setup();
+  await t.submit();
+  const jobId = t.plans()[0]!.id;
+  t.file(jobId, 80, { pond: 81 });
+  const order = async () => {
+    const { tickets } = (await t.get('/build-order/plan')).body as { tickets: { number: number }[] };
+    return tickets.map(({ number }) => number);
+  };
+  const move = (body: unknown, user?: string) => t.post(`/games/${ids.game}/build-order/plan/move`, body, user);
+  expect(await order()).toEqual([64, 70, 81]);
+
+  expect(await move({ step: 81, before: 64 })).toEqual({ status: 200, body: { steps: [81, 64, 70] } });
+  expect(await move({ step: 64, before: null })).toEqual({ status: 200, body: { steps: [81, 70, 64] } });
+  t.deps.db.update(schema.jobTickets).set({ terminalState: 'done' }).where(eq(schema.jobTickets.issueNumber, 81)).run();
+  t.deps.db
+    .insert(schema.jobTickets)
+    .values({ jobId, key: 'boat', issueNumber: 82, repo: 'fixture/shared', sig: 's' })
+    .run();
+  expect(await order()).toEqual([81, 70, 64, 82]);
+
+  expect((await move({ step: 81, before: 999 })).status).toBe(404);
+  expect((await move({ step: 81 })).status).toBe(400);
+  expect((await move({ step: 82, before: 81 }, ids.other)).status).toBe(404);
+  expect(await order()).toEqual([81, 70, 64, 82]);
+});

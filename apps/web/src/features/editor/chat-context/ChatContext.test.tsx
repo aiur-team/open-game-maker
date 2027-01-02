@@ -3,12 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ControlDecl, DesignDoc } from '@ogm/contracts/browser';
 
-import { removeContextPart, sendsContext, takeContext, useContextChips } from '../../build-chat/context-draft';
+import {
+  changeEditor,
+  removeContextPart,
+  sendsContext,
+  takeContext,
+  useContextChips,
+} from '../../build-chat/context-draft';
 import { selectPieces } from '../map/open-map';
 import { pieceOf, record, undo } from '../map/edit';
 import { AssetCards } from '../place/AssetCards';
 import { openEditor, stubAssets } from '../place/place.testing';
 import { PlaceLayer } from '../place/PlaceLayer';
+import { Canvas } from '../tools/Canvas';
 import { CRATE, drawing, openScene, present, press, stubMap } from '../place/scene.testing';
 import { setSceneDrawing } from '../scenes/scene-work';
 import { designServer } from '../session-test-fixtures';
@@ -85,6 +92,30 @@ describe('a map scene', () => {
       { did: 'undo', id: 'object:crate-1' },
       { did: 'edit', id: 'object:crate-1' },
     ]);
+  });
+
+  // #5285: a save keeps the chat's Undo, and an Undo with another step on it does not.
+  it('tells the chat which step is the last one', async () => {
+    stubMap({ objects: { 'crate-1': { asset: CRATE, layer: 'props', pose: { x: 1, y: 0 } } } as never });
+    await openScene({ slots: { ...slots, canvas: Canvas }, chatKey });
+    const history = changeEditor(chatKey)!.history!;
+    const told = vi.fn();
+    const stop = history.subscribe(told);
+    const show = (next: ReturnType<typeof drawing>['history']) =>
+      act(() => setSceneDrawing('game', sent().scene!, { ...drawing(), history: next }));
+    const before = history.mark();
+    show(record(drawing().history, { ...present() }));
+    expect(told).toHaveBeenCalled();
+    stop();
+    const mine = history.mark();
+    expect(mine.id).not.toBe(before.id);
+    expect(mine.line.at(-2)).toBe(before.line.at(-1));
+    /* As `saveScene` leaves it: the saved scene is another object. */
+    show({ ...drawing().history, present: { ...present() } });
+    expect(history.mark().id).toBe(mine.id);
+    show(undo(drawing().history));
+    show(record(drawing().history, { ...present() }));
+    expect(history.mark().id).not.toBe(mine.id);
   });
 
   it('counts the steps on it', async () => {

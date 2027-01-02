@@ -1,4 +1,4 @@
-import { GlassEditButton, GlassRequestButton, GlassWaitingDot } from '../../../components/glass';
+import { GlassEditButton, GlassHandoffCard, GlassRequestButton, GlassWaitingDot } from '../../../components/glass';
 import type { Entry } from './catalogue';
 
 export const EDIT_PENCIL_ENTRY: Entry = {
@@ -47,4 +47,15 @@ export const WAITING_DOT_ENTRY: Entry = {
       <GlassWaitingDot label="A new scene" />
     </div>
   ),
+};
+
+export const HANDOFF_CARD_ENTRY: Entry = {
+  id: 'handoff-card',
+  name: 'GlassHandoffCard',
+  status: 'use',
+  rule: 'A request that became its own task, in the editor’s chat and in the list that opens under the Menu button for a moment. lookKey gives it the colours of its row in the task list. Lists of tasks use GlassWorkCard.',
+  importLine: "import { GlassHandoffCard } from '../components/glass';",
+  exports: ['GlassHandoffCard'],
+  material: 'glass',
+  demo: () => <GlassHandoffCard title="Goblin king boss" detail="Building" lookKey="401" onOpen={() => {}} />,
 };
