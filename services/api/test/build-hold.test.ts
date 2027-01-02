@@ -7,10 +7,10 @@ import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
-import { newestBuild, currentPublishedBuild } from '../src/artifacts/published.js';
+import { currentPublishedBuild, newestBuild, recentlySupersededBuild } from '../src/artifacts/published.js';
 import { switchBranchBuild } from '../src/design/reapply.js';
 import { resolveBranch } from '../src/design/store.js';
-import { inputCheckTurn } from '../src/input-checks/run.js';
+import { askInputCheck, inputCheckTurn } from '../src/input-checks/run.js';
 import { settleWaitingRelease } from '../src/input-checks/waiting.js';
 import { playersVersion } from '../src/promotions/players.js';
 import { recordReleaseCheck } from '../src/releases/release-check-store.js';
@@ -115,7 +115,14 @@ it('goes on holding a build that has not passed, and ends one that failed', asyn
   await other.hold();
   await other.turn(fails());
   expect(other.result()).toBe('failed');
-  expect(await other.release()).toMatchObject({ status: 409, body: { error: 'build_not_held' } });
+  expect(await other.release()).toMatchObject({ status: 409, body: { error: 'input_check_failed' } });
+  expect((await other.ask('pending')).body).toMatchObject({ builds: [{ inputCheck: 'failed', held: { by: 'kim' } }] });
+  /* Played again on request it passes. This game has no version, so its players get the build with the release. */
+  askInputCheck(other.deps, ids.build);
+  await other.turn();
+  expect(currentPublishedBuild(other.deps, ids.game)).toBeUndefined();
+  expect(await other.release()).toMatchObject({ status: 200, body: { held: false } });
+  expect(currentPublishedBuild(other.deps, ids.game)).toBe(ids.build);
 });
 
 it('does not release a held build that a newer one replaced', async () => {
@@ -267,4 +274,33 @@ it("holds a private game's build, which its players get without a version", asyn
   expect((await at.ask('pending')).body).toEqual({ builds: [] });
   /* Its players have it now. */
   expect(await at.hold()).toMatchObject({ status: 409, body: { error: 'build_released' } });
+});
+
+it('leaves players the build before for a while after a hold ends, and drops a replaced one from the list', async () => {
+  const at = await world();
+  at.deps.db.update(schema.games).set({ visibility: 'private' }).run();
+  at.deps.db.update(schema.publishChecks).set({ publishResult: 'skipped_private' }).run();
+  await at.turn();
+  await at.replace();
+  for (const [id, createdAt] of [
+    [ids.build, '2026-01-01'],
+    [ids.build2, '2026-01-02'],
+  ] as const)
+    at.deps.db.update(schema.builds).set({ createdAt }).where(eq(schema.builds.id, id)).run();
+  at.deps.db.update(schema.publishChecks).set({ buildId: ids.build2 }).run();
+  expect((await at.ask(`${ids.build2}/hold`, 'kim')).status).toBe(200);
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 5 * 3_600_000 });
+  await at.turn();
+  vi.useRealTimers();
+  expect(currentPublishedBuild(at.deps, ids.game)).toBe(ids.build);
+  expect((await at.ask(`${ids.build2}/release`, 'kim')).status).toBe(200);
+  expect(currentPublishedBuild(at.deps, ids.game)).toBe(ids.build2);
+  expect(recentlySupersededBuild(at.deps, ids.game, ids.build)).toBe(true);
+
+  const other = await world();
+  other.deps.db.update(schema.games).set({ visibility: 'private' }).run();
+  other.deps.db.update(schema.publishChecks).set({ publishResult: 'skipped_private' }).run();
+  await other.hold();
+  await other.replace();
+  expect((await other.ask('pending')).body).toEqual({ builds: [] });
 });

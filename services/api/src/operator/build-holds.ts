@@ -1,5 +1,5 @@
 import { schema } from '@ogm/db';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, or, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -19,7 +19,7 @@ import { releaseRuntimeFor } from '../releases/routes.js';
 
 const WhoBody = z.object({ by: z.string().trim().min(1).max(120) }).strict();
 
-const { builds, games, publishChecks } = schema;
+const { branches, builds, games, publishChecks } = schema;
 
 function buildFor(c: Context<ApiBindings>) {
   const build = c
@@ -32,8 +32,12 @@ function buildFor(c: Context<ApiBindings>) {
   return build;
 }
 
-/** Every build of any game that waits for its input check, its release or the end of a hold, the oldest first. */
+/**
+ * Every build of any game that waits for its input check or its release, and every newest one that is held, the oldest
+ * first.
+ */
 function pendingBuilds(deps: AppDeps) {
+  const held = sql`EXISTS (SELECT 1 FROM app_meta m WHERE m.key = 'release-hold:' || ${publishChecks.id})`;
   return deps.db
     .selectDistinct({
       game: games.slug,
@@ -41,25 +45,23 @@ function pendingBuilds(deps: AppDeps) {
       buildId: builds.id,
       gitSha: builds.gitSha,
       createdAt: builds.createdAt,
-      result: publishChecks.publishResult,
     })
     .from(publishChecks)
     .innerJoin(builds, eq(builds.id, publishChecks.buildId))
     .innerJoin(games, eq(games.id, builds.gameId))
-    .where(inArray(publishChecks.publishResult, ['pending', 'skipped_private']))
+    .innerJoin(branches, eq(branches.id, builds.branchId))
+    .where(or(eq(publishChecks.publishResult, 'pending'), and(held, eq(branches.latestBuildId, builds.id))))
     .orderBy(asc(builds.createdAt), asc(builds.id))
     .all()
-    .filter(({ result, buildId }) => result === 'pending' || heldBack(deps, buildId))
-    .map(({ game, gameId, buildId, gitSha, createdAt }) => {
-      const build = { game, gameId, buildId, gitSha, createdAt };
+    .map((build) => {
       const status = inputCheckStatus(deps, build.buildId);
       const reason = 'reason' in status ? { reason: status.reason } : {};
-      return { ...build, inputCheck: status.state, ...reason, held: holdOf(deps, build.buildId) ?? null };
+      return { ...build, inputCheck: status.state, ...reason, held: heldBack(deps, build.buildId) ?? null };
     });
 }
 
 async function releaseHeld(deps: AppDeps, build: typeof builds.$inferSelect, by: string) {
-  if (!holdOf(deps, build.id)) throw new ReleaseError('build_not_held', 409);
+  if (!heldBack(deps, build.id)) throw new ReleaseError('build_not_held', 409);
   if (requireGameBranch(deps, build.gameId, build.branchId).latestBuildId !== build.id) {
     updatePublishResult(deps, build.id, 'skipped');
     throw new ReleaseError('build_superseded', 409);

@@ -34,13 +34,24 @@ const canCarryHold = (deps: AppDeps, buildId: string) =>
     .where(and(eq(schema.publishChecks.buildId, buildId), inArray(schema.publishChecks.publishResult, [...WAITS])))
     .all();
 
-/** Whether somebody held this build and nobody released it since, also when a newer one took its place meanwhile. */
-export const heldBack = (deps: AppDeps, buildId: string): boolean =>
-  deps.sqlite
-    .prepare(
-      "SELECT 1 FROM publish_checks p JOIN app_meta m ON m.key = 'release-hold:' || p.id WHERE p.build_id = ? LIMIT 1",
+/** The hold that nobody ended since, also once the publish that carried it is over: a newer build, or a failed check. */
+export function heldBack(deps: AppDeps, buildId: string): Hold | undefined {
+  const row = deps.sqlite
+    .prepare<[string], { value: string }>(
+      "SELECT m.value FROM publish_checks p JOIN app_meta m ON m.key = 'release-hold:' || p.id WHERE p.build_id = ? LIMIT 1",
     )
-    .get(buildId) !== undefined;
+    .get(buildId);
+  return row && (JSON.parse(row.value) as Hold);
+}
+
+const endedKey = (buildId: string) => `release-hold-ended:${buildId}`;
+/** When a hold of this build ended: its players can have it since then, not since it was made or passed. */
+export function holdEndedAt(deps: AppDeps, buildId: string): number | undefined {
+  const row = deps.sqlite
+    .prepare<[string], { value: string }>('SELECT value FROM app_meta WHERE key = ?')
+    .get(endedKey(buildId));
+  return row && Date.parse(row.value);
+}
 
 /** Holds one waiting publish, also before its build is there. */
 export function holdPublish(deps: AppDeps, checkId: string, by: string): Hold {
@@ -88,5 +99,8 @@ export function endHold(deps: AppDeps, build: { id: string; gameId: string }, by
     .prepare("DELETE FROM app_meta WHERE key IN (SELECT 'release-hold:' || id FROM publish_checks WHERE build_id = ?)")
     .run(build.id);
   if (!changes) return;
+  deps.sqlite
+    .prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+    .run(endedKey(build.id), new Date().toISOString());
   deps.log({ event: 'build_hold_ended', gameId: build.gameId, buildId: build.id, by });
 }

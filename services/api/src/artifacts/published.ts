@@ -5,7 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { buildHistory } from '../design/snapshot.js';
 import { closedByFileGrants } from '../games/file-grants.js';
 import { cleared, clearedAt, playersHad } from '../input-checks/gate.js';
-import { heldBack } from '../releases/build-hold.js';
+import { heldBack, holdEndedAt } from '../releases/build-hold.js';
 import {
   failedReleasePrefix,
   failedReleaseSnapshotPrefix,
@@ -201,7 +201,9 @@ export function buildSupersededAt(
   // replaced nothing.
   const moved = newer
     .filter(({ id }) => openToPlayers(deps, gameId, id))
-    .map(({ id, created_at }) => Math.max(Date.parse(created_at), clearedAt(deps, id) ?? 0));
+    .map(({ id, created_at }) =>
+      Math.max(Date.parse(created_at), clearedAt(deps, id) ?? 0, holdEndedAt(deps, id) ?? 0),
+    );
   return moved.length ? Math.min(...moved) : undefined;
 }
 
