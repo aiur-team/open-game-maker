@@ -37,3 +37,11 @@ test('a game that is closed cleans up, although no loop runs any more', async ({
   await page.evaluate(() => window.__loop.dispose());
   await expect(page.locator('canvas')).toHaveCount(0);
 });
+
+for (const fps of [30, 60, 120])
+  test(`a timer and a sprite animation of one second take one at ${fps} frames a second`, async ({ page }) => {
+    await page.goto('/phaser/');
+    await page.waitForFunction(() => window.__loop);
+    const ended = await page.evaluate((rate) => window.__loop.play(rate), fps);
+    for (const ms of Object.values(ended)) expect(Math.abs(ms - 1000)).toBeLessThanOrEqual(2000 / 30);
+  });
