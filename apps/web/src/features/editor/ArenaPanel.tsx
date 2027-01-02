@@ -2,20 +2,8 @@ import { useEffect, useRef, type ComponentProps } from 'react';
 
 import { GlassButton, GlassPlayIcon } from '../../components/glass';
 import { GlassDevControlGroup } from '../../components/glass/GlassDevPanel';
-import { useFocusable } from '../../lib/input';
 import type { ArenaControls, Enemy } from './arena';
-
-export function useArenaButtonFocus(focusable: boolean, forceFocus = false) {
-  const { ref, focusSelf } = useFocusable({
-    focusable,
-    forceFocus,
-    onEnterPress: () => {
-      const button = ref.current as HTMLButtonElement | null;
-      if (button && document.activeElement === button) button.click();
-    },
-  });
-  return { ref, onFocus: () => focusable && focusSelf() };
-}
+import { useArenaButtonFocus } from './ArenaCloseRetry';
 
 function ArenaButton({ disabled, ...props }: ComponentProps<typeof GlassButton>) {
   const focus = useArenaButtonFocus(!disabled);

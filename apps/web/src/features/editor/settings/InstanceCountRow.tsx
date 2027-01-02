@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
-import { ControlWidget, controlContext } from '../Inspector';
+import { controlContext } from '../control-context';
+import { ControlWidget } from '../fields/ControlWidget';
 import { useEditorShell } from '../shell';
 import { countAsSlider } from './control-inputs';
 import { SettingFrame, type SettingRowProps } from './SettingFrame';

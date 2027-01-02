@@ -3,7 +3,7 @@ import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'r
 import type { DesignDoc, EditorCommand } from '@ogm/contracts/browser';
 import { linkedChanges } from '@ogm/design-log/browser';
 
-import type { ControlContext } from '../Inspector';
+import type { ControlContext } from '../control-context';
 import { useEditorShell } from '../shell';
 import { heldValues, isSame, withValues } from './control-inputs';
 import { useDraft } from './use-draft';

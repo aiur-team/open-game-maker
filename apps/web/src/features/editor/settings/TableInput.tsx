@@ -4,7 +4,7 @@ import type { ControlDecl } from '@ogm/contracts/browser';
 import { isLastShare, setCell, shares } from '@ogm/design-log/browser';
 
 import { GlassColumns, GlassSelect, GlassSlider } from '../../../components/glass';
-import { ControlWidget } from '../Inspector';
+import { ControlWidget } from '../fields/ControlWidget';
 import { isSame } from './control-inputs';
 import { goAcross } from './keys';
 import { useLinkedDraft } from './linked-draft';

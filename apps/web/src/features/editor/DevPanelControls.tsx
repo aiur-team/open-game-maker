@@ -2,7 +2,8 @@ import type { EditorCommand, PlacementResult } from '@ogm/contracts/browser';
 
 import { GlassDevControl, GlassDevControlGroup, GlassDevSwatches } from '../../components/glass/GlassDevPanel';
 
-import { ControlWidget, type ControlContext } from './Inspector';
+import type { ControlContext } from './control-context';
+import { ControlWidget } from './fields/ControlWidget';
 import type { InstanceCountChange } from './instanceCount';
 
 type Props = {

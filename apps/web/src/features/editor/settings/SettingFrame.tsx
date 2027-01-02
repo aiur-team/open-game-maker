@@ -4,7 +4,7 @@ import type { ControlDecl } from '@ogm/contracts/browser';
 
 import { GlassDevControl, type GlassSlider } from '../../../components/glass';
 import { hailSeen, useHailed } from '../chat-context/show-request';
-import type { ControlContext } from '../Inspector';
+import type { ControlContext } from '../control-context';
 import { useEditorShell } from '../shell';
 
 export type SettingRowProps = {

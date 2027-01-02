@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { AnimationPreview } from '../../components/glass';
 import type { Asset } from '../../routes/catalogue/api';
-import type { ControlContext } from './Inspector';
+import type { ControlContext } from './control-context';
 import { SlotBrowser } from './SlotBrowser';
 import { SlotClips } from './SlotClips';
 

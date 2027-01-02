@@ -4,7 +4,7 @@ import { cleanLine, textOf, withLine, type ChangedLines } from '@ogm/design-log/
 
 import { CatalogueSearch, GlassDevPanelActions } from '../../../components/glass';
 import { pushToast } from '../../../lib/notify/slice';
-import type { ControlContext } from '../Inspector';
+import type { ControlContext } from '../control-context';
 import { hasInput, heldValues, isLocked, isSame, withValues } from '../settings/control-inputs';
 import { ListProblems, SettingsList } from '../settings/SettingsList';
 import { useDraft } from '../settings/use-draft';

@@ -1,6 +1,6 @@
 import { GlassDevControl, GlassDevControlGroup } from '../../../components/glass';
 import type { ArenaControls } from '../arena';
-import { ControlWidget } from '../Inspector';
+import { ControlWidget } from '../fields/ControlWidget';
 import { EditorIcon, useEditorShell } from '../shell';
 import type { TestValues } from '../test-values';
 import { countAsSlider } from './control-inputs';

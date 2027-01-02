@@ -14,7 +14,7 @@ import { GlassControlReset } from '../../../../components/glass/GlassForms';
 import { Icon } from '../../../../components/Icon';
 import { catalogueWaveform } from '../../../../routes/catalogue/api';
 import { isPool, soundKind } from '../../asset-slots';
-import type { ControlContext } from '../../Inspector';
+import type { ControlContext } from '../../control-context';
 import { EditorIcon } from '../../shell';
 import './sound.css';
 

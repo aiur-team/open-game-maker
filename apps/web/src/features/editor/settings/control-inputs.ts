@@ -1,7 +1,7 @@
 import type { ControlDecl, DesignDoc, Patch } from '@ogm/contracts/browser';
 import { apply, canonical } from '@ogm/design-log/browser';
 
-import type { ControlContext } from '../Inspector';
+import type { ControlContext } from '../control-context';
 import type { EditorSessionState } from '../session';
 
 /** The kinds with an input. The others are placed or drawn on the canvas. */

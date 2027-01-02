@@ -1,7 +1,8 @@
 import { GlassDevSwatches } from '../../../components/glass';
 import { useSuggested } from '../chat-context/show-request';
 import { AssetField } from '../fields/AssetField';
-import { ControlWidget, type ControlContext } from '../Inspector';
+import type { ControlContext } from '../control-context';
+import { ControlWidget } from '../fields/ControlWidget';
 import { countAsSlider } from './control-inputs';
 import { CurveInput } from './CurveInput';
 import { InstanceCountRow } from './InstanceCountRow';

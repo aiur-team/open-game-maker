@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 
 import type { GlassDevPanelActions } from '../../../components/glass';
-import type { ControlContext } from '../Inspector';
+import type { ControlContext } from '../control-context';
 import { panelChanges, type PanelChange } from '../panel-changes';
 import { useEditorShell } from './context';
 

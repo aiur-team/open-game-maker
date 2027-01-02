@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { EditorField } from '@ogm/contracts/browser';
 
 import { GlassBoardButton, GlassDevControl, GlassRange } from '../../../components/glass';
-import { ControlWidget } from '../Inspector';
+import { ControlWidget } from './ControlWidget';
 import { AssetField } from './AssetField';
 import { fieldContext } from './field-context';
 

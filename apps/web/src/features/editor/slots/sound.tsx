@@ -4,7 +4,7 @@ import { GlassDevAction, GlassDevControlGroup, GlassDevPanelActions } from '../.
 import { useTrackPlayer } from '../../../components/glass/asset-browser/track-player';
 import { isSoundSlot, ownName, slotPicks, soundKind, withoutPick } from '../asset-slots';
 import { DevPanelControls } from '../DevPanelControls';
-import type { ControlContext } from '../Inspector';
+import type { ControlContext } from '../control-context';
 import { soundKey, useSounding } from '../now-playing';
 import { SearchAssets } from '../SearchAssets';
 import { useEditorControls, useEditorShell, type EditorPanelProps } from '../shell';

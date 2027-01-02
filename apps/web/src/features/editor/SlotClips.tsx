@@ -5,7 +5,7 @@ import { useAllowlist } from '../../components/asset-browser/use-allowlist';
 import { AnimationPreview } from '../../components/glass';
 import { catalogueAsset, catalogueMediaUrl, type Asset } from '../../routes/catalogue/api';
 import { slotPicks, startingClip, type SlotPick } from './asset-slots';
-import type { ControlContext } from './Inspector';
+import type { ControlContext } from './control-context';
 
 /** An asset with all its clips. The browser's lists hold only the first one. */
 export function useClips(id: string | undefined) {

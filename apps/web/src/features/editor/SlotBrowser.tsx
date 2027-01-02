@@ -5,7 +5,7 @@ import { useAllowlist } from '../../components/asset-browser/use-allowlist';
 import type { AssetBrowserItem } from '../../components/glass';
 import { isPool, slotPicks, startingClip, withPicks } from './asset-slots';
 import { EditorAssetBrowser } from './EditorAssetBrowser';
-import type { ControlContext } from './Inspector';
+import type { ControlContext } from './control-context';
 import { SlotClips, useClips } from './SlotClips';
 import { useTracks } from './slots/sound/tracks';
 

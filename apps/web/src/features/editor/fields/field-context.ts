@@ -1,6 +1,6 @@
 import type { EditorField } from '@ogm/contracts/browser';
 
-import type { ControlContext } from '../Inspector';
+import type { ControlContext } from '../control-context';
 
 type WidgetField = Extract<EditorField, { kind: 'toggle' | 'choice' | 'slider' | 'asset' }>;
 

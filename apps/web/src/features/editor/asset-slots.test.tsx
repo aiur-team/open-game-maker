@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ControlDecl, DesignDoc } from '@ogm/contracts/browser';
 
-import { controlContext, Inspector } from './Inspector';
+import { controlContext } from './control-context';
+import { Inspector } from './Inspector';
 import { panelChanges } from './panel-changes';
 import { designServer } from './session-test-fixtures';
 import { createIntent } from './transactions';

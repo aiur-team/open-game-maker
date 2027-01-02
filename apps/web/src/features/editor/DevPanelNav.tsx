@@ -4,7 +4,7 @@ import type { GameManifest } from '@ogm/contracts/browser';
 
 import { GlassEditorPick, GlassEditorPicks } from '../../components/glass/GlassDevPanel';
 import type { ArenaControls } from './arena';
-import { useArenaButtonFocus } from './ArenaPanel';
+import { useArenaButtonFocus } from './ArenaCloseRetry';
 import { usePanelNavigation } from './panel-navigation';
 import { ToolBar } from './Tools';
 
