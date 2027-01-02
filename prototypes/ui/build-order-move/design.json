@@ -1,15 +1,16 @@
 {
-  "approval": null,
-  "note": "Proposed, not approved. A: a button opens the handles. B: the handles are always there.",
+  "approval": {
+    "version": "ff9d2e78d5c4",
+    "date": "2027-01-02",
+    "words": "make first button a pencil",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4852#issuecomment-8311434422"
+  },
+  "note": "The creator chose A: a button opens the handles, and that button is a pencil. B (the b-*.html files: the handles are always there) was not chosen.",
   "code": [
     "prototype.html",
     "a-desktop.html",
     "a-move-phone.html",
-    "a-move-desktop.html",
-    "b-phone.html",
-    "b-desktop.html",
-    "b-move-phone.html",
-    "b-move-desktop.html"
+    "a-move-desktop.html"
   ],
   "pages": [
     {
@@ -45,40 +46,6 @@
       "sizes": [
         "1440x900"
       ]
-    },
-    {
-      "name": "b-phone",
-      "shows": "B: a handle on every step",
-      "code": "b-phone.html",
-      "sizes": [
-        "390x844",
-        "844x390"
-      ]
-    },
-    {
-      "name": "b-desktop",
-      "shows": "B: a handle on every step",
-      "code": "b-desktop.html",
-      "sizes": [
-        "1440x900"
-      ]
-    },
-    {
-      "name": "b-move-phone",
-      "shows": "B: Cave entrance is being moved",
-      "code": "b-move-phone.html",
-      "sizes": [
-        "390x844",
-        "844x390"
-      ]
-    },
-    {
-      "name": "b-move-desktop",
-      "shows": "B: Cave entrance is being moved",
-      "code": "b-move-desktop.html",
-      "sizes": [
-        "1440x900"
-      ]
     }
   ],
   "title": "Build order: move a step of the plan",
@@ -87,5 +54,5 @@
     "url": "https://github.com/its-everdred/open-game-maker/issues/4852"
   },
   "date": "2027-01-02",
-  "version": "3ac2afbaea25"
+  "version": "ff9d2e78d5c4"
 }
