@@ -240,3 +240,13 @@ it('leaves pointer games to their own touch input', () => {
   } as unknown as GameManifest['inputs'];
   expect(designerFits(pointer)).toBe(false);
 });
+
+it('starts a design on a sideways screen from the upright set, which the saved layout replaces for both', () => {
+  const size = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(844);
+  const { gameplay } = inputs.controls!;
+  const controls = { gameplay: { ...gameplay!, landscape: 'low' }, low: { layout: 'tap' as const, buttons: [] } };
+  const wide = { width: 844, height: 390 };
+  const design = designFromHost({ ...inputs, controls }, undefined, wide, true);
+  expect(design.controls.map((control) => control.action)).toEqual(['move', 'aim', 'block', 'heal']);
+  size.mockRestore();
+});
