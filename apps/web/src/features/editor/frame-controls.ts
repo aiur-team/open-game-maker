@@ -1,4 +1,5 @@
 import type { ControllerLayout, GameToHost, SceneDoc } from '@ogm/contracts/browser';
+import type { EditorView } from '@ogm/contracts/game';
 import type { GameFrame } from '@gm/host';
 
 type SceneStanding = Extract<GameToHost, { t: 'editor.scene.standing' }>['payload'];
@@ -15,6 +16,7 @@ export type FrameControlSource = {
   holdThing?: GameFrame['holdThing'];
   releaseThing?: GameFrame['releaseThing'];
   drawRings?: GameFrame['drawRings'];
+  setView?: GameFrame['setView'];
   sceneHere?: GameFrame['sceneHere'];
   applyScene?: GameFrame['applyScene'];
   supports?: GameFrame['supports'];
@@ -45,6 +47,10 @@ export type FrameControls = {
   holdThing?: GameFrame['holdThing'];
   releaseThing?: GameFrame['releaseThing'];
   drawRings?: GameFrame['drawRings'];
+  /** Has the running build move its own camera. One on its way to Edit gets the view once it is there. */
+  setView?(view: EditorView): void;
+  /** The game may have its own view again: it starts, or its arena was put back. */
+  onViewLost?(callback: () => void): () => void;
   /** The place the player stands in, as a scene. Undefined in a build that cannot say. */
   sceneHere?(): Promise<SceneStanding | undefined>;
   /** Shows the scene in that place of the running game. A newer one takes the place of one that still waits. */
@@ -106,6 +112,16 @@ export function frameControls(frame: FrameControlSource, switched = () => Promis
     holdThing: (thing) => frame.holdThing?.(thing),
     releaseThing: (hold, end) => frame.releaseThing?.(hold, end),
     drawRings: (rings) => frame.drawRings?.(rings),
+    setView: (view) =>
+      void switched()
+        .then(() => frame.setView?.(view))
+        .catch(() => {
+          /* A game that never got to Edit has its own view. */
+        }),
+    onViewLost: (callback) => {
+      const stops = [frame.on?.('ready', callback), frame.on?.('editor.arenaApplied', callback)];
+      return () => stops.forEach((stop) => stop?.());
+    },
     sceneHere: async () => {
       await switched();
       return frame.sceneHere?.();

@@ -3,7 +3,7 @@ import type { EditorLine, GameManifest } from '@ogm/contracts/game';
 
 import { declaresEditorAction, readEditor } from './editor-declarations.js';
 import { createEditorMoments } from './editor-moment.js';
-import { clearRings } from './editor-pointing.js';
+import { createEditorView } from './editor-view.js';
 import type { SendEnvelope } from './host-api.js';
 import { neutralActions } from './neutral-actions.js';
 import type { GameMode, RuntimeImpl } from './runtime.js';
@@ -11,6 +11,7 @@ import { createTestValues } from './test-values.js';
 
 const TOOLS = [
   'editor.action',
+  'editor.camera',
   'editor.test',
   'editor.time',
   'editor.mark',
@@ -41,6 +42,8 @@ export function createEditorTools<D, S>(options: {
   ownLoop: boolean;
   getDesign: () => D;
   arenaActive: () => boolean;
+  /** A fight in the arena is going on. */
+  arenaPlays: () => boolean;
   inRoom: () => boolean;
   /** A native save is being made, of the run as it was. */
   saving: () => boolean;
@@ -61,6 +64,7 @@ export function createEditorTools<D, S>(options: {
             : undefined,
   });
   const inPlay = new Set(readEditor(manifest).play);
+  const view = createEditorView<D, S>(options);
   const savesOff = () => tests.savesOff || moments.savesOff;
 
   function act({ instance, mode }: RuntimeImpl<D, S>, envelope: Extract<ToolEnvelope, { t: 'editor.action' }>): void {
@@ -75,18 +79,9 @@ export function createEditorTools<D, S>(options: {
     }
   }
 
-  function setTime(active: RuntimeImpl<D, S>, rate: number, step?: number): void {
-    const stops = rate === 0 && active.clock.rate !== 0;
-    if (stops) active.discardPendingInput();
-    active.clock.setRate(rate);
-    /* What is let go while it stands still is never heard. */
-    if (stops) active.releaseLocalActions(neutralActions(manifest));
-    if (ownLoop) active.instance.setTime?.(rate, step);
-    else if (step) active.stepHeld(step);
-  }
-
   return {
     tests,
+    beginPlay: view.beginPlay,
     recordDesign: (patches: readonly Patch[]) => moments.recordDesign(patches),
     /** This run is not the player's own: a cheat was on, or it began at a chosen place or moment. */
     savesOff,
@@ -97,13 +92,17 @@ export function createEditorTools<D, S>(options: {
     }) as SendEnvelope,
     /** Play that begins is a moment to come back to. */
     setMode(active: RuntimeImpl<D, S>, mode: GameMode): void {
-      if (!startsPlay(active, mode)) return;
+      const starts = active.mode === 'edit' && mode === 'play';
+      if (starts) view.beginPlay(active);
+      active.setMode(mode);
+      if (!starts) return;
       moments.forget();
       moments.mark(active);
     },
     /** Online rules are the same for everyone. */
     enterRoom(active: RuntimeImpl<D, S>): void {
-      if (active.clock.rate !== 1) setTime(active, 1);
+      view.goHome(active);
+      if (active.clock.rate !== 1) setTime(options, active, 1);
       tests.end(active.instance);
     },
     handle(active: RuntimeImpl<D, S>, envelope: ToolEnvelope): void {
@@ -112,13 +111,15 @@ export function createEditorTools<D, S>(options: {
       switch (envelope.t) {
         case 'editor.action':
           return act(active, envelope);
+        case 'editor.camera':
+          return view.handle(active, envelope);
         case 'editor.test':
           if (options.inRoom() || options.saving() || !instance.setTest)
             return unsupported('test values are unavailable');
           return tests.set(instance, envelope.payload.values, options.arenaActive());
         case 'editor.time':
           if (options.inRoom() || (ownLoop && !instance.setTime)) return unsupported('time is unavailable');
-          return setTime(active, envelope.payload.rate, envelope.payload.step);
+          return setTime(options, active, envelope.payload.rate, envelope.payload.step);
         case 'editor.mark':
           return void send('editor.marked', moments.mark(active), envelope.id);
         case 'editor.start':
@@ -135,10 +136,17 @@ export function createEditorTools<D, S>(options: {
   };
 }
 
-/** Switches the mode. Whether that begins play, which has no rings under the things. */
-function startsPlay<D, S>(active: RuntimeImpl<D, S>, mode: GameMode): boolean {
-  const starts = active.mode === 'edit' && mode === 'play';
-  if (starts) clearRings(active);
-  active.setMode(mode);
-  return starts;
+function setTime<D, S>(
+  { manifest, ownLoop }: { manifest: GameManifest; ownLoop: boolean },
+  active: RuntimeImpl<D, S>,
+  rate: number,
+  step?: number,
+): void {
+  const stops = rate === 0 && active.clock.rate !== 0;
+  if (stops) active.discardPendingInput();
+  active.clock.setRate(rate);
+  /* What is let go while it stands still is never heard. */
+  if (stops) active.releaseLocalActions(neutralActions(manifest));
+  if (ownLoop) active.instance.setTime?.(rate, step);
+  else if (step) active.stepHeld(step);
 }

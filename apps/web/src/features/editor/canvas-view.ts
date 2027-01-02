@@ -14,6 +14,8 @@ type CanvasView = {
   x: number;
   y: number;
   zoom: number;
+  /** The game moves its own camera for Hand, and has this zoom now. Its places and its picture then need no moving. */
+  inGame?: number;
   /** Where each placed thing stands, as 0..1 of the picture. A thing out of view has no place. */
   places: ReadonlyMap<string, NormalizedPoint>;
   /** Things in the creator's hand, this many pixels from their places. */
@@ -100,10 +102,12 @@ export function useFollowed(
 /** The style of the boards' `.ent` around a thing, inside a layer that fills the stage. Nothing while it is out of view. */
 export function useThingBox(id: string | undefined): CSSProperties | undefined {
   const { size } = useEditorShell();
-  const { x, y, zoom, places, held } = useCanvasView();
+  const view = useCanvasView();
+  const { places, held, inGame } = view;
+  const { x, y, zoom } = inGame === undefined ? view : { x: 0, y: 0, zoom: 1 };
   const place = id === undefined ? undefined : places.get(id);
   if (id === undefined || !place) return undefined;
-  const px = BOX_PX[size] * zoom;
+  const px = BOX_PX[size] * view.zoom;
   const by = held?.ids.includes(id) ? held : { x: 0, y: 0 };
   return {
     left: `calc(${place.x * zoom * 100}% + ${x + by.x - px / 2}px)`,

@@ -22,7 +22,7 @@ import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
 import { looksKinds } from '../looks/design.js';
 import { answerAboutScenes, loadEditorScene } from './scene-load.js';
-import { clearRings, createEditorPointing } from './editor-pointing.js';
+import { createEditorPointing } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -253,6 +253,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     ownLoop: options.ownLoop === true,
     getDesign: () => designState.current as D,
     arenaActive: (): boolean => arena.active,
+    arenaPlays: (): boolean => arena.active && !arena.inputHeld,
     inRoom: () => roomAttached || runtimeState.current?.net.inRoom === true,
     saving: () => nativeSaves.pending > 0,
     onRestored: invalidateSaveThumbnail,
@@ -680,7 +681,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             return;
           }
           const restored = arena.apply(active, envelope, roomAttached);
-          if (phase === 'play' && !arena.inputHeld) clearRings(active);
+          if (phase === 'play' && !arena.inputHeld) tools.beginPlay(active);
           liveEdit.syncArenaHold(active);
           for (const pending of restored ? deferredRoomMessages.splice(0) : []) dispatchRuntime(pending);
           return;
@@ -695,10 +696,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'editor.pool':
         case 'editor.trail':
           return answerAboutScenes(active, envelope, send);
-        case 'editor.camera':
-          if (active.instance.setCamera) active.instance.setCamera(envelope.payload.mode, envelope.payload.target);
-          else send('error', { code: 'unsupported', message: 'camera modes are not supported' }, envelope.id);
-          return;
         case 'hd2d.apply':
           return applyHd2d(envelope, send);
         case 'editor.pick':

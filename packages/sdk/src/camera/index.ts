@@ -66,3 +66,5 @@ export type { EditorCameraOptions, ManifestInputOverrides, RigFactory, ThreeCame
 export { OcclusionController, type OcclusionKind } from './occlusion.js';
 export { phaserCameraPresets, type PhaserCameraPreset } from './phaser/presets.js';
 export { PhaserEditorCamera } from './phaser/editor.js';
+export { createPhaserView } from './phaser/view.js';
+export { viewThree } from './three/view.js';

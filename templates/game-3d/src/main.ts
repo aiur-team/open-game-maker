@@ -1,6 +1,6 @@
 import { boot, RuntimeImpl } from '@gm/sdk/core';
 import { createAssetLoader, pickTier } from '@gm/sdk/assets';
-import { createRig, EditorCamera, RigSet, type ThreeCameraRig } from '@gm/sdk/camera';
+import { createRig, EditorCamera, RigSet, viewThree, type ThreeCameraRig } from '@gm/sdk/camera';
 import { createRenderer, editorRings, type RendererHandle } from '@gm/sdk/three';
 import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
 import { OrthographicCamera, type Camera } from 'three';
@@ -170,17 +170,15 @@ async function start() {
         const camera = frameAll(new OrthographicCamera(-1, 1, 1, -1, 0.1, 200), canvas, plan);
         editorCamera = new EditorCamera({ camera, canvas, view: 'iso' });
       }
-      const key = `${command.mode}:${command.target ?? ''}`;
+      const { mode, target } = command;
+      const key = `${mode}:${target ?? ''}`;
       if (key !== appliedCamera) {
-        const target = command.target;
-        if (command.mode === 'follow') {
+        if (mode === 'follow') {
           const camera = editorCamera.camera as OrthographicCamera;
           camera.zoom = 1;
           camera.updateProjectionMatrix();
         }
-        editorCamera.follow(
-          command.mode === 'follow' ? { position: () => controller.followPosition(target) } : undefined,
-        );
+        editorCamera.follow(mode === 'follow' ? { position: () => controller.followPosition(target) } : undefined);
         appliedCamera = key;
       }
       editorCamera.update();
@@ -224,6 +222,7 @@ async function start() {
           ? scenery.project(x, y)
           : sceneHandle!.screenToWorld(x, y),
       worldToScreen: (id) => scenery.screen(id) ?? sceneHandle!.worldToScreen(id),
+      setView: (view) => viewThree(viewCamera() as OrthographicCamera, view),
       drawRings: editorRings({ scene: sceneHandle.scene, camera: () => sceneHandle!.camera }).drawRings,
     });
     controller.attachSteps(runtime);
