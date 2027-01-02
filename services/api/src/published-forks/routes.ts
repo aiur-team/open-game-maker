@@ -19,7 +19,9 @@ export default new Hono<ApiBindings>().get('/:gameId/forks', passToStudio, (c) =
   const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
   const gameId = c.req.param('gameId');
   const deps = c.get('deps');
-  const result = listForks(deps, gameId, actor);
+  const all = listForks(deps, gameId, actor);
+  // Also somebody's own copy has nothing to play here before it is published.
+  const result = { ...all, forks: all.forks.filter((fork) => fork.published) };
   const noCopying = { forkReleaseId: null, forkRefusal: null, forkTerms: null, canOffer: false, offers: [] };
   return c.json({ ...result, ...forkTree(deps, gameId, actor, result.forks, []), ...noCopying });
 });

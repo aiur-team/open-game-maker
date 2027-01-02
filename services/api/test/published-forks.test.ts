@@ -79,10 +79,11 @@ it('lets a copy without a version for players stay unseen', async () => {
   await game.promote(game.v1);
   const row = game.prod.db.select().from(schema.games).where(eq(schema.games.id, ids.game)).get()!;
   const copy = { ...row, id: 'g-draft', slug: 'g-draft', githubPath: 'games/g-draft', forkedFromGameId: ids.game };
-  applyListing(game.prod.db, {
-    games: [{ ...copy, forkedFromReleaseId: 'r', releaseState: 'coming_soon' }],
-    cards: {},
-  });
+  for (const own of [{}, { ownerId: player.userId }])
+    applyListing(game.prod.db, {
+      games: [{ ...copy, ...own, forkedFromReleaseId: 'r', releaseState: 'coming_soon' }],
+      cards: {},
+    });
   expect((await forksOf(game, ids.game)).body.forks).toEqual([]);
 });
 
