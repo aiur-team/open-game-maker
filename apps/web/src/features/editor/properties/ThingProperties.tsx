@@ -12,7 +12,7 @@ import { SettingRow } from '../settings/SettingRow';
 import { useDraft } from '../settings/use-draft';
 import { useEditorControls, useEditorShell } from '../shell';
 import type { CanvasThings, Own, PlacedThing } from '../tools/placed-things';
-import { PositionRow } from './PositionRow';
+import { PositionRow, Stepper } from './PositionRow';
 import { Tags } from './Tags';
 
 /** `among` are the things a value is for, the shown one with them. */
@@ -50,6 +50,18 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
               disabled={fixed}
               options={way.ways.map((value) => ({ value, label: value }))}
               onValueChange={(value) => things.set([id], { facing: way.save(value) })}
+            />
+          </GlassDevControl>
+        )}
+        {isAll || thing.wave === undefined ? null : (
+          <GlassDevControl label="Wave">
+            <Stepper
+              {...{ name: 'Wave', label: 'Wave', step: 1, disabled, value: thing.wave }}
+              onChange={(change) => {
+                const wave = waveOf(change(thing.wave ?? 1));
+                /* Past either end nothing changes, and Undo gets no empty step. */
+                if (wave !== thing.wave) things.set([id], { wave });
+              }}
             />
           </GlassDevControl>
         )}
@@ -115,6 +127,9 @@ function compass(facing: PlacedThing['facing']) {
     }
   );
 }
+/** A wave is a whole number from 1 to 20, as `ArenaPlacement.wave`; what is not a number is the first. */
+const waveOf = (typed: number) => Math.min(20, Math.max(1, Math.round(typed) || 1));
+
 /** A thing that is not turned looks at the creator. */
 const COMPASS = ['N', 'E', 'S', 'W'] as const;
 const DEGREES = { N: 180, E: 90, S: 0, W: 270 };

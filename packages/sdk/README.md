@@ -378,6 +378,19 @@ setTest(values) { cheats.safe = values['test.safe'] === true; cheats.still = val
 - Report how a fight ends with `attemptStart('arena')` and `attemptEnd('arena', 'complete' | 'fail')` of `createAnalytics`, so
   the chat can tell how often the person lost.
 
+**Waves.** Declare `editor: { waves: true }` and the properties of a placed enemy get a "Wave" row, 1 to 20; each
+placement then has its `wave`, absent for the first. `arenaWaves(layout)` of `@gm/sdk/core` gives the ids of each wave in
+order, and a wave nobody is in is skipped:
+
+```ts
+arenaWaves([{ id: 'a', wave: 3 }, { id: 'b' }, { id: 'c', wave: 3 }]); // [['b'], ['a', 'c']]
+```
+
+- While editing (`edit`) show every wave, so each thing can be moved.
+- `play` starts with the first wave. The next comes about a second after the last enemy of this one is down. `reset`
+  starts at the first again.
+- A wave's spot that is taken by then becomes the nearest free one.
+
 ### Opening saved scenes
 
 Implement `GameInstance.loadScene(head, fields)` to open a saved scene (`head` is `{ rev, doc }`) from the editor's scene

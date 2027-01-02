@@ -47,7 +47,7 @@ export function PositionRow({
 
 const rounded = (value: number) => Number(value.toFixed(6));
 
-function Stepper({
+export function Stepper({
   name,
   label,
   value,

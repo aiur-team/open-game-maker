@@ -25,3 +25,13 @@ export function arenaDeclares({
   return ({ enemy, asset }: ArenaPlacement) =>
     (asset === undefined ? items : catalogues).some(({ id }) => id === enemy);
 }
+
+/**
+ * The ids of a layout in the order their waves come, in the order they stand. A missing `wave` is 1, and a wave nobody
+ * is in is skipped, so the next comes at once: waves 3 and 1 are two waves.
+ */
+export function arenaWaves(layout: readonly Pick<ArenaPlacement, 'id' | 'wave'>[]): string[][] {
+  const waves = new Map<number, string[]>();
+  for (const { id, wave = 1 } of layout) waves.set(wave, [...(waves.get(wave) ?? []), id]);
+  return [...waves].sort(([one], [other]) => one - other).map(([, ids]) => ids);
+}
