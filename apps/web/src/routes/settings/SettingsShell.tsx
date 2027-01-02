@@ -5,7 +5,7 @@ import { StudioPageHeader } from '../../app/StudioChrome';
 import { GlassTabs } from '../../components/glass';
 import { useCapability } from '../../lib/api/capability';
 import { realRole } from '../../lib/api/view-as';
-import { useControllerNavigation } from '../../lib/input/controller-navigation';
+import { useControllerBack } from '../../lib/input/controller-navigation';
 import kit from '../glass-kit.module.css';
 import { lastTab, rememberTab, tabOf, tabPath, tabsFor } from './tabs';
 import './settings.css';
@@ -26,7 +26,7 @@ export function SettingsShell() {
   const links = useMemo(() => visible.map(({ id, ...rest }) => ({ ...rest, to: tabPath(id) })), [visible]);
   const page = useRef<HTMLDivElement>(null);
   const goBack = useCallback(() => navigate('/all'), [navigate]);
-  useControllerNavigation(page, !isToolPage(pathname), goBack);
+  useControllerBack(page, !isToolPage(pathname), goBack);
 
   useEffect(() => {
     if (role && tab && allowed) rememberTab(tab);

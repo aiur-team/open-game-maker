@@ -1,8 +1,6 @@
-import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { GlassBoardButton, GlassPinnedNav } from '../../components/glass';
-import { useControllerNavigation } from '../../lib/input/controller-navigation';
 import { useEnergy } from './api';
 import { ResourceAdmin } from './ResourceAdmin';
 import { ResourceBalances } from './ResourceBalances';
@@ -43,12 +41,9 @@ function useMineralsUsed() {
 export function ResourcesScreen({ game, back }: { game: { id: string; title?: string }; back: string }) {
   const wide = useApprovedDesktopLayout();
   const navigate = useNavigate();
-  const page = useRef<HTMLDivElement>(null);
-  const goBack = useCallback(() => navigate(back), [navigate, back]);
-  useControllerNavigation(page, false, goBack);
   const used = useMineralsUsed();
   return (
-    <div ref={page} className={wide ? 'ogm-board rs-screen wide rs-desk' : 'ogm-board rs-screen'}>
+    <div className={wide ? 'ogm-board rs-screen wide rs-desk' : 'ogm-board rs-screen'}>
       <div className="glows" aria-hidden="true">
         <i />
         <i />
@@ -57,7 +52,7 @@ export function ResourcesScreen({ game, back }: { game: { id: string; title?: st
       </div>
       {/* The board's .top, whose softened blur strip (glass.css :is(.top,.pinned-nav)::before) is the library's. */}
       <GlassPinnedNav className="top">
-        <GlassBoardButton className="orb sm" aria-label="Back" onClick={goBack}>
+        <GlassBoardButton className="orb sm" aria-label="Back" onClick={() => navigate(back)}>
           <BackIcon />
         </GlassBoardButton>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>

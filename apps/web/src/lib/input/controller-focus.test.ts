@@ -356,6 +356,46 @@ describe('controller focus on long pages and lists', () => {
   });
 });
 
+describe('controller focus beside what has scrolled away', () => {
+  it('goes along a pinned bar, not to a page row that lies under it', () => {
+    document.body.innerHTML =
+      '<button>Row under the bar</button><div style="position: fixed"><button>Chat</button><button>Message</button><button>Point</button></div>';
+    const [row, chat, message, point] = document.querySelectorAll('button');
+    box(document.querySelector('div')!, 12, 776, 366, 56);
+    box(row!, 15, 757, 360, 68);
+    box(chat!, 17, 782, 44, 44);
+    box(message!, 69, 782, 252, 44);
+    box(point!, 329, 782, 44, 44);
+    dispose = installControllerFocus();
+    chat!.focus();
+
+    fireEvent.keyDown(chat!, { key: 'ArrowRight' });
+    expect(message).toHaveFocus();
+    fireEvent.keyDown(message!, { key: 'ArrowRight' });
+    expect(point).toHaveFocus();
+    fireEvent.keyDown(point!, { key: 'ArrowUp' });
+    expect(row).toHaveFocus();
+  });
+
+  it('goes from the top of a pinned sheet to its list before the button below the list', () => {
+    document.body.innerHTML =
+      '<div style="position: fixed"><button>Close</button><ul style="overflow-y: auto"><li><button>Row</button></li></ul><button>Save</button></div>';
+    const [close, row, save] = document.querySelectorAll('button');
+    const list = document.querySelector('ul')!;
+    Object.defineProperties(list, { scrollHeight: { value: 900 }, clientHeight: { value: 400 } });
+    box(document.querySelector('div')!, 0, 0, 390, 600);
+    box(list, 0, 60, 390, 400);
+    box(close!, 0, 0, 390, 40);
+    box(row!, 0, 80, 390, 40);
+    box(save!, 0, 500, 390, 40);
+    dispose = installControllerFocus();
+    close!.focus();
+
+    fireEvent.keyDown(close!, { key: 'ArrowDown' });
+    expect(row).toHaveFocus();
+  });
+});
+
 describe('controller focus over controls that overlap', () => {
   it('goes down a tool column, not to a canvas the tools sit on', () => {
     document.body.innerHTML =
