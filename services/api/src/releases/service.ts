@@ -53,11 +53,6 @@ import {
 type BuildRow = typeof schema.builds.$inferSelect;
 type ReleaseRow = typeof schema.releases.$inferSelect;
 type SnapshotRow = typeof schema.overrideSnapshots.$inferSelect;
-type ReleaseTagInput = { version: string; slug: string; sourceSha: string };
-
-function releaseTag(input: ReleaseTagInput) {
-  return { gitTag: `${input.slug}/v${input.version}`, sourceSha: input.sourceSha };
-}
 export type ReleaseRuntime = {
   source: BaseDocSource;
   commit: CommitClient;
