@@ -250,6 +250,28 @@ it('says Not saved at Play, and a reload brings the pieces back (issue 5230)', a
   expect(Object.keys(room.game.applyHere.mock.lastCall?.[0].objects ?? {})).toHaveLength(3);
 });
 
+it('keeps the pieces for a reload when the room could not be made (issue 5230)', async () => {
+  act(() => void window.dispatchEvent(new CustomEvent('ogm:access-state', { detail: { userId: 'creator' } })));
+  serveSaves((path) =>
+    path.endsWith('/revisions') ? Promise.resolve(new Response('{}', { status: 500 })) : undefined,
+  );
+  const room = await openRoom(ROOMS[0]![1], 'unmade');
+  await room.place('Rug', 1, 2);
+  await room.place('Rug', 2, 2);
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await waitFor(() => expect(room.onPlay).toHaveBeenCalledOnce());
+  expect(notifyState().toasts.map(({ text }) => text)).toContain('Not saved');
+  // The page ends: what it held is gone, and the browser keeps the draft.
+  act(() => void window.dispatchEvent(new CustomEvent('ogm:access-state', { detail: { userId: 'someone' } })));
+  act(() => void window.dispatchEvent(new CustomEvent('ogm:access-state', { detail: { userId: 'creator' } })));
+  await act(async () => room.play(true));
+  room.game.sceneHere.mockResolvedValue({ ok: true, here: { ...ROOMS[0]![1], key: 'unmade', fields: {}, taken: [] } });
+  room.game.applyHere.mockClear();
+  await act(async () => room.play(false));
+  await settle();
+  expect(Object.keys(room.game.applyHere.mock.calls[0]?.[0].objects ?? {})).toHaveLength(2);
+});
+
 it('takes back what the game refuses, and says why', async () => {
   const room = await openRoom(ROOMS[0]![1], 'refused');
   room.game.applyHere.mockRejectedValueOnce(new Error('The door has to stay free'));

@@ -11,6 +11,7 @@ import { useOpenMap } from '../map/open-map';
 import { packFor, type MapPack } from '../map/pack';
 import { useEditorShell } from '../shell';
 import { decideScene, newEditorScene, sceneList } from './scene-api';
+import { onOtherAccount } from './scene-draft';
 import {
   draftDrawing,
   isDrawingSaved,
@@ -37,6 +38,8 @@ type Place = {
 
 /** One place for each game, kept while the page lives, as the steps in it are (`scene-work.ts`). */
 const usePlaces = create<Record<string, Place | undefined>>()(() => ({}));
+/* They go with the steps in them, which are the account's. */
+onOtherAccount(() => usePlaces.setState({}, true));
 const placeOf = (gameId: string) => usePlaces.getState()[gameId];
 const keep = (gameId: string, next: Partial<Place>) => {
   const place = placeOf(gameId);
@@ -96,35 +99,48 @@ async function show(gameId: string, frame: Frame, doc: SceneDoc): Promise<boolea
 }
 
 const making = new Map<string, Promise<void>>();
+/** The longest Play waits for the place's save. */
+const PLAY_WAIT_MS = 15_000;
 /** The first change of a place that no scene was saved of makes one, with the game's values, for the players. */
 async function make(gameId: string, client: QueryClient): Promise<void> {
   const place = placeOf(gameId);
   if (!place?.here) return;
-  const { fields, key } = place.here;
+  const { fields, key, doc } = place.here;
   const head = await newEditorScene(gameId);
   const { scene } = head.doc;
   startScene(gameId, place.scene, head);
-  if (placeOf(gameId)?.here?.key === key) keep(gameId, { scene, made: true });
-  if (await saveScene(gameId, scene)) await decideScene(gameId, scene, { fields, inPool: true });
+  const isHere = () => placeOf(gameId)?.here?.key === key;
+  if (isHere()) keep(gameId, { scene, made: true });
+  try {
+    if (!(await saveScene(gameId, scene))) throw new Error('not saved');
+    await decideScene(gameId, scene, { fields, inPool: true });
+  } catch (error) {
+    /* The game finds no scene that is not in the pool: the steps go back to the place, where a reload finds them. */
+    startScene(gameId, scene, { rev: 0, doc: { ...doc, scene: place.scene } });
+    /* The game shows those steps already: they are not shown, and so saved, again at once. */
+    const shown = sceneWork(gameId, place.scene).drawing?.history.present;
+    if (isHere()) keep(gameId, { scene: place.scene, made: false, shown });
+    throw error;
+  }
   void client.invalidateQueries({ queryKey: sceneList(gameId).queryKey });
 }
 
 /** Saves the place as a scene, if anything in it was changed. */
 export async function savePlace(gameId: string, client: QueryClient): Promise<void> {
+  /* Also what is placed while the first save is out, once that one is in the pool (issue 5230). */
+  await making.get(gameId);
   const drawing = drawingOf(gameId);
   if (!drawing || isDrawingSaved({ drawing })) return;
-  if (!placeOf(gameId)!.made) {
-    const first =
-      making.get(gameId) ??
-      make(gameId, client)
-        .catch(() => pushToast('Not saved'))
-        .finally(() => making.delete(gameId));
-    making.set(gameId, first);
-    await first;
-    /* Pieces placed while the first save was out are saved too (issue 5230). */
-    if (!placeOf(gameId)?.made) return;
+  if (placeOf(gameId)!.made) {
+    await saveScene(gameId, placeOf(gameId)!.scene);
+    return;
   }
-  await saveScene(gameId, placeOf(gameId)!.scene);
+  const first = make(gameId, client)
+    .catch(() => pushToast('Not saved'))
+    .finally(() => making.delete(gameId));
+  making.set(gameId, first);
+  await first;
+  if (placeOf(gameId)?.made) await saveScene(gameId, placeOf(gameId)!.scene);
 }
 
 /** Whether the running game's own place is what the open category changes. */
@@ -167,7 +183,16 @@ export function useFollowPlace(): void {
 /** Play waits for the place to be saved, so the game loads every piece (issue 5230). A failed save says "Not saved". */
 export function usePlayAfterPlace(gameId: string, play: () => void): () => void {
   const client = useQueryClient();
-  return useCallback(() => void savePlace(gameId, client).then(play), [client, gameId, play]);
+  return useCallback(() => {
+    /* A save without an answer does not hold Play for ever; it goes on, and the browser keeps the steps. */
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>(
+      (resolve) => (timer = setTimeout(() => resolve(pushToast('Not saved')), PLAY_WAIT_MS)),
+    );
+    void Promise.race([savePlace(gameId, client), late])
+      .finally(() => clearTimeout(timer))
+      .then(play);
+  }, [client, gameId, play]);
 }
 
 /** The place on the canvas, with its pack: no piece goes on a cell that something outside the scene stands on. */
