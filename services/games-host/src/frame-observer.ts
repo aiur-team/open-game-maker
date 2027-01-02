@@ -34,7 +34,8 @@ export const FRAME_OBSERVER = `(() => {
   // Browsers forget what had the focus in here when the host's menu takes it. Afterwards the keys go there again.
   let focused, letGo;
   // Keys that go to nobody are lost: the SDK and most engines listen on their canvas. So while nothing in here has the
-  // focus, the open menu's item gets it, or the canvas, which shows no ring for it. A touchscreen stays as it is.
+  // focus, the open menu's item gets it, or the canvas, which shows no ring for it. A touchscreen stays as it is until a
+  // key is pressed: then there is a keyboard (#5315).
   const touchscreen = window.matchMedia?.('(pointer: coarse)');
   const focusOn = (element) => {
     const canvas = element instanceof Canvas;
@@ -42,11 +43,12 @@ export const FRAME_OBSERVER = `(() => {
     if (canvas && !element.style.outline) element.style.outline = 'none';
     element.focus({ preventScroll: true, focusVisible: canvas ? false : undefined });
   };
-  const giveGameKeys = () => {
+  const wantsKeys = () =>
+    [...document.querySelectorAll('[data-gm-focus]'), ...document.querySelectorAll('canvas[tabindex]')].find(isVisible);
+  const giveGameKeys = (pressed = false) => {
     // The page of a Mini game throws instead of an answer.
-    try { if (touchscreen?.matches || !document.hasFocus() || document.activeElement !== document.body) return; } catch { return; }
-    const targets = [...document.querySelectorAll('[data-gm-focus]'), ...document.querySelectorAll('canvas[tabindex]')];
-    const target = targets.find(isVisible);
+    try { if ((touchscreen?.matches && !pressed) || !document.hasFocus() || document.activeElement !== document.body) return; } catch { return; }
+    const target = wantsKeys();
     if (target) focusOn(target);
   };
   window.addEventListener('focusin', (event) => { focused = event.target; letGo = undefined; });
@@ -67,7 +69,7 @@ export const FRAME_OBSERVER = `(() => {
   // body. The first one gives the game the focus and goes on to it, as if the game had had it all along.
   function handOff(event) {
     if (letGo?.isConnected && isVisible(letGo)) return false;
-    giveGameKeys();
+    giveGameKeys(true);
     const target = document.activeElement;
     if (target === document.body) return false;
     const copy = new event.constructor(event.type, event);
@@ -77,6 +79,41 @@ export const FRAME_OBSERVER = `(() => {
     if (!target.dispatchEvent(copy)) event.preventDefault();
     return true;
   }
+  // On a touchscreen the host's page gets the first key, moves the focus in here and sends the key after it (#5315). The
+  // browser may still keep the focus from the canvas, so the key goes to it by itself, and its release too.
+  let passed;
+  const pass = (type, key) => {
+    const copy = new KeyboardEvent(type, { ...key, bubbles: true, cancelable: true, composed: true });
+    // The constructor leaves out the old key numbers, which Emscripten's SDL still reads.
+    for (const name of ['keyCode', 'which']) Object.defineProperty(copy, name, { value: key.keyCode });
+    passed.target.dispatchEvent(copy);
+  };
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent || event.data?.type !== 'ogm.frame.key.v1') return;
+    event.stopImmediatePropagation();
+    const { down, key } = event.data;
+    try {
+      if (!down) { release(key); return; }
+      if (letGo?.isConnected && isVisible(letGo)) return;
+      const active = document.activeElement;
+      // A game with no such canvas listens on its page.
+      const target = (active === document.body && wantsKeys()) || active;
+      if (!target || isField(target)) return;
+      if (target !== active) focusOn(target);
+      passed = { target, code: key.code };
+      pass('keydown', key);
+    } catch {}
+  });
+  const release = (key) => {
+    if (passed?.code !== key.code) return;
+    pass('keyup', key);
+    passed = undefined;
+  };
+  window.addEventListener('keyup', (event) => {
+    if (passed?.code !== event.code || !event.isTrusted) return;
+    if (event.target === passed.target) passed = undefined;
+    else release({ code: event.code, key: event.key, keyCode: event.keyCode });
+  }, true);
   window.__ogmTouchObserverV1 = true;
   // These drawing hooks run after the Mini game realm guards browser globals.
   const Canvas = window.HTMLCanvasElement;

@@ -5,7 +5,8 @@ import { usePlayKeyboard } from './use-play-keyboard';
 
 /* Who has the keyboard while a game runs (#3978). e2e/play-keyboard.spec.ts does the same with a real game. */
 const focusGame = vi.fn(() => document.querySelector('iframe')!.focus());
-const frame = { focusGame };
+const passKey = vi.fn();
+const frame = { focusGame, passKey };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -20,6 +21,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   focusGame.mockClear();
+  passKey.mockClear();
 });
 
 const plays = (starts = true) =>
@@ -132,9 +134,58 @@ it('leaves a page in the background alone until it is shown', () => {
   expect(focusGame).toHaveBeenCalledOnce();
 });
 
-it('moves nothing on a touchscreen', () => {
+const onTouchscreen = () =>
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
+/** A key as a keyboard sends it: jsdom marks every event of a script as not trusted. */
+const press = (code: string, init: KeyboardEventInit = {}, type = 'keydown', isTrusted = true) => {
+  const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...init });
+  const read = (target: KeyboardEvent, name: string | symbol) => {
+    const value: unknown = name === 'isTrusted' ? isTrusted : Reflect.get(target, name);
+    return typeof value === 'function' ? value.bind(target) : value;
+  };
+  const seen = new Proxy(event, { get: read });
+  for (const [name, listener] of listeners) if (name === type) listener(seen);
+  return event;
+};
+let listeners: [string, (event: KeyboardEvent) => void][] = [];
+const hearKeys = () => {
+  listeners = [];
+  const add = window.addEventListener.bind(window);
+  vi.spyOn(window, 'addEventListener').mockImplementation((type: string, listener: unknown, options?: unknown) => {
+    if (type.startsWith('key')) listeners.push([type, listener as (event: KeyboardEvent) => void]);
+    else add(type, listener as EventListener, options as boolean);
+  });
+};
+
+it('moves nothing on a touchscreen until a key is pressed, which the game gets with its release (#5315)', () => {
+  onTouchscreen();
+  hearKeys();
   plays();
   later();
-  expect(focusGame).not.toHaveBeenCalled();
+  expect([focusGame.mock.calls.length, passKey.mock.calls.length]).toEqual([0, 0]);
+  expect(press('KeyA').defaultPrevented).toBe(true);
+  press('KeyB', {}, 'keyup');
+  press('KeyA', {}, 'keyup');
+  expect(passKey.mock.calls.map(([{ type, code }]) => [type, code])).toEqual([
+    ['keydown', 'KeyA'],
+    ['keyup', 'KeyA'],
+  ]);
+});
+
+it('leaves a key on a touchscreen to the page when it is not for the game', () => {
+  onTouchscreen();
+  hearKeys();
+  plays();
+  press('Escape');
+  press('Tab');
+  press('KeyR', { ctrlKey: true });
+  press('KeyA', { repeat: true });
+  press('KeyA', {}, 'keydown', false);
+  const field = add('<input />');
+  field.focus();
+  press('KeyA');
+  field.remove();
+  add('<div role="dialog"></div>');
+  press('KeyA');
+  expect(passKey).not.toHaveBeenCalled();
 });
