@@ -133,6 +133,10 @@ const admin = {
   '/api/v1/jobs': { jobs: [] },
   '/api/v1/me/devices': { devices: [] },
   '/api/v1/github/connection': { connected: true, login: 'kit-makes' },
+  /* The Menu button asks the game for its work. */
+  '/api/v1/games/g1/review-rounds': { rounds: [] },
+  '/api/v1/games/g1/previews': { previews: [] },
+  '/api/v1/games/g1/tickets/completed': { tickets: [] },
   '/api/v1/games/g1/workers': {
     workers: ['1', '2', '3'].map((ticket) => ({ ticket, title: 'Boat', state: 'in-progress', running: true })),
   },

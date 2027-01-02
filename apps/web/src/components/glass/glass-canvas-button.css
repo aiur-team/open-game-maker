@@ -148,16 +148,25 @@
   --ogm-component-switch-fill: var(--card-fill-strong);
 }
 
-/* The Display board's text-size track (prototypes/ui/settings-tabs, `.slider`): under a flat white knob whose middle runs
+/* SettingsHierarchy's text-size track (`.ts .trk`): thinner than `.slider`, under a flat white knob whose middle runs
    from one end of the track to the other. The input is half a knob wider than its track on each side for that, so its
    neighbours need the board's 12 px gap; the track is painted inside it, with its two round ends. */
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-slider.ogm-slider-canvas {
   --ogm-component-bar-radius: 0;
-  --ogm-component-slider-height: 26px;
-  --ogm-component-slider-track-height: 8px;
+  --ogm-component-slider-height: 24px;
+  --ogm-component-slider-track-height: 6px;
   --ogm-component-slider-shadow: none;
   --ogm-component-slider-track: var(--ogm-canvas-slider-track);
+  margin-inline: -12px;
+}
+/* The Display board of Settings (prototypes/ui/settings-tabs) draws the same track thicker. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .settings-shell-content
+  .ogm-glass-slider.ogm-slider-canvas {
+  --ogm-component-slider-height: 26px;
+  --ogm-component-slider-track-height: 8px;
+  --ogm-component-slider-track: var(--ogm-canvas-slider-settings-track);
   margin-inline: -13px;
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
