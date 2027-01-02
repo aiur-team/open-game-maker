@@ -15,10 +15,9 @@ import { parseTicketLink, ticketLinkTarget } from '../../features/worker-builds/
 import { BuildOrder } from '../../features/worker-builds/BuildOrder';
 import { usePastTickets } from '../../features/worker-builds/usePastTickets';
 import { useWorkers } from '../../features/worker-builds/useWorkers';
-import { workerStatus } from '../../features/worker-builds/worker-status';
+import { workerLine } from '../../features/worker-builds/worker-status';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
-import { timeAgo } from '../../lib/time-ago';
 import { ActivityWorkViews, useActivityDesktop, workerPercent, type ActivityEntry } from './ActivityViews';
 import { activityTime, activityWithPlan } from './activity-order';
 import { ActivityError } from './ActivityError';
@@ -194,9 +193,7 @@ export function ActivityScreen() {
         ticket: worker.ticket,
         title: worker.title,
         bucket,
-        status: worker.activeAt
-          ? `${workerStatus(worker.state).label}, last active ${timeAgo(worker.activeAt, 'short')}`
-          : workerStatus(worker.state).label,
+        status: workerLine(worker),
         boardColumn: worker.state === 'parked' ? 'backlog' : undefined,
         ...workerPercent(worker),
         image: card?.image,
