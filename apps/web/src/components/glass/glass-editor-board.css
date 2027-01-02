@@ -236,7 +236,7 @@
   border-radius: 24px;
 }
 /* More icons than fit scroll; the buttons under them stay. The padding is for the focus ring. */
-.ev :is(.tools, .strip) > .icons {
+.ev .tools > .icons {
   align-self: stretch;
   display: flex;
   flex-direction: column;
