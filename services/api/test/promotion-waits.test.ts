@@ -8,7 +8,7 @@ import {
   enqueuePromotion,
   promotionStatus,
   readPromotion,
-  waitsToGoLive,
+  writePromotion,
 } from '../src/review-rounds/promotion-store.js';
 import { approvedRound, fakeGitHub, fakeGm, gameId, now, seedRelease, setup, sha } from './creator-promotion-world.js';
 
@@ -57,37 +57,27 @@ it('does not ask who plays a game that only its maker can open', async () => {
   expect(plays).not.toHaveBeenCalled();
 });
 
-it('asks again after the build, before production gets the version', async () => {
+it.each(['this edit', 'a newer one'])('waits with its promotion while production may not have %s', async (held) => {
   const { deps } = setup();
   Object.assign(deps.config, { identitySource: 'prod', prodApiUrl: 'https://prod.test', promotionToken: 'x' });
-  deps.db.update(schema.games).set({ releaseState: 'released' }).run();
   seedRelease(deps, 'build_1', true);
-  const gm = fakeGm({ code: 0, buildId: 'build_1' });
-  const plays = vi.fn<PlayCheck>().mockResolvedValueOnce('nobody').mockResolvedValueOnce('somebody');
-  let clock = Date.parse(now);
-  const run = createPromotions(deps, { github: fakeGitHub().github, gm, plays, now: () => clock });
-  enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
-  for (let pass = 0; pass < 4; pass++) await run();
-  expect(promotionStatus(readPromotion(deps.db, gameId, '12'))).toMatchObject({
-    step: 'promoting',
-    waitsFor: 'somebody',
-  });
-  // The studio's own loop holds the version just as long.
-  deps.db
-    .update(schema.builds)
-    .set({ gitSha: 'c'.repeat(40) })
-    .run();
-  expect(waitsToGoLive(deps.db, gameId, 'build_1')).toBe(true);
-  expect(gm.mock.calls.map(([args]) => args[0])).toEqual(['publish']);
+  deps.db.update(schema.games).set({ releaseState: 'released', publishedReleaseId: 'rel_build_1' }).run();
+  const row = { gameId, roundId: 'r', sha, step: 'promoting' as const, createdAt: now, stepAt: now };
+  const live = { ...row, ticket: held === 'this edit' ? '12' : '13', mergeSha: 'm'.repeat(40) };
+  if (held !== 'this edit') addPromotion(deps.db, { ...row, ticket: '12', mergeSha: 'older' });
+  addPromotion(deps.db, { ...live, waitsFor: 'somebody', waitsSince: now });
+  const gm = fakeGm({ code: 0, buildId: '' });
+  let clock = Date.parse(now) + 60 * 60_000;
+  const run = createPromotions(deps, { github: fakeGitHub().github, gm, now: () => clock });
+  await run();
+  const shown = () => promotionStatus(readPromotion(deps.db, gameId, '12'));
+  expect(shown()).toEqual({ step: 'promoting', waitsFor: 'somebody' });
+  expect(gm).not.toHaveBeenCalled();
 
-  gm.mockImplementation(async () => {
-    expect(waitsToGoLive(deps.db, gameId, 'build_1')).toBe(false);
-    return { code: 0, stdout: '{}' };
-  });
-  plays.mockResolvedValue('nobody');
+  writePromotion(deps.db, live);
   clock += 61_000;
   await run();
-  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'live' });
+  expect(shown()).toEqual({ step: 'live' });
 });
 
 it('publishes waiting edits of one game in the order they were merged', async () => {

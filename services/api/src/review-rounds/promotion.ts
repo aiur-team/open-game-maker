@@ -21,11 +21,13 @@ import {
   type PromotionContext,
 } from './promotion-github.js';
 import { advanceFirstBuild, createFirstBuilds, LOOK_AGAIN, LOOK_MS, stopFirstBuild } from './first-build.js';
-import { playCheck, waitForPlayers, type PlayCheck } from './nobody-plays.js';
+import { NOT_WAITING, playCheck, waitForPlayers, type PlayCheck } from './nobody-plays.js';
 import {
+  approvedEdit,
   enqueueApproved,
   isWaiting,
   openPromotions,
+  readPromotion,
   STOPPED,
   writePromotion,
   type Promotion,
@@ -104,12 +106,19 @@ async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
   return { step: 'promoting', version: release.version };
 }
 
+const liveBuild = ({ deps }: PromotionContext, { publishedReleaseId }: GameRow) =>
+  deps.db
+    .select()
+    .from(schema.releases)
+    .where(eq(schema.releases.id, publishedReleaseId ?? ''))
+    .get()?.buildId ?? '';
+
 async function promote(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion> | null> {
-  // The build took a while, and somebody may have started to play. Until this says so, players.ts holds the version.
-  if (!row.mayGoLive && goesToProduction(ctx.deps, game.id)) {
-    const waits = await waitForPlayers(ctx, row, game);
-    if (waits) return waits;
-    writePromotion(ctx.deps.db, { ...row, waitsFor: undefined, mayGoLive: true });
+  // While players.ts holds the game's live version, this edit's or a newer one's, this one waits as well.
+  const held = goesToProduction(ctx.deps, game.id) && approvedEdit(ctx.deps.db, game.id, liveBuild(ctx, game));
+  if (held && held.waitsFor) {
+    const { waitsFor, waitsSince, saidWaiting } = held;
+    return { waitsFor, waitsSince, ...(saidWaiting && { saidWaiting }) };
   }
   // Without `--version`: a newer version may be live by now, and naming this one would take players back (#4519).
   // `--ticket` makes gm promote record the clock's `promoted` stage on the studio.
@@ -146,8 +155,6 @@ async function repair(ctx: PromotionContext, row: Promotion, game: GameRow, repo
   if (row.kind) await stopFirstBuild(ctx, row, game);
   writePromotion(ctx.deps.db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
 }
-
-const NOT_WAITING = { waitsFor: undefined, waitsSince: undefined, saidWaiting: undefined };
 
 async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
   const { db } = ctx.deps;
@@ -213,10 +220,13 @@ export function createPromotions(
       enqueueApproved(deps.db, ctx.now());
       if (io.firstBuilds) await queueFirstBuilds();
       const rows = openPromotions(deps.db).sort((a, b) => (a.mergedAt ?? '').localeCompare(b.mergedAt ?? ''));
-      for (const row of rows) {
+      for (const listed of rows) {
+        // Another game's publish takes its time, and this one may have moved on.
+        const row = readPromotion(deps.db, listed.gameId, listed.ticket);
+        if (!row) continue;
         // One edit of a game at a time, in the order they were merged, or an older version would replace a newer one.
         const isNext = (other: Promotion) => other.gameId === row.gameId && other.step === 'publishing' && !other.kind;
-        if (isNext(row) && rows.find(isNext) !== row) continue;
+        if (isNext(row) && rows.find(isNext) !== listed) continue;
         if (row.kind && !io.firstBuilds) {
           // Time spent switched off is not time it was stuck.
           writePromotion(deps.db, { ...row, stepAt: new Date(ctx.now()).toISOString() });

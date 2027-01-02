@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,7 +8,7 @@ import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { startPlayersVersions } from '../src/promotions/players.js';
-import { addPromotion, writePromotion } from '../src/review-rounds/promotion-store.js';
+import { addPromotion, readPromotion } from '../src/review-rounds/promotion-store.js';
 import { recordFailedRelease } from '../src/releases/release-check-store.js';
 import { asUser, INTERNAL_TOKEN } from './helpers.js';
 import { store, storeDir, TOKEN, world } from './promotions-world.js';
@@ -273,7 +273,7 @@ it('says nothing about players on a studio that is the production', async () => 
   expect(await answer.json()).not.toHaveProperty('players');
 });
 
-it('keeps an approved edit from players until its promotion says that nobody plays (#5324)', async () => {
+it('keeps an approved edit from players until nobody plays, also when its promotion failed (#5324)', async () => {
   const w = await online();
   await w.until({ state: 'live', version: w.v2.version });
   expect((await w.promote(w.v1)).status).toBe(201);
@@ -285,11 +285,18 @@ it('keeps an approved edit from players until its promotion says that nobody pla
     .where(eq(schema.builds.id, w.v2.buildId))
     .get()!;
   const edit = { gameId: ids.game, roundId: 'r', ticket: '12', sha: 's', mergeSha, createdAt: '', stepAt: '' };
-  addPromotion(w.studio.db, { ...edit, step: 'promoting' });
+  addPromotion(w.studio.db, { ...edit, step: 'failed', repairTicket: 1 });
+  const program = join(mkdtempSync(join(tmpdir(), 'who-plays-')), 'plays');
+  const answers = (code: number) => writeFileSync(program, `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 });
+  answers(75);
+  vi.stubEnv('OGM_PLAY_CHECK_COMMAND', program);
   w.net.posts.length = 0;
-  await w.later(200);
-  expect(await w.shown()).toMatchObject({ state: 'saving', version: w.v1.version });
+  await w.later(70);
+  await vi.waitFor(() => expect(readPromotion(w.studio.db, ids.game, '12')).toMatchObject({ waitsFor: 'somebody' }));
+  expect((await w.gmPromote()).players).toEqual({ state: 'saving', version: w.v1.version });
   expect(w.net.posts).toEqual([]);
-  writePromotion(w.studio.db, { ...edit, step: 'promoting', mayGoLive: true });
-  expect((await w.gmPromote()).players).toEqual({ state: 'live', version: w.v2.version });
+  answers(0);
+  await w.later(70);
+  await w.until({ state: 'live', version: w.v2.version });
+  expect(readPromotion(w.studio.db, ids.game, '12')).not.toHaveProperty('waitsFor');
 });

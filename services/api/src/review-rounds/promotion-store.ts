@@ -29,8 +29,6 @@ export type Promotion = {
   waitsFor?: 'somebody' | 'unknown';
   waitsSince?: string;
   saidWaiting?: true;
-  /** Nobody played when it was asked last, so production may have it. */
-  mayGoLive?: true;
 };
 
 const PREFIX = 'creator-promotion:';
@@ -109,36 +107,33 @@ export function writePromotion(db: Db, promotion: Promotion): void {
 /** The `error` of a promotion whose request the creator stopped: there is nothing to repair. */
 export const STOPPED = 'stopped';
 
-/** Promotions still moving, and failed ones whose repair ticket is not filed yet. */
-export function openPromotions(db: Db): Promotion[] {
-  return db
+const allPromotions = (db: Db): Promotion[] =>
+  db
     .select()
     .from(schema.appMeta)
     .where(like(schema.appMeta.key, `${PREFIX}%`))
     .all()
-    .map((row) => JSON.parse(row.value) as Promotion)
-    .filter(
-      (row) =>
-        row.step !== 'live' &&
-        row.step !== 'drafted' &&
-        !(row.step === 'failed' && (row.repairTicket || row.error === STOPPED)),
-    );
+    .map((row) => JSON.parse(row.value) as Promotion);
+
+/** Promotions still moving, and failed ones whose repair ticket is not filed yet. */
+export function openPromotions(db: Db): Promotion[] {
+  return allPromotions(db).filter(
+    (row) =>
+      row.step !== 'live' &&
+      row.step !== 'drafted' &&
+      !(row.step === 'failed' && (row.repairTicket || row.error === STOPPED)),
+  );
 }
 
 /** Whether it waits for people who play the game, or for somebody to say that nobody does. */
 export const isWaiting = ({ step, waitsFor }: Promotion) =>
   waitsFor !== undefined && (step === 'publishing' || step === 'promoting');
 
-/** Whether this build is an approved edit that production may not have yet, because somebody may be playing (#5324). */
-export function waitsToGoLive(db: Db, gameId: string, buildId: string): boolean {
+/** The approved edit that this build was made from, until players have it, also when its promotion failed. */
+export function approvedEdit(db: Db, gameId: string, buildId: string): Promotion | undefined {
   const sha = db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get()?.gitSha;
-  return openPromotions(db).some(
-    (row) =>
-      row.gameId === gameId &&
-      row.mergeSha === sha &&
-      !row.kind &&
-      !row.mayGoLive &&
-      (row.step === 'publishing' || row.step === 'promoting'),
+  return allPromotions(db).find(
+    (row) => row.gameId === gameId && row.mergeSha === sha && !row.kind && row.step !== 'live',
   );
 }
 
