@@ -52,8 +52,15 @@ export function createApp(deps: AppDeps): Hono<ApiBindings> {
     const requestId = incoming && requestIdPattern.test(incoming) ? incoming : randomUUID();
     c.set('requestId', requestId);
     c.set('deps', deps);
+    // Kept here because the principal exchanges an agent's credential for its session (auth/principal.ts).
+    const authorization = c.req.header('authorization') ?? '';
+    c.set('ask', async (path) =>
+      app.request(new URL(path, c.req.url), { headers: { authorization, 'x-request-id': requestId } }),
+    );
     await next();
     c.header('x-request-id', requestId);
+    // An ended key is refused before any route runs, and an MCP client looks for this header (#4787).
+    if (c.res.status === 401 && c.req.path === '/api/v1/mcp') c.header('www-authenticate', 'Bearer');
     // What an agent does carries its name, so its owner's own actions can be told apart (#4691).
     const principal = c.get('principal') as Principal | undefined;
     const by = principal?.kind === 'user' && principal.agent ? principal : undefined;

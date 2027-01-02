@@ -58,6 +58,7 @@ export const shippedPrefixes = [
   '/api/v1/jobs',
   '/api/v1',
   '/api/v1/link-preview',
+  '/api/v1/mcp',
   '/api/v1/games',
   '/internal/new-game',
   '/api/v1/new-game/logos',

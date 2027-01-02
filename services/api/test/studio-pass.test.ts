@@ -140,6 +140,7 @@ describe('production passes the work of makers on to the studio', () => {
     sides = await bothSides();
     for (const path of [
       '/api/v1/me/agents',
+      '/api/v1/mcp',
       '/api/v1/artifacts/asset-pass',
       '/api/v1/admin/mail',
       '/internal/operator/games',

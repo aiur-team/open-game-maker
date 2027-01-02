@@ -346,4 +346,5 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/blobs/sha256/:hex': 'GET',
   '/healthz': 'GET',
   '/api/v1/me/agent': 'GET DELETE',
+  '/api/v1/mcp': 'POST GET DELETE',
 };

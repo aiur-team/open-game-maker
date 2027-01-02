@@ -14,6 +14,10 @@ it('stays short, and /llms.txt points to it', () => {
   expect(read('apps/web/public/llms.txt')).toContain('](/agent.md)');
 });
 
+it('names the MCP server of the app', () => {
+  expect(page).toContain('`<the app>/api/v1/mcp`');
+});
+
 it('names only skills and commands that exist', async () => {
   const skills = [...page.matchAll(/`(gm-[a-z0-9-]+)`/gu)].map((match) => match[1]!);
   expect(skills).toContain('gm-new-game');
