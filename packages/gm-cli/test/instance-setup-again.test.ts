@@ -60,7 +60,7 @@ describe('which instance a run is for', () => {
     const found = await made.run('setup', '--dir', 'other-computer');
     expect(found.code).toBe(2);
     expect(found.err.join()).toContain(`found ${REPO} on GitHub, made for play.example.com`);
-    expect(found.err.join()).toContain(`${GM} setup --dir other-computer --use-existing`);
+    expect(found.err.join()).toContain(`${GM} setup --dir ${made.path('other-computer')} --use-existing`);
     expect(made.apiEnv()).toContain('OGM_INSTANCE_REPO=\n');
     expect(await made.run('setup', '--dir', 'other-computer', '--use-existing')).toMatchObject({ code: 0, err: [] });
     expect(made.apiEnv()).toContain(`OGM_INSTANCE_REPO=${REPO}\n`);
