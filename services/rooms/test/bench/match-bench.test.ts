@@ -182,6 +182,22 @@ describe('a player with two pages in sight', () => {
     expect(phone.store.getState().matchPause).toBeUndefined();
     expect(laptop.store.getState().matchPause).toMatchObject({ by: 'guest' });
   });
+
+  it('keeps the page he chose when his paired device only connects again', async () => {
+    const [host, laptop] = (await enter('host', 'guest')) as [BenchPage, BenchPage];
+    await bench.start();
+    const device = await bench.open('guest', 'dev_bench');
+    await bench.run(1_000);
+    await expectOneMatch(host, device);
+    laptop.resume();
+    await bench.run(3_000);
+    device.loseNetwork();
+    await bench.run(1_000);
+    device.findNetwork();
+    await bench.run(1_000);
+    await expectOneMatch(host, laptop);
+    expect(laptop.store.getState().matchPause).toBeUndefined();
+  });
 });
 
 describe('a player with one page whose network changes', () => {

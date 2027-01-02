@@ -27,6 +27,8 @@ type Seen = { joinedAt: number; heardAt: number; chosenAt: number };
  */
 export class PlayedPages {
   private readonly seen = new WeakMap<Client, Seen>();
+  /** The paired devices that were there when the match began, or came in since. One that connects again is no choice. */
+  private devices = new Set<string | undefined>();
 
   /** `pages`: those of the players who have a seat in the match. `stopped`: the sessions that stand at its common stop. */
   constructor(
@@ -38,6 +40,7 @@ export class PlayedPages {
 
   /** A match begins, and this page has started it. */
   begin(page: Client): void {
+    this.devices = new Set(this.pages().map(deviceOf));
     this.chosen(page);
   }
 
@@ -45,7 +48,8 @@ export class PlayedPages {
   joined(page: Client): number {
     const now = Date.now();
     const device = deviceOf(page);
-    const isChoice = device !== undefined;
+    const isChoice = device !== undefined && !this.devices.has(device);
+    this.devices.add(device);
     this.seen.set(page, { joinedAt: now, heardAt: now, chosenAt: isChoice ? now : 0 });
     return SILENT_MS;
   }
