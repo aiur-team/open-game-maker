@@ -97,12 +97,21 @@ export function layoutFromDesign(
   });
   const other = shape === 'portrait' ? 'landscape' : 'portrait';
   const kept: Record<string, ControlPlace> = {};
-  for (const [key, { zone, ...place }] of Object.entries(places)) {
-    const there = previous?.[other]?.[key];
-    if (there) kept[key] = { ...place, x: there.x, y: there.y, ...(zone && there.zone && { zone: there.zone }) };
+  /* A control keeps its other-shape place through a new action: found by what it played before. */
+  // ponytail: a control unassigned and later reassigned loses its other-shape place; per-shape design x/y would keep it.
+  const was = new Map(previous?.design?.controls.map((control) => [control.id, placeKey(control)]));
+  for (const control of [...sticks, ...buttons]) {
+    const key = placeKey(control);
+    const place = { ...places[key]! };
+    delete place.zone;
+    const there = previous?.[other]?.[was.get(control.id) ?? key];
+    if (there)
+      kept[key] = { ...place, x: there.x, y: there.y, ...(control.float && there.zone && { zone: there.zone }) };
   }
   return { version: 1, set, [shape]: places, [other]: kept, design: { source, ...design } };
 }
+
+const placeKey = (control: DesignControl) => `${control.type}:${control.action}`;
 
 /** A design saved with a layout, as the editor left it. */
 export function savedDesign(layout: ControllerLayout | undefined): { design: Design; source: string } | undefined {
@@ -113,7 +122,8 @@ export function savedDesign(layout: ControllerLayout | undefined): { design: Des
 
 /**
  * A saved design seated on this screen shape: each playing control where play draws it here (its place in this shape,
- * else the host's own spot), and a set's handle moved with its members, so the canvas shows what this shape plays.
+ * else the host's own spot), and a set's handle and unassigned members moved with it, so the canvas shows what this
+ * shape plays.
  */
 export function seatDesign(
   design: Design,
@@ -123,7 +133,7 @@ export function seatDesign(
   side?: 'left' | 'right',
 ): Design {
   const places = layout?.[shapeOf(frame)] ?? {};
-  const key = (control: DesignControl) => `${control.type}:${control.action}`;
+  const key = placeKey;
   const { sticks, buttons } = playingControls(design, inputs);
   const playing = new Set([...sticks, ...buttons]);
   const measure = () => new Map(designFromHost(inputs, layout, frame, true, side).controls.map((c) => [key(c), c]));
@@ -134,13 +144,21 @@ export function seatDesign(
     if (!at) return control;
     if (control.group && !shift.has(control.group))
       shift.set(control.group, { x: at.x - control.x, y: at.y - control.y });
-    return { ...control, x: at.x, y: at.y, ...(control.float && at.zone && { zone: at.zone }) };
+    if (!control.float) return { ...control, x: at.x, y: at.y };
+    /* A floating area is this shape's own; without one here, the host's own area shows. */
+    const rest = { ...control };
+    delete rest.zone;
+    return { ...rest, x: at.x, y: at.y, ...(at.zone && { zone: at.zone }) };
+  });
+  const moved = controls.map((control, index) => {
+    const by = !playing.has(design.controls[index]!) && control.group && shift.get(control.group);
+    return by ? { ...control, x: between(control.x + by.x, 0, 1), y: between(control.y + by.y, 0, 1) } : control;
   });
   const groups = design.groups.map((group) => {
     const by = shift.get(group.id);
     return by ? { ...group, x: between(group.x + by.x, 0, 1), y: between(group.y + by.y, 0, 1) } : group;
   });
-  return { ...design, controls, groups };
+  return { ...design, controls: moved, groups };
 }
 
 /** A control the host drew, measured on its layer: what it is and where, as fractions of the layer. */

@@ -10,6 +10,7 @@ import {
   layoutFromDesign,
   playingControls,
   savedDesign,
+  seatDesign,
 } from './design-layout';
 import { addPreset, canBecome, canBecomeDpad, editControl, EMPTY_DESIGN, type Design } from './design-model';
 
@@ -85,6 +86,42 @@ it('keeps a move in the screen shape it was made in: the other shape keeps its p
   expect(layout.landscape!['stick:aim']).toEqual(previous.landscape!['stick:aim']);
   /* A shape never edited keeps the host's own places. */
   expect(layoutFromDesign(moved, CUSTOM, inputs, 'portrait').landscape).toEqual({});
+});
+
+it('keeps a control in its other-shape place when its action changes', () => {
+  const previous = layoutFromDesign(sampleDesign(), CUSTOM, inputs, 'landscape');
+  const block = sampleDesign().controls[2]!;
+  const layout = layoutFromDesign(
+    editControl(sampleDesign(), block.id, { action: 'heal' }),
+    CUSTOM,
+    inputs,
+    'portrait',
+    previous,
+  );
+  expect(layout.landscape!['button:heal']).toMatchObject({ x: 0.25, y: 0.3 });
+});
+
+it("seats a saved design on this shape's places: its own floating area only, a set's blank members moved with it", () => {
+  let design = addPreset(EMPTY_DESIGN, 'diamond', 0.5, 0.5, phone);
+  const [lead] = design.controls;
+  design = editControl(design, lead!.id, { action: 'block' });
+  design = addPreset(design, 'single', 0.8, 0.7, phone);
+  design = editControl(design, design.controls[4]!.id, {
+    type: 'stick',
+    action: 'aim',
+    float: true,
+    zone: { x: 0.5, y: 0.5, width: 0.5, height: 0.5 },
+  });
+  const layout = layoutFromDesign(design, CUSTOM, inputs, 'portrait');
+  layout.landscape = {
+    'button:block': { ...layout.portrait!['button:block']!, x: lead!.x + 0.1, y: lead!.y },
+    'stick:aim': { x: 0.3, y: 0.3, size: 1, icon: 'none' },
+  };
+  const seated = seatDesign(design, layout, inputs, { width: 844, height: 390 });
+  expect(seated.controls[1]!.x).toBeCloseTo(design.controls[1]!.x + 0.1);
+  expect(seated.groups[0]!.x).toBeCloseTo(design.groups[0]!.x + 0.1);
+  expect(seated.controls[4]).toMatchObject({ x: 0.3, y: 0.3, float: true });
+  expect(seated.controls[4]!.zone).toBeUndefined();
 });
 
 it('opens a saved layout as it was left, controls without an action included', () => {
