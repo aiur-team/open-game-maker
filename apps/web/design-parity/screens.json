@@ -1201,8 +1201,7 @@
           "design": ".pad[aria-label='Use']",
           "live": "[data-action=use]"
         }
-      },
-      "known": ["390x844 menu"]
+      }
     },
     "new-game-vibe": {
       "source": "docs/design/ux-canvas/project/NgVibe.dc.html",
@@ -8514,8 +8513,7 @@
           "design": ".sec .ulist",
           "live": ".mf-access-page .ogm-user-list-canvas:has([aria-label='Users'])"
         }
-      },
-      "known": ["390x844 frame"]
+      }
     },
     "game-access-landscape": {
       "source": "docs/design/ux-canvas/project/AccessLandscape.dc.html",
@@ -8566,8 +8564,7 @@
           "design": ".top + div + div .ulist",
           "live": ".mf-access-body > div:last-child .ogm-user-list-canvas"
         }
-      },
-      "known": ["844x390 frame"]
+      }
     },
     "download-device": {
       "source": "docs/design/ux-canvas/project/ExportDevice.dc.html",
