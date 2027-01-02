@@ -17,6 +17,7 @@ type Options = {
  * A reload hides the page only as it is taken down, so the save the game then sends finds no page to arrive in (#5231).
  * `beforeunload` comes earlier, while the browser still waits for the next page: ask the game for its save there, and
  * the note written on leaving holds the run as it is. Nothing is written here, as the player may still stay.
+ * A game that takes longer to answer than the next page to arrive comes back from its last autosave.
  *
  * The answer is for each save that reached this device. True when it was the last one the game sent before the save
  * taken here, and only arrived after it: then the run goes on from that one.

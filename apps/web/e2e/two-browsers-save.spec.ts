@@ -252,7 +252,9 @@ test('a reload in play goes on from where the player was, and its saves still re
     const post = MessagePort.prototype.postMessage;
     MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...rest: []) {
       post.call(this, message, ...rest);
-      if (typeof message !== 'string' || !message.includes('"t":"ready"')) return;
+      if (typeof message !== 'string') return;
+      if (message.includes('"t":"save.captured"')) console.info('the game gave its save');
+      if (!message.includes('"t":"ready"')) return;
       const inPlay = { v: 1, id: 'in-play', t: 'host.inPlay', payload: { inPlay: true } };
       Object.assign(window, { sayInPlay: () => post.call(this, JSON.stringify(inPlay)) });
     } as typeof post;
@@ -268,14 +270,19 @@ test('a reload in play goes on from where the player was, and its saves still re
   const left = await a.onScreen();
   expect(left).toBeGreaterThan(saved + 0.3);
 
-  /* The server on this machine answers in 4 ms, faster than a game draws a frame. Over a real line a page takes longer. */
+  /*
+   * The game has until the next page arrives to give its save. Here that page comes within 4 ms and a picture can take a
+   * second, the other way round than for a player, so the page waits for the game.
+   */
   await page.route(
     (url) => url.pathname.startsWith('/g/') && url.origin === new URL(page.url()).origin,
     async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await gaveSave;
+      await new Promise((resolve) => setTimeout(resolve, 200));
       await route.continue();
     },
   );
+  const gaveSave = page.waitForEvent('console', { predicate: (said) => said.text() === 'the game gave its save' });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
   await expect.poll(a.onScreen, { timeout: 60_000 }).toBeCloseTo(left, 1);
