@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 
 import type { GateResult } from '@ogm/gm-verify';
 
+import { captureFolders, gameFolder } from '../../capture-folders.js';
 import { UsageError, type GmCommand } from '../../command.js';
 import { niceCapture } from '../run/index.js';
 import { printGate } from '../check/index.js';
@@ -69,15 +70,16 @@ export const command: GmCommand = {
     const remainingMs = Math.max(1, deadlineMs - (Date.now() - started));
 
     niceCapture();
-    const result = await verify.runL1(ctx.cwd, {
-      serveDir: flags.serve as string,
-      outDir: resolve(ctx.cwd, flags.out as string),
+    const { folder, out } = captureFolders(ctx.cwd, flags.out as string, 'shots/test');
+    const result = await verify.runL1(folder, {
+      serveDir: gameFolder(ctx.cwd, flags.serve as string, 'dist'),
+      outDir: out,
       ...(inputs ? { inputs } : {}),
       ticks,
       deadlineMs: remainingMs,
       progress: ctx.json ? ctx.err : ctx.out,
       onTimeout: (reason: string) => {
-        ctx.err(`${reason}; writing diagnostic to ${resolve(ctx.cwd, flags.out as string)}`);
+        ctx.err(`${reason}; writing diagnostic to ${out}`);
         ctx.onTestTimeout?.();
       },
       software: testSoftwareRenderer(ctx.config.verifySoftwareGlConfigured ? ctx.config.verifySoftwareGl : undefined),

@@ -11,6 +11,8 @@ import { requirePrincipal } from '../app/principal.js';
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
+import { endHold, holdOf } from './build-hold.js';
+import { updatePublishResult } from './refused-release.js';
 import { FsBaseDocSource } from '../design/base-doc.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
 import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
@@ -273,7 +275,11 @@ const routes = new Hono<ApiBindings>()
       const rev = (await openUpload(deps, runtime(c), gameId, buildId, shown)) ?? body.rev;
       try {
         const input = { gameId, buildId, actor: principal.userId, changelog, rev, expectedReleaseId: liveReleaseId };
-        return await publish(deps, runtime(c), input);
+        /* Whoever presses Publish decides about a held build (#4868); its waiting version is this one. */
+        const released = await publish(deps, runtime(c), { ...input, evenHeld: true });
+        if (holdOf(deps, buildId)) updatePublishResult(deps, buildId, 'published');
+        endHold(deps, { id: buildId, gameId }, principal.userId);
+        return released;
       } catch (error) {
         const checkFirst =
           error instanceof ReleaseError && ['release_check_required', 'input_check_required'].includes(error.code);
@@ -281,6 +287,7 @@ const routes = new Hono<ApiBindings>()
         if (rev === undefined || !checkFirst) throw withFaults(c, buildId, error);
         const save = { gameId, buildId, rev, liveReleaseId, changelog, actor: principal.userId };
         if (!publishWhenChecked(deps, save)) throw error;
+        endHold(deps, { id: buildId, gameId }, principal.userId);
         return CHECKING;
       }
     });

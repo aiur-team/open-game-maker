@@ -25,7 +25,8 @@ import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { checkArguments } from './check-arguments';
 import { goOn } from './go-on';
-import { cutOff, endWithParent, type Health } from './case-end';
+import { cutOff, endWithParent, OutOfTime, type Health } from './case-end';
+import { CaseFacts, countFrames } from './case-facts';
 import { sampleGrid } from './game-grid';
 import { bridgeReady, waitForGameShown } from './game-shown';
 import { controlSet, controlSets, InputHand, MOVES, pointer, watchControlSet } from './input-hands';
@@ -33,7 +34,7 @@ import { openBrowser } from './elsewhere';
 import { InputPlay } from './input-play';
 import { IDLE_MS, LOAD_MS, SLOW_START_MS, STARTED_MS, STAY_MS, TITLE_MS } from './input-times';
 import { openShell } from './open-shell';
-import { playAgain } from './play-again';
+import { markFinal, playAgain } from './play-again';
 import { GameFault, LONGEST_PLAY_MS, NothingMoved } from './play-terms';
 
 /** Held presses in one direction, some four seconds of walking. */
@@ -322,6 +323,7 @@ async function open(
     initScript: watchControlSet,
     onPage: async (opened) => {
       opened.on('crash', () => (health.crashed = true));
+      await opened.addInitScript(countFrames);
       if (item.way === 'controller')
         await opened.addInitScript(exposeStandardPad, { buttons: [], axes: [], topOnly: item.pad === 'top' });
     },
@@ -336,7 +338,7 @@ async function open(
       page,
       reader,
       new InputHand(item.way, page, plan, await pointer(item, page), item.pad === 'top'),
-      (what) => (health.doing = what),
+      (what) => health.facts.note((health.doing = what)),
       (ms) => (health.awayMs += ms),
     ),
   };
@@ -405,7 +407,7 @@ async function playCase(
   if (started instanceof Error)
     return { id: item.id, verdict: 'inconclusive', reason: `${item.browser} did not start: ${firstLine(started)}` };
   const { browser, where } = started;
-  const health: Health = { crashed: false, doing: 'opening the game', awayMs: 0 };
+  const health: Health = { crashed: false, doing: 'opening the game', awayMs: 0, facts: new CaseFacts() };
   const lost = () => (health.crashed = true);
   browser.on('disconnected', lost);
   const cut = cutOff(end, caseMs * longer, health);
@@ -424,16 +426,18 @@ async function playCase(
       : health.crashed
         ? 'the browser crashed'
         : firstLine(error);
+    const page = browser.contexts().at(-1)?.pages()[0];
     if (error instanceof GameFault && !crashed) {
-      const page = browser.contexts().at(-1)?.pages()[0];
       await page
         ?.screenshot({ path: resolve(out, `${item.id}-failed.png`), scale: 'css', timeout: screenshotTimeout })
         .catch(() => undefined);
       if (error instanceof NothingMoved) unsure.add(item.id);
       return { id: item.id, verdict: 'fail', reason: where + reason };
     }
+    const late = error instanceof OutOfTime && !crashed;
+    const facts = late ? `; ${await health.facts.keep(resolve(out, `${item.id}-late`), screenshotTimeout, page)}` : '';
     const load = `load ${loadavg()[0]!.toFixed(0)}`;
-    return { id: item.id, verdict: 'inconclusive', reason: `${where}could not play (${load}): ${reason}` };
+    return { id: item.id, verdict: 'inconclusive', reason: `${where}could not play (${load}): ${reason}${facts}` };
   } finally {
     cut.clear();
     browser.off('disconnected', lost);
@@ -457,7 +461,8 @@ const tell = ({ id, verdict, reason }: InputResult, started: number) => {
   console.error(`${id} ${verdict} in ${Math.round((Date.now() - started) / 1000)} s: ${reason}`);
   keep();
 };
-const keep = () => writeFileSync(resolve(out, INPUT_CHECK_RESULT), JSON.stringify(results, null, 2));
+/** Whoever waits for the host can stop a run as soon as one part did not pass, so the result says which are (#4902). */
+const keep = () => writeFileSync(resolve(out, INPUT_CHECK_RESULT), JSON.stringify(markFinal(results, unsure), null, 2));
 keep();
 if (plan.tap) {
   const server = await serveStatic(web);

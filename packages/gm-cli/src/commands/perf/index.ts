@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { webTierSchema } from '@ogm/contracts';
 import { isLoopbackUrl } from '@ogm/gm-verify/server';
 
+import { gameFolder } from '../../capture-folders.js';
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import { loadBudgetOverrides, niceCapture } from '../run/index.js';
@@ -113,7 +114,7 @@ export const command: GmCommand = {
 
 async function serveDist(ctx: GmContext, verify: Verify) {
   try {
-    return await verify.serveStatic(resolve(ctx.cwd, 'dist'), { game: true });
+    return await verify.serveStatic(gameFolder(ctx.cwd, 'dist', 'dist'), { game: true });
   } catch {
     throw new UsageError('no built game in ./dist', 'build the game or pass --url http://127.0.0.1:PORT/');
   }

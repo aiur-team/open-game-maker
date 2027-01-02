@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { arenaGame, card, cell, finger, middle, mode, openArena, pointAt, type Point } from './support/editor-arena';
+import { installPad, pressPad } from './support/test-pad';
 
 /* Cards go from the drawer into the arena of a real SDK game (#3016). */
 
@@ -197,4 +198,69 @@ test('Play goes on with the creator’s own run when nothing is in the arena', a
   await mode(page, 'Play').click();
   await expect.poll(run).toBeGreaterThan(before);
   expect(await run()).toBeLessThan(before + 600);
+});
+
+test('a controller places, moves, resets and leaves the arena', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'the same on both');
+  await installPad(page);
+  /* The shoulder buttons, Back and Start send no key that `pressPad` could wait for. */
+  const hold = (pressed: boolean, ...indexes: number[]) =>
+    page.evaluate(
+      async ({ indexes, pressed }) => {
+        const { buttons } = (window as unknown as { ogmTestPad: { buttons: object[] } }).ogmTestPad;
+        for (const index of indexes) buttons[index] = { pressed, touched: pressed, value: Number(pressed) };
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      },
+      { indexes, pressed },
+    );
+  const tap = async (index: number) => {
+    await hold(true, index);
+    await hold(false, index);
+  };
+  const [A, LB, RB, BACK, START, DOWN, RIGHT] = [0, 4, 5, 8, 9, 13, 15];
+  await openArena(page);
+  const onCanvas = () => page.evaluate(() => document.activeElement?.closest('.ev-canvas') != null);
+  const where = async () => (await arenaGame(page)).arena?.map(({ position }) => position);
+
+  await card(page, 'Orc').focus();
+  await pressPad(page, A);
+  await expect(card(page, 'Orc')).toHaveAttribute('aria-pressed', 'true');
+  const surface = page.getByRole('application', { name: 'Place Orc' });
+  await surface.focus();
+  for (let step = 0; step < 3; step++) await pressPad(page, DOWN);
+  await pressPad(page, A);
+  await expect.poll(where).toHaveLength(1);
+  const [placed] = (await where())!;
+
+  /* A standing monster is moved by its handle. */
+  const move = page.getByRole('button', { name: 'Move', exact: true });
+  await move.focus();
+  await pressPad(page, A);
+  await expect(move).toHaveAttribute('aria-pressed', 'true');
+  for (let step = 0; step < 10; step++) await pressPad(page, RIGHT);
+  await pressPad(page, A);
+  await expect.poll(async () => (await where())?.[0]?.[0]).toBeGreaterThan(placed![0]);
+  const [moved] = (await where())!;
+
+  /* The fight moves it on; Back and Start put it back where it was moved to. */
+  await mode(page, 'Play').focus();
+  await pressPad(page, A);
+  await expect.poll(async () => (await arenaGame(page)).playing).toBe(true);
+  await expect.poll(async () => (await where())?.[0]).not.toEqual(moved);
+  await hold(true, BACK, START);
+  await expect.poll(() => arenaGame(page)).toMatchObject({ playing: false });
+  await hold(false, BACK, START);
+  await expect.poll(where).toEqual([moved]);
+
+  /* The shoulder buttons leave the scene and come back. */
+  await mode(page, 'Edit').focus();
+  await pressPad(page, A);
+  await card(page, 'Orc').focus();
+  await pressPad(page, A);
+  await surface.focus();
+  expect(await onCanvas()).toBe(true);
+  await tap(RB);
+  await expect.poll(onCanvas).toBe(false);
+  await tap(LB);
+  await expect.poll(onCanvas).toBe(true);
 });

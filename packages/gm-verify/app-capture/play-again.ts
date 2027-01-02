@@ -40,3 +40,13 @@ export async function playAgain(
     tell(result, started);
   }
 }
+
+/** Marks the parts that did not pass, other than a failure still to be played again, which is no verdict yet. */
+export function markFinal(
+  results: readonly InputResult[],
+  unsure: ReadonlySet<string>,
+): (InputResult & { final?: true })[] {
+  return results.map((result) =>
+    result.verdict === 'pass' || unsure.has(result.id) ? result : { ...result, final: true },
+  );
+}

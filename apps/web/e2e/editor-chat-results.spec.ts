@@ -23,14 +23,17 @@ for (const size of sizes) {
 
   test(`each of two running tasks opens at ${at}`, async ({ page }, info) => {
     const chat = await openChat(page, size, [door, goblins]);
-    const running = chat.getByRole('button', { name: /This needs building/ });
-    await expect(running).toHaveCount(2);
     await expect(chat.getByRole('button', { name: /Building/ })).toHaveCount(1);
+    /* They are in the chat's tasks, not in lines of their own (#5217). */
+    await expect(chat.getByText('This needs building')).toHaveCount(0);
+    await chat.getByRole('button', { name: 'Tasks', exact: true }).click();
+    const running = chat.getByRole('region', { name: 'From this chat' }).getByRole('button');
+    await expect(running).toHaveCount(2);
     await page.screenshot({ path: info.outputPath('two-running.png') });
-    await running.first().click();
+    await running.filter({ hasText: door.plan.title }).click();
     await expect(chat.getByRole('heading', { name: door.plan.title })).toBeVisible();
     await chat.getByRole('button', { name: 'Back', exact: true }).click();
-    await running.last().click();
+    await running.filter({ hasText: goblins.plan.title }).click();
     await expect(chat.getByRole('heading', { name: goblins.plan.title })).toBeVisible();
   });
 

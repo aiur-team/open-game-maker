@@ -1,10 +1,22 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { GlassButton, GlassSelect } from '../../components/glass';
+import { installControllerFocus } from '../../lib/input/controller-focus';
 import { AdminToolPage } from './AdminToolPage';
+
+let dispose: (() => void) | undefined;
+afterEach(() => dispose?.());
+
+/** Puts a control on screen, where jsdom has no layout. */
+function place(element: HTMLElement, left: number, top: number, width: number, height = 40) {
+  const box = new DOMRect(left, top, width, height);
+  element.getBoundingClientRect = () => box;
+  element.getClientRects = () => [box] as unknown as DOMRectList;
+  return element;
+}
 
 function mailPage(overlay?: ReactNode) {
   return (
@@ -47,7 +59,7 @@ it('goes back when the closed Studio Menu button holds focus', () => {
   expect(screen.getByRole('heading', { name: 'Outbox' })).toBeVisible();
 });
 
-it('moves the controller through enabled form controls and changes the selected owner', () => {
+it('moves the controller by where the controls lie, never in page order, and changes the selected owner', () => {
   const selectOwner = vi.fn();
   render(
     <MemoryRouter>
@@ -59,23 +71,37 @@ it('moves the controller through enabled form controls and changes the selected 
         <GlassButton disabled>Unavailable</GlassButton>
         <GlassButton>Import</GlassButton>
       </AdminToolPage>
+      <button aria-controls="studio-menu-panel" aria-expanded={false}>
+        Menu
+      </button>
     </MemoryRouter>,
   );
+  const back = place(screen.getByRole('button', { name: 'Back' }), 14, 22, 40);
+  const menu = place(screen.getByRole('button', { name: 'Menu' }), 332, 20, 44, 44);
+  const owner = place(screen.getByRole('combobox', { name: 'Owner' }), 14, 98, 362);
+  place(screen.getByRole('button', { name: 'Unavailable' }), 14, 150, 362);
+  const last = place(screen.getByRole('button', { name: 'Import' }), 14, 200, 362);
+  dispose = installControllerFocus();
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
 
-  fireEvent.keyDown(document.body, { key: 'ArrowDown' });
-  const back = screen.getByRole('button', { name: 'Back' });
+  press('ArrowDown');
   expect(back).toHaveFocus();
+  press('ArrowRight');
+  expect(menu).toHaveFocus();
+  press('ArrowRight');
+  expect(menu).toHaveFocus();
 
-  fireEvent.keyDown(back, { key: 'ArrowDown' });
-  const owner = screen.getByRole('combobox', { name: 'Owner' });
+  press('ArrowDown');
   expect(owner).toHaveFocus();
-  fireEvent.keyDown(owner, { key: 'ArrowRight' });
+  press('ArrowRight');
   expect(owner).toHaveValue('maker');
   expect(selectOwner).toHaveBeenCalledWith('maker');
   expect(owner).toHaveFocus();
 
-  fireEvent.keyDown(owner, { key: 'ArrowDown' });
-  expect(screen.getByRole('button', { name: 'Import' })).toHaveFocus();
+  press('ArrowDown');
+  expect(last).toHaveFocus();
+  press('ArrowDown');
+  expect(last).toHaveFocus();
 });
 
 it.each([

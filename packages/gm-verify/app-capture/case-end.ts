@@ -1,5 +1,10 @@
+import type { CaseFacts } from './case-facts';
+
 /** `awayMs`: time out of play, which the case gets on top of its time, up to as much again. */
-export type Health = { crashed: boolean; doing: string; awayMs: number };
+export type Health = { crashed: boolean; doing: string; awayMs: number; facts: CaseFacts };
+
+/** The case ran out of its time. */
+export class OutOfTime extends Error {}
 
 /** Rejects `late` at `end`, or as much later as the game was out of play meanwhile, at most `mostMs`. */
 export function cutOff(end: number, mostMs: number, health: Health) {
@@ -8,7 +13,7 @@ export function cutOff(end: number, mostMs: number, health: Health) {
     const stop = () => {
       const left = end + Math.min(health.awayMs, mostMs) - Date.now();
       if (left > 0) timer = setTimeout(stop, left);
-      else reject(new Error(`not done after ${Math.round(mostMs / 1000)} s, while ${health.doing}`));
+      else reject(new OutOfTime(`not done after ${Math.round(mostMs / 1000)} s, while ${health.doing}`));
     };
     timer = setTimeout(stop, end - Date.now());
   });

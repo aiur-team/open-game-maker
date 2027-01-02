@@ -32,7 +32,9 @@ export function startInputChecks(deps: AppDeps, intervalMs = 15_000): { stop: ()
     const { hostTooBusy } = await import('@ogm/gm-verify');
     const settle = (gameId: string, buildId: string) =>
       settleWaitingRelease(deps, releaseRuntimeFor(deps), gameId, buildId);
-    await inputCheckTurn(deps, settle, undefined, undefined, hostTooBusy, () => checkNextUpload(deps));
+    await inputCheckTurn(deps, settle, undefined, undefined, hostTooBusy, (giveWay) =>
+      checkNextUpload(deps, undefined, undefined, giveWay),
+    );
   };
   const look = () =>
     void turn().catch((error: unknown) => deps.log({ event: 'input_check_error', reason: (error as Error).message }));
@@ -41,7 +43,7 @@ export function startInputChecks(deps: AppDeps, intervalMs = 15_000): { stop: ()
   return {
     stop: () => {
       clearInterval(timer);
-      stopPlaying();
+      stopPlaying(deps);
     },
   };
 }

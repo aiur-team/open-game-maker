@@ -63,7 +63,7 @@ export function EditConversation({
   onTasks?: Dispatch<SetStateAction<readonly string[]>>;
 }) {
   const { data: session } = useSession();
-  const { chatOpen, chatVisible = chatOpen } = usePanelNavigation();
+  const { chatOpen, chatVisible = chatOpen, chat: toggleChat } = usePanelNavigation();
   const privateConversation = privateGameConversationEnabled();
   // Something attached goes to the game's own chat, so a task open over it folds away.
   const attached = useChatStagings(editorAssetDraftKey(gameId, branchId));
@@ -105,7 +105,11 @@ export function EditConversation({
   if (privateConversation) {
     const viewerId = session?.user?.id;
     const taskId = tasks.at(-1);
-    const openTask = (id: string) => onTasks?.((open) => [...open, id]);
+    const openTask = (id: string) => {
+      onTasks?.((open) => [...open, id]);
+      /* From the menu's list, with the chat folded. */
+      if (!chatOpen) toggleChat();
+    };
     return (
       viewerId && (
         <>
@@ -123,6 +127,7 @@ export function EditConversation({
               placeholder={placeholder}
               dictationTarget={dictationTarget}
               onOpenJob={openTask}
+              handsToMenu
               onReply={onReply}
               onSent={onSent}
               onHistory={onHistory}

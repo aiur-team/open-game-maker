@@ -250,6 +250,8 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const body = await parseBody(c, RegisterGameBody);
     const ownerId = body.ownerId ?? actor.userId;
+    if (ownerId !== actor.userId && actor.platformRole !== 'admin')
+      throw new HttpError(403, 'import_owner_forbidden', 'Only an admin can import a game for someone else.');
     // The owner must be able to edit the game: an allow-list maker or admin who has signed up.
     const owner = deps.db
       .select({ role: schema.allowedUsers.role })

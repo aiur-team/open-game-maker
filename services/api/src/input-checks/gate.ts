@@ -9,6 +9,7 @@ import { buildFilesHash, readProof, signProof, type InputProof, type SignedInput
  */
 
 type Kind = InputProof['kind'];
+/** What lets a build go out; `parts` never does. */
 const KINDS: readonly Kind[] = ['override', 'before', 'check'];
 const proofKey = (kind: Kind, buildId: string) => `input-${kind}:${buildId}`;
 

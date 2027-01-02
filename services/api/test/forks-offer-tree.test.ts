@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { sha256Canonical } from '@ogm/design-log';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
@@ -337,7 +338,7 @@ function publishMergedMain(context: Awaited<ReturnType<typeof offeredWorld>>) {
       branchId: ids.main,
       buildId: ids.build,
       headRev: 1,
-      sha256: 'e'.repeat(64),
+      sha256: sha256Canonical({ entries: {}, entityOps: {} }),
       entriesJson: '[]',
       entityOpsJson: '[]',
       foldSha: 'a'.repeat(40),

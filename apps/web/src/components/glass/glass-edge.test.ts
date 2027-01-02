@@ -105,7 +105,8 @@ it("gives a big card the same edge in parts in Safari's engine", () => {
   const read = (name: string) =>
     [...css.matchAll(new RegExp(`--ogm-component-${name}: ([^;]+);`, 'g'))].map(([, v]) => v!);
   const lines = (edge: string) => edge.split(/, ?(?=inset)/);
-  const [whole, top, bottom, sides] = ['rim', 'rim-top', 'rim-bottom', 'rim-sides'].map(read);
+  const names = ['rim', 'rim-top', 'rim-bottom', 'rim-sides', 'rim-sides-between'];
+  const [whole, top, bottom, sides, between] = names.map(read);
   expect(whole).toHaveLength(6);
   for (const [index, edge] of whole!.entries()) {
     const [above, below] = [lines(top![index]!), lines(bottom![index]!)];
@@ -120,6 +121,10 @@ it("gives a big card the same edge in parts in Safari's engine", () => {
     );
     expect(darkest).toHaveLength(2);
     for (const dark of darkest) expect(dark).toBeCloseTo(1 - clear, 2);
+    /* In the editor's chat the same columns lie in its background and leave out the two strips, or those would show twice. */
+    const columns = (value: string) => value.match(/linear-gradient\((?:[^()]|\([^)]*\))*\)/g);
+    expect(columns(between![index]!)).toEqual(columns(sides![index]!));
+    expect(between![index]!.match(/0 top 28px \/ \S+ calc\(100% - 56px\)/g)).toHaveLength(2);
   }
 });
 

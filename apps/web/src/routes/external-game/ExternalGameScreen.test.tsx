@@ -12,6 +12,8 @@ import { route } from './route';
 
 let fakeJobs: MemberJob[] = [];
 let admitAutomatically = true;
+let answers: object[] = [];
+let keepsAnswers = true;
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
 vi.mock('../../features/build-chat/Chat', () => ({
   Chat: ({
@@ -64,21 +66,29 @@ const source = {
 };
 const available = { status: 'available', currentRevision: revision, upstreamRevision: nextRevision };
 
-function openScreen(update: object | Error, record: object = source) {
-  const fetcher = vi.fn(async (input: string) => {
+function openScreen(
+  update: object | Error | Promise<object>,
+  record: object = source,
+  state?: object,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
+    if (input.endsWith('/upstream-update/answer')) {
+      answers.push(JSON.parse(String(init!.body)) as object);
+      return new Response(null, { status: keepsAnswers ? 204 : 503, headers: { 'x-ogm-user-id': 'owner' } });
+    }
     if (input.endsWith('/upstream-update') && update instanceof Error) return new Response(null, { status: 503 });
     const body = input.endsWith('/external-source')
       ? record
       : input.endsWith('/upstream-update')
-        ? update
+        ? await update
         : { jobs: fakeJobs };
     return Response.json(body, { headers: { 'x-ogm-user-id': 'owner' } });
   });
   vi.stubGlobal('fetch', fetcher);
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/all/game/g1/source']}>
+      <MemoryRouter initialEntries={[{ pathname: '/all/game/g1/source', state }]}>
         <Link to="/all/game/g2/source">Other game</Link>
         <Routes>
           <Route path="/all/game/:gameId/source" element={<ExternalGameScreen />} />
@@ -92,8 +102,9 @@ function openScreen(update: object | Error, record: object = source) {
 
 afterEach(() => {
   cleanup();
-  localStorage.clear();
   fakeJobs = [];
+  answers = [];
+  keepsAnswers = true;
   admitAutomatically = true;
   vi.unstubAllGlobals();
 });
@@ -205,13 +216,16 @@ it('defers a verified update and sends the request when the creator chooses to i
   openScreen(available);
   fireEvent.click(await screen.findByRole('button', { name: 'Later' }, { timeout: 5_000 }));
   expect(screen.getByText('Update saved for later')).toBeVisible();
+  await waitFor(() => expect(answers).toEqual([{ upstreamRevision: nextRevision, answer: 'later' }]));
   expect(fakeJobs).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'View update' }));
   expect(fakeJobs).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Integrate with an agent' }));
   expect(await screen.findByText('Integrate upstream update 1111111 → 2222222')).toBeVisible();
   expect(fakeJobs).toHaveLength(1);
+  expect(answers.at(-1)).toEqual({ upstreamRevision: nextRevision, answer: 'integrate' });
   expect(fakeJobs[0]!.creatorId).toBe('owner');
+  expect(fakeJobs[0]!.plan.scope.included[0]).not.toContain('upstream/game');
   expect(fakeJobs[0]!.plan.scope.included[0]).toContain(nextRevision);
   expect(fakeJobs[0]!.plan.scope.included[0]).toContain('upstream/source/');
   expect(fakeJobs[0]!.plan.scope.included[0]).toContain('Obtain fresh documented Executor approval');
@@ -233,4 +247,84 @@ it('ports the ExternalGames board shell and update card', async () => {
 it('keeps an unverified upstream to the bare repo and names it in the tooltip', async () => {
   openScreen({ status: 'unknown' }, { ...source, verified: false });
   expect(await screen.findByText('upstream/game')).toHaveAttribute('title', 'upstream/game · Unverified source record');
+});
+
+it('keeps an update that the account put off before out of the way', async () => {
+  openScreen({ ...available, deferred: true });
+  expect(await screen.findByText('Update saved for later')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'View update' }));
+  expect(screen.getByRole('button', { name: 'Integrate with an agent' })).toBeVisible();
+});
+
+it('offers the update again when Later could not be kept', async () => {
+  keepsAnswers = false;
+  openScreen(available);
+  fireEvent.click(await screen.findByRole('button', { name: 'Later' }));
+  expect(screen.getByText('Update saved for later')).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Later' })).toBeVisible();
+});
+
+it('starts the integration chosen on the notice, but not one for another revision', async () => {
+  openScreen(available, source, { integrate: nextRevision });
+  expect(await screen.findByText('Conversation: job-1')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(await screen.findByText('Integration in progress')).toBeVisible();
+  cleanup();
+  fakeJobs = [];
+  openScreen(available, source, { integrate: '3'.repeat(40) });
+  expect(await screen.findByRole('button', { name: 'Integrate with an agent' })).toBeVisible();
+  expect(fakeJobs).toEqual([]);
+});
+
+it('still says saved for later when the screen is opened again within a minute', async () => {
+  const client = openScreen(available);
+  fireEvent.click(await screen.findByRole('button', { name: 'Later' }));
+  await waitFor(() => expect(answers).toHaveLength(1));
+  await act(async () => {});
+  cleanup();
+  openScreen(available, source, undefined, client);
+  expect(await screen.findByText('Update saved for later')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
+});
+
+it('waits for a new answer before it starts the integration chosen on the notice', async () => {
+  const client = openScreen({ status: 'upToDate' });
+  await screen.findByText('Up to date');
+  cleanup();
+  await client.invalidateQueries({ queryKey: ['external-update'] });
+  let answer!: (update: object) => void;
+  openScreen(new Promise<object>((resolve) => (answer = resolve)), source, { integrate: nextRevision }, client);
+  expect(await screen.findByText('Up to date')).toBeVisible();
+  await act(async () => answer(available));
+  expect(await screen.findByText('Conversation: job-1')).toBeVisible();
+});
+
+it('says what to do when the original cannot be read', async () => {
+  openScreen({ status: 'unreadable' });
+  expect(await screen.findByText(/^The original can’t be read\. If it is private, ask an administrator/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Integrate with an agent' })).toBeNull();
+  cleanup();
+  openScreen({ status: 'unreadable', ownerMustConnect: true });
+  const connect = 'The original can’t be read. If it is private, its owner must connect their GitHub account.';
+  expect(await screen.findByText(connect)).toBeVisible();
+});
+
+it('names the original to other editors only when the check found it public', async () => {
+  const { upstream, ...unnamed } = source;
+  let answer!: (update: object) => void;
+  openScreen(new Promise<object>((resolve) => (answer = resolve)), unnamed);
+  expect(await screen.findByText('Checking…')).toBeVisible();
+  expect(screen.queryByText('Shown to the owner only')).toBeNull();
+  await act(async () => answer({ ...available, upstream }));
+  expect(await screen.findByText('upstream/game')).toBeVisible();
+  cleanup();
+  for (const update of [new Error('offline'), { status: 'unreadable' }]) {
+    openScreen(update, unnamed);
+    expect(await screen.findByText('Not known')).toBeVisible();
+    expect(screen.queryByText('Shown to the owner only')).toBeNull();
+    cleanup();
+  }
+  openScreen(available, unnamed);
+  expect(await screen.findByText('Shown to the owner only')).toBeVisible();
 });

@@ -31,6 +31,13 @@ function assertPathSegment(value: string): void {
   if (!pathSegment.test(value)) throw new Error(`invalid release id: ${value}`);
 }
 
+/**
+ * The design that a copy of a game starts with, beside its first build. That build is the original's own and lacks what
+ * was changed between it and the release (#5296).
+ */
+export const startDesignFile = (root: string, gameId: string, buildId: string): string =>
+  join(root, gameId, `${buildId}.design.json`);
+
 export class FsBaseDocSource implements BaseDocSource {
   readonly #root: string;
 
@@ -39,6 +46,12 @@ export class FsBaseDocSource implements BaseDocSource {
   }
 
   async load(gameId: string, buildId: string): Promise<DesignDoc> {
+    assertPathSegment(gameId);
+    assertPathSegment(buildId);
+    const start = await readFile(startDesignFile(this.#root, gameId, buildId), 'utf8').catch((error: unknown) => {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    });
+    if (start !== undefined) return DesignDocSchema.parse(JSON.parse(start));
     return DesignDocSchema.parse(await this.#readJson(gameId, buildId, 'design', 'design.json'));
   }
 

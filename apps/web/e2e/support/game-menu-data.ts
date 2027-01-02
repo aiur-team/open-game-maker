@@ -97,6 +97,7 @@ export async function installMenuData(page: Page, taskGameId?: string) {
           { id: 'g_mine', title: 'Goblin Cellar Zen', creatorName: 'Kit', published: false },
         ],
       });
+    if (path === '/games/game/fork-check') return json({ state: 'ready', refusal: null });
     if (path === '/games/game/review-rounds')
       return json({
         rounds: [

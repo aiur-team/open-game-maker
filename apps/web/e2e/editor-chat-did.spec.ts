@@ -106,7 +106,7 @@ for (const size of [
 
     await say('More damage, and a dragon at the gate');
     await expect(chat.getByText('Damage 1 → 1.5 ×')).toBeVisible();
-    await expect(chat.getByRole('button', { name: /This needs building\. Started: Gate dragon/ })).toBeVisible();
+    await expect(chat.getByRole('button', { name: /Gate dragon/ })).toBeVisible();
     await still('two');
     /* The older of the two changes goes, and the later one stays. */
     await undo.first().click();

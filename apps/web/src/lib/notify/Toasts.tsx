@@ -11,7 +11,8 @@ import './toasts.css';
 const SHOW_MS = 6000;
 
 export function Toasts({ playActions = true }: { playActions?: boolean }) {
-  const toasts = useNotify((s) => s.toasts);
+  const all = useNotify((s) => s.toasts);
+  const toasts = playActions ? all : all.filter(({ about }) => !about);
   return (
     <>
       <div className="notify-announcements" role="status" aria-atomic={false} aria-relevant="additions">
@@ -54,18 +55,22 @@ function ToastLine({ toast, playActions }: { toast: Toast; playActions: boolean 
     <GlassToast
       announce={false}
       className="notify-stays notify-choices"
-      action={toast.choices.map(({ label, choose }) => (
-        <GlassButton
-          key={label}
-          size="sm"
-          onClick={() => {
-            dismissToast(toast.id);
-            choose();
-          }}
-        >
-          {label}
-        </GlassButton>
-      ))}
+      action={toast.choices.map((choice) =>
+        choice.open ? (
+          <OpenChoice key={choice.label} label={choice.label} open={choice.open} toastId={toast.id} />
+        ) : (
+          <GlassButton
+            key={choice.label}
+            size="sm"
+            onClick={() => {
+              dismissToast(toast.id);
+              choice.choose();
+            }}
+          >
+            {choice.label}
+          </GlassButton>
+        ),
+      )}
     >
       {toast.text}
     </GlassToast>
@@ -73,6 +78,29 @@ function ToastLine({ toast, playActions }: { toast: Toast; playActions: boolean 
     <GlassToast announce={false} className={toast.stays ? 'notify-stays' : undefined}>
       {toast.text}
     </GlassToast>
+  );
+}
+
+function OpenChoice({
+  label,
+  open,
+  toastId,
+}: {
+  label: string;
+  open: { to: string; state: Record<string, string> };
+  toastId: number;
+}) {
+  const navigate = useNavigate();
+  return (
+    <GlassButton
+      size="sm"
+      onClick={() => {
+        dismissToast(toastId);
+        void navigate(open.to, { state: open.state });
+      }}
+    >
+      {label}
+    </GlassButton>
   );
 }
 

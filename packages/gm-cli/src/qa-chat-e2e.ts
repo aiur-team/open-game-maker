@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { VoiceTokenRequest, VoiceTokenResponse } from '@ogm/contracts';
 
 import { qaAppCookie } from './qa-app-routes.js';
+import { UNFINISHED_GAME } from './qa-chat-access.js';
 import { newChatWork, type ChatWork } from './qa-chat-audit.js';
 import {
   chatSendPath,
@@ -124,6 +125,8 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
       // One draft holds the whole check: opening another after the refresh means Talk lost the conversation.
       if (target.surface === 'new-game' && method === 'POST' && url.pathname === NEW_DRAFT)
         return draftId === undefined;
+      // The app keeps the maker's unfinished New Game for their other devices (#5135).
+      if (target.surface === 'new-game' && method === 'PUT' && url.pathname === UNFINISHED_GAME) return true;
       if (target.surface === 'editor' || target.surface === 'game') {
         const game = `/api/v1/games/${encodeURIComponent(target.gameId)}`;
         const lease = `${game}/branches/main/lease`;

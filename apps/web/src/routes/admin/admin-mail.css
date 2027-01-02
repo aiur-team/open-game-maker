@@ -8,6 +8,7 @@
 }
 .admin-mail-count {
   margin-inline-start: 4px;
+  color: var(--access-art-9);
 }
 .admin-mail-envelope {
   display: grid;
@@ -38,6 +39,9 @@
 .admin-mail-subject[data-unopened] {
   color: var(--ogm-component-white);
 }
+:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .admin-mail-subject[data-unopened] {
+  color: inherit;
+}
 .admin-mail-row-content small {
   color: var(--ogm-ink-muted);
   font: var(--ogm-component-row-detail-font);
@@ -51,6 +55,9 @@
   color: var(--ogm-ink-muted);
   font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
   font-variant-numeric: tabular-nums;
+}
+:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .admin-mail-row-meta > .ogm-unread-dot {
+  background: color-mix(in srgb, var(--ogm-role-working) 45%, black);
 }
 .admin-mail-message {
   display: flex;

@@ -42,6 +42,8 @@ async function fixture(record = true) {
   git('add', 'ogm.import-recipe.json');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-F', message, '--quiet');
   git('remote', 'add', 'origin', 'https://github.com/its-everdred/imported-game.git');
+  /* The owner may read a private original, so the name is there. */
+  deps.config.instanceOwnerId = X.creator.userId;
   const game = createGameRow(deps.db, {
     ownerId: X.creator.userId,
     title: 'Imported game',
