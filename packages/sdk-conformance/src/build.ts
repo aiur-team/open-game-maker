@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { copyFile, mkdir, readdir, readFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import type { BuildKind } from './types.js';
@@ -31,6 +31,11 @@ function run(command: string, args: string[], cwd: string, env: Record<string, s
   });
 }
 
+async function placeIndex(dir: string, kind: BuildKind): Promise<void> {
+  await mkdir(join(dir, 'g/conf', kind), { recursive: true });
+  await copyFile(join(dir, 'index.html'), join(dir, 'g/conf', kind, 'index.html'));
+}
+
 /**
  * Builds the game once per kind with the OGM-022 build-kind flag: Vite `--mode <kind>` and
  * `GM_BUILD=<kind>` (the templates read one or the other into `__GM_BUILD__`). Each build's
@@ -43,8 +48,27 @@ export async function buildKinds(gameDir: string, outDir: string): Promise<Recor
     await run('pnpm', ['exec', 'vite', 'build', '--mode', kind, '--outDir', dir, '--emptyOutDir'], gameDir, {
       GM_BUILD: kind,
     });
-    await mkdir(join(dir, 'g/conf', kind), { recursive: true });
-    await copyFile(join(dir, 'index.html'), join(dir, 'g/conf', kind, 'index.html'));
+    await placeIndex(dir, kind);
+    dirs[kind] = dir;
+  }
+  return dirs;
+}
+
+/**
+ * Copies a finished folder to where a build would be, so it is served and checked like one. Without a published folder
+ * the test build stands in for it, and C8 stays unchecked.
+ */
+export async function copyFinished(
+  gameDir: string,
+  outDir: string,
+  publishedDir = gameDir,
+): Promise<Record<BuildKind, string>> {
+  const dirs = {} as Record<BuildKind, string>;
+  for (const kind of BUILD_KINDS) {
+    const dir = join(outDir, `build-${kind}`);
+    await rm(dir, { force: true, recursive: true });
+    await cp(kind === 'published' ? publishedDir : gameDir, dir, { recursive: true });
+    await placeIndex(dir, kind);
     dirs[kind] = dir;
   }
   return dirs;

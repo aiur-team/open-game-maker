@@ -63,6 +63,29 @@ memfs: { root: '/home/web_user/game', exclude: ['logs', 'cache/shaders'] },
 - A save with a file that is excluded now is refused. Raise `saveSchemaVersion` when `exclude` grows over saved files.
 - The Emscripten family's own config still takes `files` only.
 
+## Checking a game with `gm-sdk check`
+
+`gm-sdk check <dir>` builds the game with Vite, or takes a finished folder as it is. A finished folder has `index.html`
+and a `manifest.json` with the `external-game` capability, and no `src/game.ts`. An imported game's `gm.manifest.json`
+still means a Vite build.
+
+```sh
+gm-sdk check dist/test --published dist/published
+```
+
+- The first folder must be a test build, because most checks ask the game questions that a published build refuses.
+- `--published` names the published build of the same game. Without it, C8 stays unchecked. The private import asks for
+  C8, so it needs both.
+- Files are copied into the report folder and served with the games host's headers. Nothing is built.
+
+An imported game may now declare `saves`, in a Vite build or a finished folder. It saves through `storage` or through its
+own `ExternalSavePort` (`save`), whose `data` is JSON or the bytes of `packImportedSave`. C3 lets the game run, pauses
+it, and starts a fresh frame from the save it wrote; C4 does the same with a previous save. Both prove that the game
+starts from the save, not that it shows the right state. Compare that with `registerShimConformance`. In the report's
+`save.json`, the bytes stand as `{ "$bytes": "<base64>" }`.
+
+Publishing a finished folder without a Vite build is not part of this.
+
 ## Node staging
 
 Import `ShimStageV1<Config>` from `@gm/sdk/shim-core/stage` in staging code. Its `stage(config, pins)` receives the expected upstream version and root-relative paths with SHA-256 hashes. Its result records the upstream version and output paths and hashes. The family stage implementation verifies containment, exact versions and hashes, and any required native patch anchors before exposing build output. Browser shims import their runtime contract from `@gm/sdk/shim-core`. [mGBA staging example](shim-mgba.md#what-a-game-supplies)

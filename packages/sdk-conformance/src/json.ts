@@ -1,4 +1,5 @@
 import type { Patch } from '@ogm/contracts/bridge';
+import type { SaveData } from '@ogm/contracts/game';
 
 export function pointerSegments(pointer: string): string[] {
   return pointer
@@ -44,4 +45,20 @@ export function firstDifference(left: unknown, right: unknown, path = ''): strin
     }
   }
   return path || '/';
+}
+
+/** A save as text. The bytes of an imported game's save become base64; any other save is plain JSON. */
+export function formatSave(save: SaveData<unknown>): string {
+  return JSON.stringify(
+    save,
+    (_key, value: unknown) => (value instanceof Uint8Array ? { $bytes: Buffer.from(value).toString('base64') } : value),
+    2,
+  );
+}
+
+export function parseSave(text: string): SaveData<unknown> {
+  return JSON.parse(text, (_key, value: unknown) => {
+    const bytes = value && typeof value === 'object' && '$bytes' in value ? value.$bytes : undefined;
+    return typeof bytes === 'string' ? new Uint8Array(Buffer.from(bytes, 'base64')) : value;
+  }) as SaveData<unknown>;
 }

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { firstDifference, getPointer, setPointer } from '../src/json.js';
+import { firstDifference, formatSave, getPointer, parseSave, setPointer } from '../src/json.js';
+
+describe('saves as text', () => {
+  it('keeps the bytes of an imported save and leaves other saves plain JSON', () => {
+    const save = { saveSchemaVersion: 2, data: Uint8Array.of(0, 255, 7) };
+    expect(parseSave(formatSave(save))).toEqual(save);
+    const plain = { saveSchemaVersion: 1, data: { x: [1, null], name: 'a' } };
+    expect(formatSave(plain)).toBe(JSON.stringify(plain, null, 2));
+  });
+});
 
 describe('json pointers', () => {
   it('reads and writes escaped segments without touching the source', () => {

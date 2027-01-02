@@ -1,6 +1,6 @@
 import { firstDifference } from '../json.js';
 import type { Check } from '../types.js';
-import { fail, message, pass, unchecked, withSession } from './util.js';
+import { fail, message, pass, restartsToRestore, unchecked, withSession } from './util.js';
 
 /** A4 §10.3 (4): a previous release's save restores (migrating when its version is one behind). */
 export const c04Migrate: Check = {
@@ -9,6 +9,15 @@ export const c04Migrate: Check = {
   async run(ctx) {
     const save = ctx.previous?.save ?? ctx.saveFixture;
     if (!save) return unchecked('no previous save (--previous save.json or tests/fixtures/save.previous.json)');
+    if (restartsToRestore(ctx)) {
+      try {
+        return await withSession(ctx, { save }, async () =>
+          pass(`a fresh start took the previous save v${save.saveSchemaVersion}; what it holds is not checked here`),
+        );
+      } catch (error) {
+        return fail(`the game did not start from the previous save v${save.saveSchemaVersion}: ${message(error)}`);
+      }
+    }
     return withSession(ctx, {}, async (session) => {
       const before = (await session.saves()).length;
       try {

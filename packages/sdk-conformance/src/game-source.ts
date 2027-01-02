@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { gameManifestSchema, type ControlDecl, type GameModule, type SaveData } from '@ogm/contracts/game';
 import { build } from 'esbuild';
 
+import { parseSave } from './json.js';
 import type { GameSource, PreviousBuild } from './types.js';
 
 type AnyModule = GameModule<unknown, unknown>;
@@ -38,21 +39,32 @@ export async function designEntityIds(dir: string): Promise<string[]> {
   return ids;
 }
 
+/** What the runner needs from an imported game: its manifest, and no controls or design of its own. */
+function externalSource(dir: string, descriptor: unknown): GameSource {
+  const manifest = gameManifestSchema.parse(descriptor);
+  if (manifest.deterministic || manifest.net || manifest.scenarios?.length)
+    throw new Error('External replay, multiplayer and scenarios require game-specific integrations');
+  return {
+    dir,
+    manifest: { ...manifest, palette: { categories: [], items: [] }, tools: [], gizmos: {}, editorPanels: [] },
+    controls: [],
+    design: { schemaVersion: 1, globals: {}, entities: {} },
+    entityIds: [],
+    hasMigrateOverride: false,
+  };
+}
+
+const isExternal = (descriptor: { capabilities?: unknown } | undefined) =>
+  Array.isArray(descriptor?.capabilities) && descriptor.capabilities.includes('external-game');
+
 /** Read an external descriptor without importing the upstream source, or bundle an SDK GameModule for Node. */
 export async function loadGame(gameDir: string, workDir: string): Promise<GameSource> {
   const descriptor = await readJsonIfPresent<{ capabilities?: unknown }>(join(gameDir, 'gm.manifest.json'));
-  if (Array.isArray(descriptor?.capabilities) && descriptor.capabilities.includes('external-game')) {
-    const manifest = gameManifestSchema.parse(descriptor);
-    if (manifest.saves || manifest.deterministic || manifest.net || manifest.scenarios?.length)
-      throw new Error('External saves, replay, multiplayer and scenarios require game-specific integrations');
-    return {
-      dir: gameDir,
-      manifest: { ...manifest, palette: { categories: [], items: [] }, tools: [], gizmos: {}, editorPanels: [] },
-      controls: [],
-      design: { schemaVersion: 1, globals: {}, entities: {} },
-      entityIds: [],
-      hasMigrateOverride: false,
-    };
+  if (isExternal(descriptor)) return externalSource(gameDir, descriptor);
+  if (!existsSync(join(gameDir, 'src/game.ts')) && existsSync(join(gameDir, 'index.html'))) {
+    const built = await readJsonIfPresent<{ capabilities?: unknown }>(join(gameDir, 'manifest.json'));
+    if (isExternal(built)) return { ...externalSource(gameDir, built), finished: true };
+    if (built) throw new Error('A finished folder needs the external-game capability in its manifest.json');
   }
   const outfile = join(workDir, 'game.mjs');
   await build({
@@ -97,8 +109,13 @@ export async function loadPrevious(dir: string): Promise<PreviousBuild> {
   return {
     controlIds: (manifest.controls ?? []).map((control) => control.id),
     entityIds: await designEntityIds(join(dir, 'design')),
-    save: existsSync(savePath) ? (JSON.parse(await readFile(savePath, 'utf8')) as SaveData<unknown>) : undefined,
+    save: existsSync(savePath) ? parseSave(await readFile(savePath, 'utf8')) : undefined,
   };
+}
+
+export async function loadSaveFixture(gameDir: string): Promise<SaveData<unknown> | undefined> {
+  const path = join(gameDir, 'tests/fixtures/save.previous.json');
+  return existsSync(path) ? parseSave(await readFile(path, 'utf8')) : undefined;
 }
 
 export async function readJsonIfPresent<T>(path: string): Promise<T | undefined> {
