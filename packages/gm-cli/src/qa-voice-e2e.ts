@@ -4,6 +4,7 @@ import { qaNetworkReason } from './qa-deployment.js';
 import { openRunningTicket, openTaskMessages, openTicketBuilds } from './qa-review-checks.js';
 import { disableBackdropFilter } from './qa-play-frame-rate.js';
 import { finishVoiceLiveCall } from './qa-voice-live.js';
+import { watchVoiceSockets } from './qa-voice-sockets.js';
 import { sendDictation, ticketChatPaths, withVoiceSaid } from './qa-voice-send.js';
 import { openVoiceRecording, writeVoiceReport, type VoiceEvidence } from './qa-voice-recording.js';
 import { replyAudio, replyFailure, waitForReply } from './qa-voice-reply.js';
@@ -90,6 +91,8 @@ export type VoiceStep = {
   name: 'new-game-dictation' | 'dictation' | 'two-way' | 'executor-text' | 'executor-dictation' | 'executor-two-way';
   ok: boolean;
   failure?: string;
+  /** On a failed step: the error codes the voice service sent during it, and only then. Empty when it sent none. */
+  voiceErrors?: string[];
   detail?: string;
   url?: string;
 };
@@ -436,7 +439,6 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
   const stills: string[] = [];
   const steps: VoiceStep[] = [];
   const liveSockets: string[][] = [];
-  const dictationSockets: string[][] = [];
   const cost: VoiceCost = { characters: null, audioSentSeconds: 0, callSeconds: 0 };
   let callStarted: number | undefined;
   const clips = Object.fromEntries(
@@ -459,15 +461,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
     // Software WebKit drawing the glass on a loaded host starves the page, so taps never settle (#2131).
     if (webkit) await context.addInitScript(disableBackdropFilter);
     const page = (recordedPage = await context.newPage());
-    page.on('websocket', (socket) => {
-      if (!socket.url().includes('/ws/voice')) return;
-      const frames: string[] = [];
-      const sockets = new URL(socket.url()).searchParams.get('mode') === 'dictate' ? dictationSockets : liveSockets;
-      sockets.push(frames);
-      socket.on('framereceived', ({ payload }) => {
-        if (typeof payload === 'string') frames.push(payload);
-      });
-    });
+    const { dictationSockets, stepSockets } = watchVoiceSockets(page, liveSockets);
     const still = async (label: string) => {
       const file = join(config.out, `voice-${stills.length + 1}-${label}.png`);
       await page.screenshot({ path: file });
@@ -481,7 +475,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
       } catch (captureError) {
         failure += `\nScreenshot failed: ${String(captureError)}`;
       }
-      steps.push({ name, ok: false, failure, url });
+      steps.push({ name, ok: false, failure, voiceErrors: tallyFrames(stepSockets.flat()).errors, url });
     };
     const dialog = page
       .getByRole('dialog', { name: TITLE })
@@ -489,6 +483,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
     let reopenForVoice = false;
 
     try {
+      stepSockets.length = 0;
       await openNewGameChat(page, context, config.origin, fixture.draftId);
       const firstSocket = dictationSockets.length;
       const text = await dictateOn(
@@ -510,6 +505,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
     }
 
     try {
+      stepSockets.length = 0;
       await openChat(page, config.origin);
       const firstSocket = dictationSockets.length;
       // Activity opens the fixture's ticket conversation, or its job chat when it lists the fixture's job.
@@ -533,6 +529,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
     }
 
     try {
+      stepSockets.length = 0;
       if (reopenForVoice || !(await dialog.isVisible())) await openChat(page, config.origin);
       liveSockets.length = 0;
       callStarted = Date.now();
@@ -572,7 +569,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
           detail: `the app played ${reply.played.toFixed(1)} s of a ${reply.received.toFixed(1)} s reply`,
         });
     } catch (error) {
-      await failed('two-way', await withVoiceSaid(error, dialog, [dictationSockets.at(-1), ...liveSockets]));
+      await failed('two-way', await withVoiceSaid(error, dialog, stepSockets));
     }
   } finally {
     if (callStarted !== undefined) cost.callSeconds = (Date.now() - callStarted) / 1000;

@@ -1378,7 +1378,8 @@ conversation from Activity. The check replaces the microphone with recorded spee
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, and saves stills, a silent `voice-e2e.webm` clip, and `voice-e2e.json` (SHA, browser,
 steps, socket tally and cost) in `assets-local/review/app/voice-e2e/<sha>/` for Chromium or `voice-e2e-webkit/<sha>/`
-for WebKit. It prints `cost elevenlabs characters=<n> minutes=<m> audio_sent_s=<s>
+for WebKit. Below each failed step it prints the error codes the voice service sent during that step
+(`voice service errors: <codes>`, or `none`; `voiceErrors` in the JSON). It prints `cost elevenlabs characters=<n> minutes=<m> audio_sent_s=<s>
 call_s=<s>` (characters are the account's usage before and after, so another session at the same time counts too;
 `unknown` without `ELEVENLABS_API_KEY`) and ends with `exit=<n> qa-voice-e2e`. Each run spends ElevenLabs
 transcription and conversational-AI credits, so it runs only when voice code changes: `ogm-qa-review-hook` runs it after
