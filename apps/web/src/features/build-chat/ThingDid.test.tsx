@@ -31,18 +31,26 @@ afterEach(() => {
 });
 
 /** The chat beside an editor with two imps, whose answer to any message is this step (#4482). */
-async function openChat(step: object, labels = { a: 'Big imp', b: 'Small imp' }) {
-  let depth = 0;
-  const undo = vi.fn(() => void (depth -= 1));
+async function openChat(step: object, labels = { a: 'Big imp', b: 'Small imp' }, earlier = 0) {
+  /* As the editor, it keeps the last 20. */
+  let steps: object[] = [];
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener));
+  const act = () => {
+    steps = [...steps, {}].slice(-20);
+    for (const listener of listeners) listener();
+  };
+  for (let n = 0; n < earlier; n += 1) act();
+  const undo = vi.fn(act);
   const one = (id: string) => ({ id, label: labels[id as 'a'], kind: 'imp', thing: {}, data: {} }) as PlacedThing;
   const tools: ThingsTools = {
     all: () => ['a', 'b'],
     thing: (id) => (id ? one(id) : undefined),
     marked: () => [],
-    remove: vi.fn(() => void (depth += 1)),
-    set: vi.fn(() => void (depth += 1)),
+    remove: vi.fn(act),
+    set: vi.fn(act),
     copy: vi.fn(),
-    moveBeside: vi.fn(async () => Boolean((depth += 1))),
+    moveBeside: vi.fn(async () => (act(), true)),
     selection: [],
   };
   leave = offerContext(editorAssetDraftKey('g_1', 'main'), {
@@ -50,7 +58,7 @@ async function openChat(step: object, labels = { a: 'Big imp', b: 'Small imp' })
     read: () => context,
     editor: {
       ...{ controls: [], sessionStore: designServer(shipped).store },
-      ...{ things: () => tools, history: { depth: () => depth, undo } },
+      ...{ things: () => tools, history: { steps: () => steps, undo, subscribe } },
     },
   });
   const sent: Record<string, unknown>[] = [];
@@ -75,7 +83,7 @@ async function openChat(step: object, labels = { a: 'Big imp', b: 'Small imp' })
   );
   await waitFor(() => expect(screen.queryByText('Loading conversation…')).toBeNull());
   fireEvent.click(enterComposerText('that one'));
-  return { tools, undo, sent, reports };
+  return { tools, undo, act, sent, reports };
 }
 const did = () => document.querySelector('.build-chat-did')?.textContent;
 
@@ -90,6 +98,17 @@ it('colours only the marked thing at once, says it, and takes it back with the t
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(did()).toBe('Undone'));
   expect(undo).toHaveBeenCalledOnce();
+});
+
+// #5285: with 20 steps kept, one more did not change their number.
+it('offers Undo after many steps, and no longer once something else was changed', async () => {
+  const step = { who: { marks: [1] }, look: { tint: '#2f6bff' }, label: 'Imp', ids: ['b'] };
+  const { act } = await openChat(step, undefined, 20);
+  await waitFor(() => expect(did()).toBe('Imp: Undo'));
+  const button = screen.getByRole('button', { name: 'Undo' });
+  act();
+  await waitFor(() => expect(did()).toBe('Imp: '));
+  expect(button).not.toBeInTheDocument();
 });
 
 it('says what it moved, with Undo', async () => {

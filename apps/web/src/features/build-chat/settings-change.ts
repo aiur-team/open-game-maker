@@ -3,11 +3,12 @@ import type { StoreApi } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
 import { UNSAVED_EDITS } from '../../lib/unsaved-edits';
-import { applyChange, undoChange, type ChangeEditor } from '../editor/chat-change/apply';
+import { applyChange, undoChange } from '../editor/chat-change/apply';
 import { applyThings } from '../editor/chat-change/apply-things';
 import { changeLine, onlyAsks, spokenLine } from '../editor/chat-change/decide';
 import { changeEditor } from './context-draft';
 import { chosen, whichOne } from './which-one';
+import { thingSteps } from './thing-steps';
 import type { GameConversationTurn } from './game-conversation-turns';
 import type { threadPaths } from './game-conversation-paths';
 
@@ -46,12 +47,7 @@ function unsentReport(viewerId: string, turnId: string) {
 /** The settings a chat changes in the editor that is open on this page. */
 export function settingsChanges({ store, paths, viewerId, settingsKey, accept }: Thread) {
   const making = new Set<string>();
-  /* How many steps Undo had before a step for placed things: its Undo stays while that step is the last one. */
-  const before = new Map<string, number>();
-  const thingsUndo = (editor: ChangeEditor | undefined, turn: GameConversationTurn) => {
-    const depth = before.get(turn.id);
-    return depth !== undefined && editor?.history?.depth() === depth + 1 ? editor.history : undefined;
-  };
+  const steps = thingSteps(() => changeEditor(settingsKey)?.history);
   // A page that closes still sends it.
   const post = (turn: GameConversationTurn, json: object) =>
     api<GameConversationTurn>(paths.change(turn.id), {
@@ -97,11 +93,11 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
       const [first] = turn.change;
       if (first && isThingStep(first)) {
         const { things, history } = editor;
-        const depth = history?.depth();
-        const did = things && depth !== undefined ? await applyThings(things(), first) : undefined;
+        const made = steps.before(turn.id);
+        const did = things && history ? await applyThings(things(), first) : undefined;
         if (!did) return;
         // Where nothing changed, Undo would take back something else.
-        if (did.ids.length) before.set(turn.id, depth!);
+        if (did.ids.length) made();
         accept({ ...turn, changed: [did] });
         return void report({ ...turn, changed: [did] });
       }
@@ -123,14 +119,18 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
     whichOne: (turn: GameConversationTurn) => whichOne(changeEditor(settingsKey), turn),
     choose: (turn: GameConversationTurn, id: string) => make(chosen(turn, id), true),
     /** Whether the top bar's Undo would take back just this turn's step for placed things. */
-    canUndoThings: (turn: GameConversationTurn) => Boolean(thingsUndo(changeEditor(settingsKey), turn)),
+    canUndoThings: (turn: GameConversationTurn) => Boolean(steps.undoOf(turn.id)),
     /** Only for the answer to a message this page has just sent. */
     makeNow: (turn: GameConversationTurn) => (onlyAsks(turn.message) ? Promise.resolve() : make(turn, false)),
     press: (turn: GameConversationTurn) => make(turn, true),
-    async undo({ id, changed }: GameConversationTurn) {
+    /** Takes back this turn's step for placed things, and says whether it still could. */
+    undoThings(turn: GameConversationTurn): boolean {
+      const history = steps.undoOf(turn.id);
+      history?.undo();
+      return history !== undefined;
+    },
+    async undo({ changed }: GameConversationTurn) {
       const editor = changeEditor(settingsKey);
-      const [first] = changed ?? [];
-      if (first && 'did' in first) return thingsUndo(editor, { id } as GameConversationTurn)?.undo();
       if (editor && changed) await undoChange(editor, changed as ChangedValue[]);
     },
     /** Starts work with the words of the message. */

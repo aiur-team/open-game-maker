@@ -64,6 +64,8 @@ function change(key: string, next: SceneWork): void {
 onOtherAccount(() => works.setState({}, true));
 
 export const sceneWork = (gameId: string, scene: string): SceneWork => workAt(keyOf(gameId, scene));
+/** Called after any change to the work on a scene. */
+export const watchSceneWork = (listener: () => void): (() => void) => works.subscribe(listener);
 export const useSceneWork = (gameId: string, scene: string): SceneWork =>
   useStore(works, (all) => all[keyOf(gameId, scene)] ?? none);
 export function setSceneDrawing(gameId: string, scene: string, drawing: SceneDrawing): void {

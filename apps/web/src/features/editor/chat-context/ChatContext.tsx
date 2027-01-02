@@ -6,7 +6,7 @@ import { offerContext, type ContextChip } from '../../build-chat/context-draft';
 import { unitOf, type History } from '../map/edit';
 import { useOpenMap } from '../map/open-map';
 import { useThing } from '../place/attach';
-import { sceneWork, useSceneWork } from '../scenes/scene-work';
+import { sceneWork, useSceneWork, watchSceneWork } from '../scenes/scene-work';
 import { useEditorShell } from '../shell';
 import { clearPointing, heardPointing, takeHeard, usePointing } from '../point/point-store';
 import { usePlacedThings } from '../tools/placed-things';
@@ -160,13 +160,17 @@ export function ChatContext() {
   live.current = { placed, map, undo: editor.onUndo };
   const settings = useMemo(() => {
     if (isTrial) return undefined;
-    const depth = () => {
+    const steps = () => {
       const open = live.current.map;
-      return open === undefined
-        ? (sessionStore.getState().steps?.length ?? 0)
-        : (sceneWork(gameId, open).drawing?.history.past.length ?? 0);
+      if (open === undefined) return sessionStore.getState().steps ?? [];
+      const drawn = sceneWork(gameId, open).drawing?.history;
+      return drawn ? [...drawn.past, drawn.present] : [];
     };
-    const history = { depth, undo: () => live.current.undo() };
+    const subscribe = (listener: () => void) => {
+      const stops = [sessionStore.subscribe(listener), watchSceneWork(listener)];
+      return () => stops.forEach((stop) => stop());
+    };
+    const history = { steps, subscribe, undo: () => live.current.undo() };
     return { controls, sessionStore, next, things: () => live.current.placed, history };
   }, [isTrial, controls, sessionStore, next, gameId]);
   const point = useMemo(

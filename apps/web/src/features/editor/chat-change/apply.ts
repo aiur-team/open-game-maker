@@ -23,8 +23,8 @@ export type ChangeEditor = {
   next?: string;
   /** The placed things of the open canvas, as they are now (#4482). */
   things?: () => ThingsTools;
-  /** How many steps the top bar's Undo can take back on the open canvas, and that Undo. */
-  history?: { depth(): number; undo(): void };
+  /** The latest states or steps of the open canvas, the newest last and each its own object, and the top bar's Undo. */
+  history?: { steps(): readonly unknown[]; undo(): void; subscribe(listener: () => void): () => void };
 };
 
 const set = ({ control, to }: { control: string; to: unknown }): EditorCommand => ({

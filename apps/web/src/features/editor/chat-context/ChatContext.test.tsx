@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ControlDecl, DesignDoc } from '@ogm/contracts/browser';
 
-import { removeContextPart, sendsContext, takeContext, useContextChips } from '../../build-chat/context-draft';
+import {
+  changeEditor,
+  removeContextPart,
+  sendsContext,
+  takeContext,
+  useContextChips,
+} from '../../build-chat/context-draft';
 import { selectPieces } from '../map/open-map';
 import { pieceOf, record, undo } from '../map/edit';
 import { AssetCards } from '../place/AssetCards';
@@ -85,6 +91,26 @@ describe('a map scene', () => {
       { did: 'undo', id: 'object:crate-1' },
       { did: 'edit', id: 'object:crate-1' },
     ]);
+  });
+
+  // #5285: an Undo and another step leave as many steps as before.
+  it('gives the chat each step as its own, and tells it of a new one', async () => {
+    stubMap({ objects: { 'crate-1': { asset: CRATE, layer: 'props', pose: { x: 1, y: 0 } } } as never });
+    await openScene({ slots, chatKey });
+    const history = changeEditor(chatKey)!.history!;
+    const told = vi.fn();
+    const stop = history.subscribe(told);
+    const show = (next: ReturnType<typeof drawing>['history']) =>
+      act(() => setSceneDrawing('game', sent().scene!, { ...drawing(), history: next }));
+    show(record(drawing().history, { ...present() }));
+    expect(told).toHaveBeenCalled();
+    stop();
+    const first = history.steps();
+    show(undo(drawing().history));
+    show(record(drawing().history, { ...present() }));
+    expect(history.steps()).toHaveLength(first.length);
+    expect(history.steps().at(-2)).toBe(first.at(-2));
+    expect(history.steps().at(-1)).not.toBe(first.at(-1));
   });
 
   it('counts the steps on it', async () => {
