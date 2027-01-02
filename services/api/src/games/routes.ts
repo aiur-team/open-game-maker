@@ -27,6 +27,7 @@ import {
   isGameProvisioning,
   listGames,
   mayReachTestGame,
+  ownerCheck,
   ownerFor,
   ownerNames,
 } from './games.js';
@@ -172,7 +173,7 @@ const routes = new Hono<ApiBindings>()
           ownerId: principal.userId,
           title: body.title,
           ...(body.logo
-            ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
+            ? { newGameLogo: chooseGameLogo(deps, [principal.userId], body.title, body.logo) ?? undefined }
             : {}),
           repoVisibility: body.repoVisibility,
         });
@@ -238,11 +239,12 @@ const routes = new Hono<ApiBindings>()
             .all()
             .map((row) => row.gameId),
     );
+    const owns = ownerCheck(db, principal.userId);
     const canPlayByGame = new Map(
       games.map((game) => [
         game.id,
         authorize(actorFromPrincipal(principal), 'game.play', {
-          ownerId: ownerFor(db, game, principal.userId),
+          ownerId: ownerFor(db, game, principal.userId, owns),
           visibility: game.visibility,
           releaseState: game.releaseState,
           granted: granted.has(game.id),
@@ -269,7 +271,7 @@ const routes = new Hono<ApiBindings>()
     const responseGames = await Promise.all(
       games.map(async (game) => {
         const canPlay = canPlayByGame.get(game.id) === true;
-        const ownerId = ownerFor(db, game, principal.userId);
+        const ownerId = ownerFor(db, game, principal.userId, owns);
         const viewerMedia = media.get(game.id);
         const card = cardMedia.get(game.id);
         const trailerUrl = trailers.get(game.id);
@@ -281,7 +283,7 @@ const routes = new Hono<ApiBindings>()
           ...listedGameResponse(db, game),
           creatorName: creatorNames.get(game.id),
           ...(canPlay ? {} : { repo: null, ownerId: '' }),
-          canManageAccess: principal.capability === 'creator' && hasOwnerRights(c.get('deps'), game, principal),
+          canManageAccess: principal.capability === 'creator' && hasOwnerRights(c.get('deps'), game, principal, owns),
           canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
             ownerId,
             gameAccess: access.get(game.id),
@@ -439,10 +441,9 @@ const routes = new Hono<ApiBindings>()
         ? assignSlug(deps.db, title, { gameId: game.id, slug: game.slug })
         : game.slug;
     deps.db.transaction((tx) => {
-      const logoChange =
-        logo === undefined ? {} : { newGameLogo: chooseGameLogo(deps, game.ownerId, title ?? game.title, logo) };
+      const newGameLogo = logo && chooseGameLogo(deps, [principal.userId, game.ownerId], title ?? game.title, logo);
       tx.update(schema.games)
-        .set({ ...changes, slug, ...logoChange })
+        .set({ ...changes, slug, newGameLogo })
         .where(eq(schema.games.id, game.id))
         .run();
       if (

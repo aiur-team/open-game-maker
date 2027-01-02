@@ -227,6 +227,88 @@ it('lets only the main owner and administrators change who else owns a game', as
   expect(rows()).toEqual([]);
 });
 
+it('takes no change of owners from a main owner who is no maker any more', async () => {
+  const { deps, call, add } = await setup();
+  await add();
+  setAllowedRole(deps.db, 'o@example.test', 'player');
+  expect((await call(ids.owner, 'PUT', `${owners}/${stranger}`)).status).toBe(403);
+  expect((await call(ids.owner, 'DELETE', seat)).status).toBe(403);
+  expect(deps.db.select().from(schema.gameOwners).all()).toHaveLength(1);
+});
+
+it('shows whoever may change owners also the one who lost the rights with their role, and nobody else', async () => {
+  const { deps, call, add } = await setup();
+  await add();
+  await call(ids.owner, 'PUT', `${owners}/${stranger}`);
+  setAllowedRole(deps.db, 'further@example.test', 'player');
+  const read = async (as: string, path: string) =>
+    ((await (await call(as, 'GET', path)).json()) as { owners: { userId: string; inactive?: true }[] }).owners.map(
+      ({ userId, inactive }) => [userId, inactive],
+    );
+  const active = [
+    [ids.owner, undefined],
+    [stranger, undefined],
+  ];
+  for (const as of [ids.owner, ids.admin]) expect(await read(as, owners), as).toEqual([...active, [further, true]]);
+  expect(await read(stranger, owners)).toEqual(active);
+  expect(await read(ids.owner, `/games/${game}`)).toEqual(active);
+  deps.db.delete(schema.allowedUsers).where(eq(schema.allowedUsers.email, 'further@example.test')).run();
+  expect(await read(ids.owner, owners)).toEqual([...active, [further, true]]);
+  expect((await call(ids.owner, 'DELETE', seat)).status).toBe(204);
+  expect(await read(ids.owner, owners)).toEqual(active);
+});
+
+it('lets a further owner choose a logo and a background of their own, or of the main owner', async () => {
+  const { deps, call, add } = await setup();
+  await add();
+  const title = 'Renamed';
+  const request = (id: string, ownerId: string, kind: 'logo' | 'background') => ({
+    ...{ id, ownerId, kind, title, status: 'ready' as const, createdAt: '2027-01-01T00:00:00.000Z' },
+    generated: { hashes: [`sha256:${'a'.repeat(64)}` as const], source: 'test' },
+  });
+  const id = (last: number) => `00000000-0000-4000-8000-00000000000${last}`;
+  deps.db
+    .insert(schema.newGameLogoRequests)
+    .values([
+      request(id(1), further, 'logo'),
+      request(id(2), further, 'background'),
+      request(id(3), ids.owner, 'logo'),
+      request(id(4), stranger, 'logo'),
+    ])
+    .run();
+  const choose = (logo: object) => call(further, 'PATCH', `/games/${game}`, { title, logo });
+  expect((await choose({ requestId: id(1), index: 0, background: id(2) })).status).toBe(200);
+  const chosen = deps.db.select().from(schema.games).where(eq(schema.games.id, game)).get()!.newGameLogo;
+  expect(chosen).toMatchObject({ requestId: id(1), index: 0, background: id(2) });
+  expect((await choose({ requestKey: id(1) })).status).toBe(200);
+  expect(deps.db.select().from(schema.games).where(eq(schema.games.id, game)).get()!.newGameLogo).toEqual({
+    requestId: id(1),
+    index: null,
+  });
+  expect((await choose({ requestId: id(3), index: 0 })).status).toBe(200);
+  expect((await choose({ requestId: id(4), index: 0 })).status).toBe(404);
+});
+
+it('reads who owns what once for a whole list of games', async () => {
+  const { deps, call, add } = await setup();
+  await add();
+  const sample = deps.db.select().from(schema.games).where(eq(schema.games.id, ids.game)).get()!;
+  const more = Array.from({ length: 20 }, (_, index) => ({ ...sample, id: `g-${index}`, slug: `g-${index}` }));
+  deps.db.insert(schema.games).values(more).run();
+  const statement = Object.getPrototypeOf(deps.sqlite.prepare('SELECT 1')) as { all: () => unknown };
+  const original = statement.all;
+  let reads = 0;
+  vi.spyOn(statement, 'all').mockImplementation(function (this: { source: string }, ...args: []) {
+    if (this.source.includes('"game_owners"')) reads += 1;
+    return original.apply(this, args);
+  });
+  onTestFinished(() => void vi.restoreAllMocks());
+  const { games } = (await (await call(further, 'GET', '/games')).json()) as { games: object[] };
+  expect(games.length).toBeGreaterThan(20);
+  expect(reads).toBeGreaterThan(0);
+  expect(reads).toBeLessThan(6);
+});
+
 it('keeps the main owner, and takes only accounts that may own this game', async () => {
   const { deps, call } = await setup();
   const error = async (method: string, userId: string) => {

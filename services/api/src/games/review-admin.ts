@@ -4,7 +4,7 @@ import type { Db } from '@ogm/db';
 import { accountRoleForUser } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { isQaUser } from '../auth/qa-accounts.js';
-import { getGameAccess, isOwner, ownerIds, type Owned } from './games.js';
+import { getGameAccess, isOwner, ownerCheck, ownerIds, type Owned } from './games.js';
 
 // Maintainer is an independent break-glass role: a principal resolved before a promotion may still carry it.
 export function isReviewAdmin(deps: AppDeps, principal: Extract<Principal, { kind: 'user' }>): boolean {
@@ -25,13 +25,21 @@ export function isReviewAdmin(deps: AppDeps, principal: Extract<Principal, { kin
  * administrator keeps the same rights. An Edit grant is not enough, and the QA administrator, who only looks, never
  * counts. Whoever asks is who pays and who is named.
  */
-export function hasOwnerRights(deps: AppDeps, game: Owned, principal: Extract<Principal, { kind: 'user' }>): boolean {
-  return isOwner(deps.db, game, principal.userId) || mayChangeOwners(deps, game, principal);
+export function hasOwnerRights(
+  deps: AppDeps,
+  game: Owned,
+  principal: Extract<Principal, { kind: 'user' }>,
+  owns = ownerCheck(deps.db, principal.userId),
+): boolean {
+  return owns(game) || mayChangeOwners(deps, game, principal);
 }
 
-/** Who adds and removes further owners (#5063): the main owner and administrators, never a further owner. */
+/** Who adds and removes further owners (#5063): the main owner while a maker, and administrators. */
 export function mayChangeOwners(deps: AppDeps, game: Owned, principal: Extract<Principal, { kind: 'user' }>): boolean {
-  return game.ownerId === principal.userId || (isReviewAdmin(deps, principal) && !isQaUser(deps.db, principal.userId));
+  return (
+    (game.ownerId === principal.userId && principal.capability === 'creator') ||
+    (isReviewAdmin(deps, principal) && !isQaUser(deps.db, principal.userId))
+  );
 }
 
 /** The same rule for a stored account id (a saved turn, answer or report), read from the allow list as it stands now. */

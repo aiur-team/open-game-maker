@@ -12,7 +12,7 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { isQaUser, qaEmails } from '../auth/qa-accounts.js';
-import { leaveRooms, setFurtherOwner } from '../games/further-owners.js';
+import { leaveRooms, ownersToChange, setFurtherOwner } from '../games/further-owners.js';
 import { findGame, findVisibleGame, isOwner, ownerFor, ownerNames } from '../games/games.js';
 import { hasOwnerRights, mayChangeOwners } from '../games/review-admin.js';
 import { memberGames } from '../games/member-games.js';
@@ -114,7 +114,10 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const game = findVisibleGame(deps.db, c.req.param('gameId'), actorFromPrincipal(principal));
     if (!hasOwnerRights(deps, game, principal)) throw new HttpError(403, 'not_owner');
-    return c.json({ ownerId: game.ownerId, owners: ownerNames(deps.db, game).owners });
+    const owners = mayChangeOwners(deps, game, principal)
+      ? ownersToChange(deps.db, game)
+      : ownerNames(deps.db, game).owners;
+    return c.json({ ownerId: game.ownerId, owners });
   })
   .put('/:gameId/owners/:userId', (c) => {
     const { deps, gameId, userId, by } = ownerChange(c);

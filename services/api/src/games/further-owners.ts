@@ -1,14 +1,15 @@
 import { schema, type Db } from '@ogm/db';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 
 import { accountRoleForUser } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
+import { sessionDisplayName } from '../auth/principal.js';
 import { isQaUser } from '../auth/qa-accounts.js';
 import { canPlayGame } from '../forks/fork-tree.js';
 import { invalidateGameRoomAccess } from '../rooms/rooms.js';
-import { findGame, type GameRow } from './games.js';
+import { findGame, ownerNames, type GameRow } from './games.js';
 import { mayOwnGames } from './owner.js';
 
 const { gameOwners } = schema;
@@ -32,6 +33,21 @@ export function setFurtherOwner(db: Db, gameId: string, userId: string, owns: bo
     : db.delete(gameOwners).where(rowOf(gameId, userId)).run();
   if (changes > 0) invalidateArtifactGrants(db, 'user', userId);
   return changes > 0;
+}
+
+/** Every owner for whoever may change them, also one who lost the rights with their role and gets them back with it. */
+export function ownersToChange(db: Db, game: GameRow) {
+  const { owners } = ownerNames(db, game);
+  const inactive = db
+    .select({ userId: schema.user.id, name: schema.user.name, email: schema.user.email })
+    .from(gameOwners)
+    .innerJoin(schema.user, eq(schema.user.id, gameOwners.userId))
+    .where(eq(gameOwners.gameId, game.id))
+    .orderBy(asc(gameOwners.addedAt), asc(gameOwners.userId))
+    .all()
+    .filter(({ userId }) => !owners.some((owner) => owner.userId === userId))
+    .map(({ userId, name, email }) => ({ userId, name: sessionDisplayName(name, email), inactive: true as const }));
+  return [...owners, ...inactive];
 }
 
 /** The main owner needs no row of their own: one would outlast the next change of owner. */

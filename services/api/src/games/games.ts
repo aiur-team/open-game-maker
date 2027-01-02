@@ -156,12 +156,17 @@ export function ownerNames(db: Db, game: GameRow) {
 }
 
 /** Whether this account is an owner of the game. Every question of what an owner may do is asked here. */
-export const isOwner = (db: Db, game: Owned, userId: string): boolean =>
-  game.ownerId === userId || furtherGames(db, userId).includes(game.id);
+export const isOwner = (db: Db, game: Owned, userId: string): boolean => ownerCheck(db, userId)(game);
+
+/** The same for many games in one request: reads the account's further games once, when it has to. */
+export function ownerCheck(db: Db, userId: string): (game: Owned) => boolean {
+  let further: string[] | undefined;
+  return (game) => game.ownerId === userId || (further ??= furtherGames(db, userId)).includes(game.id);
+}
 
 /** The owner to ask the policy about: the account itself when it is one. */
-export const ownerFor = (db: Db, game: Owned, userId: string): string =>
-  isOwner(db, game, userId) ? userId : game.ownerId;
+export const ownerFor = (db: Db, game: Owned, userId: string, owns = ownerCheck(db, userId)): string =>
+  owns(game) ? userId : game.ownerId;
 
 export const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
 
@@ -228,6 +233,7 @@ export const undelistedGames = (db: Db): GameRow[] =>
 // were given access to; an admin sees every game. Delisted games, games hidden from the caller and other accounts'
 // test games are left out.
 export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.userId)): GameRow[] {
+  const owns = ownerCheck(db, actor.userId);
   const visibleIds = [...access].filter(([, value]) => value !== 'hide').map(([id]) => id);
   return db
     .select()
@@ -262,7 +268,7 @@ export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.
     )
     .all()
     .filter(listsGame(db, actor))
-    .filter((game) => isOwner(db, game, actor.userId) || isAdmin(actor) || access.get(game.id) !== 'hide');
+    .filter((game) => owns(game) || isAdmin(actor) || access.get(game.id) !== 'hide');
 }
 
 export function hasGameGrant(db: Db, gameId: string, userId: string): boolean {
