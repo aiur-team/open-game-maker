@@ -238,7 +238,7 @@ test('walks the tabs and looks after the people', async ({ page }) => {
   await page.reload();
   await expect(left).toHaveAttribute('aria-pressed', 'true');
   await tabs.getByRole('link', { name: 'People' }).click();
-  /* People loads lazily: Back before it opens would leave Display remembered, and the late move to People would undo Back. */
+  /* Settings remembers a tab once it has opened: Back before People opens would leave Display remembered. */
   await expect(page.getByRole('list', { name: 'Members' })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
   await expect(page.getByRole('region', { name: `${game.title} spotlight` })).toBeVisible();
