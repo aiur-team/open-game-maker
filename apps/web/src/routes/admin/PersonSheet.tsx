@@ -19,11 +19,15 @@ export type PersonChange = {
 
 /** One more than the most games a week is no limit at all. */
 const MOST_GAMES = 20;
+/** What a role may start while nobody set a limit (`weeklyLimits` in the API). */
+const usualGames = (role: AdminAllowedUser['role']) => (role === 'admin' ? null : 2);
 
 /** One person: the role, what they may use, and Remove (the PeoplePerson board). */
 export function PersonSheet({
   person,
   account,
+  accountFailed,
+  own,
   busy,
   failed,
   onSave,
@@ -32,6 +36,9 @@ export function PersonSheet({
 }: {
   person: AdminAllowedUser;
   account?: AdminBudgetAccount;
+  accountFailed: boolean;
+  /** Your own sheet has the limits alone: nobody changes their own role or removes themselves. */
+  own: boolean;
   busy: boolean;
   failed: boolean;
   onSave(change: PersonChange): Promise<unknown>;
@@ -40,15 +47,25 @@ export function PersonSheet({
 }) {
   const formId = useId();
   const savedGames = person.weeklyBudget?.newGames ?? null;
-  const [role, setRole] = useState(person.role);
-  const [games, setGames] = useState(savedGames);
-  const [daily, setDaily] = useState(account ? dollarText(account.dailyMicroUsd) : '');
+  const savedDaily = account ? dollarText(account.dailyMicroUsd) : '';
+  // Only what was changed here. The rest is what is saved now, which may load or change while this is open.
+  const [draft, setDraft] = useState<{ role?: AllowListRole; games?: number | null; daily?: string }>({});
+  const { role = person.role, daily = savedDaily } = draft;
+  // Without a limit of its own a person gets the new role's, so what is shown is sent along with the role.
+  const followsRole = savedGames === usualGames(person.role) && savedGames !== usualGames(role);
+  const { games = followsRole ? usualGames(role) : savedGames } = draft;
+  const setGames = (next: number | null) => setDraft({ ...draft, games: next });
   // A failure from an earlier save is not about this one.
   const [sent, setSent] = useState(false);
   const microUsd = parseDollars(daily);
   const limits = role !== 'player';
   const wrongDaily = limits && account !== undefined && microUsd === null;
   const when = hasJoined(person) ? signedInText(person) : sentText(person, false);
+  const save = (
+    <GlassButton tone="go" labelStyle="display" type="submit" form={formId} block disabled={busy || wrongDaily}>
+      Save
+    </GlassButton>
+  );
   return (
     <SettingsSheet
       title={personName(person)}
@@ -58,16 +75,19 @@ export function PersonSheet({
         </span>
       }
       detail={[person.name && person.email, when].filter(Boolean).join(' · ')}
+      saving={sent && busy}
       onClose={onClose}
       actions={
-        <div className="settings-sheet-two">
-          <GlassButton tone="danger" material="canvas" labelStyle="display" disabled={busy} onClick={onRemove}>
-            Remove
-          </GlassButton>
-          <GlassButton tone="go" labelStyle="display" type="submit" form={formId} disabled={busy || wrongDaily}>
-            Save
-          </GlassButton>
-        </div>
+        own ? (
+          save
+        ) : (
+          <div className="settings-sheet-two">
+            <GlassButton tone="danger" material="canvas" labelStyle="display" disabled={busy} onClick={onRemove}>
+              Remove
+            </GlassButton>
+            {save}
+          </div>
+        )
       }
     >
       <form
@@ -78,8 +98,8 @@ export function PersonSheet({
           if (wrongDaily) return;
           const change: PersonChange = {};
           if (role !== person.role && role !== 'qa') change.role = role;
-          if (limits && games !== savedGames) change.newGames = games;
-          if (limits && account && microUsd !== null && microUsd !== account.dailyMicroUsd)
+          if (limits && (followsRole || games !== savedGames)) change.newGames = games;
+          if (limits && account && draft.daily !== undefined && microUsd !== null && microUsd !== account.dailyMicroUsd)
             change.daily = { userId: account.userId, microUsd };
           setSent(true);
           void onSave(change)
@@ -87,7 +107,9 @@ export function PersonSheet({
             .catch(() => {});
         }}
       >
-        {role !== 'qa' && <RoleChoice value={role} disabled={busy} onChange={setRole} />}
+        {!own && role !== 'qa' && (
+          <RoleChoice value={role} disabled={busy} onChange={(next) => setDraft({ ...draft, role: next })} />
+        )}
         {limits && (
           <section className="people-sheet" aria-label="Limits">
             <h3 className="settings-cap">Limits</h3>
@@ -105,7 +127,7 @@ export function PersonSheet({
                 <GlassOrb
                   aria-label="More"
                   disabled={busy || games === null}
-                  onClick={() => setGames(games === null || games >= MOST_GAMES ? null : games + 1)}
+                  onClick={() => setGames(games === null || games === MOST_GAMES ? null : games + 1)}
                 >
                   <Icon name="plus" />
                 </GlassOrb>
@@ -120,7 +142,7 @@ export function PersonSheet({
                     aria-invalid={wrongDaily}
                     disabled={busy}
                     value={daily}
-                    onChange={(event) => setDaily(event.target.value)}
+                    onChange={(event) => setDraft({ ...draft, daily: event.target.value })}
                   />
                   {account.dailyMicroUsd > 0 && (
                     <GlassProgress
@@ -133,6 +155,7 @@ export function PersonSheet({
                 </GlassRow>
               )}
             </div>
+            {accountFailed && <p role="alert">Couldn’t load the most in a day.</p>}
           </section>
         )}
         {sent && failed && <p role="alert">Change could not be saved. Try again.</p>}
