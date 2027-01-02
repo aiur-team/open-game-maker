@@ -1,0 +1,104 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "e-open-land.html",
+    "e-row-land.html",
+    "e-row-phone.html",
+    "p-Hold-land.html",
+    "p-Hold-phone.html",
+    "p-Menu-land.html",
+    "p-Menu-phone.html",
+    "p-Play-land.html",
+    "p-Play-phone.html"
+  ],
+  "pages": [
+    {
+      "name": "e-open-land",
+      "shows": "The designer in the editor, with Save as default",
+      "code": "e-open-land.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "e-open-phone",
+      "shows": "The designer in the editor, with Save as default",
+      "code": "prototype.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "e-row-land",
+      "shows": "The editor’s settings with the way in",
+      "code": "e-row-land.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "e-row-phone",
+      "shows": "The editor’s settings with the way in",
+      "code": "e-row-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "p-Hold-land",
+      "shows": "The Hold set",
+      "code": "p-Hold-land.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "p-Hold-phone",
+      "shows": "The Hold set",
+      "code": "p-Hold-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "p-Menu-land",
+      "shows": "The Menu set",
+      "code": "p-Menu-land.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "p-Menu-phone",
+      "shows": "The Menu set",
+      "code": "p-Menu-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "p-Play-land",
+      "shows": "The Play set",
+      "code": "p-Play-land.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "p-Play-phone",
+      "shows": "The Play set",
+      "code": "p-Play-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Controller designer: the maker’s layout and the control sets",
+  "ticket": 3402,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/3402"
+  },
+  "date": "2027-01-01",
+  "version": "2ef588b618cb"
+}
