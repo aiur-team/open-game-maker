@@ -5,6 +5,7 @@ import { usePlaceTarget } from '../place/target';
 import { useCatalogueOpen } from '../place/catalogue-open';
 import { EDITOR_TOOLS, EditorIcon, useEditorShell } from '../shell';
 import { setAdding, useAdding } from './adding';
+import { seeHome } from './hand';
 import { usePlacedThings } from './placed-things';
 
 /** The four tools. In a category without a canvas there is only something for Hand to do. */
@@ -20,6 +21,7 @@ export function Tools() {
     setAdding(id === 'select' && tool === 'select' && !hasCard && !adding);
     emptyHand();
     editor.arena?.disarm();
+    if (id === 'hand' && tool === 'hand') seeHome();
     setTool(id);
     const selected = selection.length === 1 ? thing(selection[0]) : undefined;
     if (id === 'edit' && selected) openProperties({ id: selected.id, label: selected.label });
