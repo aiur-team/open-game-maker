@@ -8,6 +8,7 @@ import type { AppDeps } from '../app/types.js';
 import { canAccessDraft, canPlayPreview } from './grants.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { currentPreview, previewDirectory, type Preview } from '../previews/store.js';
+import { liveRoundOfBuild } from '../review-rounds/round-build.js';
 import { roundForBuild } from '../review-rounds/store.js';
 
 /** Resolve stable preview identifiers without exposing the preview's bearer access ID. */
@@ -49,7 +50,7 @@ export async function authorizedPreview(
       deps.db.select().from(schema.previewDismissals).where(eq(schema.previewDismissals.buildId, buildId)).get()
     )
       return false;
-    const round = roundForBuild(deps.db, gameId, ticket, buildId);
+    const round = roundForBuild(deps.db, gameId, ticket, buildId) ?? liveRoundOfBuild(deps.db, gameId, ticket, buildId);
     if (!round) return row === current && currentPreview(deps, row);
     if (round.track === 'prototype-publish' || round.verdict) return false;
     if (deps.db.select().from(schema.reviewDismissals).where(eq(schema.reviewDismissals.roundId, round.id)).get())

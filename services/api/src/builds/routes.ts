@@ -10,7 +10,6 @@ import {
   type ReviewSubmission as ReviewSubmissionType,
 } from '@ogm/contracts';
 import { bodyLimit } from 'hono/body-limit';
-
 import type { ApiBindings } from '../app/types.js';
 import {
   hookSecretFiles,
@@ -27,6 +26,7 @@ import { getRound } from '../review-rounds/store.js';
 import { isCaptureWithAudio, isReviewAudio } from '../review-rounds/audio.js';
 import { isReviewStill } from '../review-rounds/still.js';
 import { readTrack, reviewCheckout } from '../review-rounds/tracks.js';
+import { keepRoundQuestions } from '../review-rounds/round-questions.js';
 import { phaseOwner } from '../review-rounds/owners.js';
 import { reviewDaemonForGame } from '../review-rounds/daemon.js';
 import { logReviewPublish } from '../review-rounds/feed-log.js';
@@ -325,7 +325,6 @@ export function buildRoutes(opts: {
         )
       ) {
         const previews = await listEditorPreviews(deps, game.id);
-        const builds = parsed.data.media.filter((media) => media.kind === 'build');
         if (
           !builds.some((build) =>
             previews.some(
@@ -366,6 +365,7 @@ export function buildRoutes(opts: {
           if (existing && existing.value !== value) throw new Error('review_track_conflict');
           deps.db.insert(schema.appMeta).values({ key, value }).onConflictDoNothing().run();
         }
+        await keepRoundQuestions(deps.db, daemonRow?.checkoutPath, game, parsed.data);
         if (!wasPublished)
           await (opts.publishLog ?? logReviewPublish)(
             game.id,

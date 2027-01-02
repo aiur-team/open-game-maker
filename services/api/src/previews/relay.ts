@@ -9,7 +9,6 @@ import { readGit } from '@ogm/config/checkout-git';
 import { schema } from '@ogm/db';
 import { ReviewSubmission } from '@ogm/contracts';
 import { liveWorkspaceReady } from './live-workspace.js';
-
 import type { AppDeps } from '../app/types.js';
 import { ARCHIVE_LIMITS } from '../builds/untar.js';
 import { mintPreviewToken, verifyPreviewToken } from '../builds/preview-token.js';
@@ -20,6 +19,7 @@ import { submitRelayedReview } from '../review-rounds/relay.js';
 import { submitPublishedRelay } from '../review-rounds/published-relay.js';
 import { reviewDaemonForGame } from '../review-rounds/daemon.js';
 import { readLiveTrack, readTrack, reviewCheckout } from '../review-rounds/tracks.js';
+import { keepRoundQuestions } from '../review-rounds/round-questions.js';
 import { phaseOwner } from '../review-rounds/owners.js';
 import { latestPublishedPrototypeRound, submitRound } from '../review-rounds/store.js';
 import { withArtifactMutation } from '../builds/artifact-lock.js';
@@ -669,6 +669,7 @@ async function processRequest(
             );
           });
         }
+        await keepRoundQuestions(deps.db, workspace, game, submission.data);
         result = { state: 'done', id: round.id, round: round.round };
         await response.writeFile(Buffer.from(JSON.stringify(result)));
         return;
@@ -728,8 +729,7 @@ async function processRequest(
         result.requestedGame = data.slug;
       }
     }
-    const output = Buffer.from(JSON.stringify(result));
-    await response.writeFile(output);
+    await response.writeFile(Buffer.from(JSON.stringify(result)));
   } catch {
     // A workspace can disappear or change while it is being scanned.
   } finally {

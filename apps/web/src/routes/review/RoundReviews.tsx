@@ -25,6 +25,8 @@ export type Round = {
   limitations?: string[];
   /** The design decisions the round names, and the Commands that asked for it. */
   decisionIds?: string[];
+  /** The open decisions among them, in the creator's words. */
+  questions?: { question: string; recommendation: string }[];
   commandIds?: string[];
   sourceTickets?: string[];
   clipStatus?: 'captured' | 'unchecked' | null;
@@ -190,12 +192,15 @@ export function RoundCard({
   const needsPreview =
     Boolean(round.buildId) && round.track !== 'prototype-publish' && round.buildId !== `live-${round.id}`;
   const items = roundCardItems(round.media);
-  if (round.sliceUrl) {
+  const slice = round.sliceUrl ? (
+    <ReviewSlice url={inAppPath(round.sliceUrl)} title={`Play the build for task ${round.ticket}`} />
+  ) : undefined;
+  if (slice && round.playUrl) {
     items.push({
       id: 'play',
       label: 'Playable build',
       image: items.find((item) => item.image && !item.original)?.image,
-      playable: <ReviewSlice url={inAppPath(round.sliceUrl)} title={`Play the build for task ${round.ticket}`} />,
+      playable: slice,
     });
   }
   if (!items.length) items.push({ id: 'round', label: 'Review this round' });
@@ -256,6 +261,7 @@ export function RoundCard({
         disabled={disabled || answer.isPending || needsPreview}
         playUrl={round.playUrl ? inAppPath(round.playUrl) : undefined}
         onPlay={round.playUrl ? onPlay : undefined}
+        playable={round.playUrl ? undefined : slice}
       >
         {(round.sliceUrl || round.playUrl) && (
           <UnreachableLine
@@ -278,11 +284,12 @@ export function RoundCard({
             <strong>Known limitations:</strong> {round.limitations.join('; ')}
           </p>
         ) : null}
-        {round.decisionIds?.length ? (
-          <p>
-            <strong>Weigh in on:</strong> {round.decisionIds.join(', ')}
+        {round.questions?.map(({ question, recommendation }, index) => (
+          <p key={question}>
+            {index === 0 && <strong>Weigh in on: </strong>}
+            {question} Recommended: {recommendation}
           </p>
-        ) : null}
+        ))}
       </ReviewCard>
       {answer.isSuccess && (
         <p role="status">
