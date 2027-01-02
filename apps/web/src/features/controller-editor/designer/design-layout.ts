@@ -216,6 +216,13 @@ export function designerFits(inputs: Inputs): boolean {
   return inputs.controls?.gameplay?.kind !== 'pointer';
 }
 
+/** Whether play puts a stick or a button of the game on the screen, as the host picks them. */
+export function hasDrawnControls({ actions, controls }: Inputs): boolean {
+  const set = controls?.gameplay;
+  if (controls) return Boolean(set && (set.stick || set.buttons.length));
+  return Object.values(actions).some((kind) => kind === 'stick' || kind === 'button');
+}
+
 export function designFromHost(
   inputs: Inputs,
   layout: ControllerLayout | undefined,

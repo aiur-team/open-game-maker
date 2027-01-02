@@ -252,14 +252,17 @@ describe('snap and grid', () => {
     expect(chips().queryByRole('button', { name: 'Settings' })).toBeNull();
   });
 
-  it('give no gear of their own to the default controls, which go behind one that is there (#3402)', () => {
-    const [arena] = testCategories as [(typeof testCategories)[0]];
-    const inputs = { actions: { jump: 'button' } } as unknown as GameManifest['inputs'];
+  it.each([
+    ['gives its first category a gear for the default controls', { jump: 'button' }, 'Arena', 1],
+    ['keeps the other categories without one', { jump: 'button' }, 'Sound', 0],
+    ['has no gear without on-screen buttons', {}, 'Arena', 0],
+  ])('a game that has none %s (#3402)', (_, actions, category, gears) => {
     renderEditor({
-      categories: [{ ...arena, settings: undefined, canvas: undefined }],
-      manifest: { inputs } as GameManifest,
+      categories: testCategories.map((of) => ({ ...of, settings: undefined, canvas: undefined })),
+      manifest: { inputs: { actions } as unknown as GameManifest['inputs'] } as GameManifest,
     });
-    expect(chips().queryByRole('button', { name: 'Settings' })).toBeNull();
+    fireEvent.click(tiles().getByRole('button', { name: category }));
+    expect(chips().queryAllByRole('button', { name: 'Settings' })).toHaveLength(gears);
   });
 });
 

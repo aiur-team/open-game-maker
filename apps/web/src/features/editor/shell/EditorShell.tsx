@@ -17,7 +17,7 @@ import '../../../components/glass/glass-editor-board.css';
 
 import { useHasChips } from '../../build-chat/context-draft';
 import { focusFirstControl, FocusZone } from '../../../lib/input';
-import { designerFits } from '../../controller-editor/designer/design-layout';
+import { designerFits, hasDrawnControls } from '../../controller-editor/designer/design-layout';
 import { NO_BUILD_ID } from '../api';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { FindThings } from '../find/FindThings';
@@ -65,6 +65,7 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
 const canSetControls = ({ manifest, session }: GameEditorProps) =>
   manifest.inputs !== undefined &&
   designerFits(manifest.inputs) &&
+  hasDrawnControls(manifest.inputs) &&
   !session.readOnly &&
   !session.ephemeral &&
   session.buildId !== NO_BUILD_ID;
@@ -131,7 +132,7 @@ export function EditorShell({
   const sceneOpen = showsScenes(category) && scene !== undefined && slots.sceneSettings !== undefined;
   const hasSettings = (of: EditorCategory | undefined) =>
     Boolean(of?.settings || of?.canvas || showsTests(of, arena?.tests));
-  const controlsHome = canSetControls(editor) ? categories.find(hasSettings) : undefined;
+  const controlsHome = canSetControls(editor) ? (categories.find(hasSettings) ?? categories[0]) : undefined;
   const hasDefaultControls = category !== undefined && category === controlsHome;
   const gear = sceneOpen ? 'scene' : hasSettings(category) || hasDefaultControls ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);
