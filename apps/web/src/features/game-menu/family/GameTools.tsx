@@ -57,7 +57,8 @@ export function GameToolTiles({
   };
   const activity = useActivity(game.id, tools.includes('activity'));
   const access = useAccess(game.id, game.canManageAccess === true);
-  const working = activity.rows.filter((row) => row.state === 'work').length;
+  // Queued work is not working: the menu counts as Activity does (#5184).
+  const working = activity.rows.filter((row) => row.state === 'work' && !activity.queued.has(row.key)).length;
   const people = access.data?.users.length;
   const detail: Partial<Record<ToolName, string>> = {
     activity: working ? `${working} working` : undefined,

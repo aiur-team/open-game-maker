@@ -30,6 +30,7 @@ export function renderIssue(input: RenderIssueInput): {
   validateStructuredFields(input.plan, input.ticket);
   const sections = [
     ...(input.bugReport ? [BUG_REPORT_FIRST] : []),
+    PROGRESS,
     ...codeRepoSection(input.codeRepo),
     input.plan.summary.trim(),
     scopeSection(input.plan),
@@ -137,6 +138,14 @@ function includedLine(value: string): string {
   const log = value.slice(REPORT_LOG_PREFIX.length).replaceAll('```', "'''");
   return `\n<details><summary>Log</summary>\n\n\`\`\`text\n${log}\n\`\`\`\n\n</details>\n`;
 }
+
+// A worker that never reported read "Working, 0%" for 40 minutes (#5195): the command and its first call come first.
+export const PROGRESS = [
+  '## Progress',
+  'Report with this one command, in the ticket\'s checkout: `gm work progress <percent> "<step>"`. It replaces aiur\'s `report_progress` event, which workers started here do not have.',
+  '1. Now, before anything else: `gm work progress 5 "read the ticket"`.',
+  '2. Each time a workpad step is done, tick its box and report once, for example `gm work progress 40 "first build runs"`. Untested is at most 50, in review at most 80, 100 only when live.',
+].join('\n');
 
 const BUG_REPORT_FIRST = [
   '## First',

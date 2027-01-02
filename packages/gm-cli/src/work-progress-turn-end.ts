@@ -8,7 +8,7 @@ type Ref = { repo: string; issue: number };
 const WAITS = /^(agent:(human-review|paused|parked|cancelled)|hold($|:))/;
 
 /** The ticket a checkout works on: the number that starts its branch's last part, in the repository it came from. */
-async function checkoutTicket(ctx: GmContext): Promise<Ref | null> {
+export async function checkoutTicket(ctx: GmContext): Promise<Ref | null> {
   const branch = (await workRead(ctx, 'git', ['branch', '--show-current'])).trim();
   const origin = (await workRead(ctx, 'git', ['remote', 'get-url', 'origin'])).trim();
   const issue = /\/([1-9]\d*)(?:-[^/]*)?$/.exec(branch)?.[1];

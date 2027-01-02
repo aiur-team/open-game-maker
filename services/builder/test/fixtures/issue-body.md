@@ -1,3 +1,8 @@
+## Progress
+Report with this one command, in the ticket's checkout: `gm work progress <percent> "<step>"`. It replaces aiur's `report_progress` event, which workers started here do not have.
+1. Now, before anything else: `gm work progress 5 "read the ticket"`.
+2. Each time a workpad step is done, tick its box and report once, for example `gm work progress 40 "first build runs"`. Untested is at most 50, in review at most 80, 100 only when live.
+
 The player can jump again once in the air.
 
 ## Scope
@@ -20,4 +25,4 @@ Blocked by #41
 - gm-verify
 - gm-game-feel
 
-<!-- gm-job:j_01JBQ5X7 gm-ticket:t1 gm-sig:7480c4fee5e2ae827423d4d7169f0e4d13c20efcb90846a7c6a3642953cf42ee -->
+<!-- gm-job:j_01JBQ5X7 gm-ticket:t1 gm-sig:e9a8a26b2983caa5a8b1d8eaaed719e217824a0f56c568cf4656830784516df6 -->
