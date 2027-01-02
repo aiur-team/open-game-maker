@@ -205,6 +205,16 @@ export function designFromDrawn(drawn: DrawnControl[], frame: Frame, keep: boole
 }
 
 /**
+ * A design has one set of controls for both shapes, so it starts from the one for upright: saved from the set that
+ * stands in sideways, it would leave out upright what that one leaves out.
+ */
+function uprightInputs(inputs: Inputs): Inputs {
+  const gameplay = inputs.controls?.gameplay;
+  if (!gameplay?.landscape) return inputs;
+  return { ...inputs, controls: { ...inputs.controls, gameplay: { ...gameplay, landscape: undefined } } };
+}
+
+/**
  * A game's controls as the host draws them on a screen of this size, with a layout applied if one is given: the real
  * overlay is drawn once off screen and measured, so the editor starts from exactly what play shows.
  */
@@ -238,7 +248,7 @@ export function designFromHost(
   document.body.append(host);
   const overlay = new TouchOverlay({
     layer,
-    inputs,
+    inputs: uprightInputs(inputs),
     /* The touch mode play starts in (host frame.ts): two sticks once a game declares more than one. */
     touch: Object.values(inputs.actions).filter((kind) => kind === 'stick').length > 1 ? 'two-stick' : 'stick',
     playerIndex: 0,

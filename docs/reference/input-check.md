@@ -171,8 +171,9 @@ A screen in `screens` whose path has a `type:` step is opened too.
 
 ## An action without an on-screen button
 
-Every action in `inputs.actions` needs a stick or a button in some control set, unless it is only a second way to
-something a finger can reach anyway. Do not add a button for such a key; say what does the same:
+Every action in `inputs.actions` needs a stick or a button in some control set that is drawn upright (not only in one that
+another names as its `landscape`), unless it is only a second way to something a finger can reach anyway. Do not add a
+button for such a key; say what does the same:
 
 ```json
 "shortcuts": { "slot1": "inventory", "newGame": "tap" }

@@ -1,38 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { Player, presses, serveLoveGames } from './love-controls-player.js';
+import { Player, plug, presses, serveLoveGames } from './love-controls-player.js';
 
 serveLoveGames();
-
-/** Gives the host page a controller, the one device this player has. */
-async function plug(player: Player) {
-  await player.page.evaluate(() => {
-    const button = { pressed: false, touched: false, value: 0 };
-    const buttons = Array.from({ length: 17 }, () => ({ ...button }));
-    const axes = [0, 0, 0, 0];
-    const pad = { id: 'Pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes, buttons };
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-    dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: pad }));
-    Object.assign(window, {
-      padButton(index: number, down: boolean) {
-        buttons[index] = { pressed: down, touched: down, value: Number(down) };
-        pad.timestamp++;
-      },
-    });
-  });
-  /* Held long enough for the host's next poll of the controller, and let go for the one after. */
-  return async (index: number) => {
-    for (const down of [true, false]) {
-      await player.page.evaluate(
-        ([at, held]) => (window as unknown as { padButton(at: number, held: boolean): void }).padButton(at!, !!held),
-        [index, Number(down)],
-      );
-      await player.page.evaluate(
-        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 60)))),
-      );
-    }
-  };
-}
 
 const [SOUTH, EAST, START, RIGHT] = [0, 1, 9, 15];
 

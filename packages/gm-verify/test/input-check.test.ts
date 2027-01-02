@@ -4,10 +4,12 @@ import {
   blindSteps,
   hostTooBusy,
   INPUT_CASE_IDS,
+  INPUT_CASES,
   inputVerdict,
   isPlay,
   leftTitle,
   planInputCheck,
+  planOn,
   pressCounts,
   type InputResult,
 } from '../src/qa/input-check.js';
@@ -41,6 +43,29 @@ describe('the verdict', () => {
   it('does not count one way twice in place of another', () => {
     const [first, , ...rest] = passes();
     expect(inputVerdict([first!, first!, ...rest])).toBe('inconclusive');
+  });
+});
+
+describe('a set for a sideways screen', () => {
+  it('tries the controls that each way of playing has on its screen', () => {
+    const gameplay = { ...good.inputs.controls.gameplay, landscape: 'low' };
+    const low = { layout: 'tap', buttons: [button('confirm')] };
+    const plan = planInputCheck({ ...good, inputs: { ...good.inputs, controls: { gameplay, low } } });
+    expect(plan.problems).toEqual([]);
+    const drawn = INPUT_CASES.map((item) => [item.id, planOn(plan, item).sets] as const);
+    for (const [id, sets] of drawn) {
+      expect(Object.keys(sets), id).toEqual(['gameplay']);
+      const sideways = /tablet|mouse/u.test(id);
+      expect(sets.gameplay!.layout, id).toBe(sideways ? 'tap' : 'stick');
+    }
+  });
+
+  it('fails an action that only a sideways screen shows', () => {
+    const gameplay = { ...good.inputs.controls.gameplay, landscape: 'low' };
+    const low = { layout: 'tap', buttons: [button('run')] };
+    const actions = { ...good.inputs.actions, run: 'button' };
+    const { problems } = planInputCheck({ ...good, inputs: { actions, controls: { gameplay, low } } });
+    expect(problems.join()).toContain('no on-screen control for run');
   });
 });
 

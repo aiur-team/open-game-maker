@@ -2985,6 +2985,10 @@
               "touchEvents": {
                 "type": "boolean"
               },
+              "landscape": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+              },
               "padButtons": {
                 "maxItems": 8,
                 "type": "array",

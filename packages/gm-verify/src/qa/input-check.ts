@@ -5,7 +5,7 @@
 import { availableParallelism, loadavg } from 'node:os';
 
 import { gameInputSchema, gameStartSchema } from '@ogm/contracts/game';
-import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
+import { askedControls, HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
 
 export const INPUT_CHECK_VERSION = 3;
 
@@ -149,7 +149,8 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
   if (!controls.gameplay) problems.push('inputs.controls has no gameplay set');
   if (!Object.values(controls).some((set) => set.stick || set.secondStick || set.buttons.length))
     problems.push('inputs.controls draws no on-screen control');
-  const covered = onScreen(controls);
+  /* What only a sideways screen shows is missing on a phone held upright. */
+  const covered = onScreen(askedControls(controls));
   plan.shortcuts = Object.entries(shortcuts).filter(([action]) => actions[action]);
   const stands = (action: string) =>
     covered.has(action) || ELSEWHERE.includes(shortcuts[action] ?? '') || covered.has(shortcuts[action] ?? '');
@@ -171,6 +172,12 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
   if (!Object.keys(plan.bindings).length) problems.push('controlBindings names no key');
   plan.text = (manifest.screens ?? []).map(({ tap }) => steps(tap)).filter((path) => path.some(isText));
   return plan;
+}
+
+/** The plan for one way of playing, with the control sets as its screen draws them. A controller keeps the upright ones. */
+export function planOn(plan: InputPlan, { way, width, height }: InputCase): InputPlan {
+  const drawn = way === 'touch' || way === 'mouse';
+  return { ...plan, sets: askedControls(plan.sets, drawn && width > height) };
 }
 
 function padMaps({ portable }: LooseManifest, inputs: Record<string, unknown> = {}): InputPlan['padMaps'] {

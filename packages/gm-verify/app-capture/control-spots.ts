@@ -2,6 +2,8 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Page } from 'playwright';
 
+import { askedControls } from '@ogm/contracts/input';
+
 import { sharedControlSpots, type PlacedButton } from '../src/control-places';
 
 const found: { viewport: string; problem: string }[] = [];
@@ -11,7 +13,9 @@ const found: { viewport: string; problem: string }[] = [];
  * give to different actions (#4927). Before the app menu, which may hide the controls. Writes `control-spots.json`.
  */
 export async function measureControlSpots(page: Page, manifest: object, out: string) {
-  const sets = Object.keys((manifest as { inputs?: { controls?: object } }).inputs?.controls ?? {});
+  const { inputs } = manifest as { inputs?: { controls?: Record<string, { landscape?: string }> } };
+  /* The app itself draws the set that stands in for one of these sideways. */
+  const sets = Object.keys(askedControls(inputs?.controls ?? {}));
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   const viewport = `${width}x${height}`;
   try {

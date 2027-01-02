@@ -269,3 +269,17 @@ it('gives slotted buttons of a sided tap set their diamond place, apart from the
   ]);
   expect(shared).toEqual([]);
 });
+
+it('compares the places of a sideways set with the other sets of a sideways screen alone', () => {
+  const [attack, use] = [button('attack', { slot: 'left' }), button('use', { slot: 'left' })];
+  const gameplay = { ...diamond('stick', [attack]), landscape: 'flat' };
+  const flat = diamond('dpad', [use]);
+  const alone = plan({ gameplay, flat, menu });
+  expect(alone.shared).toEqual([]);
+  /* It is no further layout to learn either. */
+  expect(alone.warnings).toEqual([]);
+  expect(plan({ gameplay, flat, menu: diamond('dpad', [button('sell', { slot: 'left' })]) }).shared).toEqual([
+    expect.stringContaining('left holds attack in gameplay and sell in menu'),
+    expect.stringContaining('left holds use in flat and sell in menu'),
+  ]);
+});
