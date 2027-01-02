@@ -51,11 +51,11 @@ export const MainMovedSchema = z.strictObject({ head: CommitId, changed: z.array
 export const MAIN_MOVED = 'main_moved';
 /**
  * The `error` of a 409 for who may edit a game and doesn't own it: the change goes into their own copy, and from there to
- * the original as an offer. `details` name that copy, or none when they have yet to make one.
+ * the original as an offer. `details` name that copy.
  */
 export const OWN_COPY_FIRST = 'own_copy_first';
 export const OwnCopyFirstSchema = z.strictObject({
-  copy: z.strictObject({ id: z.string(), slug: z.string(), title: z.string() }).nullable(),
+  copy: z.strictObject({ id: z.string(), slug: z.string(), title: z.string() }),
 });
 /** The `error` of a 422 whose `details` are the reasons of the checks. */
 export const CHANGE_REFUSED = 'change_refused';

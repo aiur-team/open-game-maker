@@ -154,25 +154,50 @@ it('says why the checks refused a change, and takes it once that is put right', 
 it('puts work on somebody else’s game into the maker’s own copy', async () => {
   const { open, state } = await studio();
   const { root, run, write } = await open('harbour');
-  const other = await open('harbour');
+  /* Stands for the copy, in which the same file went on. */
+  const own = await open('harbour');
+  own.write('src/main.js', 'zero\none\n');
+  git(own.root, 'config', 'diff.noprefix', 'true');
   write('src/main.js', 'two\n');
-  write('src/new.js', 'new\n');
-  const refuse = (copy: object | null) => {
-    state.raw['POST /api/v1/games/g_harbour/changes'] = (response) => {
-      response.writeHead(409, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ error: 'own_copy_first', details: { copy } }));
-    };
+  writeFileSync(join(root, 'src/new.bin'), Buffer.from([0, 255, 10]), { mode: 0o755 });
+  git(own.root, ...['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'commit', '-qam', 'mine']);
+  const copy = { id: 'g_copy', slug: 'harbour-fork', title: 'Harbour (fork)' };
+  state.raw['POST /api/v1/games/g_harbour/changes'] = (response) => {
+    response.writeHead(409, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ error: 'own_copy_first', details: { copy } }));
   };
-  refuse(null);
-  expect((await run('change', 'submit', '--title', 'Jump')).text).toMatch(/make a copy in the app/u);
-  refuse({ id: 'g_copy', slug: 'harbour-fork', title: 'Harbour (fork)' });
+  const before = git(root, 'status', '--porcelain');
   const refused = await run('change', 'submit', '--title', 'Jump');
-  expect(refused).toMatchObject({ code: 1, text: expect.stringMatching(/gm game open harbour-fork/u) });
-  const [, patch] = /git apply --3way (\S+)/u.exec(refused.text)!;
-  git(other.root, 'apply', '--3way', patch!);
-  expect([other.read('src/main.js'), other.read('src/new.js')]).toEqual(['two\n', 'new\n']);
-  /* Nothing of it is gone or changed where it was made. */
-  expect(git(root, 'status', '--porcelain').split('\n')).toHaveLength(2);
+  expect(refused).toMatchObject({ code: 1, text: expect.stringMatching(/gm game open 'harbour-fork' --dir '/u) });
+  const commands = refused.err.filter((line) => line.startsWith('  git ')).join('\n');
+  expect(() => execFileSync('sh', ['-c', commands], { cwd: own.root, stdio: 'pipe' })).toThrow();
+  /* Both changed the line, so git marks it, and the rest is there. */
+  expect(own.read('src/main.js')).toMatch(/<<<<<<<[\s\S]*one[\s\S]*two/u);
+  expect(readFileSync(join(own.root, 'src/new.bin'))).toEqual(Buffer.from([0, 255, 10]));
+  expect(statSync(join(own.root, 'src/new.bin')).mode & 0o111).not.toBe(0);
+  expect(git(root, 'status', '--porcelain')).toBe(before);
+});
+
+it('prints commands that work from a folder with spaces', async () => {
+  const { agent, state } = await studio();
+  const cwd = join(tempDir('gm-source-'), 'My Games’ "old"');
+  mkdirSync(cwd);
+  await agent(cwd)('game', 'open', 'harbour');
+  const root = join(cwd, 'harbour');
+  writeFileSync(join(root, 'src/main.js'), 'two\n');
+  state.raw['POST /api/v1/games/g_harbour/changes'] = (response) => {
+    response.writeHead(409, { 'content-type': 'application/json' });
+    const copy = { id: 'g_harbour', slug: 'harbour', title: 'Harbour' };
+    response.end(JSON.stringify({ error: 'own_copy_first', details: { copy } }));
+  };
+  const { err } = await agent(root)('change', 'submit', '--title', 'Jump');
+  const folder = join(cwd, 'harbour-copy');
+  expect(err.join('\n')).toContain(`--dir '${folder}'`);
+  await agent(root)('game', 'open', 'harbour', '--dir', folder);
+  const commands = err.filter((line) => /^ {2}(?:cd|git) /u.test(line)).join('\n');
+  execFileSync('sh', ['-ec', commands], { cwd: root, stdio: 'pipe' });
+  expect(readFileSync(join(folder, 'src/main.js'), 'utf8')).toBe('two\n');
+  expect(git(folder, 'diff', '--cached', '--name-only')).toBe('src/main.js');
 });
 
 it('keeps the work when the sign-in ended, and goes on after the next one', async () => {

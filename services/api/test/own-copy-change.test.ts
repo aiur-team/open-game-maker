@@ -61,11 +61,9 @@ it('takes the owner’s change, and one that replaces a change from before', asy
   expect(handed).toEqual([ids.game, ids.game]);
 });
 
-it('asks an editor without a copy to make one, unless the game can’t be copied', async () => {
+it('takes the change of an editor who has no copy', async () => {
   const { send, set, forkId, handed } = await world();
   set(forkId, { ownerId: ids.user });
-  expect((await send(ids.game)).body).toMatchObject({ error: 'own_copy_first', details: { copy: null } });
-  set(ids.game, { forkable: false });
   expect((await send(ids.game)).status).toBe(201);
   expect(handed).toEqual([ids.game]);
 });

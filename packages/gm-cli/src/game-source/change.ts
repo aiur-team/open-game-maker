@@ -1,3 +1,5 @@
+import { dirname, join } from 'node:path';
+
 import {
   CHANGE_REFUSED,
   gameChangesPath,
@@ -18,7 +20,17 @@ import { plain } from '../account/sign-in.js';
 import { gameId, good, lines } from '../account/tickets.js';
 import { CommandError, EXIT, UsageError, type GmContext } from '../command.js';
 import { RequestUncertain } from '../publish-request.js';
-import { contentsOf, copyAt, differences, onSource, patchOf, requireMerged, saveState, type Copy } from './copy.js';
+import {
+  contentsOf,
+  copyAt,
+  differences,
+  keepWork,
+  onSource,
+  requireMerged,
+  saveState,
+  WORK,
+  type Copy,
+} from './copy.js';
 import { requireSameApp } from './open.js';
 
 /** The app checks the whole change before it answers. */
@@ -81,22 +93,27 @@ async function openChange(ctx: GmContext, copy: Copy): Promise<number | undefine
 
 type Reason = { code: string; path?: string; detail: string };
 
+const quoted = (word: string) => `'${plain(word).replaceAll("'", "'\\''")}'`;
+
 /** Somebody else's game: the work goes into the maker's own copy, and from there to the original as an offer. */
-function toOwnCopy(ctx: GmContext, copy: Copy, answer: Answer): number | undefined {
+function toOwnCopy(ctx: GmContext, copy: Copy, title: string, answer: Answer): number | undefined {
   if (errorOf(answer) !== OWN_COPY_FIRST) return undefined;
-  const own = (answer.body as { details?: OwnCopyFirst }).details?.copy;
-  const patch = patchOf(ctx, copy);
-  if (ctx.json) ctx.out(JSON.stringify({ ...(answer.body as object), patch }));
+  const { slug, title: name } = (answer.body as { details: OwnCopyFirst }).details.copy;
+  keepWork(ctx, copy, title);
+  const folder = join(dirname(copy.root), `${slug}-copy`);
+  const commands = [
+    `gm game open ${quoted(slug)} --dir ${quoted(folder)}`,
+    `cd ${quoted(folder)}`,
+    `git fetch ${quoted(copy.root)} ${WORK}`,
+    'git cherry-pick --no-commit FETCH_HEAD',
+  ];
+  if (ctx.json) ctx.out(JSON.stringify({ ...(answer.body as object), commands }));
   else {
-    ctx.err(
-      'not handed in: this game is somebody else’s, so a change goes into your own copy and is offered from there',
-    );
-    ctx.err(`your work stays here, and is also in ${patch}`);
-    if (!own) ctx.err('first: make a copy in the app, on the game’s Forks page');
-    ctx.err(
-      `Try: gm game open ${own ? plain(own.slug) : '<your copy>'} in a new folder; there, git apply --3way ${patch}`,
-    );
-    ctx.err('then test it, gm change submit there, and offer it to the original on the copy’s Forks page');
+    ctx.err(`not handed in: this game is somebody else’s, so your change goes into your own copy, ${plain(name)}`);
+    ctx.err('your work stays here; to put it into the copy too:');
+    commands.forEach((command) => ctx.err(`  ${command}`));
+    ctx.err('there, put together what git marks, test it and run gm change submit');
+    ctx.err('once that change is merged, offer it to the original on the copy’s Forks page');
   }
   return EXIT.failed;
 }
@@ -148,7 +165,7 @@ export async function submitChange(ctx: GmContext, args: string[], flags: Record
       throw new CommandError(`${error.message}; run the same command again: a change that arrived is not made twice`);
     },
   );
-  const refused = refusal(ctx, answer) ?? toOwnCopy(ctx, copy, answer);
+  const refused = refusal(ctx, answer) ?? toOwnCopy(ctx, copy, title, answer);
   if (refused !== undefined) return refused;
   const made = good<SourceChangeResponse>(answer);
   saveState(copy, { ...copy, change: made.change });
