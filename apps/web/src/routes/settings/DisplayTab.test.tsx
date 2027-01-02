@@ -85,7 +85,7 @@ it('switches and persists the app theme from settings', () => {
 it('persists on-screen control visibility and disables the side selector while hidden', () => {
   open();
   const modes = screen.getByRole('group', { name: 'On-screen controls' });
-  expect(screen.getByText('Touch buttons')).toBeVisible();
+  expect(screen.getByText('Button side')).toBeVisible();
   // The board draws the three choices as icons, never as words (#3210).
   expect(modes.textContent).toBe('');
   expect(modes.querySelectorAll('svg')).toHaveLength(3);

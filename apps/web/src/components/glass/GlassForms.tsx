@@ -109,7 +109,7 @@ type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
   was?: number;
   /** What the chat would set it to, before anybody took it. */
   suggested?: { value: number; label: string };
-  /** The UX canvas's plain slider: a 6 px track and a flat 24 px knob. Dark theme only. */
+  /** The UX canvas's plain slider: a 6 px track and a flat 24 px knob, 8 and 26 px in Settings. Dark theme only. */
   material?: 'canvas';
 };
 export function GlassSlider({

@@ -86,6 +86,9 @@ export function stableNoticeId(parts: string[]): string {
   return `n_${key.slice(0, 8)}-${key.slice(8, 12)}-${key.slice(12, 16)}-${key.slice(16, 20)}-${key.slice(20, 32)}`;
 }
 
+/** In the data of a notice that waited until it was sure (`deliveryPending: 1`): told, and since when it is news. */
+export const toldNow = () => ({ deliveryPending: 0, toldAt: new Date().toISOString() });
+
 export function insertNotification(
   sqlite: Sqlite,
   input: NewNotification,

@@ -54,6 +54,7 @@ it('leaves the wait to the room while the match is paused, or not running, or th
     { matchPause: { by: 'u1', name: 'Bo', resumeAt: 0 } },
     { matchLobby: { seats: [], hasStarted: true, running: false } },
     { status: 'reconnecting' as const },
+    { quiet: true },
   ]) {
     const view = render(<MatchWaiting snapshot={snapshot(extra)} />);
     act(() => vi.advanceTimersByTime(2_000));

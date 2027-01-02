@@ -1,0 +1,69 @@
+{
+  "approval": null,
+  "note": "Proposed, not approved. The price is the task's. A plain answer shows none, because it takes nothing from the budget.",
+  "code": [
+    "prototype.html",
+    "task-sideways.html",
+    "task-desktop.html",
+    "over-upright.html",
+    "over-sideways.html",
+    "over-desktop.html"
+  ],
+  "pages": [
+    {
+      "name": "task-upright",
+      "shows": "The task that the message started, with its price",
+      "code": "prototype.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "task-sideways",
+      "shows": "The task that the message started, with its price",
+      "code": "task-sideways.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "task-desktop",
+      "shows": "The task that the message started, with its price",
+      "code": "task-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "over-upright",
+      "shows": "The task costs more than is left, and is not started",
+      "code": "over-upright.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "over-sideways",
+      "shows": "The task costs more than is left, and is not started",
+      "code": "over-sideways.html",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "over-desktop",
+      "shows": "The task costs more than is left, and is not started",
+      "code": "over-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    }
+  ],
+  "title": "What a task from the chat costs",
+  "ticket": 4992,
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/4992"
+  },
+  "date": "2027-01-02",
+  "version": "b4af49ef2e1e"
+}

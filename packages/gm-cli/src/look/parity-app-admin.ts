@@ -1,5 +1,4 @@
 import type { AppFixture } from './parity-app-logo.js';
-import { settle } from './parity-app-play.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -25,7 +24,6 @@ const user = (name: string | null, role: string, email = `${name?.toLowerCase()}
 });
 const owner = user('Kit', 'admin', 'kim@example.com');
 const maker = user('Kim', 'maker', 'maker@example.com');
-const player = user('[Player]', 'player', 'player@example.com');
 const account = (userId: string, { email, role }: typeof owner, left: number) => ({
   userId,
   email,
@@ -70,14 +68,6 @@ const base = {
 };
 const people = (users: object[]) => ({ ...base, '/api/v1/admin/users': { users } });
 
-const directory = [
-  owner,
-  user('Ari', 'maker'),
-  maker,
-  player,
-  user('[Tester]', 'player', 'tester@example.com'),
-  user(null, 'player', '[tester three email]'),
-];
 async function fillImport(page: Page, checkout: string) {
   for (const [label, value] of [
     ['Title', 'Rat King'],
@@ -91,40 +81,13 @@ async function fillImport(page: Page, checkout: string) {
 
 /** The people and the mail that an admin looks after. */
 export const ADMIN_FIXTURES: Record<string, AppFixture> = {
-  admin: {
+  'settings-tools': {
     head: 'h1',
     post: {},
-    get: people([
-      owner,
-      maker,
-      player,
-      user(null, 'player', '[tester one email]'),
-      user(null, 'maker', '[tester two email]'),
-    ]),
-    arrive: showing('All agents'),
+    get: { ...base, '/api/v1/admin/assets': { originals: 'licence' } },
+    arrive: showing('Makers can download original files'),
   },
-  'admin-users': { head: 'h1', post: {}, get: people(directory), arrive: showing('[Tester]') },
-  'admin-user': {
-    head: 'h1',
-    post: {},
-    get: people(directory),
-    async arrive(page) {
-      await page.getByRole('button', { name: 'Kim Maker' }).click(timeout);
-      await page.getByRole('dialog', { name: 'Kim' }).waitFor(timeout);
-      await settle(page);
-      await rest(page);
-    },
-  },
-  'admin-invite': {
-    head: 'h1',
-    post: {},
-    get: people([owner]),
-    async arrive(page) {
-      await page.getByRole('button', { name: 'Invite user' }).click(timeout);
-      await page.getByRole('button', { name: 'Send invite' }).waitFor(timeout);
-      await rest(page);
-    },
-  },
+  'settings-display': { head: 'h1', post: {}, get: base, arrive: showing('Light mode') },
   'admin-import': {
     head: 'h1',
     post: {},

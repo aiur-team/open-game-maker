@@ -38,8 +38,8 @@ export function signedInText(user: AdminAllowedUser, now = new Date()): string |
   if (!at || Number.isNaN(at.getTime())) return null;
   const midnight = (date: Date) => new Date(date).setHours(0, 0, 0, 0);
   const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
-  if (days <= 0) return 'signed in today';
-  return days === 1 ? 'signed in yesterday' : `signed in ${shortDate.format(at)}`;
+  if (days <= 0) return 'here today';
+  return days === 1 ? 'here yesterday' : `here ${shortDate.format(at)}`;
 }
 
 /** The boards' sideways layout, with the invite form beside the list. */
@@ -59,6 +59,7 @@ export function RoleChoice({
       label="Role"
       value={value}
       disabled={disabled}
+      rim="glass"
       block
       options={roles.map((role) => ({ value: role, label: userRoleLabel[role] }))}
       onValueChange={(role) => onChange(role as AllowListRole)}

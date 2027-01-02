@@ -9,6 +9,7 @@ import { heldBack, holdEndedAt } from '../releases/build-hold.js';
 import {
   failedReleasePrefix,
   failedReleaseSnapshotPrefix,
+  RELEASE_HASH,
   releaseCheck,
   releaseCheckPrefix,
   releaseFailed,
@@ -174,7 +175,7 @@ export function buildSupersededAt(
     JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = t.game_id AND s.build_id = b.id
     WHERE b.status = 'tested' AND b.artifact = 'present'
       AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || r.id)
-      AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id || ':' || s.sha256)
+      AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id || ':' || ${RELEASE_HASH})
   `,
     )
     .get(gameId, buildId, gateOff ? 1 : 0, failedReleasePrefix, failedReleaseSnapshotPrefix);

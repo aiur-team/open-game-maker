@@ -6,7 +6,7 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { forkGitShaFor } from '../branches/fork-sha.js';
 import { insertPlan } from '../branches/merge.js';
-import { NameTaken, createBranch, getBranch } from '../branches/service.js';
+import { getBranch } from '../branches/service.js';
 import { stableId } from '../design/store.js';
 import { findGame, findVisibleGame, gameCreatorNames, type GameRow } from '../games/games.js';
 import { sanitizeForRepo } from '../releases/changelog-policy.js';
@@ -18,6 +18,7 @@ import { canManageForks, mayOfferChange } from './permissions.js';
 import { findForksGame } from './forkable.js';
 import { changedAssetChoices, leftOutOf, parseLeftOut, type LeftOut } from './left-out.js';
 import { commitOffer, notInGit, offersInGit, orDropped } from './offer-commit.js';
+import { createOfferVersion } from './offer-version.js';
 import { offerBuilds, planOffer, sourceBuildForOffer } from './offer-range.js';
 import { ForkError } from './service.js';
 import { planCommittedOffer } from './taken-commit.js';
@@ -43,8 +44,6 @@ export type ForkOffer = {
   /** Set when who sent it lost access to the copy since then: it can be read and declined, and not taken. */
   senderLostAccess?: true;
 };
-
-const BRANCH_NAME_MAX = 60;
 
 function isOwner(game: GameRow, actor: Actor): boolean {
   return canManageForks(game, actor);
@@ -358,19 +357,6 @@ function recheckOffer(deps: AppDeps, game: GameRow, offer: OfferRow, actor: Acto
   const base = offer.sourceBaseBuildId ? sourceBuildForOffer(deps, offer.sourceGameId, offer.sourceBaseBuildId) : null;
   if (end.gitSha !== offer.sourceGitSha || (base?.gitSha ?? null) !== offer.sourceBaseGitSha)
     throw new ForkError('offer_build_missing', 409);
-}
-
-function createOfferVersion(deps: AppDeps, gameId: string, title: string, userId: string, forkGitSha?: string) {
-  const base = [...title.trim()].slice(0, BRANCH_NAME_MAX).join('') || 'Offered change';
-  for (let attempt = 1; ; attempt += 1) {
-    const suffix = attempt === 1 ? '' : ` ${attempt}`;
-    const name = [...base].slice(0, BRANCH_NAME_MAX - suffix.length).join('') + suffix;
-    try {
-      return createBranch(deps.sqlite, { gameId, name, userId, ...(forkGitSha ? { forkGitSha } : {}) });
-    } catch (error) {
-      if (!(error instanceof NameTaken) || attempt >= 20) throw error;
-    }
-  }
 }
 
 /**

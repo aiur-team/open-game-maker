@@ -16,7 +16,7 @@ import { listSceneDocs, readGameLock } from '../scenery/source.js';
 import { editorSceneRoutes } from './editor-routes.js';
 import { sceneGameSlugs } from './identity.js';
 import { askedScene, forRequest, poolList, poolScene } from './pool-answers.js';
-import { publishedScenePool } from './published-pool.js';
+import { poolHolding, publishedScenePools } from './published-pool.js';
 import { allSceneSettings, inOwnPool, sentFields } from './settings.js';
 import { assertSceneAbsent, checkoutOf, openableScene, runtimeScene } from './shared.js';
 import {
@@ -133,8 +133,14 @@ export default new Hono<ApiBindings>()
     c.header('Cache-Control', 'private, no-store');
     if (!canReadLiveScenes(c.get('deps'), game, principal)) {
       const build = c.req.query('build');
-      const pool = await publishedScenePool(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
-      return poolList(c, game, principal, pool);
+      const [pool] = await publishedScenePools(
+        c.get('deps'),
+        game,
+        build,
+        principal,
+        c.req.header('x-ogm-scene-grant'),
+      );
+      return poolList(c, game, principal, await pool!());
     }
     const stored = listSceneHeads(c.get('deps').db, game.id);
     const known = new Set(stored.map(({ scene }) => scene));
@@ -172,8 +178,8 @@ export default new Hono<ApiBindings>()
     const asked = askedScene(c);
     if (!canReadLiveScenes(c.get('deps'), game, principal)) {
       const build = c.req.query('build');
-      const pool = await publishedScenePool(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
-      return poolScene(c, game, principal, pool, asked);
+      const pools = await publishedScenePools(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
+      return poolScene(c, game, principal, await poolHolding(asked, pools), asked);
     }
     const head = await runtimeScene(c, game, asked.scene);
     if (!head) throw new HttpError(404, 'scene_not_found');

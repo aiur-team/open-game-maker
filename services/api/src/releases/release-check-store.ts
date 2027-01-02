@@ -118,10 +118,15 @@ export function releaseFailed(deps: AppDeps, releaseId: string): boolean {
   return !!deps.sqlite.prepare('SELECT 1 FROM app_meta WHERE key = ?').get(failedReleasePrefix + releaseId);
 }
 
-export function releaseSnapshotFailed(deps: AppDeps, buildId: string, designHash: string): boolean {
+/** `releaseHash` in SQL, of release `r` with snapshot `s`. */
+export const RELEASE_HASH = `(s.sha256 || COALESCE(
+  (SELECT ':' || p.sha256 FROM release_scene_pools p WHERE p.release_id = r.id), ''))`;
+
+/** `contentHash` is the release's `releaseHash`. */
+export function releaseSnapshotFailed(deps: AppDeps, buildId: string, contentHash: string): boolean {
   return !!deps.sqlite
     .prepare('SELECT 1 FROM app_meta WHERE key = ?')
-    .get(failedReleaseSnapshotPrefix + buildId + ':' + designHash);
+    .get(failedReleaseSnapshotPrefix + buildId + ':' + contentHash);
 }
 
 export function candidateRevisionFailed(deps: AppDeps, buildId: string, designRev: number): boolean {
@@ -136,10 +141,10 @@ export function recordFailedCandidateRevision(deps: AppDeps, buildId: string, de
     .run(failedCandidateRevisionPrefix + buildId + ':' + designRev);
 }
 
-export function recordFailedRelease(deps: AppDeps, releaseId: string, buildId: string, designHash: string): void {
+export function recordFailedRelease(deps: AppDeps, releaseId: string, buildId: string, contentHash: string): void {
   deps.sqlite
     .prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, 'failed'), (?, 'failed')")
-    .run(failedReleasePrefix + releaseId, failedReleaseSnapshotPrefix + buildId + ':' + designHash);
+    .run(failedReleasePrefix + releaseId, failedReleaseSnapshotPrefix + buildId + ':' + contentHash);
 }
 
 export function requireNoFailedCheck(deps: AppDeps, buildId: string, designRev: number): void {
@@ -155,4 +160,15 @@ export function requireReleaseCheck(deps: AppDeps, buildId: string, designRev?: 
   if (check === 'passed' && passedReleaseRevision(deps, buildId) === designRev) return;
   recordReleaseCheck(deps, buildId, 'pending');
   throw new ReleaseError('release_check_required', 409);
+}
+
+/** Every release of a design that failed, whatever its scenes (#3947). */
+export function recordFailedDesign(deps: AppDeps, buildId: string, designHash: string): void {
+  const releases = deps.sqlite
+    .prepare<[string, string], { id: string; hash: string }>(
+      `SELECT r.id, ${RELEASE_HASH} AS hash FROM releases r JOIN override_snapshots s ON s.id = r.snapshot_id
+       WHERE r.build_id = ? AND s.sha256 = ?`,
+    )
+    .all(buildId, designHash);
+  for (const { id, hash } of releases) recordFailedRelease(deps, id, buildId, hash);
 }

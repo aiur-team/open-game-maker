@@ -1,0 +1,53 @@
+{
+  "approval": null,
+  "note": "Proposed, not approved. The owner sees every fork and takes one feature over from there. Nothing is sent.",
+  "code": [
+    "prototype.html",
+    "forks-desktop.html",
+    "fork-phone.html",
+    "fork-desktop.html"
+  ],
+  "pages": [
+    {
+      "name": "forks-phone",
+      "shows": "Every fork of the game, and how many features each has to take over",
+      "code": "prototype.html",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "forks-desktop",
+      "shows": "Every fork of the game, and how many features each has to take over",
+      "code": "forks-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "fork-phone",
+      "shows": "One fork: an opened feature can be merged, another already is",
+      "code": "fork-phone.html",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "fork-desktop",
+      "shows": "One fork: an opened feature can be merged, another already is",
+      "code": "fork-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    }
+  ],
+  "title": "Features from a fork",
+  "ticket": 5221,
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/5221"
+  },
+  "date": "2027-01-02",
+  "version": "4e0e604ddbfb"
+}

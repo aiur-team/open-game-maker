@@ -336,6 +336,7 @@ function PaidWhilePlaying() {
         {save.isError && <Failed error={save.error}>Change could not be saved. Try again.</Failed>}
       </span>
       <GlassSwitch
+        material="canvas"
         aria-labelledby="limit-playing"
         checked={settings.data.paidApisDuringGameplay}
         disabled={save.isPending}

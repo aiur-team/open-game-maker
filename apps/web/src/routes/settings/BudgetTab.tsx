@@ -10,6 +10,7 @@ import { AdminError } from '../admin/AdminError';
 import { BuildLimits } from '../admin/BuildLimits';
 import { ProviderCosts } from '../admin/costs/ProviderCosts';
 import { useAdminCosts } from '../admin/costs/useCosts';
+import './budget.css';
 
 const MINE = 'me';
 
@@ -20,10 +21,11 @@ export function BudgetTab() {
   const admin = realRole(account.data) === 'admin';
   const everyone = admin && search.get('for') !== MINE;
   return (
-    <>
+    <div className="budget" data-everyone={everyone || undefined}>
       {admin && (
         <GlassSegmented
           label="Whose budget"
+          rim="glass"
           value={everyone ? 'everyone' : MINE}
           options={[
             { value: 'everyone', label: 'Everyone' },
@@ -47,11 +49,13 @@ export function BudgetTab() {
         </AdminGate>
       ) : (
         <>
-          <EnergyScreen />
+          <div className="budget-mine">
+            <EnergyScreen />
+          </div>
           <UsedByGame />
         </>
       )}
-    </>
+    </div>
   );
 }
 

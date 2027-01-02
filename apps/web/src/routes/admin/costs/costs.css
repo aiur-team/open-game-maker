@@ -10,7 +10,9 @@
 .costs-sheet {
   gap: 14px;
 }
-.costs-total {
+.costs-total.ogm-glass-row {
+  align-items: stretch;
+  border-radius: 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -61,7 +63,8 @@
 }
 .costs-row.ogm-glass-menu-item {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto 18px;
+  /* A name keeps some room; the amount breaks first. */
+  grid-template-columns: 36px minmax(96px, 1fr) minmax(min-content, auto) 18px;
   gap: 8px 12px;
   align-items: center;
   text-align: start;
@@ -76,8 +79,8 @@
   overflow-wrap: anywhere;
 }
 .costs-spent {
-  color: var(--ogm-ink-muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-body);
+  color: var(--ogm-ink-ink-2);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
@@ -98,31 +101,21 @@
   color: color-mix(in srgb, var(--ogm-role-working) 45%, black);
 }
 .costs-choice > button {
-  height: 44px;
   padding: 0 8px;
 }
 
 /* A computer: the month and the limits on the left, the services and the people on the right. */
 @media (width >= 1100px) {
-  .costs {
-    display: grid;
-    grid-template:
-      'month services' auto
-      'limits services' 1fr / 340px minmax(0, 1fr);
-    gap: 24px;
-  }
-  .costs-month {
-    grid-area: month;
-  }
-  .costs-limits {
-    grid-area: limits;
-  }
   .costs-services {
-    grid-area: services;
     gap: 24px;
   }
+}
+/* One line per service needs more room than that, or a name breaks letter by letter. */
+@media (width >= 1300px) {
   .costs-row.ogm-glass-menu-item {
-    grid-template-columns: 38px minmax(0, 1.1fr) 130px minmax(90px, 1fr) 104px 18px;
+    grid-template-columns:
+      36px minmax(0, 1.5fr) 120px minmax(40px, 1fr) calc(92px * max(var(--ogm-text-scale, 1), 1))
+      18px;
   }
   .costs-row > .ogm-cost-bar {
     grid-column: 4;
