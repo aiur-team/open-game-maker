@@ -144,6 +144,7 @@ export function restoreSimulation(design: PlatformDesign, saved: SerializedSimul
     players: new Map(),
     platforms: platformsFromDesign(design),
     inputs: new Map(),
+    ...(saved.place !== undefined && { place: saved.place }),
   };
   for (const player of saved.players) {
     state.players.set(player.playerIndex, structuredClone(player));

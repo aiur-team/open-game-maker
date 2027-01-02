@@ -60,17 +60,6 @@ it('keeps the open level while a setting of the game changes', async () => {
   instance.applyDesign(next, [{ op: 'replace', path: ['globals', 'player.speed'], value: 300 }]);
   expect([platforms(), player()]).toEqual(before);
   expect(getGameContext().design.globals['player.speed']).toBe(300);
-
-  const shelf = {
-    ...Object.values(next.entities)[0]!,
-    id: 'shelf',
-    prefab: 'platform' as const,
-    props: { x: 200, y: 200 },
-  };
-  const changed = { ...next, entities: { ...next.entities, shelf } };
-  instance.applyDesign(changed, [{ op: 'add', path: ['entities', 'shelf'], value: shelf }]);
-  expect(platforms(), 'a piece of its own level brings that one back').toHaveLength(own.length + 1);
-  expect(getGameContext().state).not.toHaveProperty('place');
   instance.dispose();
 });
 
@@ -115,4 +104,31 @@ it('shows its own level in the editor, which changes that one, until the creator
   places.settle();
   expect(platforms()).toHaveLength(2);
   instance.dispose();
+});
+
+it('keeps a room’s positions and its level while a guest cannot read that one, and reads it again', async () => {
+  vi.useFakeTimers();
+  const host = await mount(pool(road));
+  getGameContext().state.players.get(0)!.pos = { x: 300, y: 200 };
+  const snapshot = host.net!.snapshot();
+  host.dispose();
+
+  const scenes = pool(road).scenes!;
+  const list = vi.fn(scenes.list).mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('offline'));
+  const guest = await mount({ ...pool(), scenes: { ...scenes, list } } as HostApi);
+  const receive = async () => {
+    for (let index = 0; index < 20; index += 1) guest.net!.applySnapshot(structuredClone(snapshot));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(guest.net!.snapshot()).toEqual(snapshot);
+  };
+  await receive();
+  expect(platforms(), 'it has no other to show').toEqual(own);
+  expect(list, 'once for all of them').toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(5000);
+  await receive();
+  await receive();
+  expect(platforms()).toHaveLength(2);
+  expect(list).toHaveBeenCalledTimes(3);
+  guest.dispose();
+  vi.useRealTimers();
 });

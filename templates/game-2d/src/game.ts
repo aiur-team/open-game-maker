@@ -311,7 +311,7 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
           return { tick: context.state.tick, state: serializeSimulation(context.state) };
         },
         applySnapshot(snapshot) {
-          context.places.goOn(snapshot.state as SerializedSimulation);
+          context.places.follow(snapshot.state as SerializedSimulation);
         },
         hud(playerIndex) {
           const player = context.state.players.get(playerIndex);

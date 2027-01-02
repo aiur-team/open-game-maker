@@ -21,7 +21,11 @@ import { gameFrame } from './support/visibility';
 
 test.describe.configure({ mode: 'serial', timeout: 240_000 });
 
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+const TYPES: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.json': 'application/json',
+};
 const built = new Map<string, string>();
 test.afterAll(cleanupSceneRoots);
 test.afterAll(() => built.forEach((directory) => rmSync(directory, { recursive: true, force: true })));
@@ -31,7 +35,13 @@ async function template(name: string) {
   const outDir = built.get(name) ?? mkdtempSync(join(tmpdir(), `${name}-`));
   if (!built.has(name)) {
     const root = fileURLToPath(new URL(`../../../templates/${name}/`, import.meta.url));
-    await build({ root, base: './', mode: 'draft', logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+    await build({
+      root,
+      base: './',
+      mode: 'draft',
+      logLevel: 'silent',
+      build: { outDir, emptyOutDir: true },
+    });
     built.set(name, outDir);
   }
   return outDir;
@@ -58,7 +68,16 @@ async function openTemplate(page: Page, name: string) {
         route.fulfill({ json: { rev: 4, buildId, doc } }),
       );
       await opened.route('**/api/v1/games/game/branches/main/editor/baseline', (route) =>
-        route.fulfill({ json: { rev: 4, buildId, doc, overrides: [], released: true, live: null } }),
+        route.fulfill({
+          json: {
+            rev: 4,
+            buildId,
+            doc,
+            overrides: [],
+            released: true,
+            live: null,
+          },
+        }),
       );
       await opened.route(`**/api/v1/artifacts/bytes/game/${buildId}/**`, (route) => {
         const { pathname, search } = new URL(route.request().url());
@@ -148,7 +167,9 @@ test('a new 3D game has a place to walk in from a shape and a name, and its open
     const text = await gameFrame(page)
       ?.evaluate(() => (window as Window & { render_game_to_text?(): string }).render_game_to_text?.())
       .catch(() => undefined);
-    const { state } = JSON.parse(text ?? '{}') as { state?: { players: Record<string, { position: number[] }> } };
+    const { state } = JSON.parse(text ?? '{}') as {
+      state?: { players: Record<string, { position: number[] }> };
+    };
     return state?.players.player_0?.position[0] ?? NaN;
   };
 
@@ -211,7 +232,10 @@ test('a new 2D game has a level of its own from New scene, and its platform is t
       number,
     ];
     const box = (await map.boundingBox())!;
-    return { x: box.x + left + (x + 0.5) * 64 * scale, y: box.y + top + (y + 0.5) * 64 * scale };
+    return {
+      x: box.x + left + (x + 0.5) * 64 * scale,
+      y: box.y + top + (y + 0.5) * 64 * scale,
+    };
   };
   const drafts = page.getByRole('region', { name: 'Draft scenes' });
 
@@ -249,14 +273,31 @@ test('a new 2D game has a level of its own from New scene, and its platform is t
 
   await button('Try it').click();
   await expect(button('Pause')).toBeVisible();
-  const place = () =>
-    gameFrame(page)!.evaluate(() => {
-      const text = (window as Window & { render_game_to_text?(): string }).render_game_to_text?.();
-      return (JSON.parse(text!) as { state: { place?: string } }).state.place;
-    });
+  /** The game starts over between the two levels, and has none for a moment. */
+  const place = async () => {
+    const read = () => (window as Window & { render_game_to_text?(): string }).render_game_to_text?.();
+    const text = await gameFrame(page)
+      ?.evaluate(read)
+      .catch(() => undefined);
+    return text ? (JSON.parse(text) as { state: { place?: string } }).state.place : 'starting';
+  };
   await expect.poll(place).toBe('scene-1');
   await mode(page, 'Edit').click();
   await expect(map).toBeVisible();
+
+  /* Level is the game's own level: that one is seen and changed there, and Map brings the drawn one back. */
+  await category(page, 'Level').click();
+  await expect(map).toHaveCount(0);
+  await expect.poll(place).toBeUndefined();
+  await expect(category(page, 'Level')).toHaveAttribute('aria-pressed', 'true');
+  await card(page, 'Platform').click();
+  await hand.tap(await stage(page, 0.5, 0.42));
+  await expect(selected(page)).toHaveCount(1);
+  expect(await pieces(), 'the drawn level stays as it is').toEqual([['item:platform', 7, 8]]);
+  await category(page, 'Map').click();
+  await expect(drafts.getByRole('button', { name: /^High road/u })).toHaveAttribute('aria-current', 'true');
+  await expect.poll(() => colour(7, 8)).toEqual([0x72, 0x7c, 0x91]);
+  await expect.poll(place).toBe('scene-1');
 });
 
 test('a wall goes into the room the player stands in, and Play goes on in it (#5148)', async ({ page }, {
@@ -268,8 +309,13 @@ test('a wall goes into the room the player stands in, and Play goes on in it (#5
   const game = () =>
     gameFrame(page)!.evaluate(() => {
       const text = (window as Window & { render_game_to_text?(): string }).render_game_to_text?.();
-      const { state } = JSON.parse(text!) as { state: { players: Record<string, { position: number[] }> } };
-      return { started: performance.timeOrigin, at: state.players.player_0!.position };
+      const { state } = JSON.parse(text!) as {
+        state: { players: Record<string, { position: number[] }> };
+      };
+      return {
+        started: performance.timeOrigin,
+        at: state.players.player_0!.position,
+      };
     });
 
   await category(page, 'Map').click();
@@ -301,7 +347,11 @@ test('a wall goes into the room the player stands in, and Play goes on in it (#5
   const saved = async () => {
     const { body } = await request('GET', '/editor/scenes/scene-1');
     const { doc } = JSON.parse(body) as { doc?: SceneDoc };
-    return Object.entries(doc?.objects ?? {}).map(([id, { asset, pose }]) => ({ id, asset, ...pose }));
+    return Object.entries(doc?.objects ?? {}).map(([id, { asset, pose }]) => ({
+      id,
+      asset,
+      ...pose,
+    }));
   };
   await expect.poll(async () => (await saved()).filter(({ asset }) => asset === 'item:wall')).toHaveLength(1);
   const room = await saved();

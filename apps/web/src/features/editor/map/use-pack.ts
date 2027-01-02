@@ -15,7 +15,8 @@ function useBlocksOf(categories: readonly EditorCategory[] | undefined): Blocks 
 /** The blocks of the game, for the parts inside the editor's shell. */
 export const useBlocks = (): Blocks => useBlocksOf(useContext(EditorShellContext)?.categories);
 
-const isSide = (categories: readonly EditorCategory[] = []) =>
+/** Whether a game's scenes are levels seen from the side. */
+export const isSide = (categories: readonly EditorCategory[] = []) =>
   categories.flatMap(editorSubcategories).some((chip) => chip.kind === 'scenes' && chip.view === 'side');
 
 /** Whether the game's scenes are levels seen from the side, for the same parts. */

@@ -1,4 +1,4 @@
-import { readScenePool } from '@gm/sdk/core';
+import { readScenePool, sceneFinder } from '@gm/sdk/core';
 import type { GameInstance, HostApi, SceneDoc } from '@ogm/contracts';
 
 import type { PlatformDesign, PlatformSave, TemplateContext } from './game.js';
@@ -34,6 +34,7 @@ export function createPlaces(context: TemplateContext) {
   /** It was drawn from the pool, and not opened by the creator. */
   let isDrawn = false;
   const known = new Map<string | undefined, SceneDoc | undefined>([[undefined, undefined]]);
+  let find: (scene: string) => void = () => undefined;
 
   const keepPlace = () => {
     if (place) context.state.place = place.scene;
@@ -57,15 +58,20 @@ export function createPlaces(context: TemplateContext) {
     toStarts();
   };
 
+  const restore = (saved: PlatformSave) => {
+    const isKnown = known.has(saved.place);
+    if (isKnown) show(known.get(saved.place), isDrawn && saved.place !== undefined);
+    context.state = restoreSimulation(context.design, saved);
+    return isKnown;
+  };
+
   return {
     /** How far the level goes up. */
     top: () => (place ? Math.min(0, GROUND_Y - rowsOf(place) * CELL) : 0),
-    /** The creator changed a setting, or what stands in the game's own level: that one is shown then. */
+    /** The creator changed the game's own level or its settings. */
     setDesign(next: PlatformDesign) {
-      const isLevel = JSON.stringify(next.entities) !== JSON.stringify(own.entities);
       const starts = JSON.stringify(startsOf(context.design));
       own = next;
-      if (place && isLevel) return open(undefined);
       context.design = place ? designOf(place, own) : own;
       context.state.platforms = platformsFromDesign(context.design);
       if (JSON.stringify(startsOf(context.design)) !== starts) toStarts();
@@ -80,14 +86,17 @@ export function createPlaces(context: TemplateContext) {
     },
     /** Goes on where a saved run was. When that level is gone, the players start again in this one. */
     goOn(saved: PlatformSave) {
-      const isKnown = known.has(saved.place);
-      if (isKnown) show(known.get(saved.place), isDrawn && saved.place !== undefined);
-      context.state = restoreSimulation(context.design, saved);
+      if (restore(saved)) return;
       keepPlace();
-      if (!isKnown) toStarts();
+      toStarts();
+    },
+    /** As the host of the room says. Everybody stays where it has them, also while its level can't be had here. */
+    follow(snapshot: PlatformSave) {
+      if (!restore(snapshot)) find(snapshot.place!);
     },
     /** Reads every level the creator put into the game, and goes to one of them. */
     async read(host: HostApi) {
+      find = sceneFinder(host, ({ doc }) => known.set(doc.scene, doc));
       const pool = await readScenePool(host);
       for (const { doc } of pool) known.set(doc.scene, doc);
       const first = pool[pool.length > 1 ? host.rng.int(pool.length) : 0];

@@ -18,5 +18,5 @@ export { reportUiSprites, type UiSpriteBounds } from './ui-sprites.js';
 export { reportParts, type PartBounds, type PartMap } from './parts.js';
 export { testRun, type TestRun, type TestRunParts } from './test-run.js';
 export { createPool, type Pool, type PoolOptions } from './pool.js';
-export { readScenePool, type PooledScene } from './scene-pool.js';
+export { readScenePool, sceneFinder, type PooledScene } from './scene-pool.js';
 export { fitIntegerPixels } from './integer-pixels.js';
