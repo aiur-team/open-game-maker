@@ -106,3 +106,38 @@ jobs:
           [[ -z "$dirs" ]] && exit 0
           command -v ffprobe >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg; }
           for dir in $dirs; do pnpm exec gm trailer "$(cut -d/ -f2 <<<"$dir")" --check --dir "$dir"; done
+
+  # Its own check, so a note the publish would refuse is not lost among other findings (#3981).
+  release_notes:
+    name: ogm/release-notes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Check release notes
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          guard=node_modules/@ogm/gm-cli/dist/release-note-guard-helper.js
+          if [[ ! -f $guard ]]; then
+            echo '::error::Release note check unavailable: vendor Game Maker core and install dependencies'
+            exit 1
+          fi
+          # The guard knows a core update that needs no note by one branch name.
+          [[ $PR_BRANCH == pc/core-bump-* ]] && PR_BRANCH=executor/core-bump
+          status=0
+          problems=$(node "$guard" . "$(git merge-base "$PR_BASE" "$PR_HEAD")" "$PR_HEAD" "$PR_BRANCH") || status=$?
+          while IFS= read -r problem; do
+            [[ -z $problem ]] || echo "::error::$problem"
+          done <<< "$problems"
+          exit "$status"

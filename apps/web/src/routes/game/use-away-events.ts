@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SaveData } from '@ogm/contracts/browser';
 import type { GameFrameController } from '../../features/editor/frame';
-import { clearAway } from './away-storage';
+import { clearAway, leavesAgain } from './away-storage';
 import type { AwayNote } from './use-away-note';
 
 type Options = {
@@ -49,7 +49,7 @@ export function useAwayEvents({
       frame.pause();
       // On the game's own title and menus nothing goes on that needs our pause menu (core 3985). A solo game is there
       // unless it says the player is in play (#4945); a room keeps its own rules.
-      leftMenus = solo && note.inPlay() !== true;
+      leftMenus = solo && !note.waiting() && note.inPlay() !== true;
       if (leftMenus) return;
       if (!solo) requestRoomPauseRef.current?.();
       openMenuRef.current();
@@ -77,8 +77,9 @@ export function useAwayEvents({
       // Play ended inside the app (edit mode, another screen): a later visit starts fresh. A reload never gets here.
       if (away.current) {
         away.current = false;
+        note.wentOn();
         releaseHold?.();
-        if (!awaitingPersistence.current) clearAway(key);
+        if (!awaitingPersistence.current && !leavesAgain.has(key)) clearAway(key);
       }
     };
   }, [buildId, frame, gameId, key, note, solo]);

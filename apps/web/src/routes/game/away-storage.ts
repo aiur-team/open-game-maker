@@ -5,6 +5,9 @@ const stored = new Map<string, string>();
 /** The stored save that one save object goes on from. Only a save taken on leaving has one, never an autosave. */
 const origins = new WeakMap<SaveData<unknown>, string>();
 
+/** By away key: the player tries a failed start again, so the note is for the next frame, not for the one that goes. */
+export const leavesAgain = new Set<string>();
+
 export type AwayScope = { userId: string; branch: string };
 /** `at`: when the player left (ms); a coming-back rule judges the save's age by it (core 3985). */
 export type AwaySnapshot = {
@@ -78,6 +81,11 @@ export function writeAway(key: string, snapshot: AwaySnapshot): void {
   } catch {
     // A full or blocked store still pauses; only the reload restore is lost.
   }
+}
+
+export function leaveAgain(key: string, snapshot: AwaySnapshot): void {
+  writeAway(key, snapshot);
+  leavesAgain.add(key);
 }
 
 export function clearAway(key: string): void {

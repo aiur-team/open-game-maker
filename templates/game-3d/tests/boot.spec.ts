@@ -43,3 +43,26 @@ test('boots, advances deterministically, and renders a non-blank frame', async (
   console.log(`Renderer backend: ${rendered.backend}`);
   testInfo.annotations.push({ type: 'renderer', description: rendered.backend });
 });
+
+/* How much of the height the room takes: its greys are on the picture from the first row to the last. */
+test('comes close to the room on a phone held sideways, and again after a turn', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?build=test');
+  await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 60_000 });
+  const part = () =>
+    page.evaluate(() => {
+      window.advanceTime?.(100);
+      const source = document.querySelector<HTMLCanvasElement>('#game')!;
+      const copy = new OffscreenCanvas(source.width, source.height).getContext('2d')!;
+      copy.drawImage(source, 0, 0);
+      const { data, width, height } = copy.getImageData(0, 0, source.width, source.height);
+      const isGround = (at: number) => [0, 1, 2].every((one) => Math.abs(data[at + one]! - data[one]!) < 4);
+      const rows = Array.from({ length: height }, (_, y) => y).filter((y) =>
+        Array.from({ length: width }, (_, x) => (y * width + x) * 4).some((at) => !isGround(at)),
+      );
+      return (rows.at(-1)! - rows[0]! + 1) / height;
+    });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(part).toBeGreaterThan(0.85);
+});

@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { link, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { gameManifestSchema } from '@ogm/contracts/game';
 import { creditsDocumentSchema } from '@ogm/contracts/credits';
 
 import { ZipWriter } from '../../assets-export/zip-write.js';
+import { gameFolder } from '../../capture-folders.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { bundleOfflinePage } from '../../offline-export/bundle.js';
 import { stageOfflineInputs } from '../../offline-export/inputs.js';
@@ -34,7 +35,7 @@ export const command: GmCommand = {
     const mode = flags.mode ?? 'shareable';
     if (mode !== 'personal' && mode !== 'shareable')
       throw new UsageError('--mode must be personal or shareable', `gm export html ${USAGE}`);
-    const source = resolve(ctx.cwd, typeof flags.dist === 'string' ? flags.dist : 'dist');
+    const source = gameFolder(ctx.cwd, typeof flags.dist === 'string' ? flags.dist : 'dist', 'dist');
     for (const folder of [ctx.cwd, dirname(existsSync(source) ? realpathSync(source) : source)])
       refuseSharedLinks(folder);
     const stage = await mkdtemp(join(tmpdir(), 'ogm-export-html-'));
@@ -65,10 +66,8 @@ export const command: GmCommand = {
       if (single && html.length > SINGLE_FILE_BUDGET) throw new Error('The single-file export exceeds 24 MiB');
       if (html.length + credits.length > ARCHIVE_BUDGET) throw new Error('The offline web ZIP exceeds 300 MiB');
       const safeName = `${gameId}-${buildId}`.replace(/[^a-zA-Z0-9_.-]/gu, '_');
-      const output = resolve(
-        ctx.cwd,
-        typeof flags.out === 'string' ? flags.out : `${safeName}.${single ? 'html' : 'zip'}`,
-      );
+      const standard = `${safeName}.${single ? 'html' : 'zip'}`;
+      const output = gameFolder(ctx.cwd, typeof flags.out === 'string' ? flags.out : standard, standard);
       await mkdir(dirname(output), { recursive: true });
       const publishing = await mkdtemp(join(dirname(output), '.ogm-export-'));
       try {

@@ -17,7 +17,7 @@ import { editorItems } from '@ogm/contracts/browser';
 import { manifest } from './manifest.js';
 import { reach, solidBoxes, type Plan } from './plan.js';
 
-const WALL_HEIGHT = 2;
+export const WALL_HEIGHT = 2;
 /** The pieces of a drawing that a player never sees. */
 const MARKS = ['opening', 'start'];
 const blocks = new Map(

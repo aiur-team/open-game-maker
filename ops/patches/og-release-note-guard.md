@@ -27,6 +27,10 @@ Both scripts call `og-release-note-guard.sh`. It treats a `pc/core-bump-*` branc
 say `guard UNAVAILABLE`. Publishing still refuses an invalid note, and one broken core build does
 not hold every game's merges. A rejected PR with no ticket to rework is reported to `HS_ATTENTION`.
 
+The games template's CI runs the same guard on every pull request as its own check, `ogm/release-notes`
+(#3981), so a pull request merged by hand shows a refused or missing note too. A games repository made
+before that copies the `release_notes` job from `packages/game-repo-template/templates/instance/ci.yml`.
+
 ## Install
 
 1. After this core PR merges, update the publisher's trusted core checkout and build
