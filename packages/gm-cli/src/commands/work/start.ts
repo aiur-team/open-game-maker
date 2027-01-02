@@ -14,8 +14,8 @@ export const command: GmCommand = {
   },
   async run(ctx, args, flags) {
     const { number, path } = await ticketOf(ctx, 'work start', args, flags.game);
-    const { labels } = good<{ labels: string[] }>(await userRequest(ctx, `${path}/labels`));
-    printPreload(ctx, { labels, ticket: number, maxBytes: flags['max-bytes'] as number | undefined });
+    const { labels, title } = good<{ labels: string[]; title: string }>(await userRequest(ctx, `${path}/labels`));
+    printPreload(ctx, { labels, ticket: number, title, maxBytes: flags['max-bytes'] as number | undefined });
     return EXIT.ok;
   },
 };

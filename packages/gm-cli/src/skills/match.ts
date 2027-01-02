@@ -1,4 +1,4 @@
-export const KINDS = ['role', 'skill', 'concept', 'mechanic', 'page'] as const;
+export const KINDS = ['role', 'skill', 'concept', 'mechanic', 'resource', 'page'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** One line of `gm skills search`. */
@@ -49,6 +49,13 @@ export function hasAny(text: string, words: string[]): boolean {
   return terms(words).some((term) => read.some((token) => isHit(term, token)));
 }
 
+/** How many telling words a phrase has, when the text has all of them: `fill in the rest` in "you fill in the rest". */
+export function phraseIn(text: string, phrase: string): number {
+  const read = tokens(text);
+  const wanted = terms([phrase]);
+  return wanted.every((term) => read.some((token) => isHit(term, token) || isHit(token, term))) ? wanted.length : 0;
+}
+
 /**
  * The entries that have any of the words, those with the most of them first. `aside` is text about the entry's subject,
  * not the entry: it finds the entry, but does not count as having the word.
@@ -80,7 +87,7 @@ export function matching<T, H extends Hit>(
 }
 
 /**
- * Roles, skills, concepts, mechanics, then pages. What has fewer of the words than the best hit comes after everything that
+ * Roles, skills, concepts, mechanics, resources, then pages. What has fewer of the words than the best hit comes after everything that
  * has as many, in the same order, so one shared word ("time") does not hide what the question means.
  */
 export function inOrder<H extends Hit>(hits: (H & Scored)[]): (H & Scored)[] {

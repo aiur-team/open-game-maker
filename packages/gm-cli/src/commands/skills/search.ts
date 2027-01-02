@@ -4,28 +4,38 @@ import { readConcepts, readMechanics, searchConcepts, searchMechanics } from '..
 import { inOrder, KINDS, type Kind, type Scored } from '../../skills/match.js';
 import { locateSkillPack } from '../../skills/pack.js';
 import { searchPages } from '../../skills/pages.js';
+import { readResources, searchResources } from '../../skills/resources.js';
 
-/* Beside roles and skills, a search of everything shows a few concepts, mechanics and skill pages. */
+/* Beside roles and skills, a search of everything shows a few of the others. */
 const SHOWN = 5;
+const TOOLS_SHOWN = 3;
+const KIND_LIST = 'role, skill, resource, concept, mechanic or page';
 
 export const command: GmCommand = {
   name: 'skills search',
-  summary:
-    'find roles, skills, their pages, design concepts and game mechanics by their words, or by the words a creator uses',
-  usage: '<words…> [--kind role|skill|concept|mechanic|page]',
+  summary: 'find roles, skills, their pages, tools, design concepts and game mechanics by the words a creator uses',
+  usage: '<words…> [--kind role|skill|resource|concept|mechanic|page] [--engine <name>] [--style <name>] [--rejected]',
   example: 'skills search risk and reward',
-  flags: { kind: { type: 'string', help: 'only role, skill, concept, mechanic or page' } },
+  flags: {
+    kind: { type: 'string', help: `only ${KIND_LIST}` },
+    engine: { type: 'string', help: 'only resources for this engine: browser, godot, unity, unreal or gba' },
+    style: { type: 'string', help: 'only resources for this art style: pixel, drawn or 3d' },
+    rejected: { type: 'boolean', help: 'also resources we turned down, with the reason' },
+  },
   async run(ctx, args, flags) {
-    const only = flags.kind as Kind | undefined;
+    const fit = { engine: flags.engine as string | undefined, style: flags.style as string | undefined };
+    const rejected = flags.rejected === true;
+    const only = (flags.kind ?? (fit.engine || fit.style || rejected ? 'resource' : undefined)) as Kind | undefined;
     if (args.length === 0) throw new UsageError('gm skills search needs at least one word', 'gm help skills search');
     if (only !== undefined && !KINDS.includes(only))
-      throw new UsageError(`--kind ${only} is not role, skill, concept, mechanic or page`, 'gm help skills search');
+      throw new UsageError(`--kind ${only} is not ${KIND_LIST}`, 'gm help skills search');
     const pack = locateSkillPack(ctx.cwd, ctx.skillsDir);
     const catalog = layeredCatalog(ctx);
     const concepts = readConcepts(pack);
     const found: Record<Kind, Scored[]> = {
       role: searchRoles(ctx, args),
       skill: searchCatalog(catalog, args),
+      resource: searchResources(readResources(pack), args, fit, rejected),
       concept: searchConcepts(concepts, catalog, args),
       mechanic: searchMechanics(readMechanics(pack), concepts, args),
       page: searchPages(catalog, args),
@@ -34,6 +44,12 @@ export const command: GmCommand = {
       ? [{ what: '', flag: '', hits: found[only], limit: ctx.limit }]
       : [
           { what: ' roles and skills', flag: '', hits: [...found.role, ...found.skill], limit: ctx.limit },
+          {
+            what: ' resources',
+            flag: '--kind resource ',
+            hits: found.resource,
+            limit: Math.min(ctx.limit, TOOLS_SHOWN),
+          },
           { what: ' concepts', flag: '--kind concept ', hits: found.concept, limit: Math.min(ctx.limit, SHOWN) },
           {
             what: ' mechanics',
