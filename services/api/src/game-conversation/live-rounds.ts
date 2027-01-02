@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { mkdir, mkdtemp, open, readFile, readlink, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { and, desc, eq, like } from 'drizzle-orm';
+import { UI_LIBRARY_LOCK_FILE, UI_LIBRARY_PREVIEW_LOCK_FILE } from '@ogm/contracts';
 import { readGit } from '@ogm/config/checkout-git';
 import { liveGeneration } from '@ogm/games-host/live-files';
 import { schema } from '@ogm/db';
@@ -77,6 +79,21 @@ export function createCreatorEditRounds(deps: AppDeps, options: { capture?: Stil
   };
 }
 
+/** A file of the worker's folder, without following a link out of it. */
+async function readPlainFile(path: string): Promise<Buffer | undefined> {
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch(
+    () => undefined,
+  );
+  if (!file) return undefined;
+  try {
+    const info = await file.stat();
+    const isPlain = info.isFile() && info.nlink === 1 && info.size <= 16 * 1024 * 1024;
+    return isPlain && (await readlink(`/proc/self/fd/${file.fd}`)) === path ? await file.readFile() : undefined;
+  } finally {
+    await file.close();
+  }
+}
+
 /** Keeps the generation as a preview build, which stays when the worker's folder goes (#5272). */
 async function keepGeneration(
   deps: AppDeps,
@@ -90,8 +107,12 @@ async function keepGeneration(
     liveManifest(live, version, paidApisDuringGameplay(deps.db), async (path, contents) => {
       await mkdir(dirname(join(target, path)), { recursive: true });
       await writeFile(join(target, path), contents, { flag: 'wx', mode: 0o644 });
+      /* The list of its assets' rights, which `gm preview` adds too. */
+      if (path !== UI_LIBRARY_LOCK_FILE) return;
+      const lock = await readPlainFile(join(dirname(dirname(live)), 'assets.lock.json'));
+      if (lock) await writeFile(join(target, UI_LIBRARY_PREVIEW_LOCK_FILE), lock, { flag: 'wx', mode: 0o644 });
     });
-  return (await createPreview(deps, gameId, ticket, sha, copy)).buildId;
+  return (await createPreview(deps, gameId, ticket, sha, copy, 'main', true)).buildId;
 }
 
 async function raiseRound(deps: AppDeps, turnId: string, capture: StillCapture, home: string): Promise<boolean> {
