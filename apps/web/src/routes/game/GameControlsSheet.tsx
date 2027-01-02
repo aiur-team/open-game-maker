@@ -119,6 +119,7 @@ export function GameControlsSheet({
             material="card"
             inputs={manifest?.inputs}
             game={gameId && manifest ? { id: gameId, title: manifest.title } : undefined}
+            makerLayout={frame.makerLayout?.()}
             groupClassName="game-controls-group grp"
           />
           <GameControlList rows={rows} />

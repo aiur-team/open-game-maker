@@ -2,16 +2,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ReviewAnswerPayload } from '@ogm/contracts';
 import { decodeQaMedia } from './qa-review-media.js';
-import { legacyReviewSteps } from './qa-review-legacy-steps.js';
-import { sharedReviewSteps } from './qa-review-card-steps.js';
+import { openGameReviews, ROUND_QUESTION, sharedReviewSteps } from './qa-review-card-steps.js';
 
-import {
-  captureQaStill,
-  COMMAND_ROW,
-  openReviewDeck,
-  ReviewStepFailed as StepFailed,
-  reviewStep as step,
-} from './qa-review-checks.js';
+import { captureQaStill, ReviewStepFailed as StepFailed, reviewStep as step } from './qa-review-checks.js';
 import type { ReviewE2eConfig, ViewportOutcome, ViewportResult } from './qa-review-e2e-types.js';
 import { watchTransfer } from './qa-transfer.js';
 import { ticketDetailSteps } from './qa-ticket-detail-e2e.js';
@@ -113,24 +106,27 @@ async function runViewport(
   // Whether --break-media found the review picture to break; a run that broke nothing proves nothing.
   let broke = false;
   try {
-    // The hammer's ticket detail first, on its own page and fixtures, so the review deck below starts as it always has.
-    await internal(config, '/ticket-fixtures', {
-      method: 'POST',
-      body: JSON.stringify({
-        run,
-        media: { still: media('still.png'), clip: media('clip.mp4'), audio: media('sound.mp3') },
-      }),
-    });
+    // The hammer's ticket detail, on its own page and fixtures. Only the QA creator has it: the panel lists games, and
+    // no list names a test game to the owner (#3005).
+    if (config.creatorOnly)
+      await internal(config, '/ticket-fixtures', {
+        method: 'POST',
+        body: JSON.stringify({
+          run,
+          media: { still: media('still.png'), clip: media('clip.mp4'), audio: media('sound.mp3') },
+        }),
+      });
     await context.addCookies([{ ...config.cookie, url: config.origin }]);
-    ticketPage = await context.newPage();
-    const ticketActive = ticketPage;
-    await step('open a running and a closed ticket', () =>
-      ticketDetailSteps(ticketActive, config.origin, async (label) => {
-        const file = join(config.out, `${name}-${stills.length + 1}-${label}.png`);
-        await captureQaStill(ticketActive, file);
-        stills.push(file);
-      }),
-    );
+    const ticketActive = await context.newPage();
+    ticketPage = ticketActive;
+    if (config.creatorOnly)
+      await step('open a running and a closed ticket', () =>
+        ticketDetailSteps(ticketActive, config.origin, async (label) => {
+          const file = join(config.out, `${name}-${stills.length + 1}-${label}.png`);
+          await captureQaStill(ticketActive, file);
+          stills.push(file);
+        }),
+      );
     const seeded = await internal(config, '/review-fixtures', {
       method: 'POST',
       body: JSON.stringify({
@@ -154,7 +150,7 @@ async function runViewport(
           rounds?: { id: string; question: string; media: { kind: string; url: string }[] }[];
         };
         const round = data.rounds?.find((item) => item.id === seeded.roundId);
-        if (!round || round.question !== 'QA review round') throw new StepFailed('seeded review is missing');
+        if (!round || round.question !== ROUND_QUESTION) throw new StepFailed('seeded review is missing');
         for (const kind of ['still', 'clip', 'audio'] as const) {
           const item = round.media.find((entry) => entry.kind === kind);
           if (!item) throw new StepFailed(`review has no ${kind}`);
@@ -202,19 +198,10 @@ async function runViewport(
       await captureQaStill(page, file);
       stills.push(file);
     };
-    const dialog = page.getByRole('dialog', { name: 'Needs Review' });
     const timeout = { timeout: 20_000 };
 
-    const review = await step('open the review deck', async () => {
-      await page.goto(`${config.origin}/all`, { waitUntil: 'load', timeout: 60_000 });
-      return openReviewDeck(
-        page,
-        timeout.timeout,
-        'QA review round',
-        ['QA review round', COMMAND_ROW],
-        'QA running ticket',
-      );
-    });
+    const gameId = seeded.gameId;
+    await step('open the review deck', () => openGameReviews(page, config.origin, gameId));
     const sendCommand = async (button: ReturnType<Page['locator']>) => {
       await step('send the Command answer directly to aiur', async () => {
         const answerResponse = page.waitForResponse(
@@ -231,27 +218,21 @@ async function runViewport(
         if (failure) throw new StepFailed(`${failure} when the direct answer route acknowledged`);
       });
     };
-    const inline = review && (await review.getAttribute('data-review-card')) !== null;
-    if (inline) {
-      await sharedReviewSteps({
-        page,
-        card: review,
-        expected: Number(seeded.options),
-        roundNote: NOTE,
-        pickNote: PICK_NOTE,
-        capture: still,
-        sendCommand,
-      });
-    } else {
-      await legacyReviewSteps(page, dialog, still, sendCommand, seeded.options, NOTE, PICK_NOTE);
-    }
+    await sharedReviewSteps({
+      page,
+      expected: Number(seeded.options),
+      roundNote: NOTE,
+      pickNote: PICK_NOTE,
+      capture: still,
+      sendCommand,
+    });
     const report = await poll(
       async () => (await internal(config, `/review-fixtures/${run}`)) as Report,
       (value) => reached(value) === null,
       30_000,
     );
     await still('command-sent');
-    const alert = (inline ? page.getByRole('dialog', { name: 'Tasks' }) : dialog).getByRole('alert');
+    const alert = page.getByRole('alert');
     const failure = (await alert.count()) ? `the deck showed: ${await alert.first().innerText()}` : reached(report);
     if (config.breakMedia && !broke)
       return { viewport: name, ok: false, failure: '--break-media broke no picture', stills };
