@@ -92,7 +92,7 @@ async function main(): Promise<void> {
           names: (gameId) => api.piiTerms(gameId),
           reviewed: (gameId) => reviewedHistory(homedir(), gameId),
         }),
-        copyUpstream: upstreamCopier({ token: (owner) => github.gitToken(owner) }),
+        copyUpstream: upstreamCopier({ token: (owner) => github.gitToken(owner), log }),
         asUser: config.repositoryCreateToken ? accountRequest(config.repositoryCreateToken, log) : undefined,
         wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
       },

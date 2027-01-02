@@ -38,6 +38,8 @@ export class GitHubRateLimitError extends Error {}
 export class ProvisioningOutcomeUnknownError extends Error {}
 /** An import that is still being copied. Asked again, the commit service finishes it or gives the finished copy. */
 export class CopyRunningError extends Error {}
+/** An import's copy failed after everyone had stopped waiting. Asked again, the commit service starts over. */
+export class CopyStoppedError extends Error {}
 // The commit service answered and refused; its status and error code tell a retry apart from a missing permission.
 export class ProvisioningRefusedError extends Error {
   constructor(
@@ -107,6 +109,8 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
     if (result?.ok === false && result.verdict?.reasons?.some((reason) => reason.detail === 'github rate limited')) {
       throw new GitHubRateLimitError('GitHub is busy. Please try again later.');
     }
+    if (game.importFrom && result?.error === 'import_stopped')
+      throw new CopyStoppedError('the copy failed after the last request had gone');
     if (response.status >= 500 || (response.ok && result?.ok !== true && result?.ok !== false)) {
       throw new ProvisioningOutcomeUnknownError('commit service outcome is unknown');
     }

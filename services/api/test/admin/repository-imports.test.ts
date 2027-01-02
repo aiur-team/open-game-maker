@@ -296,6 +296,23 @@ describe('an import that takes long', () => {
     expect(await (await start()).json()).toMatchObject({ id: games()[0]!.id, state: 'ready' });
     expect(games()).toHaveLength(1);
   });
+
+  it('says that an unheard copy stopped, and starts again only when asked', async () => {
+    const { start, answers, commits, deps } = await world();
+    const called = operatorCalls(deps);
+    deps.registry.creationRetryDelaysMs = [0, 0];
+    answers.commit = () => json({ error: 'import_stopped' }, 502);
+    const stopped = await start();
+    expect(stopped.status).toBe(502);
+    expect(await stopped.json()).toMatchObject({
+      error: 'repo_provisioning_failed',
+      message: 'The copy stopped before it was done. Import the game again to continue.',
+    });
+    expect(commits()).toHaveLength(1);
+    expect(called).toEqual([]);
+    answers.commit = copied;
+    expect(await (await start()).json()).toMatchObject({ state: 'ready' });
+  });
 });
 
 describe('how many imports one person may start', () => {
