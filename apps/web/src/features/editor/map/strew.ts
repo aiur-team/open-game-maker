@@ -16,6 +16,8 @@ type Around = {
   on: readonly Item[];
   /** Cells where the place is entered or left. */
   openings?: readonly Cell[];
+  /** Items the game walks over: they are floor to keep in reach, and nothing is strewn on them. */
+  walk?: readonly Item[];
 };
 
 const isStrewn = ({ props }: SceneObject) => props?.scattered !== undefined;
@@ -27,7 +29,8 @@ export const strewnOf = (doc: SceneDoc): Strewn | undefined =>
 /** What a piece of this item looks like: its asset, or its block. */
 const artOf = ({ id, asset }: Item) => asset ?? sceneItemAsset(id);
 
-const ground = (doc: SceneDoc, on: readonly Item[]) => {
+/** The pieces that are one of these items. */
+const piecesOf = (doc: SceneDoc, on: readonly Item[]) => {
   const items = new Set(on.map(({ id }) => id));
   const assets = new Set(on.map(artOf));
   return Object.values(doc.objects).filter(({ asset, props }) =>
@@ -40,25 +43,30 @@ const drawable = ({ pack, sprites, items }: Around) => items.filter((item) => ca
 export const canStrew = (doc: SceneDoc, around: Around): boolean =>
   around.pack.adapter.id === SCENE_MODEL_PACK_ADAPTER &&
   drawable(around).length > 0 &&
-  ground(doc, around.on).length > 0;
+  piecesOf(doc, around.on).length > 0;
 
 /** The scene with this much strewn over it, in place of what was. All the other pieces stay as they are. */
 export function strew(doc: SceneDoc, around: Around, { amount, seed }: Strewn): SceneDoc {
   const kept = Object.entries(doc.objects).filter(([, object]) => !isStrewn(object));
   const objects = Object.fromEntries(kept);
-  const floor = new Set(ground(doc, around.on));
+  const floor = new Set(piecesOf(doc, around.on));
   const layer = around.pack.layerFor('');
+  const walked = new Set(piecesOf({ ...doc, objects }, around.walk ?? []));
+  const walkedCells = new Set([...walked].map(({ pose }) => cellKey(pose)));
   const placed = scatterOpen(
     {
       cells: [...floor].map(({ pose: { x, y } }) => ({ x, y })),
-      blocked: kept.flatMap(([, object]) => (floor.has(object) ? [] : [{ x: object.pose.x, y: object.pose.y }])),
+      blocked: kept.flatMap(([, object]) =>
+        floor.has(object) || walked.has(object) ? [] : [{ x: object.pose.x, y: object.pose.y }],
+      ),
       openings: around.openings,
     },
     drawable(around),
     amount,
     seed,
   );
-  for (const { cell, item } of placed) {
+  /* Each piece has a free cell beside it, so a cell without its piece is in reach too. */
+  for (const { cell, item } of placed.filter(({ cell }) => !walkedCells.has(cellKey(cell)))) {
     /* The same pieces have the same names every time. One that was moved away keeps its own. */
     let id = `strewn-${cellKey(cell).replace(',', '_')}`;
     while (objects[id]) id += '_';

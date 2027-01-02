@@ -1,3 +1,4 @@
+import { checkSpace } from '@gm/sdk/nav';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -145,4 +146,28 @@ it('strews the blocks of a game that has no art yet', async () => {
   );
   expect(strewn(next).length).toBeGreaterThan(5);
   expect(new Set(strewn(next).map(([, { asset }]) => asset))).toEqual(new Set(['item:bush']));
+});
+
+it('keeps what the game walks over in reach, and strews nothing on it', async () => {
+  /* A rug in the corner, of another category than the one that strews. */
+  const rug = { asset: CRATE, layer: 'objects', pose: { x: 0, y: 5 }, props: { item: 'rug' } };
+  stubMap({ ...room, objects: { ...room.objects, rug } });
+  const rugs = { id: 'rugs', label: 'Rugs', icon: 'map' };
+  const items = [{ id: 'rug', label: 'Rug', asset: CRATE, walk: true }];
+  const other = { ...rugs, subcategories: [{ ...rugs, kind: 'assets', items }] } as unknown as EditorCategory;
+  let draw = 0;
+  vi.spyOn(Math, 'random').mockImplementation(() => (draw++ * 0.618) % 1);
+  await openScene({ categories: [category, other] });
+  const cells = Array.from({ length: 48 }, (_, n) => ({ x: n % 8, y: Math.floor(n / 8) }));
+  slide(100);
+  await letGo();
+  for (let turn = 0; turn < 40; turn += 1) {
+    const blocked = Object.values(present().objects).flatMap(({ pose: { x, y }, props }) =>
+      props?.item === 'floor' || props?.item === 'rug' ? [] : [{ x, y }],
+    );
+    expect(blocked).not.toContainEqual(rug.pose);
+    expect(checkSpace({ cells, blocked }).cutOff, `turn ${turn}`).toEqual([]);
+    await act(async () => fireEvent.click(button('Reshuffle')));
+  }
+  expect(strewn().length).toBeGreaterThan(5);
 });
