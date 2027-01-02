@@ -65,7 +65,6 @@ for (const { title, todo, run } of sheetTests([
       await expect(panel.getByRole('button', { name: 'Load layout' })).toBeEnabled();
       return panel;
     },
-    known: [{ ticket: '#4993', fault: /^d-pad never reaches button "Search assets"$/, sizes: ['phone sideways'] }],
   },
   {
     name: 'Editor, saved layouts',
@@ -82,7 +81,6 @@ for (const { title, todo, run } of sheetTests([
     name: 'Editor, Music',
     docked: true,
     open: (page) => openPanel(page, 'Goblin Cellar', 'Sound', 'Music'),
-    known: [{ ticket: '#4970', fault: /^d-pad never reaches /, sizes: ['phone'] }],
   },
   { name: 'Editor, Lighting', docked: true, open: (page) => openPanel(page, 'Dusk Helm', 'Visuals', 'Lighting') },
   {

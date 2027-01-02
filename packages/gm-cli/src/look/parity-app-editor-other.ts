@@ -226,8 +226,8 @@ function sheetOf(screen: string) {
   const fixture = gameEditor(
     { ...game, manifest: { ...game.manifest, title: name! }, pictures: { 390: shown } },
     async (page) => {
-      await page.getByRole('button', { name: 'More from the catalogue' }).click(timeout);
-      const browser = page.getByRole('region', { name: 'Add assets' });
+      await page.getByRole('button', { name: 'Catalogue', exact: true }).click(timeout);
+      const browser = page.locator('.editor-asset-browser');
       await browser.getByRole('button', { name: 'Assets', exact: true }).click(timeout);
       await browser.getByRole('button', { name: 'Allowed', exact: true }).click(timeout);
       await browser.getByText('Audio').first().waitFor(timeout);

@@ -99,6 +99,14 @@
   --ogm-cost-bar-stopped: #8d8799;
 }
 /* prettier-ignore */
+:is(.ogm-handoff-card, .ogm-handoff-card-menu) {
+  --ogm-handoff-card-fill: linear-gradient(rgb(43, 41, 64), rgb(35, 33, 53));
+  --ogm-handoff-card-row: rgba(242, 234, 214, 0.06);
+  --ogm-handoff-card-edge: inset 0 0 0 1px rgba(242, 234, 214, 0.16);
+  --ogm-handoff-card-menu: rgba(27, 25, 40, 0.97);
+  --ogm-handoff-card-menu-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+/* prettier-ignore */
 .ogm-logo-pair {
   --ogm-logo-pair-fill: rgba(15,14,22,.72);
   --ogm-logo-pair-shadow: 0 6px 18px rgba(0,0,0,.45);

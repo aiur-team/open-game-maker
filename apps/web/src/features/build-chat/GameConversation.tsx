@@ -10,6 +10,8 @@ import { QuotedReply } from '../worker-builds/TicketConversationMessages';
 import { claimChatAssets, editorAssetDraftKey, withChatAssetIds } from './asset-draft';
 import { ChatDid, TurnWork } from './ChatDid';
 import { ChatHead } from './ChatHead';
+import { ChatLimit } from './ChatLimit';
+import { ChatShown } from './ChatShown';
 import { sendsContext, takeDraft } from './context-draft';
 import {
   preflightFailureLine,
@@ -22,6 +24,7 @@ import {
   workingLine,
   type WorkingLine,
 } from './chat-work';
+import { useTaskHandoff } from './handoff/useTaskHandoff';
 import { startGameConversationVoice, type OpenGameVoice } from './game-conversation-voice';
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
@@ -47,12 +50,23 @@ type GameConversationProps = {
   initialDraft?: string;
   dictationTarget?: VoiceTarget;
   onOpenJob?(jobId: string): void;
+  /** The editor's chat: a request that becomes its own task goes into the menu instead of staying as a line. */
+  handsToMenu?: boolean;
   onReply?(at: string): void;
   onSent?(): void;
   /** Called once the stored conversation holds a turn, so the creator has sent before. */
   onHistory?(): void;
+  /** What stands around the messages and their bar, such as the switch to the chat's tasks. */
+  views?(chat: ReactNode, thread: ChatThread): ReactNode;
   /** A finished task keeps the original build messages above its follow-up turns in the same log. */
   priorMessages?: ReactNode;
+};
+/** What a chat knows of the work it started. */
+export type ChatThread = Pick<
+  ReturnType<typeof useGameConversation>,
+  'turns' | 'loading' | 'historyError' | 'reload'
+> & {
+  jobs: ReturnType<typeof useChatWork>;
 };
 
 export function GameConversation({
@@ -70,9 +84,11 @@ export function GameConversation({
   initialDraft,
   dictationTarget,
   onOpenJob,
+  handsToMenu = false,
   onReply,
   onSent,
   onHistory,
+  views = (chat) => chat,
   priorMessages,
 }: GameConversationProps) {
   const conversationId = useId();
@@ -83,6 +99,7 @@ export function GameConversation({
     text: string;
     attachments: ComposerAttachment[];
   }>(undefined);
+  const [isSending, setIsSending] = useState(false);
   const queries = useQueryClient();
   const confirmation = useChatConfirmation(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
   const { confirming, withConfirmation } = confirmation;
@@ -90,14 +107,7 @@ export function GameConversation({
   const { turns, loading, historyError, accessDenied, ownerOnly, takesContext, reload, send, sendDraft, observe } =
     thread;
   const { changes } = thread;
-  // The whole chat is the owner's: nothing to type here. A box that just got a refused message back stays usable.
-  const closed = ownerOnly && accessDenied;
-  useEffect(() => {
-    const box = draftRef.current;
-    if (!closed || !box) return;
-    box.setAttribute('disabled', '');
-    return () => box.removeAttribute('disabled');
-  }, [closed, draftRef]);
+  useClosedBox(draftRef, Boolean(ownerOnly && accessDenied));
   // A failed history read must not end a call in progress; only lost access does.
   const voiceEnabled = Boolean(dictationTarget && branchId && !loading && !accessDenied);
   const voiceTarget = useMemo<VoiceTarget | undefined>(
@@ -139,18 +149,9 @@ export function GameConversation({
   const openGameVoice: OpenGameVoice = (sessionId, callbacks) =>
     startGameConversationVoice(sessionId, { send: sendVoice, observe, spoken: changes.spoken }, callbacks, queries);
   const work = useChatWork(turns, viewerId);
+  const isRead = !loading && !historyError;
+  const handed = useTaskHandoff({ on: handsToMenu, gameId, viewerId, turns, work, isRead, onOpenJob });
   const working = workingLine(turns, work);
-  const stepFor = (line: WorkingLine) => (
-    <GlassChatStep
-      state="working"
-      live
-      role="status"
-      aria-label={line.title ? `${line.text} ${line.title}` : line.text}
-      onOpen={line.jobId && onOpenJob ? () => onOpenJob(line.jobId!) : undefined}
-    >
-      {line.text}
-    </GlassChatStep>
-  );
   const hasTurns = turns.length > 0;
   useEffect(() => {
     if (hasTurns) onHistory?.();
@@ -214,6 +215,7 @@ export function GameConversation({
         sendDisabled: accessDenied,
         submitDraft,
         onSendingChange: (sending) => {
+          setIsSending(sending);
           if (sending) return;
           const draft = sendingDraft.current;
           sendingDraft.current = undefined;
@@ -272,13 +274,17 @@ export function GameConversation({
             {turn.reply && (
               <ChatDid turn={turn} settingsKey={assetDraftKey} changes={changes} start={withConfirmation} />
             )}
+            {turn.reply && turn.show && (
+              <ChatShown {...{ turn, changes }} settingsKey={assetDraftKey} isLatest={turn.repliedAt === lastReply} />
+            )}
             {turn.admissionError && (
               <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">
                 <p>{refusalLine(turn.admissionError)}</p>
               </GlassChatMessage>
             )}
+            {handed(turn) ?? null}
             <TurnWork
-              started={startedTitle(turn, job)}
+              started={handsToMenu ? undefined : startedTitle(turn, job)}
               result={resultLine(job, title) ?? (waitingForWorker(job) ? preflightFailureLine(job) : undefined)}
               isDone={job?.state === 'done'}
               onOpen={turn.jobId && onOpenJob ? () => onOpenJob(turn.jobId!) : undefined}
@@ -286,7 +292,16 @@ export function GameConversation({
           </Fragment>
         );
       })}
-      {working && stepFor(working)}
+      {working && <WorkingStep line={working} onOpenJob={onOpenJob} />}
+      {!taskJobId && active && composerVisible && (
+        <ChatLimit
+          gameId={gameId}
+          turns={turns}
+          isLoaded={!loading && !historyError}
+          box={draftRef}
+          isSending={isSending}
+        />
+      )}
     </Conversation>
   );
   // The task chat already supplies its own heading, tabs and section.
@@ -294,9 +309,33 @@ export function GameConversation({
   return (
     <section className="build-chat-chat" aria-label={`Private chat for ${title}`}>
       {onBack && <ChatHead title={title} gameId={gameId} onBack={onBack} />}
-      {content}
+      {views(content, { turns, loading, historyError, reload, jobs: work })}
     </section>
   );
+}
+
+function WorkingStep({ line, onOpenJob }: { line: WorkingLine; onOpenJob?: GameConversationProps['onOpenJob'] }) {
+  return (
+    <GlassChatStep
+      state="working"
+      live
+      role="status"
+      aria-label={line.title ? `${line.text} ${line.title}` : line.text}
+      onOpen={line.jobId && onOpenJob ? () => onOpenJob(line.jobId!) : undefined}
+    >
+      {line.text}
+    </GlassChatStep>
+  );
+}
+
+/** The whole chat is the owner's: nothing to type here. A box that just got a refused message back stays usable. */
+function useClosedBox(draftRef: RefObject<ComposerElement | null>, closed: boolean) {
+  useEffect(() => {
+    const box = draftRef.current;
+    if (!closed || !box) return;
+    box.setAttribute('disabled', '');
+    return () => box.removeAttribute('disabled');
+  }, [closed, draftRef]);
 }
 
 function CreatorTurn({ message, attachments }: { message: string; attachments: readonly ShownAttachment[] }) {

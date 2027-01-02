@@ -5,14 +5,14 @@ import { editorItems } from '@ogm/contracts/browser';
 import { CatalogueSearch, GlassBoardButton, GlassEditorTrack } from '../../../components/glass';
 import '../../../components/glass/glass-editor-find.css';
 import { CardPicture } from '../cards/CardPicture';
-import { middleOf, useCanvasView } from '../canvas-view';
+import { useCanvasView } from '../canvas-view';
 import { itemAttachment } from '../place/cards';
 import { useItemPictures } from '../place/approved-assets';
 import { useSceneWork } from '../scenes/scene-work';
 import { EditorIcon, SEVERAL, useEditorShell } from '../shell';
-import { panBy } from '../tools/hand';
 import { usePlacedThings } from '../tools/placed-things';
 import { matching, placedKinds, type Kind } from './found';
+import { useBringIntoView } from './use-bring-into-view';
 
 /**
  * What is placed, by kind, with a search over it (issue 4469, prototypes/ui/editor-find). A press on one thing selects
@@ -21,7 +21,7 @@ import { matching, placedKinds, type Kind } from './found';
 export function FindThings() {
   const { openProperties } = useEditorShell();
   const things = usePlacedThings();
-  const show = useShow();
+  const show = useBringIntoView();
   const [words, setWords] = useState('');
   const [opened, setOpened] = useState<Readonly<Record<string, boolean>>>({});
   const kinds = usePlacedKinds();
@@ -149,36 +149,4 @@ function useKindPictures(kinds: readonly Kind[]) {
     const { image, imageMode } = itemAttachment('', '', cardOf(kind), pictures);
     return { image, imageMode, icon: kind.chip?.icon ?? category!.icon };
   };
-}
-
-/** Room around a thing on the canvas, so that its handles show too. */
-const EDGE_PX = 48;
-
-/** Brings a thing into the part of the canvas that no bar covers, once the game says where it is. */
-function useShow() {
-  const { compareRoot } = useEditorShell().editor;
-  const { map } = usePlacedThings();
-  const [goal, setGoal] = useState<string>();
-  const isPlaced = useCanvasView(({ places }) => goal !== undefined && places.has(goal));
-  useEffect(() => {
-    if (goal === undefined || !compareRoot || !(map || isPlaced)) return;
-    setGoal(undefined);
-    const at = map ? map.middle(goal) : middleOf(compareRoot, goal);
-    if (!at) return;
-    const stage = compareRoot.getBoundingClientRect();
-    const barOf = (selector: string) => document.querySelector(`.ogm-board.ev ${selector}`)?.getBoundingClientRect();
-    const [bar, drawer, panel] = ['.ctop', '.drawer', '.rp'].map(barOf);
-    const free = {
-      left: stage.left,
-      right: panel?.left ?? stage.right,
-      top: bar?.bottom ?? stage.top,
-      bottom: drawer?.top ?? stage.bottom,
-    };
-    const isWithin = (value: number, from: number, to: number) => value >= from + EDGE_PX && value <= to - EDGE_PX;
-    if (isWithin(at.x, free.left, free.right) && isWithin(at.y, free.top, free.bottom)) return;
-    const by = { x: (free.left + free.right) / 2 - at.x, y: (free.top + free.bottom) / 2 - at.y };
-    if (map) map.pan(by);
-    else panBy(by, stage);
-  }, [goal, isPlaced, map !== undefined, compareRoot]);
-  return setGoal;
 }

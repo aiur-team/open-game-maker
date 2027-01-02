@@ -218,7 +218,7 @@ export async function listTasks(deps: AppDeps, user: UserPrincipal, origin?: str
   }
   const entries = coreEntries(deps);
   try {
-    const core = await listCoreCommands(deps, entries, origin, true);
+    const core = await listCoreCommands(deps, entries, user, origin, true);
     incomplete ||= core.unavailable;
     for (const command of core.commands) {
       const repo = entries.find((entry) => entry.id === command.daemon)?.repo;

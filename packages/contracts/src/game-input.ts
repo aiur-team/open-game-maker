@@ -28,6 +28,24 @@ export const gameInputSchema = z
      * moved. Every other press keeps its count when the wait ends.
      */
     oncePerWait: z.array(z.string().min(1).max(32)).max(16).optional(),
+    /**
+     * Controls that do nothing at a certain moment: a button's action, or one way of a stick (`move.up`), and the moment
+     * in words. `then` leads from the start of play to a moment when it works, in on-screen controls
+     * (`host:move.right>host:use`), for `gm qa inputs` to prove it there. A way of a stick may go without.
+     */
+    doesNothing: z
+      .record(
+        z.string().min(1).max(40),
+        z.strictObject({
+          when: z.string().min(1).max(120),
+          then: z
+            .string()
+            .max(300)
+            .regex(/^host:[^>\s]+(?:\s*>\s*host:[^>\s]+)*$/u, 'Each step is an on-screen control, as host:<action>')
+            .optional(),
+        }),
+      )
+      .optional(),
     /** The game plays with the mouse itself: a mouse press never shows the host's on-screen controls. Touch is unchanged. */
     mouse: z.literal('game').optional(),
   })

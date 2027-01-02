@@ -2,7 +2,7 @@ import type { CommandReview } from '@ogm/contracts';
 import { PlayableCard } from '../commands-inbox/playable';
 import '../commands-inbox/review-deck.css';
 import { MediaMeta } from './MediaMeta';
-import { commandSource, type ReviewCommand } from './review-command';
+import { slicePlayedIn, type ReviewCommand } from './review-command';
 import { commandChoice } from './decision-choice';
 import { isOriginal, matrixRows } from './review-matrix-rows';
 import { optionFacts, orderedOptions } from './command-card-facts';
@@ -10,11 +10,13 @@ import type { ReviewCardDraft, ReviewCardItem } from './review-card-model';
 
 export function commandCardItems(command: ReviewCommand): ReviewCardItem[] {
   const options = command.options;
+  const slices = options.filter((option) => slicePlayedIn(command, option) !== undefined);
   const rows = matrixRows(options);
   return orderedOptions(command).map((option, index) => ({
     ...optionFacts(option, index),
-    playable: option.playable ? (
-      <PlayableCard gameId={commandSource(command)} card={option} options={options} />
+    /* A choice that can't be played here has only its picture and its name (#5035). */
+    playable: slices.includes(option) ? (
+      <PlayableCard gameOf={(slice) => slicePlayedIn(command, slice)!} card={option} options={slices} />
     ) : undefined,
     group: rows ? (option.layout?.row ?? option.label) : undefined,
     detail: option.meta ? <MediaMeta meta={option.meta} /> : undefined,

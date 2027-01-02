@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { notifyState } from '../../lib/notify/slice';
 import { buildChatJob } from './test-fixtures';
 import { useGameConversation, type GameConversationTurn } from './useGameConversation';
 
@@ -409,7 +410,7 @@ it('asks the job stop path once for a "stop" message, and again only after a fai
       cancels.push(url);
       const status = cancelStatus;
       cancelStatus = 409;
-      return Response.json({ error: status === 409 ? 'job_not_active' : 'daemon_unavailable' }, { status });
+      return Response.json({ error: status === 409 ? 'job_merged' : 'daemon_unavailable' }, { status });
     }
     if (url.endsWith('/jobs/job-1')) return response({ id: 'job-1', state: 'running' });
     return history([stop], 43);
@@ -423,6 +424,7 @@ it('asks the job stop path once for a "stop" message, and again only after a fai
   await act(() => result.current.reload());
   await act(() => result.current.reload());
   expect(cancels).toHaveLength(2);
+  expect(notifyState().toasts.at(-1)?.text).toBe('Too late to stop: this change is merged and goes into the game.');
 });
 
 it('never cancels an old stop whose job finished or that this sign-in cannot read, so opening the chat never redirects', async () => {

@@ -1,4 +1,4 @@
-import type { GameToHost, SceneDoc } from '@ogm/contracts/browser';
+import type { ControllerLayout, GameToHost, SceneDoc } from '@ogm/contracts/browser';
 import type { GameFrame } from '@gm/host';
 
 type SceneStanding = Extract<GameToHost, { t: 'editor.scene.standing' }>['payload'];
@@ -7,7 +7,8 @@ type Modality = GameFrame['overlay']['modality'];
 
 export type FrameControlSource = {
   iframe?: HTMLIFrameElement;
-  overlay?: Pick<GameFrame['overlay'], 'focusPointer'> & Partial<Pick<GameFrame['overlay'], 'modality' | 'setLayout'>>;
+  overlay?: Pick<GameFrame['overlay'], 'focusPointer'> &
+    Partial<Pick<GameFrame['overlay'], 'modality' | 'placement' | 'setLayout'>>;
   inputProfile?: GameFrame['inputProfile'];
   track?: GameFrame['track'];
   drawsHeld?: GameFrame['drawsHeld'];
@@ -31,6 +32,8 @@ export type FrameControlSource = {
 
 export type FrameControls = {
   focusGame?(): void;
+  /** Gives the game the keyboard with a key that the page got, and then the release of that key. */
+  passKey?(event: KeyboardEvent): void;
   /** Hears each pause and resume the host sends the game. */
   onPaused?(callback: (paused: boolean) => void): () => void;
   /** Have the game say where these things are from now on, instead of the last ones. False in a build that cannot. */
@@ -66,15 +69,36 @@ export type FrameControls = {
   rollPool?: GameFrame['rollPool'];
   /** The way through the scene that was tried last. */
   sceneTrail?: GameFrame['sceneTrail'];
+  /** The layout of the on-screen controls that the maker of the running game gives every player. */
+  makerLayout?(): ControllerLayout | undefined;
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
 /** `switched` waits for a game on its way to Edit or Play. */
 export function frameControls(frame: FrameControlSource, switched = () => Promise.resolve()): FrameControls {
   const modality = frame.overlay?.modality;
+  const focusGame = () => {
+    if (!frame.overlay?.focusPointer()) frame.iframe?.focus({ preventScroll: true, focusVisible: false });
+  };
+  /* Where the last key went: its release goes there too, whatever has the focus by then. */
+  let keyTarget: Element | undefined;
   return {
-    focusGame: () => {
-      if (!frame.overlay?.focusPointer()) frame.iframe?.focus({ preventScroll: true, focusVisible: false });
+    focusGame,
+    passKey: (event) => {
+      const down = event.type === 'keydown';
+      if (down) {
+        focusGame();
+        const { activeElement: active, body } = document;
+        keyTarget = active && active !== body && active !== frame.iframe ? active : undefined;
+      }
+      const { code, key, keyCode, location, shiftKey } = event;
+      // The pointer of a game that has one lies on this page. Everything else listens in its frame (frame-observer.ts).
+      if (keyTarget) keyTarget.dispatchEvent(new KeyboardEvent(event.type, event));
+      else
+        frame.iframe?.contentWindow?.postMessage(
+          { type: 'ogm.frame.key.v1', down, key: { code, key, keyCode, location, shiftKey } },
+          '*',
+        );
     },
     trackThings: (ids) => frame.track?.(ids) ?? false,
     onThings: (callback) => frame.on?.('editor.screen', ({ things }) => callback(things)) ?? (() => {}),
@@ -100,6 +124,7 @@ export function frameControls(frame: FrameControlSource, switched = () => Promis
     checkScene: frame.checkScene,
     rollPool: frame.rollPool,
     sceneTrail: frame.sceneTrail,
+    makerLayout: () => frame.overlay?.placement?.makerLayout,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

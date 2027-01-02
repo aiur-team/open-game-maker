@@ -1,6 +1,7 @@
 export { GlassUserChevron, GlassUserList, GlassUserRow, userInitial } from './GlassUserList';
 export { GlassEditButton } from './GlassEditButton';
 export { GlassRequestButton } from './GlassRequestButton';
+export { GlassHandoffCard } from './GlassHandoffCard';
 export {
   GlassButton,
   GlassInput,

@@ -104,7 +104,7 @@ export function TopBar({
   );
 }
 
-/** One category needs no nav: its chips are enough. */
+/** One category needs no nav: its chips are enough. With the panel closed its tile is the way back to them. */
 function CategoryNav({
   collapsed,
   folded,
@@ -114,10 +114,10 @@ function CategoryNav({
   folded: boolean;
   onCollapse(collapsed: boolean): void;
 }) {
-  const { categories, category, open } = useEditorShell();
+  const { categories, category, open, fold } = useEditorShell();
   const waits = useWaitingScenes();
   const mark = useId();
-  if (categories.length < 2) return null;
+  if (categories.length < 2 && !folded) return null;
   const shown = (collapsed ? categories.filter((entry) => entry === category) : categories).map((entry) => ({
     ...entry,
     waiting: waits(entry),
@@ -132,7 +132,12 @@ function CategoryNav({
             aria-label={label}
             aria-describedby={waiting ? `${mark}${id}` : undefined}
             aria-pressed={id === category?.id}
-            onClick={() => (collapsed ? onCollapse(false) : open(id))}
+            onClick={() => {
+              if (collapsed && categories.length > 1) return onCollapse(false);
+              /* A closed panel comes back as it was. */
+              if (!folded || id !== category?.id) open(id);
+              fold(false);
+            }}
           >
             {screenshot ? <img src={screenshot} alt="" /> : <EditorIcon name={icon} />}
             {folded || id !== category?.id ? <SongMark id={id} /> : null}

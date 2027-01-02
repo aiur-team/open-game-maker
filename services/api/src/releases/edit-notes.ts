@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   controlDeclSchema,
   editorItems,
+  withHostControls,
   type Build,
   type ChangeNote,
   type ControlDecl,
@@ -50,7 +51,7 @@ export async function editNotes(
   const after = design(txs);
 
   const declared = controlDeclSchema.array().safeParse((manifest as Record<string, unknown>).controls ?? []);
-  const controls = new Map(declared.data?.map((control) => [control.id, control]));
+  const controls = new Map(withHostControls(declared.data ?? []).map((control) => [control.id, control]));
   const cards = (manifest.editorCategories ?? []).filter(({ canvas }) => canvas === 'level').flatMap(editorItems);
   const things = new Map([
     ...manifest.palette.items.map(({ prefab, label }) => [prefab, label] as const),

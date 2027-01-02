@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -60,31 +61,32 @@ function follow(
 
 /** The element the cards are in. The browser does not scroll it under a finger that carries a card, nor open its menu. */
 function useStillCards(pressed: RefObject<(() => void) | undefined>, carried: RefObject<boolean>) {
-  const cards = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = cards.current;
-    // Safari only asks listeners that were there before the finger.
-    const scroll = (event: Event) => {
-      if (pressed.current && carried.current) event.preventDefault();
-    };
-    const menu = (event: Event) => {
-      if (pressed.current) event.preventDefault();
-    };
-    element?.addEventListener('touchmove', scroll, { passive: false });
-    element?.addEventListener('contextmenu', menu);
-    return () => {
-      element?.removeEventListener('touchmove', scroll);
-      element?.removeEventListener('contextmenu', menu);
-    };
-  }, [pressed, carried]);
-  return cards;
+  /* A ref of its own, because the cards can come later than the screen around them. */
+  return useCallback(
+    (element: HTMLDivElement) => {
+      // Safari only asks listeners that were there before the finger.
+      const scroll = (event: Event) => {
+        if (pressed.current && carried.current) event.preventDefault();
+      };
+      const menu = (event: Event) => {
+        if (pressed.current) event.preventDefault();
+      };
+      element.addEventListener('touchmove', scroll, { passive: false });
+      element.addEventListener('contextmenu', menu);
+      return () => {
+        element.removeEventListener('touchmove', scroll);
+        element.removeEventListener('contextmenu', menu);
+      };
+    },
+    [pressed, carried],
+  );
 }
 
 /**
  * Carries a card onto the canvas: a finger rests on it first, a mouse just drags it. A finger covers what it holds, so
- * the spot is above it; a mouse points at the spot.
+ * the spot is above it; a mouse points at the spot. `onLift` runs just before a card comes off its place.
  */
-export function useCardDrag(target: PlaceTarget | undefined) {
+export function useCardDrag(target: PlaceTarget | undefined, onLift?: () => void) {
   const { editor, setDragging } = useEditorShell();
   const [lifted, setLifted] = useState<string>();
   /** Ends the press that is going on, and puts down what it lifted. */
@@ -113,6 +115,7 @@ export function useCardDrag(target: PlaceTarget | undefined) {
       return aim;
     };
     const lift = () => {
+      onLift?.();
       if (!latest.current.target?.ready) return end();
       dragged.current = true;
       setLifted(card.id);

@@ -65,7 +65,7 @@ async function leaveCog(page: Page) {
 }
 
 /** A sheet's board stands over a picture; of the app's page behind it, only what the board draws there is `shown`. */
-const overPicture = (page: Page, picture: string, shown?: string) =>
+export const overPicture = (page: Page, picture: string, shown?: string) =>
   page.addStyleTag({
     content: `body{background:url('/_blob/${picture}') center/cover}
       ${shown ? `#root{background:none}#root *{visibility:hidden}#root :is(${shown}){visibility:visible}` : '#root{opacity:0}'}`,
