@@ -116,7 +116,7 @@ once (`unreleasedInGit` on `PATCH /games/:id`), also when the game builds from t
 
 A repository can also be made public on GitHub itself (#4963). Before it commits unreleased work the commit service asks
 GitHub, and no clear answer counts as public. Every five minutes the studio asks about each repository it knows as
-private and a game has for itself. On a clear "public" its record follows and each game's owner is told once, with the versions everyone can read.
+private and a game has for itself. On a clear "public" its record follows and each game's owner is told once, with the unreleased work everyone can read.
 A folder in the shared repository keeps its record, as its operator decides who reads that one. The branches that agents
 push are not covered yet.
 

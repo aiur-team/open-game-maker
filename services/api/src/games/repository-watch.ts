@@ -1,5 +1,5 @@
 import { ROOT_GAME_PATH, type Notification } from '@ogm/contracts';
-import { schema } from '@ogm/db';
+import { schema, type Db } from '@ogm/db';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
@@ -7,7 +7,7 @@ import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
 import { readRepositoryVisibility } from '../game-source/commit-reads.js';
 import { getNotifyRuntime } from '../notify/routes.js';
 import { insertNotification } from '../notify/store.js';
-import { versionsInGit } from '../operator/unreleased-work.js';
+import { unreleasedInRepository } from '../operator/unreleased-work.js';
 
 const { games } = schema;
 /** Who can read the shared repository of an instance is its operator's choice, not news to a game's owner. */
@@ -22,11 +22,20 @@ function readable(names: string[]): string {
   if (!names.length) return 'Everyone can read its files.';
   const text = (shown: number) => {
     const rest = names.length - shown;
-    return `Everyone can read its unreleased versions: ${names.slice(0, shown).join(', ')}${rest ? ` and ${rest} more` : ''}.`;
+    return `Everyone can read its unreleased work: ${names.slice(0, shown).join(', ')}${rest ? ` and ${rest} more` : ''}.`;
   };
   let shown = names.length;
   while (text(shown).length > BODY) shown -= 1;
   return text(shown);
+}
+
+function unreleasedNames(db: Pick<Db, 'select'>, gameId: string): string[] {
+  const { versions, draftScenes, offers } = unreleasedInRepository(db, eq(games.id, gameId));
+  return [
+    ...versions.filter(({ status }) => status !== 'merged').map(({ version }) => version),
+    ...draftScenes.map(({ name, scene }) => name || scene),
+    ...offers.map(({ offer }) => offer),
+  ];
 }
 
 /** The record and the notices change together, so an owner is told once, also after a restart. */
@@ -46,7 +55,7 @@ function recordPublic({ db, sqlite }: AppDeps, key: string): Notification[] {
           userId: game.ownerId,
           kind: 'review.reminder',
           title: `${game.title.slice(0, TITLE - end.length)}${end}`,
-          body: readable(versionsInGit(tx, eq(games.id, game.id)).map(({ version }) => version)),
+          body: readable(unreleasedNames(tx, game.id)),
           ...(game.slug ? { url: `/${encodeURIComponent(game.slug)}` } : {}),
           data: { gameId: game.id },
         });
@@ -70,7 +79,11 @@ export function repositoryWatcher(deps: AppDeps) {
       const visibility = await readRepositoryVisibility(deps, owner!, name!);
       if (visibility === 'unknown') unknown += 1;
       if (visibility !== 'public') continue;
-      for (const notice of recordPublic(deps, key)) await getNotifyRuntime(deps).deliverStored(notice);
+      try {
+        for (const notice of recordPublic(deps, key)) await getNotifyRuntime(deps).deliverStored(notice);
+      } catch (error) {
+        deps.log({ event: 'repository_watch_error', reason: (error as Error).message });
+      }
     }
     if (unknown) deps.log({ event: 'repository_visibility_unknown', repositories: unknown });
   };

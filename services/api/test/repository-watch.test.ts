@@ -8,7 +8,7 @@ import { setup as setUpNotices } from '../src/notify/routes.js';
 import { listNotifications } from '../src/notify/store.js';
 import { ids, now, setup } from './release-fixtures.js';
 
-const { branches, games } = schema;
+const { branches, games, sceneSettings } = schema;
 const second = { game: 'g_00000000-0000-4000-8000-000000000009', owner: 'u_00000000-0000-4000-8000-000000000012' };
 const OWNER = 'u_00000000-0000-4000-8000-000000000011';
 afterEach(() => void vi.unstubAllGlobals());
@@ -34,9 +34,9 @@ function studio() {
     .run();
   ensureMainBranch(deps.sqlite, second.game);
   let count = 0;
-  const version = (name: string, gitSha: string | null) => {
+  const version = (name: string, gitSha: string | null, status: 'active' | 'merged' = 'active') => {
     const id = `b_${(count += 1)}`;
-    const made = { status: 'active' as const, createdBy: OWNER, createdAt: now, forkParentBranchId: ids.main };
+    const made = { status, createdBy: OWNER, createdAt: now, forkParentBranchId: ids.main };
     deps.db
       .insert(branches)
       .values({ ...made, id, gameId: ids.game, name, gitRef: `branch/${id}`, gitSha })
@@ -70,6 +70,8 @@ it('follows a repository that was made public on GitHub, and tells each owner on
   version('Night mode', 'b'.repeat(40));
   version('Boss rush', 'c'.repeat(40));
   version('Only in the studio', null);
+  version('Released long ago', 'd'.repeat(40), 'merged');
+  deps.db.insert(sceneSettings).values({ gameId: ids.game, scene: 'cellar', name: 'The cellar', inPool: false }).run();
   await look();
   expect(asked).toHaveLength(2);
   expect(recorded()).toEqual(['private', 'private', 'private', 'private']);
@@ -80,7 +82,7 @@ it('follows a repository that was made public on GitHub, and tells each owner on
   expect(recorded()).toEqual(['public', 'public', 'private', 'private']);
   const lantern = [
     'Lantern is public on GitHub now',
-    'Everyone can read its unreleased versions: Night mode, Boss rush.',
+    'Everyone can read its unreleased work: Night mode, Boss rush, The cellar.',
   ];
   expect(told(OWNER)).toEqual([lantern]);
   expect(told(second.owner)).toEqual([['Harbour is public on GitHub now', 'Everyone can read its files.']]);
@@ -112,5 +114,5 @@ it('names as many versions as a notice holds', async () => {
   for (let index = 0; index < 30; index += 1) version(`${index} ${'long '.repeat(10)}`, 'b'.repeat(40));
   says(() => Response.json({ visibility: 'public' }));
   await look();
-  expect(told(OWNER)[0]![1]).toMatch(/^Everyone can read its unreleased versions: 0 long .* and \d+ more\.$/u);
+  expect(told(OWNER)[0]![1]).toMatch(/^Everyone can read its unreleased work: 0 long .* and \d+ more\.$/u);
 });
