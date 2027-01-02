@@ -28,6 +28,10 @@ export type Fit = { engine?: string; style?: string };
 const USABLE = ['preferred', 'in-use', 'available', 'in-bake-off', 'deprioritized'];
 const isUsable = ({ status }: Resource) => USABLE.includes(status);
 
+/* A game runs in the browser unless the text names another engine. */
+const ENGINES = ['godot', 'unity', 'unreal', 'gba'];
+const engineIn = (text: string) => ENGINES.find((name) => phraseIn(text, name)) ?? 'browser';
+
 /** None in a game whose installed skills are older than the list. */
 export function readResources(pack: string): Resource[] {
   const file = join(pack, 'gm-core/references/resources.json');
@@ -47,9 +51,14 @@ function describe({ line, licence, status, why, link }: Resource): string {
   return `${line} (${status}${why ? `: ${why}` : ''}; ${licence === '?' ? 'check its licence' : licence})${link ? ` ${link}` : ''}`;
 }
 
-/** Resources by name, words, line and roles. What was rejected shows only when asked for. */
+/**
+ * Resources by name, words, line and roles; of those that match as well, the ones for another engine come last. What was
+ * rejected shows only when asked for.
+ */
 export function searchResources(resources: Resource[], words: string[], fit: Fit = {}, rejected = false) {
   const shown = resources.filter((resource) => fits(resource, fit) && (rejected || resource.status !== 'rejected'));
+  const engine = fit.engine ?? engineIn(words.join(' '));
+  const isForeign = (hit: { engine?: string }) => Number(hit.engine !== undefined && hit.engine !== engine);
   return matching(shown, words, (resource) => ({
     hit: {
       ...resource,
@@ -63,11 +72,8 @@ export function searchResources(resources: Resource[], words: string[], fit: Fit
       [[resource.line, resource.style].join(' '), 1],
       [(resource.roles ?? []).join(' '), 1],
     ],
-  }));
+  })).sort((a, b) => b.words - a.words || isForeign(a) - isForeign(b));
 }
-
-/* An engine a ticket names; every other game runs in the browser. */
-const ENGINES = ['godot', 'unity', 'unreal', 'gba'];
 
 /**
  * The best three tools for a ticket, one line each, for the text its agent starts with (#5196). Only what has a whole
@@ -75,7 +81,7 @@ const ENGINES = ['godot', 'unity', 'unreal', 'gba'];
  */
 export function resourceLines(resources: Resource[], title: string, labels: string[]): string[] {
   const roles = labels.filter((label) => label.startsWith('role:'));
-  const engine = ENGINES.find((name) => phraseIn(title, name)) ?? 'browser';
+  const engine = engineIn(title);
   const found = resources
     .filter((resource) => isUsable(resource) && fits(resource, { engine }))
     .filter((resource) => roles.length === 0 || resource.roles!.some((role) => roles.includes(role)))
