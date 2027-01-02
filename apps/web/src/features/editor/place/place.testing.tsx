@@ -208,6 +208,8 @@ export function openEditor({
     /** The game's manifest is read again: it says the same, in new objects. */
     reread: () => view.rerender(tree({ manifest: structuredClone(shell.manifest) })),
     sessionStore,
+    /** What Play does once the place is saved. */
+    onPlay: shell.bar.onPlay,
     stage,
     frame,
     project,

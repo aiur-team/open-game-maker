@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 
 import type { SceneDoc, SceneHere } from '@ogm/contracts/browser';
@@ -11,7 +11,15 @@ import { useOpenMap } from '../map/open-map';
 import { packFor, type MapPack } from '../map/pack';
 import { useEditorShell } from '../shell';
 import { decideScene, newEditorScene, sceneList } from './scene-api';
-import { isDrawingSaved, saveScene, sceneWork, setSceneDrawing, startScene, useSceneWork } from './scene-work';
+import {
+  draftDrawing,
+  isDrawingSaved,
+  saveScene,
+  sceneWork,
+  setSceneDrawing,
+  startScene,
+  useSceneWork,
+} from './scene-work';
 
 type Frame = Pick<GameFrameController, 'sceneHere' | 'applyHere'>;
 type Place = {
@@ -51,14 +59,15 @@ async function stand(gameId: string, frame: Frame, signal: AbortSignal): Promise
   const scene = here.from?.scene ?? `here:${here.key}`;
   const rev = here.from?.rev ?? 0;
   const work = sceneWork(gameId, scene);
-  if (!work.drawing || (work.drawing.rev !== rev && isDrawingSaved(work)))
-    setSceneDrawing(gameId, scene, {
-      ...{ rev, saved: here.doc, history: historyOf(here.doc), sprites: {} },
-      head: { rev, doc: here.doc },
-    });
-  const { present } = sceneWork(gameId, scene).drawing!.history;
+  const head = { rev, doc: here.doc };
+  /* A page that was loaded anew has only the steps the last one kept in the browser (issue 5230). */
+  const draft = work.drawing ? undefined : draftDrawing(gameId, scene, head);
+  if (draft) setSceneDrawing(gameId, scene, draft);
+  else if (!work.drawing || (work.drawing.rev !== rev && isDrawingSaved(work)))
+    setSceneDrawing(gameId, scene, { rev, saved: here.doc, history: historyOf(here.doc), sprites: {}, head });
+  const { history, saved } = sceneWork(gameId, scene).drawing!;
   /* Steps of this scene that are not saved yet come back with it. */
-  const shown = work.drawing && present !== work.drawing.saved ? here.doc : present;
+  const shown = history.present !== saved ? here.doc : history.present;
   usePlaces.setState({ [gameId]: { here, scene, made: here.from !== undefined, shown, open: true } });
 }
 
@@ -111,7 +120,9 @@ export async function savePlace(gameId: string, client: QueryClient): Promise<vo
         .catch(() => pushToast('Not saved'))
         .finally(() => making.delete(gameId));
     making.set(gameId, first);
-    return first;
+    await first;
+    /* Pieces placed while the first save was out are saved too (issue 5230). */
+    if (!placeOf(gameId)?.made) return;
   }
   await saveScene(gameId, placeOf(gameId)!.scene);
 }
@@ -151,6 +162,12 @@ export function useFollowPlace(): void {
       if (shown && !placeOf(gameId)?.made) return savePlace(gameId, client);
     });
   }, [client, frame, gameId, isOpen, place?.open, present]);
+}
+
+/** Play waits for the place to be saved, so the game loads every piece (issue 5230). A failed save says "Not saved". */
+export function usePlayAfterPlace(gameId: string, play: () => void): () => void {
+  const client = useQueryClient();
+  return useCallback(() => void savePlace(gameId, client).then(play), [client, gameId, play]);
 }
 
 /** The place on the canvas, with its pack: no piece goes on a cell that something outside the scene stands on. */

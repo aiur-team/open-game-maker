@@ -64,6 +64,19 @@ function change(key: string, next: SceneWork): void {
 onOtherAccount(() => works.setState({}, true));
 
 export const sceneWork = (gameId: string, scene: string): SceneWork => workAt(keyOf(gameId, scene));
+/** The unsaved steps of a scene that the last page kept in the browser, from the revision they started on. */
+export function draftDrawing(gameId: string, scene: string, head: SceneHead): SceneDrawing | undefined {
+  const draft = readDraft(keyOf(gameId, scene), head.doc.schemaVersion);
+  return (
+    draft && {
+      rev: draft.rev,
+      saved: draft.saved,
+      history: record(historyOf(draft.saved), draft.present),
+      sprites: {},
+      head,
+    }
+  );
+}
 export const useSceneWork = (gameId: string, scene: string): SceneWork =>
   useStore(works, (all) => all[keyOf(gameId, scene)] ?? none);
 export function setSceneDrawing(gameId: string, scene: string, drawing: SceneDrawing): void {

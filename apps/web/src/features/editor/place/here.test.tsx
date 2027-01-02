@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { pointOf, type EditorCategory, type SceneDoc, type SceneHere, type Vec3 } from '@ogm/contracts/browser';
 
+import { notifyState } from '../../../lib/notify/slice';
 import { useCanvasView } from '../canvas-view';
 import { packFor } from '../map/pack';
 import { Canvas } from '../tools/Canvas';
@@ -193,6 +194,60 @@ it('goes on after Play in the same room, with its steps', async () => {
   expect(room.game.pieces()).toEqual(['1,2']);
   await room.key('z', true);
   expect(room.game.pieces()).toEqual([]);
+});
+
+/** The server holds or fails what the creator saves: `POST` to the scenes, a new one or a revision. */
+function serveSaves(answer: (path: string, init: RequestInit) => Promise<Response> | undefined) {
+  const serve = fetch;
+  vi.stubGlobal(
+    'fetch',
+    (input: string, init?: RequestInit) =>
+      (init?.method === 'POST' && answer(new URL(input, 'https://ogm.invalid').pathname, init)) || serve(input, init),
+  );
+}
+const objectsOf = (save: (typeof sent)[number] | undefined) => Object.keys((save?.body.doc as SceneDoc).objects);
+
+it('Play waits for the pieces placed while the first save was out (issue 5230)', async () => {
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  const serve = fetch;
+  serveSaves((path, init) => (path.endsWith('/editor/scenes') ? held.then(() => serve(path, init)) : undefined));
+  const room = await openRoom(ROOMS[0]![1], 'queued');
+  for (const x of [1, 2, 3]) await room.place('Rug', x, 2);
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await settle();
+  expect(room.onPlay).not.toHaveBeenCalled();
+  answer();
+  await waitFor(() => expect(room.onPlay).toHaveBeenCalledOnce());
+  expect(objectsOf(sent.filter(({ path }) => path.endsWith('/revisions')).at(-1))).toHaveLength(3);
+});
+
+it('says Not saved at Play, and a reload brings the pieces back (issue 5230)', async () => {
+  const account = (userId: string) =>
+    act(() => void window.dispatchEvent(new CustomEvent('ogm:access-state', { detail: { userId } })));
+  account('creator');
+  const room = await openRoom(ROOMS[0]![1], 'failed');
+  await room.place('Rug', 1, 2);
+  await waitFor(() => expect(sent.some(({ method }) => method === 'PATCH')).toBe(true));
+  const first = sent.filter(({ path }) => path.endsWith('/revisions')).at(-1)!;
+  serveSaves(async () => new Response('{}', { status: 500 }));
+  await room.place('Rug', 2, 2);
+  await room.place('Rug', 3, 2);
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await waitFor(() => expect(room.onPlay).toHaveBeenCalledOnce());
+  expect(notifyState().toasts.map(({ text }) => text)).toContain('Not saved');
+
+  // The page ends: what it held is gone, the browser keeps the draft, and the game opens the saved scene.
+  await act(async () => room.play(true));
+  account('someone');
+  account('creator');
+  const saved = { scene: 'scene-1', rev: Number(first.body.baseRev) + 1, hash: 'saved' };
+  const here = { ...ROOMS[0]![1], doc: first.body.doc as SceneDoc, key: 'failed-again', from: saved };
+  room.game.sceneHere.mockResolvedValue({ ok: true, here: { ...here, fields: {}, taken: [] } });
+  room.game.applyHere.mockClear();
+  await act(async () => room.play(false));
+  await settle();
+  expect(Object.keys(room.game.applyHere.mock.lastCall?.[0].objects ?? {})).toHaveLength(3);
 });
 
 it('takes back what the game refuses, and says why', async () => {
