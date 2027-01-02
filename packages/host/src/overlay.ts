@@ -137,8 +137,7 @@ export class TouchOverlay {
   setTouchSide(side: 'left' | 'right'): void {
     if (this.touchSide === side) return;
     this.deactivate(true);
-    this.touchSide = side;
-    this.placement.set({ side });
+    this.placement.set({ side: (this.touchSide = side) });
     this.render();
   }
 
