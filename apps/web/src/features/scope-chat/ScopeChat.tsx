@@ -14,7 +14,7 @@ import { useChatConfirmation } from '../build-chat/useChatConfirmation';
 import { formatUnitCount } from '../build-chat/units';
 import { AiurConversation, draftJobScope, jobScope, type AiurCommandAnswer } from '../aiur/embed';
 import { admitNewGame, type AdmissionResult, type SupportedOffer } from './admit';
-import { energyRefusalText } from '../energy/api';
+import { energyRefusalText, limitRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
 import { Offers } from './Offers';
 import { ScopeTranscript } from './ScopeTranscript';
@@ -170,6 +170,7 @@ function ScopeChatView({
   };
   const failed =
     scopeSession.status === 'unavailable' ||
+    scopeSession.status === 'limited' ||
     scopeSession.status === 'error' ||
     scopeSession.status === 'reauthenticate';
   const pendingSend = Boolean(scopeSession.pendingSend);
@@ -257,7 +258,7 @@ function ScopeChatView({
         ) : refusal && !waitingForAdmin ? (
           <Offers
             offers={refusal.offers}
-            message={energyRefusalText(refusal.window, refusal.resetsAt, refusal.reason)}
+            message={energyRefusalText(refusal.window, refusal.resetsAt, refusal.reason) ?? limitRefusalText(refusal)}
             disabled={submitting}
             onChoose={(offer) => void choose(offer)}
           />

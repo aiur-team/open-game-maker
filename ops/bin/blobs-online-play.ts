@@ -1,7 +1,7 @@
 // The two players of the online Blobs check: what each sees on their own screen, and hands that play their board.
 import { blocksTarget } from '../../skills/gm-qa/journeys/two-accounts/blocks-bot.mjs';
 import { gameFrame } from '../../skills/gm-qa/journeys/two-accounts/blobs.mjs';
-import { pairsTarget } from '../../skills/gm-qa/journeys/two-accounts/pairs-bot.mjs';
+import { harmlessTarget, pairsTarget } from '../../skills/gm-qa/journeys/two-accounts/pairs-bot.mjs';
 
 type Page = import('playwright').Page;
 type Attack = { id: string; from: number; to: number; landed?: boolean };
@@ -21,8 +21,8 @@ export type View = {
   sums: Record<string, string[]>;
   fps: number[];
 };
-/** What a player tries to do: fire chains, stay alive without attacking, lose fast, or nothing. */
-export type Aim = 'attack' | 'survive' | 'lose' | 'rest';
+/** What a player tries to do: fire chains, let an attack land (Blobs only), stay alive, lose fast, or nothing. */
+export type Aim = 'attack' | 'take' | 'survive' | 'lose' | 'rest';
 export type Player = { name: string; page: Page; touch: boolean; aim: Aim };
 
 const NOTHING: View = {
@@ -133,7 +133,11 @@ function falling(board: Board, aim: Aim): Falling | undefined {
   if (engine.pair) {
     const { orientation, pivot } = engine.pair;
     const target =
-      aim === 'lose' ? { orientation, column: pivot.column } : pairsTarget(board, aim === 'attack' ? 2 : 9);
+      aim === 'lose'
+        ? { orientation, column: pivot.column }
+        : aim === 'take'
+          ? harmlessTarget(board)
+          : pairsTarget(board, aim === 'attack' ? 2 : 9);
     return { signature: String(engine.pairIds), orientation, column: pivot.column, target };
   }
   if (!engine.piece) return undefined;
