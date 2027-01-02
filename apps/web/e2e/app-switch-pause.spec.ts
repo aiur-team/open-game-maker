@@ -259,8 +259,12 @@ test('a player can pause again right after going on with a run (#5229)', async (
   const menu = page.getByRole('dialog', { name: 'Paused' });
   await menu.getByRole('button', { name: 'Resume' }).click();
   await expect(menu).toBeHidden();
-  // This game's page has no host script to pass Escape on, so the app's own page takes the key.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // This game's page has no host script to pass Escape on, so the app's own page takes the key. The app gives a running
+  // game the keyboard back every 100 ms, which could come before the key.
+  await page.evaluate(() => {
+    HTMLIFrameElement.prototype.focus = () => {};
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
   await page.keyboard.press('Escape');
   await expect(menu).toBeVisible();
 });
