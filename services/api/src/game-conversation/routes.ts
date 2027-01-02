@@ -292,7 +292,9 @@ export default new Hono<ApiBindings>()
   .get(path, (c) => {
     const { branch, job, after } = parseQuery(c, readQuery);
     const { deps, thread, game, principal, scope, adapter } = threadFor(c, branch, job);
-    if (scope.kind === 'edit' && hasOwnerRights(deps, game, principal)) adapter.expect?.(principal.userId);
+    // An agent only reads here (#4787); its person may be about to write.
+    if (scope.kind === 'edit' && !principal.agent && hasOwnerRights(deps, game, principal))
+      adapter.expect?.(principal.userId);
     const { changes, answering } = deps.sqlite.transaction(() => ({
       changes: history(deps.db, thread, after),
       answering: answeringTurnIds(deps.db, thread, ANSWER_LEASE_MS, answeringByApp.get(deps)),

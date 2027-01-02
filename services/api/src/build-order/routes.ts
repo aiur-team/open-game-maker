@@ -13,7 +13,7 @@ import { parseBody } from '../app/validate.js';
 import { createBodyLimit } from '../game-drafts/body-limit.js';
 import { accessGeneration } from '../games/access-generation.js';
 import { authorizedReviewGame } from '../games/authorize.js';
-import { findVisibleGame } from '../games/games.js';
+import { findVisibleGame, isOwner, ownerFor } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { handInPlan } from './hand-in.js';
 import { PLAN_FEATURE, plannedBuildOrder, plannedIssues } from './plan.js';
@@ -31,7 +31,8 @@ routes.get('/games/:gameId/build-order', async (c) => {
   if (principal.capability !== 'creator' || principal.platformRole === 'qa') throw new HttpError(403, 'forbidden');
   const game = authorizedReviewGame(c);
   const deps = c.get('deps');
-  if (game.ownerId !== principal.userId && !isReviewAdmin(deps, principal)) throw new HttpError(403, 'forbidden');
+  if (!isOwner(deps.db, game, principal.userId) && !isReviewAdmin(deps, principal))
+    throw new HttpError(403, 'forbidden');
   const access = { access_generation: accessGeneration(c, game) };
   if (aiurOff(deps)) {
     c.header('Cache-Control', 'no-store');
@@ -91,7 +92,7 @@ routes.get('/games/:gameId/build-order/:feature', async (c) => {
   const principal = requirePrincipal(c, ['user']);
   if (principal.capability !== 'creator' || principal.platformRole === 'qa') throw new HttpError(403, 'forbidden');
   const game = authorizedReviewGame(c);
-  if (game.ownerId !== principal.userId && !isReviewAdmin(c.get('deps'), principal))
+  if (!isOwner(c.get('deps').db, game, principal.userId) && !isReviewAdmin(c.get('deps'), principal))
     throw new HttpError(403, 'forbidden');
   /* Taken before the plan is read, so rights that change meanwhile never count for it. */
   const access = { access_generation: accessGeneration(c, game) };
@@ -130,7 +131,8 @@ routes.post('/games/:gameId/build-order/plan/move', createBodyLimit, async (c) =
   if (principal.capability !== 'creator' || principal.platformRole === 'qa') throw new HttpError(403, 'forbidden');
   const game = authorizedReviewGame(c);
   const deps = c.get('deps');
-  if (game.ownerId !== principal.userId && !isReviewAdmin(deps, principal)) throw new HttpError(403, 'forbidden');
+  if (!isOwner(deps.db, game, principal.userId) && !isReviewAdmin(deps, principal))
+    throw new HttpError(403, 'forbidden');
   const move = await parseBody(c, PlanStepMove);
   // While Aiur runs the build order is its own, and OGM has no plan whose steps it could order.
   if (!aiurOff(deps)) throw new HttpError(404, 'build_order_not_found');
@@ -143,7 +145,9 @@ routes.post('/games/:gameId/plan', createBodyLimit, async (c) => {
   const actor = actorFromPrincipal(principal);
   const deps = c.get('deps');
   const game = findVisibleGame(deps.db, c.req.param('gameId'), actor);
-  requireAuthorization(authorize(actor, 'job.create', { gameId: game.id, ownerId: game.ownerId }));
+  requireAuthorization(
+    authorize(actor, 'job.create', { gameId: game.id, ownerId: ownerFor(deps.db, game, actor.userId) }),
+  );
   const held = await handInPlan(deps, game, principal.userId, await parseBody(c, GamePlan));
   return c.json(held, held.created ? 201 : 200);
 });

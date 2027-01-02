@@ -14,6 +14,7 @@ const allowed = (): Authorization => ({ ok: true });
 const denied = (reason: string): Authorization => ({ ok: false, reason });
 
 export function authorize(actor: Actor, action: Action, resource: Resource = {}): Authorization {
+  const isOwner = resource.ownerId === actor.userId;
   if (
     resource.releaseState !== undefined &&
     resource.releaseState !== 'released' &&
@@ -27,11 +28,7 @@ export function authorize(actor: Actor, action: Action, resource: Resource = {})
   if (action === 'game.fork' && actor.capability !== 'creator') return denied('creator_required');
   if (ownerActions.has(action) && resource.ownerId === undefined) return denied('owner_required');
 
-  if (
-    (action === 'game.play' || action === 'game.fork') &&
-    resource.gameAccess === 'hide' &&
-    resource.ownerId !== actor.userId
-  )
+  if ((action === 'game.play' || action === 'game.fork') && resource.gameAccess === 'hide' && !isOwner)
     return denied('game_hidden');
 
   if (action === 'game.create') return actor.capability === 'creator' ? allowed() : denied('creator_required');
@@ -48,7 +45,7 @@ export function authorize(actor: Actor, action: Action, resource: Resource = {})
   if (action === 'game.edit' && resource.gameAccess === 'edit' && actor.capability === 'creator') return allowed();
 
   if (actor.platformRole === 'maintainer') {
-    if (ownerActions.has(action) && resource.ownerId !== actor.userId) {
+    if (ownerActions.has(action) && !isOwner) {
       return resource.audit ? { ok: true, reason: 'audited' } : denied('audit_required');
     }
     return allowed();
@@ -56,24 +53,24 @@ export function authorize(actor: Actor, action: Action, resource: Resource = {})
 
   if (ownerActions.has(action)) {
     if (actor.capability !== 'creator') return denied('creator_required');
-    return resource.ownerId === actor.userId ? allowed() : denied('not_owner');
+    return isOwner ? allowed() : denied('not_owner');
   }
 
   if (action === 'job.create') {
     if (actor.capability !== 'creator') return denied('creator_required');
-    return resource.ownerId === actor.userId ? allowed() : denied('not_owner');
+    return isOwner ? allowed() : denied('not_owner');
   }
 
   if (action === 'job.cancel') {
     if (actor.capability !== 'creator') return denied('creator_required');
-    return resource.ownerId === actor.userId ? allowed() : denied('not_owner');
+    return isOwner ? allowed() : denied('not_owner');
   }
 
   if (adminActions.has(action)) return denied('admin_required');
 
   if (action === 'game.delist') {
     if (actor.capability !== 'creator') return denied('creator_required');
-    return resource.ownerId === actor.userId ? allowed() : denied('not_owner');
+    return isOwner ? allowed() : denied('not_owner');
   }
 
   if (action === 'member.invite') {
@@ -87,16 +84,16 @@ export function authorize(actor: Actor, action: Action, resource: Resource = {})
     if (resource.visibility === undefined) return denied('visibility_required');
     if (resource.gameAccess === 'play' || resource.gameAccess === 'edit') return allowed();
     if (resource.releaseState === 'coming_soon') {
-      return resource.ownerId === actor.userId || resource.granted === true ? allowed() : denied('coming_soon');
+      return isOwner || resource.granted === true ? allowed() : denied('coming_soon');
     }
     if (resource.visibility === 'listed') return allowed();
     if (resource.visibility !== 'private') return denied('visibility_required');
-    return resource.ownerId === actor.userId || resource.granted === true ? allowed() : denied('private_game');
+    return isOwner || resource.granted === true ? allowed() : denied('private_game');
   }
 
   if (action === 'game.fork') {
     /* A maker forks any game not hidden from them, private and coming soon too (#4702). */
-    if (resource.ownerId === actor.userId) return allowed();
+    if (isOwner) return allowed();
     return resource.visibility === undefined ? denied('visibility_required') : allowed();
   }
 

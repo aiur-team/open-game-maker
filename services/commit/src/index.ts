@@ -21,9 +21,10 @@ import { createBlocklistLoader } from './boundary/blocklist.js';
 import { BoundaryChecker } from './boundary/checker.js';
 import { startBoundaryPoller } from './boundary/poller.js';
 import { loadCommitConfig } from './config.js';
-import { historyCopier } from './copy-history.js';
+import { historyCopier, upstreamCopier } from './copy-history.js';
 import { offerCarrier } from './offer-carrier.js';
 import { GameRepositoryRecords } from './game-repository-record.js';
+import { publicRepositories } from './public-repositories.js';
 import { RealBoundaryGate } from './publish-gate/gate.js';
 import { repoResolverForApi } from './repo-resolver.js';
 import { verifiedBoundaryCheck, verifiedRepositoryResolver } from './repo-visibility.js';
@@ -92,9 +93,12 @@ async function main(): Promise<void> {
           names: (gameId) => api.piiTerms(gameId),
           reviewed: (gameId) => reviewedHistory(homedir(), gameId),
         }),
+        copyUpstream: upstreamCopier({ token: (owner) => github.gitToken(owner), log }),
         asUser: config.repositoryCreateToken ? accountRequest(config.repositoryCreateToken, log) : undefined,
         wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
       },
+      /* Its own client: a used-up search limit must not stop the App's other requests. */
+      publicRepositories: publicRepositories(async (owner) => accountRequest(await github.gitToken(owner), log)),
       checkouts: studioCheckouts({
         dataDirectory: config.dataDirectory,
         token: (owner) => github.gitToken(owner),

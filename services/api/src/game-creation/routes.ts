@@ -6,7 +6,7 @@ import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { acceptedView, budgetAudience, refusalView } from '../budget/audience.js';
-import { findVisibleGame, gameResponse } from '../games/games.js';
+import { findVisibleGame, gameResponse, ownerFor } from '../games/games.js';
 import { AdmissionRefused } from '../jobs/admission.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { resumeGameCreation } from './resume.js';
@@ -19,7 +19,9 @@ export default new Hono<ApiBindings>().post('/games/:id/resume', async (c) => {
   const deps = c.get('deps');
   const actor = actorFromPrincipal(principal);
   const game = findVisibleGame(deps.db, c.req.param('id'), actor);
-  requireAuthorization(authorize(actor, 'job.create', { gameId: game.id, ownerId: game.ownerId }));
+  requireAuthorization(
+    authorize(actor, 'job.create', { gameId: game.id, ownerId: ownerFor(deps.db, game, actor.userId) }),
+  );
   try {
     const result = await resumeGameCreation(deps, game.id, actor, {
       qaEnergyProbe: isEnergyProbe(c, principal.userId),

@@ -4,7 +4,7 @@ import { inArray } from 'drizzle-orm';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
-import type { GameRow } from '../games/games.js';
+import { type GameRow, ownerCheck } from '../games/games.js';
 import type { GameMedia } from '../games/media.js';
 import { userHasOwnerRights } from '../games/review-admin.js';
 import { backgroundPortrait, portraitVariantId } from './background-portrait.js';
@@ -64,7 +64,8 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
       if (awaiting && Date.now() < awaiting.expiresAt) return { status: 'pending' as const };
       return undefined;
     }
-    if (!userHasOwnerRights(deps.db, game, row.ownerId) || (awaiting && Date.parse(row.createdAt) > awaiting.expiresAt))
+    /* One that was there when it was chosen was checked then, and stays when its maker is no owner any more. */
+    if (awaiting && (!userHasOwnerRights(deps.db, game, row.ownerId) || Date.parse(row.createdAt) > awaiting.expiresAt))
       return undefined;
     const request =
       index === null && row.status === 'pending' ? await settleLogoOptions(deps, row).catch(() => row) : row;
@@ -88,8 +89,7 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
 function gameBackground(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
   const id = game.newGameLogo?.background;
   const row = id ? (requests?.get(id) ?? findRequest(deps, id)) : undefined;
-  const hash =
-    row?.kind === 'background' && userHasOwnerRights(deps.db, game, row.ownerId) ? row.generated?.hashes[0] : undefined;
+  const hash = row?.kind === 'background' ? row.generated?.hashes[0] : undefined;
   return row && hash ? { file: backgroundFile(row.id), hash, row } : undefined;
 }
 
@@ -116,8 +116,9 @@ async function renamedLogo(
   game: GameRow,
   viewerId: string,
   requests?: ReadonlyMap<string, LogoRequest>,
+  owns = ownerCheck(deps.db, viewerId),
 ) {
-  if (game.ownerId !== viewerId) return {};
+  if (!owns(game)) return {};
   const logo = await gameLogoSelection(deps, game, requests);
   if (logo?.status !== 'ready') return {};
   const row = requests?.get(logo.requestId) ?? findRequest(deps, logo.requestId);
@@ -136,9 +137,10 @@ export async function artworkWithLogo(
   artwork: GameMedia | undefined,
   viewerId: string,
   requests?: ReadonlyMap<string, LogoRequest>,
+  owns = ownerCheck(deps.db, viewerId),
 ) {
   const media = withWizardLogo(artwork, await gameLogoMedia(deps, game, requests));
-  return { ...media, ...(await renamedLogo(deps, game, viewerId, requests)) };
+  return { ...media, ...(await renamedLogo(deps, game, viewerId, requests, owns)) };
 }
 
 export async function gameLogoBytes(deps: AppDeps, game: GameRow, path: string): Promise<Buffer> {

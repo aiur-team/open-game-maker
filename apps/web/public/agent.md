@@ -97,6 +97,12 @@ KEY
 Give it on standard input, never as an argument, and never write it into a file, a commit, a log or a reply. If
 this computer is signed in already, `gm` says so and keeps that sign-in.
 
+### Over MCP
+
+A client that cannot install `gm` can use the MCP server at `<the app>/api/v1/mcp` (streamable HTTP), with an access
+key as its bearer token. It reads the same things, and can ask for work, answer reviews and publish. To build a game you
+need `gm`.
+
 ### In a cloud service
 
 Each machine is new, so the person puts `OGM_AGENT_TOKEN` (a secret) and `OGM_APP_ORIGIN` in the settings of the service. The

@@ -23,7 +23,7 @@ export function serveStill(c: Context<ApiBindings>, pick: (report: ReportRow) =>
   const principal = requirePrincipal(c, ['user']);
   const { db } = c.get('deps');
   const report = findReport(db, c.req.param('id')!);
-  requireViewer(actorFromPrincipal(principal), findGame(db, report.gameId));
+  requireViewer(db, actorFromPrincipal(principal), findGame(db, report.gameId));
   const image = pick(report);
   if (!image) throw new HttpError(404, 'screenshot_not_found');
   c.header('Cache-Control', 'private, no-store');

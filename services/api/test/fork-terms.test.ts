@@ -7,6 +7,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
+import { recordImport } from '../src/game-imports/origin.js';
 import { archiveGameRepository } from '../src/games/repository-archive.js';
 import { fork, foldSha, releaseId, world } from './forks-fixtures.js';
 import { asUser, INTERNAL_TOKEN } from './helpers.js';
@@ -68,6 +69,16 @@ it.each(kinds)('refuses a %s import until its terms are recorded', async () => {
   expect(await offered(context)).toMatchObject({ forkReleaseId: null, forkRefusal: 'terms_not_recorded' });
   expect(context.commit).not.toHaveBeenCalled();
   expect(copies(context)).toEqual([]);
+});
+
+it('refuses a copy of a game that was imported by its name until its terms are recorded', async () => {
+  const context = await world();
+  recordImport(context.deps.db, ids.game, 'someone/lantern-game');
+  const response = await fork(context.app, { visibility: 'private' });
+  expect([response.status, await response.json()]).toEqual([409, { error: 'terms_not_recorded' }]);
+  expect(context.commit).not.toHaveBeenCalled();
+  expect((await record(context, { copies: 'allowed', reason: 'zlib licence' })).status).toBe(200);
+  expect((await fork(context.app, { visibility: 'private' })).status).toBe(201);
 });
 
 it('refuses a game whose recorded terms forbid copies, and passes on what the author says', async () => {

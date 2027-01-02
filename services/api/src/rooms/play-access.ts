@@ -6,7 +6,7 @@ import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { canStartBuild } from '../artifacts/grants.js';
-import { getGameAccess, hasGameGrant, requireGameVisibility } from '../games/games.js';
+import { getGameAccess, hasGameGrant, ownerFor, requireGameVisibility } from '../games/games.js';
 import { hasUnopenedInvitation } from '../invites/invites.js';
 import { relayRoomOptions } from './client.js';
 import type { RoomPrincipal } from './device.js';
@@ -21,7 +21,7 @@ export function requirePlayAccess(deps: AppDeps, principal: RoomPrincipal, game:
   requireGameVisibility(deps.db, game, actor);
   requireAuthorization(
     authorize(actor, 'game.play', {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(deps.db, game, principal.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(deps.db, game.id, principal.userId),

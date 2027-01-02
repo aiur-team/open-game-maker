@@ -149,6 +149,28 @@ gm instance init <dir>
 The destination must be empty. The command creates one pnpm workspace with `games/*` and `packages/*`, root scripts,
 asset-reference-only ignore rules, and CI that typechecks, tests, and builds the packages changed by a pull request.
 
+## Set up the instance's repository
+
+```text
+gm instance setup [--app <address>] [--name <name>] [--org <organization>] [--dir <dir>] [--use-existing]
+gm instance connect [--app <address>] [--name <name>] [--org <organization>] [--dir <dir>]
+```
+
+`setup` makes the instance's private repository on GitHub from the files `instance init` writes, uploads them to `main`
+and writes `OGM_INSTANCE_REPO` to `api.env`. It uses the account signed in to `gh`, or the organization in `--org`. The
+name comes from the app's address, `--app` or `OGM_APP_ORIGIN`: `https://play.example.com` gives `play-example-com`, and
+a port is part of it. An address of this computer only, such as `localhost`, needs `--name`. When `api.env` names a
+repository, that name is kept. The local copy is `~/games/<name>`, or `--dir`.
+
+- A second run changes nothing and says so. After a stop halfway it goes on with the same repository, which it knows by
+  the description `Open Game Maker instance <host>` and its local copy. Without that copy it names the repository it
+  found and goes on only with `--use-existing`.
+- It refuses, with exit 2, when `api.env` names another repository, when something else has the name, and when `gh` may
+  not do it: then it names the missing permission and how to get it. `gh` needs the scopes `repo` and `workflow`.
+- Without `gh` or without a sign-in it makes the local copy only and exits with 0. After `gh auth login`,
+  `gm instance connect` uploads that copy with everything committed there since.
+- Restart `ogm-api` after `OGM_INSTANCE_REPO` was written.
+
 ## Add a game
 
 ```text
@@ -342,10 +364,20 @@ no new version of the game. The new owner must be a maker or admin who has signe
 an operator publish or its release is open. Links to the game's files that the studio gave out stop working. Players'
 access, saves and versions stay, and administrators keep the owner's rights. It uses the studio's `OGM_PROMOTION_TOKEN`.
 
-The command prints the owner before as the command that goes back, and then where production stands:
+```text
+gm games owner <slug> --add <account id> [--api <url>]
+gm games owner <slug> --remove <account id> [--api <url>]
+```
+
+`--add` makes an account a further owner: it may do everything the main owner may, except adding or removing owners.
+Whoever starts work pays for it. The account must be a maker or admin who has signed up, and loses these rights while it
+is not. `--remove` takes them away; the main owner can't be removed, only replaced with `--to`, which also ends the new
+owner's entry as a further owner.
+
+With `--to`, the command prints the owner before as the command that goes back, and always where production stands:
 
 - `production has it`.
-- `production does not have this game`: no version of it went there yet. Its first one brings the owner along.
+- `production does not have this game`: no version of it went there yet. Its first one brings the owners along.
 - `this studio has no production server`.
 
 Production goes first, because the studio copies owners from there every five minutes. When production says no

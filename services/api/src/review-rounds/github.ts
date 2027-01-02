@@ -73,3 +73,26 @@ export function createWriteAccessReader(token: string, fetchImpl: typeof fetch =
     }
   };
 }
+
+/** Accepts the invitation that the account behind `token` has to this repository, and no other. False when it has none. */
+export function createInvitationAccepter(token: string, fetchImpl: typeof fetch = globalThis.fetch) {
+  const request = createReviewGitHubRequest(token, fetchImpl, 4_000);
+  return async (repo: string): Promise<boolean> => {
+    for (let page = 1; page <= 5; page += 1) {
+      const invitations = (await request('GET', `/user/repository_invitations?per_page=100&page=${page}`)) as {
+        id: number;
+        expired?: boolean;
+        repository?: { full_name?: string };
+      }[];
+      const mine = invitations.find(
+        ({ expired, repository }) => !expired && repository?.full_name?.toLowerCase() === repo.toLowerCase(),
+      );
+      if (mine) {
+        await request('PATCH', `/user/repository_invitations/${mine.id}`);
+        return true;
+      }
+      if (invitations.length < 100) return false;
+    }
+    return false;
+  };
+}

@@ -10,7 +10,8 @@ import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
-import type { GameRow } from '../games/games.js';
+import { gameRow, type GameRow } from '../games/games.js';
+import { mayOwnGames } from '../games/owner.js';
 import { PublishedCard, storeCard } from '../games/published-card.js';
 import { clearance } from '../input-checks/gate.js';
 import { filesHash, readStudioProof, SignedInputProof } from '../input-checks/record.js';
@@ -36,6 +37,8 @@ export function rowOf<T extends Table>(table: T): z.ZodType<T['$inferInsert']> {
 /** Everything prod needs to play one release of a game (#3723): the studio reads it, prod applies it at once. */
 export const PromotionBundle = z.object({
   game: rowOf(schema.games),
+  /** Its further owners (#5063), for a server that gets the game for the first time. */
+  furtherOwners: z.array(rowOf(schema.gameOwners)).optional(),
   branches: z.array(rowOf(schema.branches)).min(1),
   build: rowOf(schema.builds),
   snapshot: rowOf(schema.overrideSnapshots),
@@ -93,8 +96,10 @@ export async function readBundle(
   const all = new Map([...used, ...(main ? [main] : [])].map((branch) => [branch.id, branch]));
   const card = await cardOf(deps, game.id, build.id);
   const inputCheck = clearance(deps, build.id)?.signed;
+  const furtherOwners = db.select().from(schema.gameOwners).where(eq(schema.gameOwners.gameId, game.id)).all();
   return {
     ...{ game, branches: [...all.values()], build, snapshot, release, design, manifest },
+    ...(furtherOwners.length ? { furtherOwners } : {}),
     ...(scenes ? { scenes } : {}),
     ...(card ? { card } : {}),
     ...(inputCheck ? { inputCheck } : {}),
@@ -131,16 +136,19 @@ export function bundleCleared(publicKey: string, bundle: PromotionBundle): boole
 
 /**
  * Prod: the game as the studio lists it; `keep` names columns (as undefined) that stay as they are here. A game that prod
- * delisted stays delisted, whatever the studio says.
+ * delisted stays delisted, whatever the studio says. `furtherOwners` count only for a game that is new here: after that
+ * prod is where owners change.
  */
 export function putGame(
   db: Db,
   row: typeof schema.games.$inferInsert,
   keep: { visibility?: undefined; releaseState?: undefined; ownerId?: undefined } = {},
+  furtherOwners: (typeof schema.gameOwners.$inferInsert)[] = [],
 ): void {
   const { games } = schema;
   // Undefined leaves a column alone: the pointer moves last, and a logo that is still being chosen stays in the studio.
   const game = { ...row, publishedReleaseId: undefined, newGameLogo: undefined };
+  const isNew = !gameRow(db, row.id);
   db.insert(games)
     .values(game)
     .onConflictDoUpdate({
@@ -148,6 +156,9 @@ export function putGame(
       set: { ...game, ...keep, delistedAt: sql`coalesce(${games.delistedAt}, excluded.delisted_at)` },
     })
     .run();
+  if (!isNew) return;
+  for (const owner of furtherOwners)
+    if (owner.gameId === row.id && mayOwnGames(db, owner.userId)) db.insert(schema.gameOwners).values(owner).run();
 }
 
 /**
@@ -160,7 +171,7 @@ export function applyBundle(db: Db, bundle: PromotionBundle, now: Date): void {
   const { id } = bundle.game;
   const live = db.select({ releaseId: games.publishedReleaseId }).from(games).where(eq(games.id, id)).get()?.releaseId;
   // A version from before a change of owner, or one on its way meanwhile, must not bring the old owner back (#4676).
-  putGame(db, bundle.game, { ownerId: undefined });
+  putGame(db, bundle.game, { ownerId: undefined }, bundle.furtherOwners);
   for (const branch of bundle.branches) {
     // Prod has no drafts. Where the release gate is off, main's latest build is what players get.
     const row = { ...branch, latestBuildId: branch.name === 'main' ? build.id : null };

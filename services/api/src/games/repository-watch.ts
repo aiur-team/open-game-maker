@@ -8,6 +8,7 @@ import { readRepositoryVisibility } from '../game-source/commit-reads.js';
 import { getNotifyRuntime } from '../notify/routes.js';
 import { insertNotification } from '../notify/store.js';
 import { unreleasedInRepository } from '../operator/unreleased-work.js';
+import { ownerIds } from './games.js';
 
 const { games } = schema;
 /** Who can read the shared repository of an instance is its operator's choice, not news to a game's owner. */
@@ -38,7 +39,7 @@ function unreleasedNames(db: Pick<Db, 'select'>, gameId: string): string[] {
   ];
 }
 
-/** The record and the notices change together, so an owner is told once, also after a restart. */
+/** The record and the notices change together, so each owner is told once, also after a restart. */
 function recordPublic({ db, sqlite }: AppDeps, key: string): Notification[] {
   return db.transaction(
     (tx) => {
@@ -47,18 +48,18 @@ function recordPublic({ db, sqlite }: AppDeps, key: string): Notification[] {
         .from(games)
         .where(and(sql`${repository} = ${key}`, known))
         .all();
-      return turned.map((game) => {
+      return turned.flatMap((game) => {
         tx.update(games).set({ repoVisibility: 'public' }).where(eq(games.id, game.id)).run();
         invalidateArtifactGrants(tx, 'game', game.id);
         const end = ' is public on GitHub now';
-        return insertNotification(sqlite, {
-          userId: game.ownerId,
-          kind: 'review.reminder',
+        const notice = {
+          kind: 'review.reminder' as const,
           title: `${game.title.slice(0, TITLE - end.length)}${end}`,
           body: readable(unreleasedNames(tx, game.id)),
           ...(game.slug ? { url: `/${encodeURIComponent(game.slug)}` } : {}),
           data: { gameId: game.id },
-        });
+        };
+        return ownerIds(tx, game).map((userId) => insertNotification(sqlite, { userId, ...notice }));
       });
     },
     { behavior: 'immediate' },

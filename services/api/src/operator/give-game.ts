@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
+import { dropOwnRow } from '../games/further-owners.js';
 import { findGame } from '../games/games.js';
 import { mayOwnGames } from '../games/owner.js';
 import { forgetSentListing } from '../promotions/listing.js';
@@ -32,6 +33,7 @@ export async function giveGame(deps: AppDeps, gameId: string, ownerId: string) {
         const before = ownerBefore(tx);
         if (before !== ownerId) {
           tx.update(games).set({ ownerId }).where(eq(games.id, gameId)).run();
+          dropOwnRow(tx, gameId, ownerId);
           invalidateArtifactGrants(tx, 'game', gameId);
         }
         return before;

@@ -14,7 +14,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { endHold, holdOf } from './build-hold.js';
 import { updatePublishResult } from './refused-release.js';
 import { FsBaseDocSource } from '../design/base-doc.js';
-import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { findVisibleGame, getGameAccess, hasGameGrant, ownerFor } from '../games/games.js';
 import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
 import { playersVersion } from '../promotions/players.js';
 import { countSavesAboveSchema } from '../saves/store.js';
@@ -94,7 +94,7 @@ function requirePlayer(c: Parameters<typeof requirePrincipal>[0], gameId: string
   const game = findVisibleGame(c.get('deps').db, gameId, actorFromPrincipal(principal));
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(c.get('deps').db, game, principal.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),

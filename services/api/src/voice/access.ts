@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 import { roleForEmail } from '../auth/allow-list.js';
 import { normalizeEmail, parseEmailList } from '../auth/access.js';
 import { userOwnsCommands } from '../commands/owner.js';
-import { getGameAccess } from '../games/games.js';
+import { getGameAccess, isOwner, ownerFor } from '../games/games.js';
 import { userHasOwnerRights } from '../games/review-admin.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { hasConversationBranch } from '../game-conversation/branch.js';
@@ -47,12 +47,12 @@ export function voiceActor(db: Db, target: VoiceTarget, instanceOwnerId?: string
     }
   }
   const game = db.select().from(schema.games).where(eq(schema.games.id, target.game_id)).get();
-  if (!game || (game.delistedAt !== null && game.ownerId !== user.id && platformRole === 'none')) return null;
+  if (!game || (game.delistedAt !== null && !isOwner(db, game, user.id) && platformRole === 'none')) return null;
   if (target.kind === 'game_conversation') {
     if (!userHasOwnerRights(db, game, user.id) || !hasConversationBranch(db, game.id, target.branch_id)) return null;
   }
   return authorize(actor, 'game.edit', {
-    ownerId: game.ownerId,
+    ownerId: ownerFor(db, game, user.id),
     gameAccess: getGameAccess(db, game.id, user.id),
   }).ok
     ? actor

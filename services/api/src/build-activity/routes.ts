@@ -6,6 +6,7 @@ import type { ApiBindings } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { authorizedReviewGame } from '../games/authorize.js';
+import { isOwner } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { gameBuildOrderTickets } from '../build-order/scope.js';
 
@@ -100,7 +101,8 @@ async function read(c: Context<ApiBindings>, request: BuildActivityRead) {
   if (principal.capability !== 'creator' || principal.platformRole === 'qa') throw new HttpError(403, 'forbidden');
   const game = authorizedReviewGame(c);
   const deps = c.get('deps');
-  if (game.ownerId !== principal.userId && !isReviewAdmin(deps, principal)) throw new HttpError(403, 'forbidden');
+  if (!isOwner(deps.db, game, principal.userId) && !isReviewAdmin(deps, principal))
+    throw new HttpError(403, 'forbidden');
   c.header('Cache-Control', 'no-store');
   const tickets = await gameBuildOrderTickets(deps, game);
   const repository = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();

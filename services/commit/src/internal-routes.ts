@@ -9,8 +9,10 @@ import {
   type ExternalUpdateInput,
   type UpdateCache,
 } from './external-game-update.js';
+import { keepLateFailures } from './late-failures.js';
 import type { OperationContext, RepositoryResolver } from './ops/context.js';
 import { hasPlaceForCopy } from './ops/fork-game.js';
+import { registerPublicRepositoryRoutes } from './public-repositories.js';
 import { clearVisibility } from './repo-visibility.js';
 import { registerSourceRoutes } from './source/routes.js';
 
@@ -84,7 +86,7 @@ function registerVisibilityRoute(app: Hono, refuseCaller: RefuseCaller, github: 
   });
 }
 
-/** What the API reads of one game's repository. */
+/** What the API reads of one game's repository, and of those a game can be imported from. Goes before the operations. */
 export function registerGameRoutes(
   app: Hono,
   refuseCaller: RefuseCaller,
@@ -94,8 +96,10 @@ export function registerGameRoutes(
     sourceRepos?: RepositoryResolver;
   },
 ): void {
+  keepLateFailures(app, '/internal/commit', refuseCaller);
   const { repos, sourceRepos } = dependencies;
-  const { app: github, checkouts } = dependencies.operations;
+  const { app: github, checkouts, publicRepositories } = dependencies.operations;
+  registerPublicRepositoryRoutes(app, refuseCaller, publicRepositories);
   // Asked before a copy is offered of a game in a repository of its own.
   app.get('/internal/games/:gameId/copies/:owner/:sha', async (context) => {
     const refused = refuseCaller(context);

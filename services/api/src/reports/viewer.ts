@@ -1,8 +1,9 @@
 import type { Principal } from '@ogm/contracts';
+import type { Db } from '@ogm/db';
 import { authorize, type Actor } from '@ogm/policy';
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
-import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { findVisibleGame, getGameAccess, hasGameGrant, isOwner, ownerFor, type Owned } from '../games/games.js';
 import { hasOwnerRights } from '../games/review-admin.js';
 
 export function playableReportGame(deps: AppDeps, gameId: string, principal: Extract<Principal, { kind: 'user' }>) {
@@ -11,7 +12,7 @@ export function playableReportGame(deps: AppDeps, gameId: string, principal: Ext
   requireAuthorization(
     authorize(actor, 'game.play', {
       gameId: game.id,
-      ownerId: game.ownerId,
+      ownerId: ownerFor(deps.db, game, actor.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(deps.db, game.id, actor.userId),
@@ -22,8 +23,8 @@ export function playableReportGame(deps: AppDeps, gameId: string, principal: Ext
 }
 
 /** A game's reports are open to its owner and to platform admins. */
-export function requireViewer(actor: Actor, game: { ownerId: string }): void {
-  if (game.ownerId === actor.userId) return;
+export function requireViewer(db: Db, actor: Actor, game: Owned): void {
+  if (isOwner(db, game, actor.userId)) return;
   requireAuthorization(authorize(actor, 'report.view', {}));
 }
 
@@ -34,12 +35,12 @@ export function requireViewer(actor: Actor, game: { ownerId: string }): void {
  */
 export function filesAsOwner(
   deps: AppDeps,
-  game: { id: string; ownerId: string },
+  game: Owned,
   principal: Extract<Principal, { kind: 'user' }>,
   freshSignIn: boolean | undefined,
 ): boolean {
   return (
-    game.ownerId === principal.userId ||
+    isOwner(deps.db, game, principal.userId) ||
     getGameAccess(deps.db, game.id, principal.userId) === 'edit' ||
     (freshSignIn === true && hasOwnerRights(deps, game, principal))
   );

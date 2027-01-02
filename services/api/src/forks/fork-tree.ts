@@ -3,7 +3,7 @@ import { authorize, type Actor } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
-import { getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
+import { getGameAccess, hasGameGrant, isOwner, ownerFor, type GameRow } from '../games/games.js';
 import { listReleases, storedRelease } from '../releases/release-response.js';
 import { releaseCheck, releaseFailed } from '../releases/release-check-store.js';
 import type { ForkOffer } from './offers.js';
@@ -15,7 +15,7 @@ type Fork = ForksResult['forks'][number];
 
 export function canPlayGame(deps: AppDeps, game: GameRow, actor: Actor) {
   return authorize(actor, 'game.play', {
-    ownerId: game.ownerId,
+    ownerId: ownerFor(deps.db, game, actor.userId),
     visibility: game.visibility,
     releaseState: game.releaseState,
     granted: hasGameGrant(deps.db, game.id, actor.userId),
@@ -106,9 +106,11 @@ function forkDetails(
       ? base
       : undefined;
   const release = canPlay ? publishedFork(deps, game) : undefined;
-  const playable = canPlay && (Boolean(release) || game.ownerId === actor.userId || actor.platformRole === 'admin');
+  const playable =
+    canPlay && (Boolean(release) || isOwner(deps.db, game, actor.userId) || actor.platformRole === 'admin');
   const playerView = latestForkChanges(release);
-  const publisherView = release && canManageForks(game, actor) ? forkReleaseHistory(deps, game.id, release) : undefined;
+  const publisherView =
+    release && canManageForks(deps.db, game, actor) ? forkReleaseHistory(deps, game.id, release) : undefined;
   const merged =
     canViewLineage && playable && release && !offered.has(fork.id) ? mergedRelease(deps, gameId, fork.id) : undefined;
   const mergedRow = merged?.releaseId
@@ -139,7 +141,7 @@ function forkDetails(
 
 export function forkTree(deps: AppDeps, gameId: string, actor: Actor, forks: Fork[], offers: ForkOffer[]) {
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get()!;
-  const canManage = canManageForks(game, actor);
+  const canManage = canManageForks(deps.db, game, actor);
   const canPlay = canPlayGame(deps, game, actor);
   const offered = new Set(offers.map((offer) => offer.from.id));
   const detailed = forks.map((fork) =>

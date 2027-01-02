@@ -30,7 +30,7 @@ import { checkTransaction } from './check-commands.js';
 import { declaredControls } from './declared-controls.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
-import { findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
+import { findVisibleGame, getGameAccess, hasGameGrant, ownerFor, type GameRow } from '../games/games.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import { FsBaseDocSource, type BaseDocSource, withBuildWasmRuntime } from './base-doc.js';
 import { acquireLease, assertLeaseForWrite, heartbeatLease, LeaseMismatch, releaseLease } from './lease.js';
@@ -154,7 +154,7 @@ function readableGame(c: Parameters<typeof requirePrincipal>[0]): GameRow {
   const game = findVisibleGame(c.get('deps').db, routeParam(c, 'gameId'), actorFromPrincipal(principal));
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(c.get('deps').db, game, principal.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),

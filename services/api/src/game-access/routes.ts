@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
@@ -12,14 +12,24 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { isQaUser, qaEmails } from '../auth/qa-accounts.js';
-import { findVisibleGame } from '../games/games.js';
-import { hasOwnerRights } from '../games/review-admin.js';
+import { leaveRooms, ownersToChange, setFurtherOwner } from '../games/further-owners.js';
+import { findGame, findVisibleGame, isOwner, ownerFor, ownerNames } from '../games/games.js';
+import { hasOwnerRights, mayChangeOwners } from '../games/review-admin.js';
 import { memberGames } from '../games/member-games.js';
 import { invitedAddresses, withdrawInvitations } from '../invites/invites.js';
 import { invalidateGameRoomAccess } from '../rooms/rooms.js';
 
 export const prefix = '/api/v1/games';
 const bodySchema = z.object({ access: z.enum(['hide', 'play', 'edit']) }).strict();
+
+/** What a change of a further owner is about, asked by somebody who may make it (#5063). */
+function ownerChange(c: Context<ApiBindings>) {
+  const principal = requirePrincipal(c, ['user']);
+  const deps = c.get('deps');
+  const game = findVisibleGame(deps.db, c.req.param('gameId') ?? '', actorFromPrincipal(principal));
+  if (!mayChangeOwners(deps, game, principal)) throw new HttpError(403, 'not_owner');
+  return { deps, gameId: game.id, userId: c.req.param('userId') ?? '', by: principal.userId };
+}
 
 const routes = new Hono<ApiBindings>()
   .get('/:gameId/access', (c) => {
@@ -64,7 +74,7 @@ const routes = new Hono<ApiBindings>()
         .map(({ inviteGrant, earlyGrant, ...user }) => ({
           ...user,
           access:
-            user.access ??
+            (user.userId && isOwner(db, game, user.userId) ? null : user.access) ??
             (authorize(
               {
                 userId: user.userId ?? '',
@@ -73,7 +83,7 @@ const routes = new Hono<ApiBindings>()
               },
               'game.play',
               {
-                ownerId: game.ownerId,
+                ownerId: ownerFor(db, game, user.userId ?? ''),
                 visibility: game.visibility,
                 releaseState: game.releaseState,
                 granted: members || inviteGrant !== null || earlyGrant !== null,
@@ -99,6 +109,27 @@ const routes = new Hono<ApiBindings>()
     if (!withdrawInvitations(deps.db, game.id, c.req.param('email'))) throw new HttpError(404, 'invite_not_found');
     return c.body(null, 204);
   })
+  .get('/:gameId/owners', (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const game = findVisibleGame(deps.db, c.req.param('gameId'), actorFromPrincipal(principal));
+    if (!hasOwnerRights(deps, game, principal)) throw new HttpError(403, 'not_owner');
+    const owners = mayChangeOwners(deps, game, principal)
+      ? ownersToChange(deps.db, game)
+      : ownerNames(deps.db, game).owners;
+    return c.json({ ownerId: game.ownerId, owners });
+  })
+  .put('/:gameId/owners/:userId', (c) => {
+    const { deps, gameId, userId, by } = ownerChange(c);
+    deps.db.transaction((tx) => setFurtherOwner(tx, gameId, userId, true, by));
+    return c.json({ owners: ownersToChange(deps.db, findGame(deps.db, gameId)) });
+  })
+  .delete('/:gameId/owners/:userId', async (c) => {
+    const { deps, gameId, userId, by } = ownerChange(c);
+    deps.db.transaction((tx) => setFurtherOwner(tx, gameId, userId, false, by));
+    await leaveRooms(deps, gameId, userId);
+    return c.body(null, 204);
+  })
   .put('/:gameId/access/:email', async (c) => {
     const principal = requirePrincipal(c, ['user']);
     const { db } = c.get('deps');
@@ -117,7 +148,7 @@ const routes = new Hono<ApiBindings>()
         .where(sql`lower(${schema.user.email}) = ${email}`)
         .get();
       targetUserId = account?.id;
-      if (account?.id === game.ownerId) throw new HttpError(409, 'owner_immutable');
+      if (account && isOwner(tx, game, account.id)) throw new HttpError(409, 'owner_immutable');
       // An administrator may do everything on every game; no game's owner can take that away.
       if (target.role === 'admin') throw new HttpError(409, 'admin_immutable');
       if (access === 'edit' && target.role === 'player') throw new HttpError(400, 'editor_required');

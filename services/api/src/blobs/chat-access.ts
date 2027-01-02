@@ -4,6 +4,7 @@ import type { Context } from 'hono';
 import type { ApiBindings } from '../app/types.js';
 import { requirePrincipal } from '../app/principal.js';
 import { authorizeChatJobAccess } from '../build-chat/authorization.js';
+import type { Owned } from '../games/games.js';
 import { hasOwnerRights, isReviewAdmin } from '../games/review-admin.js';
 
 /** Resolve the current job rights for stored chat media on every request. */
@@ -13,10 +14,10 @@ export async function isChatBlobAllowed(c: Context<ApiBindings>, hash: BlobHash)
   // An image somebody attached in their private game chat (#2973): only they see it, while they have the owner's rights.
   const uploadedTo = deps.sqlite
     .prepare(
-      `SELECT DISTINCT g.owner_id AS ownerId FROM game_conversation_uploads u JOIN games g ON g.id = u.game_id
+      `SELECT DISTINCT g.id, g.owner_id AS ownerId FROM game_conversation_uploads u JOIN games g ON g.id = u.game_id
        WHERE u.blob_hash = ? AND u.user_id = ?`,
     )
-    .all(hash, principal.userId) as { ownerId: string }[];
+    .all(hash, principal.userId) as Owned[];
   if (uploadedTo.some((game) => hasOwnerRights(deps, game, principal))) return true;
   const matches = deps.sqlite
     .prepare(

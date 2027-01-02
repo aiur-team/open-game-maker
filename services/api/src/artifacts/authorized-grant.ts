@@ -6,7 +6,7 @@ import type { Principal } from '@ogm/contracts';
 import { prepared } from '../app/prepared.js';
 import type { AppDeps } from '../app/types.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
-import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
+import { getGameAccess, hasGameGrant, mayReachTestGame, ownerFor } from '../games/games.js';
 import { canAccessDraft } from './grants.js';
 import { authContextFor } from '../auth/routes.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
@@ -87,7 +87,7 @@ export async function authorizedGrantRole(
     const canPlay =
       released &&
       authorize(actorFromPrincipal(principal), 'game.play', {
-        ownerId: latest.ownerId,
+        ownerId: ownerFor(deps.db, latest, principal.userId),
         visibility: latest.visibility,
         releaseState: latest.releaseState,
         granted: hasGameGrant(deps.db, latest.id, principal.userId),

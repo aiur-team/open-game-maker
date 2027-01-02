@@ -3,6 +3,7 @@ import { Notification as NotificationSchema, type Notification } from '@ogm/cont
 import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
+import { ownerIds } from '../games/games.js';
 import { insertNotification, toldNow } from '../notify/store.js';
 import { lateBuildPrefix } from './newer-build.js';
 
@@ -20,7 +21,7 @@ export function createFirstPlayableNotifier(deps: AppDeps, deliver: (notificatio
           const candidates = deps.sqlite
             .prepare(
               `
-          SELECT g.id AS gameId, g.owner_id AS userId, g.title AS title, b.id AS buildId, j.id AS jobId
+          SELECT g.id AS gameId, g.owner_id AS ownerId, g.title AS title, b.id AS buildId, j.id AS jobId
           FROM (
             SELECT id AS build_id, job_id FROM builds
             UNION ALL SELECT value, substr(key, length(@late) + 1) FROM app_meta WHERE substr(key, 1, length(@late)) = @late
@@ -41,7 +42,7 @@ export function createFirstPlayableNotifier(deps: AppDeps, deliver: (notificatio
             )
             .all({ late: lateBuildPrefix }) as {
             gameId: string;
-            userId: string;
+            ownerId: string;
             title: string;
             buildId: string;
             jobId: string;
@@ -52,19 +53,20 @@ export function createFirstPlayableNotifier(deps: AppDeps, deliver: (notificatio
         `);
           for (const candidate of candidates) {
             if (exists.get(candidate.gameId)) continue;
-            insertNotification(deps.sqlite, {
-              userId: candidate.userId,
-              kind: 'build.done',
-              title: 'Your game is playable',
-              body: candidate.title,
-              url: `/play/${candidate.gameId}`,
-              data: {
-                firstPlayableGameId: candidate.gameId,
-                buildId: candidate.buildId,
-                jobId: candidate.jobId,
-                deliveryPending: 1,
-              },
-            });
+            for (const userId of ownerIds(deps.db, { id: candidate.gameId, ownerId: candidate.ownerId }))
+              insertNotification(deps.sqlite, {
+                userId,
+                kind: 'build.done',
+                title: 'Your game is playable',
+                body: candidate.title,
+                url: `/play/${candidate.gameId}`,
+                data: {
+                  firstPlayableGameId: candidate.gameId,
+                  buildId: candidate.buildId,
+                  jobId: candidate.jobId,
+                  deliveryPending: 1,
+                },
+              });
           }
         })
         .immediate();

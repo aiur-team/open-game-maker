@@ -17,7 +17,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { isQaUser } from '../auth/qa-accounts.js';
 import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
-import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { findVisibleGame, getGameAccess, hasGameGrant, ownerFor } from '../games/games.js';
 import { invalidateDeviceRoomAccess } from '../rooms/device.js';
 import { claimDevice, mintClaimToken } from './pairing.js';
 import { deviceDisplayName, deviceResolver, devicesForUser, findDevice, renameDevice, revokeDevice } from './store.js';
@@ -39,7 +39,7 @@ function requirePlayableGame(deps: AppDeps, actor: Actor, gameId: string): void 
   try {
     const game = findVisibleGame(deps.db, gameId, actor);
     const permission = authorize(actor, 'game.play', {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(deps.db, game, actor.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(deps.db, game.id, actor.userId),

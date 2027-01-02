@@ -1,12 +1,21 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { historyCopier } from '../src/copy-history.js';
+import {
+  CopyRefusedError,
+  CopyTooLargeError,
+  historyCopier,
+  refusesTheApp,
+  upstreamCopier,
+} from '../src/copy-history.js';
 
 let root: string;
 beforeEach(() => {
@@ -320,4 +329,68 @@ it.each([
   const alone = { without: [], message: 'fork', identity: BOT };
   const { pastLeft } = await historyCopier(options)(from, { owner: 'studio', name: 'fork' }, alone);
   expect(pastLeft?.found.map(({ what }) => what)).toEqual(known ? undefined : ['author']);
+});
+
+it('brings a public game of someone else without showing a credential to its repository', async () => {
+  const { commit, options, owners } = world();
+  const [first, newest] = ['one', 'two'].map((title) => commit({ 'title.txt': title }));
+  const from = { owner: 'someone', name: 'original', sha: newest! };
+  const copy = upstreamCopier(options);
+  await copy(from, { owner: 'studio', name: 'fork' });
+  await copy(from, { owner: 'studio', name: 'fork' });
+  expect(fork('for-each-ref', '--format=%(refname) %(objectname)')).toBe(`refs/ogm/forked-from ${newest}`);
+  expect(fork('rev-list', newest!).split('\n')).toEqual([newest, first]);
+  expect(owners).toEqual(['studio', 'studio']);
+  expect(readdirSync(root).filter((name) => name.startsWith('tmp-'))).toEqual([]);
+
+  const closed = createServer((_request, response) => response.writeHead(403).end()).listen(0, '127.0.0.1');
+  await once(closed, 'listening');
+  const address = `http://127.0.0.1:${(closed.address() as AddressInfo).port}/fork.git`;
+  const url = ({ name }: { name: string }) => (name === 'fork' ? address : join(root, `${name}.git`));
+  const refused = upstreamCopier({ ...options, url })(from, { owner: 'studio', name: 'fork' });
+  await expect(refused).rejects.toThrow(CopyRefusedError);
+  closed.close();
+  const workflow = 'refusing to allow a GitHub App to create or update workflow `a.yml` without `workflows` permission';
+  expect(refusesTheApp(` ! [remote rejected] a -> b (${workflow})`)).toBe(true);
+  expect(refusesTheApp('The requested URL returned error: 500')).toBe(false);
+});
+
+it('copies one public repository at a time, and goes on after one that failed', async () => {
+  const { commit, options } = world();
+  const sha = commit({ 'title.txt': 'one' });
+  const besides: number[] = [];
+  const temporary = () => {
+    besides.push(readdirSync(root).filter((name) => name.startsWith('tmp-')).length);
+    return options.temporary();
+  };
+  const copy = upstreamCopier({ ...options, temporary });
+  const to = { owner: 'studio', name: 'fork' };
+  const made = await Promise.allSettled([
+    copy({ owner: 'someone', name: 'missing', sha }, to),
+    copy({ owner: 'someone', name: 'original', sha }, to),
+    copy({ owner: 'someone', name: 'original', sha }, to),
+  ]);
+  expect(made.map(({ status }) => status)).toEqual(['rejected', 'fulfilled', 'fulfilled']);
+  expect(besides).toEqual([0, 0, 0]);
+});
+
+it('stops a copy whose folder grows over the limit, also while it is still coming in', async () => {
+  const { commit, options } = world();
+  const sha = commit({ 'title.txt': 'one' });
+  const to = { owner: 'studio', name: 'fork' };
+  const from = { owner: 'someone', name: 'original', sha };
+  await expect(upstreamCopier({ ...options, maxBytes: 1 })(from, to)).rejects.toThrow(CopyTooLargeError);
+  expect(fork('for-each-ref')).toBe('');
+
+  /* A server that never answers: only the watch on the folder can end this fetch. */
+  const silent = createServer(() => {}).listen(0, '127.0.0.1');
+  await once(silent, 'listening');
+  const url = () => `http://127.0.0.1:${(silent.address() as AddressInfo).port}/original.git`;
+  try {
+    await expect(upstreamCopier({ ...options, url, maxBytes: 1 })(from, to)).rejects.toThrow(CopyTooLargeError);
+  } finally {
+    silent.closeAllConnections();
+    silent.close();
+  }
+  expect(readdirSync(root).filter((name) => name.startsWith('tmp-'))).toEqual([]);
 });

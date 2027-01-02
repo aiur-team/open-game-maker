@@ -39,6 +39,51 @@ export function normalizeImportUrl(input: string): string {
   return importUrl.parse(input);
 }
 
+/** The `owner/name` a pasted GitHub link or a typed `owner/name` means, in lower case; nothing for any other text. */
+export function importRepositoryName(input: string): string | undefined {
+  const text = input.trim();
+  const path = /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)([^?#]+)/iu.exec(text)?.[1];
+  const [account, name, ...rest] = (path ?? text).split('/');
+  // A link may point into the repository; typed text may only end with a slash.
+  if (!account || !name || (path === undefined && rest.some((part) => part !== ''))) return undefined;
+  const url = importUrl.safeParse(`https://github.com/${account}/${name}`);
+  return url.success ? new URL(url.data).pathname.slice(1) : undefined;
+}
+
+/** One public repository on GitHub that a game can be imported from. */
+export const ImportableRepository = z.strictObject({
+  repository: z.string(),
+  description: z.string().nullable(),
+  stars: z.number().int().nonnegative(),
+  fork: z.boolean(),
+  archived: z.boolean(),
+  /** The short name GitHub gives the licence; null when it found none. */
+  license: z.string().nullable(),
+  defaultBranch: z.string(),
+  /** More than the studio copies. */
+  tooLarge: z.boolean(),
+  /** Nothing to copy. Only looked up for a repository asked for by its name. */
+  empty: z.literal(true).optional(),
+});
+export type ImportableRepository = z.infer<typeof ImportableRepository>;
+export const RepositorySearchAnswer = z.strictObject({ repositories: z.array(ImportableRepository).max(10) });
+export type RepositorySearchAnswer = z.infer<typeof RepositorySearchAnswer>;
+
+/** An import that names only the repository: the server makes the copy and finds everything else. */
+export const ImportRepositoryRequest = z.strictObject({
+  repository: z
+    .string()
+    .max(250)
+    .transform((value, ctx) => {
+      const name = importRepositoryName(value);
+      if (name !== undefined) return name;
+      ctx.addIssue({ code: 'custom', message: 'expected a GitHub repository' });
+      return z.NEVER;
+    }),
+  title: z.string().trim().min(1).max(120).optional(),
+  ownerId: z.string().trim().min(1).max(64).optional(),
+});
+
 export const ImportRequest = z.strictObject({
   upstreamUrl: importUrl,
   slug: z

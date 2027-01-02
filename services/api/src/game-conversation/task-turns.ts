@@ -33,7 +33,7 @@ const replyId = (turn: Turn) => `m_${turn.id}`;
 /** As in the game's other chats, only its owner and administrators get an answer, and only while they still are. */
 const ownsGame = (deps: AppDeps, { gameId, userId }: Pick<Turn, 'gameId' | 'userId'>) => {
   const game = deps.db
-    .select({ ownerId: schema.games.ownerId })
+    .select({ id: schema.games.id, ownerId: schema.games.ownerId })
     .from(schema.games)
     .where(eq(schema.games.id, gameId))
     .get();

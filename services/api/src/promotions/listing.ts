@@ -1,5 +1,5 @@
 import { schema, type Db } from '@ogm/db';
-import { eq } from 'drizzle-orm';
+import { eq, getTableColumns } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
@@ -8,6 +8,8 @@ import { putGame, rowOf } from './bundle.js';
 
 export const ListingBody = z.object({
   games: z.array(rowOf(schema.games)),
+  /** Absent from a studio that does not know further owners yet (#5063). */
+  furtherOwners: z.array(rowOf(schema.gameOwners)).default([]),
   cards: z.record(z.string(), PublishedCard),
 });
 
@@ -15,7 +17,7 @@ export const ListingBody = z.object({
  * Prod: list the games the way the studio does now (#3723): title, who sees them, coming soon. Versions come only with a
  * promotion, so a game that is out in the studio and has no version here yet must not look as if it could be played.
  */
-export function applyListing(db: Db, { games, cards }: z.infer<typeof ListingBody>): void {
+export function applyListing(db: Db, { games, furtherOwners, cards }: z.infer<typeof ListingBody>): void {
   for (const row of games) {
     const here = db
       .select({ releaseId: schema.games.publishedReleaseId, buildId: schema.releases.buildId })
@@ -32,7 +34,7 @@ export function applyListing(db: Db, { games, cards }: z.infer<typeof ListingBod
         row,
         row.visibility === 'listed' ? { visibility: undefined, releaseState: undefined } : { releaseState: undefined },
       );
-    else if (soon && row.visibility === 'listed' && !row.delistedAt) putGame(db, row);
+    else if (soon && row.visibility === 'listed' && !row.delistedAt) putGame(db, row, {}, furtherOwners);
     // The card of a version that is not live here yet comes with its promotion.
     const card = cards[row.id];
     if (card && (soon || card.buildId === here?.buildId)) storeCard(db, row.id, card);
@@ -48,7 +50,13 @@ function listingBody(deps: AppDeps): string {
     deps.db,
     games.map(({ id }) => id),
   );
-  return JSON.stringify({ games, cards: Object.fromEntries(cards) });
+  const furtherOwners = deps.db
+    .select(getTableColumns(schema.gameOwners))
+    .from(schema.gameOwners)
+    .innerJoin(schema.games, eq(schema.games.id, schema.gameOwners.gameId))
+    .where(eq(schema.games.test, false))
+    .all();
+  return JSON.stringify({ games, furtherOwners, cards: Object.fromEntries(cards) });
 }
 
 /** Studio: sends prod the list as it is now. */

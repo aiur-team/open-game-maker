@@ -45,7 +45,7 @@ export default new Hono<ApiBindings>()
   .get('/:id', async (c) => {
     const ownerId = creator(c);
     const deps = c.get('deps');
-    const request = ownedLogoRequest(deps, ownerId, c.req.param('id'));
+    const request = ownedLogoRequest(deps, [ownerId], c.req.param('id'));
     return c.json(logoOptionsView(await settleLogoOptions(deps, request)));
   })
   .get('/:id/:file', async (c) => {
@@ -53,6 +53,6 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const file = /^(\d)\.png$/u.exec(c.req.param('file'));
     if (!file) throw new HttpError(404, 'logo_not_found');
-    const request = ownedLogoRequest(deps, ownerId, c.req.param('id'));
+    const request = ownedLogoRequest(deps, [ownerId], c.req.param('id'));
     return logoImageResponse(await logoBytes(deps, request, Number(file[1])), c.req.header('if-none-match'));
   });

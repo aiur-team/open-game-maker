@@ -17,12 +17,17 @@ export function accessGeneration(c: Context<ApiBindings>, game: GameRow): string
   const principal = c.get('principal');
   const session = c.get('sessionId');
   if (principal.kind !== 'user' || !session) return undefined;
-  /* A studio copies this row from prod without a new epoch. */
+  /* A studio copies this row and the next from prod without a new epoch. */
   const access = db
     .select({ access: schema.gameAccess.access, updatedAt: schema.gameAccess.updatedAt })
     .from(schema.gameAccess)
     .innerJoin(schema.user, sql`lower(${schema.user.email}) = ${schema.gameAccess.email}`)
     .where(and(eq(schema.gameAccess.gameId, game.id), eq(schema.user.id, principal.userId)))
+    .get();
+  const further = db
+    .select({ addedAt: schema.gameOwners.addedAt })
+    .from(schema.gameOwners)
+    .where(and(eq(schema.gameOwners.gameId, game.id), eq(schema.gameOwners.userId, principal.userId)))
     .get();
   const rights = [
     session,
@@ -35,6 +40,7 @@ export function accessGeneration(c: Context<ApiBindings>, game: GameRow): string
     access?.updatedAt,
     artifactEpoch(db, 'user', principal.userId),
     artifactEpoch(db, 'game', game.id),
+    ...(further ? [further.addedAt] : []),
   ];
   return sign(config.jobTokenSecret, 'access-generation-v1', JSON.stringify(rights));
 }
