@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import { speechProgress } from '../voice-preferences/speech-queue';
+
 export type ReplyPlayback = () => { played: number; received: number } | undefined;
 
 // A reply's audio is at least this long while it is still arriving, so early frames don't light the whole caption.
@@ -48,7 +50,8 @@ export function useSpokenCaption(
     }
     const state = reply.current;
     const update = () => {
-      const run = state.done ? undefined : playback();
+      // With no reply audio (the game's own chat), the browser reading the reply aloud.
+      const run = state.done ? undefined : (playback() ?? speechProgress());
       // A shorter run than the earlier reply's is a new one.
       if (run && run.received < state.earlier) state.earlier = 0;
       let drained = false;
