@@ -81,6 +81,11 @@ export function useBudgetUnitLabel(): string {
   return data ?? 'coins';
 }
 
+/** Stop came after the change was merged, which is left as it is (#3682). */
+export const isTooLateToStop = (error: unknown) =>
+  error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === 'job_merged';
+export const TOO_LATE_TO_STOP = 'Too late to stop: this change is already in the game.';
+
 export async function cancelJob(
   jobId: string,
   options?: Pick<ApiInit, 'reauthenticate' | 'expectedUserId'>,

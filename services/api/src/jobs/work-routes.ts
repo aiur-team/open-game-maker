@@ -89,6 +89,7 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
       ? await halfFiledTickets(deps, current).catch((error: unknown) => unconfirmed(deps, jobId, error))
       : liveTickets(deps, current);
     let closedFirst = false;
+    let merged = false;
     for (const ref of tickets) {
       let applied: boolean;
       try {
@@ -99,6 +100,7 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
       // A ticket that closed on its own (merged, say) keeps its real outcome; the poller records it.
       if (!applied) {
         closedFirst = true;
+        merged ||= (await runner.read(ref).catch(() => undefined))?.pr?.merged ?? false;
         continue;
       }
       deps.db
@@ -114,7 +116,7 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
         .run();
     }
     // The poller never reads a half-filed job, so this is the only end it can get.
-    if (closedFirst && !halfFiled) throw new HttpError(409, 'job_not_active');
+    if (closedFirst && !halfFiled) throw new HttpError(409, merged ? 'job_merged' : 'job_not_active');
     // No aiur usage will settle a deferred release, so the reservation is released now.
     return markTerminal(lifecycle(deps), jobId, 'cancelled');
   });

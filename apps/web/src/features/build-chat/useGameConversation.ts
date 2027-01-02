@@ -25,7 +25,8 @@ import {
   type ShownAttachment,
 } from './game-conversation-turns';
 import { keptMessages } from './kept-messages';
-import { cancelJob, isTerminal } from './jobs';
+import { pushToast } from '../../lib/notify';
+import { cancelJob, isTerminal, isTooLateToStop, TOO_LATE_TO_STOP } from './jobs';
 import { settingsChanges } from './settings-change';
 import { needsChatConfirmation } from './useChatConfirmation';
 
@@ -378,6 +379,7 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
       if (!stopJobId || stops.has(stopJobId)) continue;
       stops.add(stopJobId);
       void stopIfRunning(stopJobId, viewerId).catch((error: unknown) => {
+        if (isTooLateToStop(error)) pushToast(TOO_LATE_TO_STOP);
         if (!(error instanceof ApiError) || error.status >= 500 || needsChatConfirmation(error))
           stops.delete(stopJobId);
       });

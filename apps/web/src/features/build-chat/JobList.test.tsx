@@ -7,7 +7,7 @@ import { JobList } from './JobList';
 import { buildChatJob } from './test-fixtures';
 
 const cancelJob = vi.hoisted(() => vi.fn());
-vi.mock('./jobs', () => ({ cancelJob }));
+vi.mock('./jobs', async (original) => ({ ...(await original<typeof import('./jobs')>()), cancelJob }));
 
 afterEach(() => {
   cleanup();
