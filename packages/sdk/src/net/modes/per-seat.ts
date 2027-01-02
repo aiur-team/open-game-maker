@@ -338,12 +338,11 @@ export class PerSeatMode {
       return;
     }
     if (type === 'net.recovery.request') {
-      this.answerRecovery(payload as { scope: RecoveryScope; tick: number; seat?: number }, from);
+      const asked = payload as { scope: RecoveryScope; tick: number; seat?: number };
+      if (!this.recovery.repeats(asked, from, this.options.now())) this.answerRecovery(asked, from);
       return;
     }
-    if (type === 'net.recovery') {
-      this.applyRecovery(payload as RecoveryAnswer);
-    }
+    if (type === 'net.recovery') this.applyRecovery(payload as RecoveryAnswer);
   }
 
   /** How fast to run: above 1 while this seat is behind the others. */
