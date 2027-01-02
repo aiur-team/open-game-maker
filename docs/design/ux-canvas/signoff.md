@@ -307,3 +307,11 @@ now; nothing else on them changed (a render before and after differs only in the
   version changes; Kevin's approvals stay with the versions he approved.
 - During a call the row reads [x][point], as the call state of editor-chat-shows draws it. That state was not on his
   card: it goes on his next list card once it is live.
+
+## 2027-01-02: the Chat / Tasks switch in the editor's own chat
+
+The creator asked on #5217 for "a standard Chat / Tasks view that every agent ticket has". AgentChat and VoiceLive show the
+editor's own chat and predate it, so TicketChat's switch is drawn into them, between the head and the messages, with the
+words Chat and Tasks; nothing else on them changed, except that
+VoiceLive's messages no longer fit and stand 0.6px lower, where the app's scrolling puts them. The chat's other states are on the approved
+`prototypes/ui/task-handoff`. None of this is a new approval.
