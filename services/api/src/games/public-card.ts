@@ -142,7 +142,7 @@ export async function isSelectedCardImage(
 ): Promise<boolean> {
   const selection = () => {
     const game = findGame(deps.db, gameId);
-    if (game.delistedAt !== null || game.releaseState !== 'coming_soon' || !canViewTestCard(game, principal))
+    if (game.delistedAt !== null || game.releaseState !== 'coming_soon' || !canViewTestCard(deps, game, principal))
       return undefined;
     const [selected] = gameMediaBuilds(deps, [gameId]);
     return selected?.buildId === buildId ? selected : undefined;
@@ -197,8 +197,8 @@ export function cardBuilds(deps: AppDeps, games: ReturnType<typeof findGame>[]) 
   ];
 }
 
-function canViewTestCard(game: ReturnType<typeof findGame>, principal: Principal): boolean {
-  return !game.test || (principal.kind === 'user' && mayReachTestGame(game, actorFromPrincipal(principal)));
+function canViewTestCard(deps: AppDeps, game: ReturnType<typeof findGame>, principal: Principal): boolean {
+  return !game.test || (principal.kind === 'user' && mayReachTestGame(deps.db, game, actorFromPrincipal(principal)));
 }
 
 function canViewRestrictedCard(deps: AppDeps, gameId: string, principal: Principal): boolean {
@@ -224,7 +224,7 @@ export async function readPublicCardImage(
   if (
     game.delistedAt !== null ||
     (game.releaseState !== 'coming_soon' && !forkable) ||
-    !canViewTestCard(game, principal) ||
+    !canViewTestCard(deps, game, principal) ||
     !/^[A-Za-z0-9_-]{1,2048}$/u.test(token)
   )
     throw new HttpError(404, 'image_not_found');

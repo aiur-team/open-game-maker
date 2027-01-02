@@ -26,7 +26,7 @@ export function loadAuthorized(
   const row = findJobRow(deps.db, id);
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, row.gameId)).get();
   if (!game) throw new HttpError(404, 'game_not_found');
-  requireGameVisibility(game, actorFromPrincipal(principal));
+  requireGameVisibility(deps.db, game, actorFromPrincipal(principal));
   if (!isCurrentGameEditor(deps, game, principal)) throw new HttpError(403, 'forbidden');
   const actor = actorFromPrincipal(principal);
   const decision = authorize(actor, action, {

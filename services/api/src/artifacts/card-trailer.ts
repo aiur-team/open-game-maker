@@ -21,7 +21,7 @@ export async function authorizedCardTrailer(
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
   if (
     !game ||
-    !mayReachTestGame(game, actorFromPrincipal(principal)) ||
+    !mayReachTestGame(deps.db, game, actorFromPrincipal(principal)) ||
     game.delistedAt !== null ||
     game.releaseState !== 'coming_soon'
   )

@@ -18,7 +18,7 @@ export function requirePlayLink(c: Context<ApiBindings>, ref: string): { game: G
   if (game.test && current.kind === 'anonymous') throw new HttpError(404, 'game_not_found');
   if (game.releaseState === 'coming_soon' && current.kind === 'anonymous') throw new HttpError(403, 'coming_soon');
   const principal = requirePrincipal(c, ['user']);
-  if (!mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
+  if (!mayReachTestGame(db, game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {
       ownerId: game.ownerId,

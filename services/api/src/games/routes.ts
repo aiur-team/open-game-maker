@@ -359,7 +359,7 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     const db = c.get('deps').db;
     const game = findGame(db, c.req.param('id'));
-    if (!mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
+    if (!mayReachTestGame(db, game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
         ownerId: game.ownerId,

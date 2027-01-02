@@ -23,7 +23,7 @@ function forkRule(game: GameRow, actor: Actor, gameAccess: Access) {
 export function mayFork(deps: Pick<AppDeps, 'db'>, game: GameRow, actor: Actor): boolean {
   return (
     game.delistedAt === null &&
-    mayReachTestGame(game, actor) &&
+    mayReachTestGame(deps.db, game, actor) &&
     forkRule(game, actor, getGameAccess(deps.db, game.id, actor.userId)).ok
   );
 }
@@ -31,7 +31,7 @@ export function mayFork(deps: Pick<AppDeps, 'db'>, game: GameRow, actor: Actor):
 /** The game a fork copies, or the reason there is none. */
 export function requireForkSource(deps: AppDeps, gameId: string, actor: Actor): GameRow {
   const game = findGame(deps.db, gameId);
-  if (!mayReachTestGame(game, actor)) throw new ForkError('game_not_found', 404);
+  if (!mayReachTestGame(deps.db, game, actor)) throw new ForkError('game_not_found', 404);
   // A delisted game is its owner's and admin's only, and nobody forks it.
   if (game.delistedAt !== null)
     throw game.ownerId === actor.userId || actor.platformRole === 'admin'
@@ -77,6 +77,6 @@ export function listForkableGames(deps: AppDeps, actor: Actor): GameRow[] {
     .from(schema.games)
     .where(isNull(schema.games.delistedAt))
     .all()
-    .filter(listsGame(actor))
+    .filter(listsGame(deps.db, actor))
     .filter((game) => forkRule(game, actor, access.get(game.id)).ok);
 }

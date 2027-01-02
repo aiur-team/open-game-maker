@@ -131,7 +131,7 @@ const routes = new Hono<ApiBindings>()
       ? deps.db.select().from(schema.games).all()
       : listVisibleGames(deps.db, actorFromPrincipal(principal));
     const visibleGameIds = games
-      .filter(listsGame(actorFromPrincipal(principal)))
+      .filter(listsGame(deps.db, actorFromPrincipal(principal)))
       .filter(
         (game) =>
           admin ||
