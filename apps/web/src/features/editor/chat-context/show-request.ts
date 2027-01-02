@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import type { OfferedShow } from '@ogm/contracts/browser';
+import type { OfferedShow, Settable } from '@ogm/contracts/browser';
 
 /** How the open editor shows what a reply of its chat points at (#4461). It only does so when somebody presses. */
 export type Shower = {
@@ -18,6 +18,21 @@ export function offerShower(key: string, shower: Shower): () => void {
   };
 }
 export const useShower = (key = ''): Shower | undefined => showers((state) => state[key]);
+
+type Suggested = Readonly<Record<string, Settable>>;
+const suggestions = create<{ values: Suggested }>()(() => ({ values: {} }));
+/** What the chat's latest answer would set, for the settings in view. Until the returned function is called. */
+export function suggest(values: Suggested): () => void {
+  suggestions.setState({ values });
+  return () => {
+    if (suggestions.getState().values === values) suggestions.setState({ values: {} });
+  };
+}
+/** The value the chat suggests for a setting. Nothing once it has that value. */
+export function useSuggested(control: string, now: unknown): Settable | undefined {
+  const value = suggestions(({ values }) => values[control]);
+  return value === now ? undefined : value;
+}
 
 /** As long as the three pulses of the drawing. */
 const HAIL_MS = 3_000;

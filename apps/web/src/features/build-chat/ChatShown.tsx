@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { OfferedShow, OfferedStep, Settable } from '@ogm/contracts/browser';
@@ -6,7 +6,7 @@ import type { OfferedShow, OfferedStep, Settable } from '@ogm/contracts/browser'
 import { GlassButton } from '../../components/glass';
 import { applyChange, type ChangeEditor } from '../editor/chat-change/apply';
 import { changeLine, findSetting, valuesNow } from '../editor/chat-change/decide';
-import { useShower, type Shower } from '../editor/chat-context/show-request';
+import { suggest, useShower, type Shower } from '../editor/chat-context/show-request';
 import { LiveDid } from './ChatDid';
 import { useChangeEditor } from './context-draft';
 import type { GameConversationTurn } from './game-conversation-turns';
@@ -17,6 +17,8 @@ type ShownProps = {
   turn: GameConversationTurn;
   settingsKey: string | undefined;
   changes: ReturnType<typeof settingsChanges>;
+  /** The latest answer: what it suggests is marked on the settings themselves. */
+  isLatest: boolean;
 };
 
 /**
@@ -38,10 +40,17 @@ function stepFor(shown: OfferedShow, { controls }: ChangeEditor, now: unknown): 
 
 type Taken = { turn: GameConversationTurn; at: number };
 
-function Shown({ turn, changes, shower, editor }: ShownProps & { shower: Shower; editor: ChangeEditor }) {
+function Shown({ turn, changes, isLatest, shower, editor }: ShownProps & { shower: Shower; editor: ChangeEditor }) {
   const doc = useStore(editor.sessionStore, (state) => state.doc);
   const [taken, setTaken] = useState<readonly Taken[]>([]);
   const shown = turn.show!.map((each) => ({ each, isThere: shower.has(each) }));
+  useEffect(() => {
+    if (!isLatest) return;
+    const values = turn.show!.flatMap((each) =>
+      'control' in each && each.suggest !== undefined ? [[each.control, each.suggest] as const] : [],
+    );
+    return suggest(Object.fromEntries(values));
+  }, [isLatest, turn.show]);
   const nowOf = (each: OfferedShow) =>
     'control' in each ? valuesNow(editor.controls, doc, [{ control: each.control }])[0] : undefined;
   const press = async (each: OfferedShow, at: number) => {

@@ -67,9 +67,25 @@ for (const size of [
     await expect(button('Lava pool')).toBeDisabled();
     await still('three');
     expect(api.transactions).toHaveLength(0);
+    /* The other buttons open the panel only. What is suggested is marked there, where the knob would stand. */
+    await button('Monsters').click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const tip = page.getByRole('img', { name: 'Suggested: 4s' });
+    await expect(tip).toBeVisible();
+    await tip.scrollIntoViewIfNeeded();
+    await still('suggested');
+    const middle = async () => {
+      const { x, width } = (await tip.boundingBox())!;
+      return x + width / 2;
+    };
+    const slider = page.getByRole('slider', { name: 'Shield window' });
+    const { x, width } = (await slider.boundingBox())!;
+    expect(Math.abs((await middle()) - (x + 12 + 0.8 * (width - 24)))).toBeLessThan(2);
+    await box.click();
     await button('Shield window 4 s').click();
     await expect(row).toContainText('Shield window');
     await expect.poll(() => api.transactions.length).toBe(1);
+    await expect(tip).toHaveCount(0);
     await still('set');
     await box.click();
     await expect(chat.getByText('Shield window 2 → 4 s')).toBeVisible();

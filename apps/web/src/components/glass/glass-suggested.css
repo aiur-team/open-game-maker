@@ -1,0 +1,30 @@
+/* What the chat suggests, before anybody took it. Copied from prototypes/ui/editor-chat-shows/prototype.html, `.tip` and
+   `.tipped`. */
+.ogm-slider-suggested {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 24px;
+  margin: -12px 0 0 -2px;
+  border-radius: 2px;
+  background: var(--ogm-role-working);
+  pointer-events: none;
+}
+.ogm-slider-suggested::before {
+  content: attr(data-value);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--ogm-role-working);
+  font: 800 12px/1 var(--ogm-font-body);
+  white-space: nowrap;
+}
+.ogm-glass-segmented > button[data-suggested] {
+  outline: 2px dashed var(--ogm-role-working);
+  outline-offset: -2px;
+}
+.ogm-dev-swatches > button[data-suggested] {
+  outline: 2px dashed var(--ogm-role-working);
+  outline-offset: 4px;
+}

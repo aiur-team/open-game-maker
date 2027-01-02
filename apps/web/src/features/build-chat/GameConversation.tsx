@@ -273,7 +273,9 @@ export function GameConversation({
             {turn.reply && (
               <ChatDid turn={turn} settingsKey={assetDraftKey} changes={changes} start={withConfirmation} />
             )}
-            {turn.reply && turn.show && <ChatShown turn={turn} settingsKey={assetDraftKey} changes={changes} />}
+            {turn.reply && turn.show && (
+              <ChatShown {...{ turn, changes }} settingsKey={assetDraftKey} isLatest={turn.repliedAt === lastReply} />
+            )}
             {turn.admissionError && (
               <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">
                 <p>{refusalLine(turn.admissionError)}</p>
