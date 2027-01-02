@@ -120,10 +120,6 @@
   );
   --ogm-component-progress-track: rgba(15, 14, 22, 0.6);
   --ogm-component-scrim-fill: rgba(15, 14, 22, 0.5);
-  --ogm-component-logo-pair-fill: rgba(15, 14, 22, 0.72);
-  --ogm-component-logo-pair-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  --ogm-component-logo-pair-plate: rgb(24, 18, 38);
-  --ogm-component-logo-pair-selected: #f2ead6;
   --ogm-component-scrim-blur: blur(5px);
   --ogm-component-disabled-opacity: 0.45;
   --ogm-component-disabled-saturation: 0.4;

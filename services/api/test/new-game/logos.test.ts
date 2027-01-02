@@ -280,8 +280,8 @@ describe('New Game logos', () => {
       expect((await post(wizard, { ...input, requestKey: key })).status).toBe(202);
       await finishGeneration(workspace, key);
     }
-    const create = async (key: string) => {
-      const response = await post(games, { title: input.title, repoVisibility: 'private', logo: { requestKey: key } });
+    const create = async (key: string, title = input.title) => {
+      const response = await post(games, { title, repoVisibility: 'private', logo: { requestKey: key } });
       expect(response.status).toBe(201);
       const { id } = await response.json();
       return async () => (await get(`${games}/${id}`)).json();
@@ -289,9 +289,7 @@ describe('New Game logos', () => {
 
     const exact = await create(requestKey);
     expect((await exact()).logoUrl).toContain(`${requestKey}-0.png`);
-    // Its name can change afterwards: the maker keeps the logo (#5212).
-    const renamed = { title: 'Goblin Feast', repoVisibility: 'private', logo: { requestId: requestKey, index: 0 } };
-    expect(await (await post(games, renamed)).json()).toMatchObject({ title: 'Goblin Feast' });
+    expect((await (await create(requestKey, 'Goblin Feast'))()).logoUrl).toContain(`${requestKey}-0.png`);
 
     const lateKey = randomUUID();
     const late = await create(lateKey);
@@ -300,7 +298,6 @@ describe('New Game logos', () => {
     await finishGeneration(workspace, lateKey);
     expect((await late()).logoUrl).toContain(`${lateKey}-0.png`);
 
-    // The logo was asked for before the game got its name.
     const renamedKey = randomUUID();
     const lateRenamed = await create(renamedKey);
     expect((await post(wizard, { ...input, requestKey: renamedKey, title: 'Another title' })).status).toBe(202);

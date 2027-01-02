@@ -138,17 +138,13 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
   const confirmedBatch = turns[confirmedPosition]?.batch;
   const fallbackRequestIds = thread.confirmed?.fallbackRequestIds ?? [];
   const fallback = confirmedBatch?.status === 'ready' ? {} : logoFallback(fallbackRequestIds);
+  const made = confirmedBatch && {
+    requestId: confirmedBatch.id,
+    ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
+    ...fallback,
+  };
   const confirmed = thread.confirmed &&
-    confirmedRequest && {
-      title,
-      selection: confirmedBatch
-        ? {
-            requestId: confirmedBatch.id,
-            ...(thread.confirmed.index !== undefined ? { index: thread.confirmed.index } : {}),
-            ...fallback,
-          }
-        : { requestKey: confirmedRequest.requestKey, ...fallback },
-    };
+    confirmedRequest && { title, selection: made ?? { requestKey: confirmedRequest.requestKey, ...fallback } };
 
   return {
     title,
@@ -216,14 +212,8 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
     },
     finishSelection: async (agreedTitle: string): Promise<LogoSelection> => {
       // A logo the maker has stays when Talk agrees on another name (#5212). A new one is their own choice.
-      if (confirmedBatch && (confirmedBatch.status !== 'failed' || fallbackRequestIds.length > 0)) {
-        return {
-          requestId: confirmedBatch.id,
-          ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
-          ...fallback,
-        };
-      }
-      if (confirmedRequest && !confirmedBatch && (confirmedRequest.id !== 0 || agreedTitle === title)) {
+      if (made && (confirmedBatch?.status !== 'failed' || fallbackRequestIds.length > 0)) return made;
+      if (confirmedRequest && !made && (confirmedRequest.id !== 0 || agreedTitle === title)) {
         // Under another name only what the service already has counts; it is not asked for the old name again.
         const known = agreedTitle === title ? confirmedRequest : { ...confirmedRequest, photoDropped: true };
         try {

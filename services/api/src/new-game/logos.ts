@@ -434,7 +434,7 @@ async function retryBusyBackground(deps: AppDeps, workspace: string, request: Lo
 
 export const logoMeta = (source: string) => ({ aiGenerated: true, source });
 
-const previewPath = (id: string, index: number) => `/api/v1/new-game/logos/${id}/${index}.png`;
+export const previewPath = (id: string, index: number) => `/api/v1/new-game/logos/${id}/${index}.png`;
 
 export function logoOptionsView(request: LogoResult) {
   const generated = request.generated;

@@ -197,8 +197,8 @@
   gap: 6px;
   padding: 5px;
   border-radius: 16px;
-  background: var(--ogm-component-logo-pair-fill);
-  box-shadow: var(--ogm-component-logo-pair-shadow);
+  background: var(--ogm-logo-pair-fill);
+  box-shadow: var(--ogm-logo-pair-shadow);
 }
 
 .ogm-logo-pair > .ogm-glass-button {
@@ -211,7 +211,7 @@
   overflow: hidden;
   border: 2px solid transparent;
   border-radius: 11px;
-  background: var(--ogm-component-logo-pair-plate);
+  background: var(--ogm-logo-pair-plate);
   box-shadow: none;
 }
 
@@ -220,7 +220,7 @@
 }
 
 .ogm-logo-pair > .ogm-glass-button[aria-pressed='true'] {
-  border-color: var(--ogm-component-logo-pair-selected);
+  border-color: var(--ogm-logo-pair-selected);
 }
 
 .ogm-logo-pair img {

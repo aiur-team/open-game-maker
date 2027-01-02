@@ -44,7 +44,7 @@ export function FinishedCard({
   });
   const face = fonts.data?.find(({ id }) => id === font?.assetId);
   const family = useFontPreview(face?.previews.source, fontWeightRange(face), fontFaceStyle(face));
-  const logo = offer?.taken ? offer.url : art.logo;
+  const logo = offer?.taken ? offer.made?.url : art.logo;
   return (
     <GlassPane className="finished-card" role="region" aria-label={scope.title}>
       {(art.logo || art.background) && (
@@ -54,7 +54,7 @@ export function FinishedCard({
           {offer && art.logo && (
             <GlassLogoOffer
               old={art.logo}
-              renamed={offer.url}
+              renamed={offer.made?.url}
               background={art.background}
               working={offer.working}
               taken={offer.taken}

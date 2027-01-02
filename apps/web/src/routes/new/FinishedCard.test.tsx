@@ -49,13 +49,13 @@ it('leaves no empty picture when the logo and background steps were skipped', ()
 });
 
 it('offers a logo with the new name on the picture, then the old and the new one to take', () => {
-  const offer = { working: false, url: undefined, taken: false, make: vi.fn(), take: vi.fn() };
+  const offer = { working: false, made: undefined, taken: false, make: vi.fn(), take: vi.fn() };
   show({ logo: '/old.webp' }, offer);
   fireEvent.click(screen.getByRole('button', { name: 'New logo' }));
   expect(offer.make).toHaveBeenCalledOnce();
 
   cleanup();
-  show({ logo: '/old.webp' }, { ...offer, url: '/new.webp', taken: true });
+  show({ logo: '/old.webp' }, { ...offer, made: { requestId: 'new', index: 0, url: '/new.webp' }, taken: true });
   expect(document.querySelector('.finished-card-logo')).toHaveAttribute('src', expect.stringContaining('/new.webp'));
   expect(screen.getByRole('button', { name: 'New logo' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Old logo' }));

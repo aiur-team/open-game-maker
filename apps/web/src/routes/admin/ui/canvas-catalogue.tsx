@@ -13,7 +13,6 @@ import {
   GlassEmptyState,
   GlassFontPreview,
   GlassFontStyles,
-  GlassLogoOption,
   GlassSegmented,
   GlassSlider,
   GlassPickCapacity,
@@ -25,8 +24,9 @@ import {
   GlassWorkCard,
   GlassStatus,
 } from '../../../components/glass';
-import { ImageWorkingDemo, LogoOfferDemo, LogoPreviewsDemo } from './logo-demos';
-import type { Collection, Entry } from './catalogue';
+import { entry } from './glass-entry';
+import { LOGO_ENTRIES } from './logo-entries';
+import type { Collection } from './catalogue';
 
 const sampleAssets = {
   demons: '/proto/art/battle.png',
@@ -55,26 +55,6 @@ export function BoardPageDemo() {
       ]}
     />
   );
-}
-
-function entry(
-  id: string,
-  exports: [string, ...string[]],
-  rule: string,
-  material: Entry['material'],
-  demo: NonNullable<Entry['demo']>,
-  status: Entry['status'] = 'use',
-): Entry {
-  return {
-    id,
-    name: exports.join(' + '),
-    status,
-    rule,
-    material,
-    exports,
-    importLine: `import { ${exports.join(', ')} } from '../components/glass';`,
-    demo,
-  };
 }
 
 export const USER_LIST_ENTRY = entry(
@@ -363,30 +343,7 @@ export const NEW_GAME_COLLECTION: Collection = {
     entry('glass-font-styles', ['GlassFontStyles'], 'Toggle bold and italic for a font slot.', 'glass', () => (
       <FontStylesDemo />
     )),
-    entry(
-      'glass-logo-preview',
-      ['GlassLogoPreview', 'GlassBackgroundPreview'],
-      'Show the current logo on a transparency grid, or a background with the logo on top and an eye to hide it.',
-      'flat',
-      () => <LogoPreviewsDemo />,
-    ),
-    entry('glass-logo-option', ['GlassLogoOption'], 'Choose an image from a logo chat reply.', 'flat', () => (
-      <GlassLogoOption label="Logo option 1" logo="/brand/logo.webp" selected onSelect={() => undefined} />
-    )),
-    entry(
-      'glass-logo-loading',
-      ['GlassLogoLoading', 'GlassWorkingLine'],
-      "Hold an image's place while it generates; the working line is the agent's chat reply meanwhile.",
-      'flat',
-      () => <ImageWorkingDemo />,
-    ),
-    entry(
-      'glass-logo-offer',
-      ['GlassLogoOffer'],
-      "On a renamed game's picture: make a logo with the new name, then take the old or the new one.",
-      'flat',
-      () => <LogoOfferDemo />,
-    ),
+    ...LOGO_ENTRIES,
   ],
 };
 

@@ -24,8 +24,7 @@ export function TalkStep({
   choices,
   scopeChoices,
   lookLabel,
-  art,
-  renamedLogo,
+  logo,
   canAnswerCommands,
   onFinish,
   onSession,
@@ -33,8 +32,7 @@ export function TalkStep({
   choices: NewGameChoices;
   scopeChoices?: ScopeChoices;
   lookLabel?: string;
-  art: CardArt;
-  renamedLogo(title: string): LogoOffer | undefined;
+  logo: { art: CardArt; renamed(title: string): LogoOffer | undefined };
   canAnswerCommands: boolean;
   onFinish: FinishNewGame;
   onSession(sessionId: string): void;
@@ -61,8 +59,8 @@ export function TalkStep({
       {scope ? (
         <FinishedCard
           scope={scope}
-          art={art}
-          offer={renamedLogo(scope.title)}
+          art={logo.art}
+          offer={logo.renamed(scope.title)}
           font={font}
           picks={[...new Set(rows.flatMap(({ labels }) => labels))]}
         />

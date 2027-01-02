@@ -8309,14 +8309,17 @@
       }
     },
     "game-settings": {
-      "source": "docs/design/ux-canvas/project/GameSettings.dc.html",
+      "source": "prototypes/ui/small-states/design.json",
+      "page": "logo-cog-phone",
+      "only": "title",
       "route": "/all?spotlight=g_blobs",
       "fixture": "game-settings",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
       "own": [
         "apps/web/src/features/game-menu/family/GameTools.tsx",
-        "apps/web/src/routes/games/game-detail-board.css"
+        "apps/web/src/routes/games/game-detail-board.css",
+        "apps/web/src/routes/games/GameNameField.tsx"
       ],
       "implementation": [
         "apps/web/index.html",
@@ -8330,71 +8333,62 @@
         "apps/web/src/routes/games/",
         "apps/web/src/tokens.css"
       ],
-      "resources": [
-        "docs/design/ux-canvas/project/support.js",
-        "docs/design/ux-canvas/project/proto.js",
-        "docs/design/ux-canvas/project/glass.css",
-        "apps/web/design-parity/fonts/"
-      ],
+      "resources": ["prototypes/ui/small-states/logo-cog-phone.html", "apps/web/design-parity/fonts/"],
       "parts": {
-        "cover": {
-          "design": ".list .art.hero",
-          "live": ".games-spotlight-media"
+        "title": {
+          "design": ".ss-name input",
+          "live": ".games-name input"
+        },
+        "version": {
+          "design": ".games-version-pill",
+          "live": ".games-version-pill"
         },
         "close": {
-          "design": ".list .orb.x",
+          "design": ".games-close",
           "live": ".games-close"
         },
-        "title": {
-          "design": ".list .trow h2",
-          "live": ".games-title-row h1"
-        },
         "plays": {
-          "design": ".list .plays",
+          "design": ".games-plays-pill",
           "live": ".games-plays-pill"
         },
         "description": {
-          "design": ".list .desc",
+          "design": ".games-tagline",
           "live": ".games-tagline"
         },
-        "tags": {
-          "design": ".list .tags",
-          "live": ".games-detail-tags"
-        },
         "play": {
-          "design": ".list .acts .go",
+          "design": ".games-play",
           "live": ".games-play"
         },
         "edit": {
-          "design": ".list .acts .new",
+          "design": ".games-edit",
           "live": ".games-edit"
         },
         "settings": {
-          "design": ".list .acts .orb",
+          "design": ".games-settings",
           "live": ".games-settings"
         },
         "activity": {
-          "design": ".list .gs-tile:nth-of-type(1)",
+          "design": "[data-menu-tool='activity']",
           "live": "[data-menu-tool='activity']"
         },
         "versions": {
-          "design": ".list .gs-tile:nth-of-type(2)",
+          "design": "[data-menu-tool='versions']",
           "live": "[data-menu-tool='versions']"
         },
         "forks": {
-          "design": ".list .gs-tile:nth-of-type(3)",
+          "design": "[data-menu-tool='forks']",
           "live": "[data-menu-tool='forks']"
         },
         "access": {
-          "design": ".list .gs-tile:nth-of-type(4)",
+          "design": "[data-menu-tool='access']",
           "live": "[data-menu-tool='access']"
         },
         "assets": {
-          "design": ".list .gs-tile:nth-of-type(5)",
+          "design": "[data-menu-tool='assets']",
           "live": "[data-menu-tool='assets']"
         },
         "download": {
-          "design": ".list .gs-tile:nth-of-type(6)",
+          "design": "[data-menu-tool='download']",
           "live": "[data-menu-tool='download']"
         }
       }

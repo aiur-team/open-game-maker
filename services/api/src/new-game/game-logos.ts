@@ -10,7 +10,7 @@ import { userHasOwnerRights } from '../games/review-admin.js';
 import { backgroundPortrait, portraitVariantId } from './background-portrait.js';
 import { backgroundFile } from './backgrounds.js';
 import { storedLogoProvenance } from './logo-provenance.js';
-import { findRequest, logoMeta, settleLogoOptions, type LogoRequest } from './logos.js';
+import { findRequest, logoMeta, previewPath, settleLogoOptions, type LogoRequest } from './logos.js';
 
 const table = schema.newGameLogoRequests;
 type LogoSelection = NonNullable<GameRow['newGameLogo']>;
@@ -108,6 +108,37 @@ export async function gameLogoMedia(deps: AppDeps, game: GameRow, requests?: Rea
     logoUrl: media + gameLogoFile(logo.requestId, logo.index),
     logoMeta: logoMeta(logo.source),
   };
+}
+
+/** The logo of a game that got another name since, for its owner to make one with the new name from (#5212). */
+async function renamedLogo(
+  deps: AppDeps,
+  game: GameRow,
+  viewerId: string,
+  requests?: ReadonlyMap<string, LogoRequest>,
+) {
+  if (game.ownerId !== viewerId) return {};
+  const logo = await gameLogoSelection(deps, game, requests);
+  if (logo?.status !== 'ready') return {};
+  const row = requests?.get(logo.requestId) ?? findRequest(deps, logo.requestId);
+  if (row?.ownerId !== viewerId || row.title === game.title) return {};
+  const look = { ...(row.lookId ? { lookId: row.lookId } : {}), ...(row.vibe ? { vibe: row.vibe } : {}) };
+  const { requestId, index } = logo;
+  const background = game.newGameLogo?.background;
+  const url = previewPath(requestId, index);
+  return { renamedLogo: { requestId, index, ...(background ? { background } : {}), url, title: row.title, look } };
+}
+
+/** What a signed-in viewer gets of a game's art: its New Game logo and background, and the offer of a new logo. */
+export async function artworkWithLogo(
+  deps: AppDeps,
+  game: GameRow,
+  artwork: GameMedia | undefined,
+  viewerId: string,
+  requests?: ReadonlyMap<string, LogoRequest>,
+) {
+  const media = withWizardLogo(artwork, await gameLogoMedia(deps, game, requests));
+  return { ...media, ...(await renamedLogo(deps, game, viewerId, requests)) };
 }
 
 export async function gameLogoBytes(deps: AppDeps, game: GameRow, path: string): Promise<Buffer> {

@@ -1,4 +1,4 @@
-import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
+import { EVERYDAY_FIXTURES, gamePage } from './parity-app-everyday.js';
 import { runningGame } from './parity-app-running-game.js';
 import type { AppFixture } from './parity-app-logo.js';
 
@@ -34,7 +34,7 @@ const people = [
 ];
 
 /** The sheets stand over one game that nobody has published yet: a cover, twelve plays, no words and no tags. */
-const [blobs] = owned;
+const [blobs, ...others] = owned;
 const unpublished = {
   ...blobs,
   tagline: undefined,
@@ -42,6 +42,15 @@ const unpublished = {
   tags: [],
   stats: { plays: 12 },
   coverUrl: '/_blob/a131695640ad1f3d6bef0ab38ad78371',
+};
+
+/** The game of small-states logo-cog-phone: renamed, so its settings offer a logo with the new name (#5212). */
+const renamed = {
+  ...blobs,
+  title: 'Goblin Feast',
+  tagline: 'Fight your way down a cellar full of goblins.',
+  coverUrl: '/_blob/33655e496ef4fd332a1df4deee09c1b8',
+  renamedLogo: { requestId: 'r_1', index: 0, url: '/_blob/x', title: 'Goblin Cellar', look: {} },
 };
 
 export async function openCog(page: Page) {
@@ -140,10 +149,12 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
   /* The opened game of GamesOpen.dc.html with its cog open. */
   'game-settings': {
     ...maker,
-    get: { ...maker.get, '/api/v1/games': base.get!['/api/v1/games'] },
+    get: { ...maker.get, '/api/v1/games': { games: [renamed, ...others] } },
     async arrive(page) {
-      await openCog(page);
+      await gamePage(renamed.title).arrive(page);
+      await page.getByRole('button', { name: 'Goblin Feast settings' }).click(timeout);
       await page.getByText('5 people').waitFor(timeout);
+      await page.getByRole('button', { name: 'New logo' }).waitFor(timeout);
       await leaveCog(page);
     },
   },

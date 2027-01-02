@@ -98,3 +98,10 @@
 .ogm-cost-bar {
   --ogm-cost-bar-stopped: #8d8799;
 }
+/* prettier-ignore */
+.ogm-logo-pair {
+  --ogm-logo-pair-fill: rgba(15,14,22,.72);
+  --ogm-logo-pair-shadow: 0 6px 18px rgba(0,0,0,.45);
+  --ogm-logo-pair-plate: rgb(24,18,38);
+  --ogm-logo-pair-selected: #f2ead6;
+}

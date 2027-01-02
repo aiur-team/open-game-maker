@@ -42,6 +42,16 @@ export type GameSummary = {
   logoUrl?: string | null;
   logoStatus?: 'pending' | 'failed';
   logoMeta?: { aiGenerated: boolean; source: string };
+  /** For the owner, while the New Game logo says an earlier name of the game: that logo, and the look it was made in. */
+  renamedLogo?: {
+    requestId: string;
+    index: number;
+    /** The background under it, which another logo keeps. */
+    background?: string;
+    url: string;
+    title: string;
+    look: { lookId?: string; vibe?: string };
+  };
   logoImage?: DisplayImage | null;
   coverImage?: DisplayImage | null;
   slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;

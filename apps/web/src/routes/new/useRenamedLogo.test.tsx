@@ -61,13 +61,13 @@ const made = { requestId: 'new', index: 0 };
 
 it('changes the name on the old logo with one tap, and the game takes the one the maker picks', async () => {
   const { posts, offer, finish } = await withLogo();
-  expect(offer()).toMatchObject({ working: false, url: undefined, taken: false });
+  expect(offer()).toMatchObject({ working: false, made: undefined, taken: false });
   expect(posts).toHaveLength(1);
 
   act(() => offer()!.make());
   act(() => offer()!.make());
   expect(offer()).toMatchObject({ working: true, taken: false });
-  await waitFor(() => expect(offer()?.url).toBe('/logos/new/0.png'));
+  await waitFor(() => expect(offer()?.made?.url).toBe('/logos/new/0.png'));
   expect(posts.slice(1)).toEqual([
     expect.objectContaining({ title: 'Goblin Feast', lookId: 'lantern', base: old, messages: [expect.any(String)] }),
   ]);
@@ -81,7 +81,7 @@ it('changes the name on the old logo with one tap, and the game takes the one th
 
   // Another rename is another name on the logo.
   act(() => offer()!.take(true));
-  expect(offer('Goblin Party')).toMatchObject({ working: false, url: undefined, taken: false });
+  expect(offer('Goblin Party')).toMatchObject({ working: false, made: undefined, taken: false });
   await expect(finish('Goblin Party')).resolves.toEqual(old);
 });
 
@@ -97,7 +97,7 @@ it('keeps the old logo when the new one fails, says why, and makes another on th
   await waitFor(() =>
     expect(notifyState().toasts.at(-1)?.text).toBe('The daily image limit has been reached. Try again later.'),
   );
-  expect(offer()).toMatchObject({ working: false, url: undefined });
+  expect(offer()).toMatchObject({ working: false, made: undefined });
   await expect(finish()).resolves.toEqual(old);
   act(() => offer()!.make());
   await waitFor(() => expect(posts).toHaveLength(3));
@@ -113,7 +113,7 @@ it('asks for the same image again after an answer got lost or a check was refuse
   await waitFor(() => expect(answers).toHaveLength(1), { timeout: 4000 });
   await waitFor(() => expect(offer()?.working).toBe(false));
   act(() => offer()!.make());
-  await waitFor(() => expect(offer()?.url).toBe('/logos/new/0.png'));
+  await waitFor(() => expect(offer()?.made?.url).toBe('/logos/new/0.png'));
   expect(posts).toHaveLength(3);
   expect(posts[2]!.requestKey).toBe(posts[1]!.requestKey);
 });
@@ -121,11 +121,11 @@ it('asks for the same image again after an answer got lost or a check was refuse
 it('keeps the taken logo through a refresh, even while the service does not answer', async () => {
   const before = await withLogo();
   act(() => before.offer()!.make());
-  await waitFor(() => expect(before.offer()?.url).toBeDefined());
+  await waitFor(() => expect(before.offer()?.made?.url).toBeDefined());
   act(() => before.offer()!.take(true));
   cleanup();
 
   const after = open(() => refusal(503), true);
   await expect(after.finish()).resolves.toEqual(made);
-  await waitFor(() => expect(after.offer()).toMatchObject({ url: '/logos/new/0.png', taken: true, working: false }));
+  await waitFor(() => expect(after.offer()).toMatchObject({ made, taken: true, working: false }));
 });
