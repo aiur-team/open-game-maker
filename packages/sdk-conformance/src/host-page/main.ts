@@ -62,6 +62,11 @@ async function barrier(): Promise<void> {
   await frame.request('test.seed', {}).catch(() => undefined);
 }
 
+let support: string[] = [];
+frame.on('ready', ({ editor }) => {
+  support = editor ?? [];
+});
+
 const api: ConfApi = {
   get manifest() {
     return manifest;
@@ -76,6 +81,21 @@ const api: ConfApi = {
   saves,
   applied,
   placements,
+  get support() {
+    return support;
+  },
+  async ask(type, payload, answer) {
+    const before = errors.length;
+    const answers: unknown[] = [];
+    const stop = frame.on(answer as 'editor.screen', (found) => answers.push(found));
+    try {
+      frame.send(type as 'lifecycle.pause', payload as never);
+      await barrier();
+    } finally {
+      stop();
+    }
+    return { answers, errors: errors.slice(before) };
+  },
   request: (type, payload) => frame.request(type as 'test.seed', payload as never),
   send: (type, payload) => {
     frame.send(type as 'lifecycle.pause', payload as never);

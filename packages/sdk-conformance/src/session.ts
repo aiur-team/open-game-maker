@@ -1,10 +1,10 @@
 import type { Patch } from '@ogm/contracts/bridge';
-import type { GameManifest, SaveData } from '@ogm/contracts/game';
+import type { ArenaUpdate, GameManifest, PlacementResult, SaveData } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
 import type { Browser, BrowserContext, Frame, Page } from 'playwright';
 import { labelled } from '@ogm/gm-verify';
 
-import type { GameText, OpenOptions, Session, SuspendObservation, TargetHit } from './types.js';
+import type { FramePoint, GameText, OpenOptions, Session, SuspendObservation, TargetHit } from './types.js';
 
 export const READY_TIMEOUT_MS = 60_000;
 const GLOBAL_NAMES = ['__gm', 'render_game_to_text', 'advanceTime', '__frame', '__ready', '__marks'];
@@ -29,6 +29,7 @@ export class BrowserSession implements Session {
     private readonly pageErrors: string[],
     private readonly consoleTail: string[],
     readonly manifest: GameManifest,
+    readonly support: readonly string[],
   ) {}
 
   static async open(browser: Browser, origins: Origins, options: OpenOptions): Promise<BrowserSession> {
@@ -69,7 +70,8 @@ export class BrowserSession implements Session {
         ...options.viewport,
         safe: options.safe,
       });
-      return new BrowserSession(context, page, game, pageErrors, consoleTail, manifest);
+      const support = await page.evaluate(() => window.__conf.support);
+      return new BrowserSession(context, page, game, pageErrors, consoleTail, manifest, support);
     } catch (error) {
       await context.close();
       const reason = error instanceof Error ? error.message.split('\n')[0] : String(error);
@@ -170,6 +172,40 @@ export class BrowserSession implements Session {
     );
   }
 
+  async setMode(mode: 'play' | 'edit'): Promise<void> {
+    const errors = await this.sendAndSettle('mode.set', { mode });
+    if ((await this.text()).mode !== mode) throw new Error(errors.join('; ') || `no ${mode} mode`);
+  }
+
+  async project(at: FramePoint, prefab: string): Promise<[number, number, number] | null> {
+    type Projected = { position: [number, number, number] | null };
+    return (await this.ask<Projected>('editor.project', { ...at, prefab }, 'editor.projected')).position;
+  }
+
+  async places(ids: readonly string[]): Promise<Record<string, FramePoint | null>> {
+    /* A test build draws only with its clock, which stands still while it is edited. This draws by itself. */
+    await this.game.evaluate(() => (window as { __gm?: { renderTrailer?(): void } }).__gm?.renderTrailer?.());
+    await this.idle(50);
+    type Report = { things: ({ id: string } & Partial<FramePoint>)[] };
+    const { things } = await this.ask<Report>('editor.track', { ids }, 'editor.screen');
+    await this.sendAndSettle('editor.track', { ids: [] });
+    const at = ({ x, y }: Partial<FramePoint>) => (x === undefined || y === undefined ? null : { x, y });
+    return Object.fromEntries(things.map((thing) => [thing.id, at(thing)]));
+  }
+
+  async arena(update: ArenaUpdate): Promise<void> {
+    const errors = await this.sendAndSettle('editor.arena', update);
+    if (errors.length > 0) throw new Error(errors.join('; '));
+  }
+
+  mark(): Promise<PlacementResult> {
+    return this.ask('editor.mark', {}, 'editor.marked');
+  }
+
+  again(): Promise<PlacementResult> {
+    return this.ask('editor.start', { at: 'mark' }, 'editor.started');
+  }
+
   async scan(n: number): Promise<TargetHit[]> {
     return this.page.evaluate((n) => window.__conf.scan(n), n);
   }
@@ -199,6 +235,17 @@ export class BrowserSession implements Session {
     if (this.pageErrors.length > 0) {
       throw new BootError([`page error during run: ${this.pageErrors[0]}`, ...this.consoleTail.slice(-5)].join(' | '));
     }
+  }
+
+  /** The game's first answer to a message. Rejects with its errors when there is none. */
+  private async ask<Answer>(type: string, payload: unknown, answer: string): Promise<Answer> {
+    const asked = { type, payload, answer };
+    const { answers, errors } = await this.page.evaluate(
+      ({ type, payload, answer }) => window.__conf.ask(type, payload, answer),
+      asked,
+    );
+    if (answers.length === 0) throw new Error(errors.join('; ') || `no answer to ${type}`);
+    return answers[0] as Answer;
   }
 
   private request(type: string, payload: unknown): Promise<unknown> {

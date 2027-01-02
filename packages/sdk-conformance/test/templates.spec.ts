@@ -24,7 +24,7 @@ it.each(['game-3d', 'game-2d'])('gm-sdk check %s --editor: nothing fails', async
   expect(report.checks.filter((check) => check.status === 'fail')).toEqual([]);
   expect(report.checks.map((check) => check.id)).toEqual([...CHECK_IDS, ...EDITOR_CHECK_IDS]);
   const passed = report.checks.filter((check) => check.status === 'pass').map((check) => check.id);
-  expect(passed).toEqual(expect.arrayContaining(['C1', 'C2', 'C3', 'C6', 'C7', 'C8', 'C17']));
+  expect(passed).toEqual(expect.arrayContaining(['C1', 'C2', 'C3', 'C6', 'C7', 'C8', 'C15', 'C16', 'C17']));
   if (software) expect(report.gl).toBe('software');
   else expect(report.renderer).toMatch(/ANGLE \(Intel/);
   expect(report.stills).toHaveLength(2);

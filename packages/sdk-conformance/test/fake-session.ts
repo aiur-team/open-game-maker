@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Patch } from '@ogm/contracts/bridge';
-import type { ControlDecl, GameManifest, SaveData } from '@ogm/contracts/game';
+import type { ArenaUpdate, ControlDecl, GameManifest, PlacementResult, SaveData } from '@ogm/contracts/game';
 
 import type {
   CheckContext,
+  FramePoint,
   GameSource,
   GameText,
   OpenOptions,
@@ -17,9 +18,14 @@ import type {
 
 type Design = {
   globals: { 'player.speed': number; [id: string]: unknown };
-  entities: Record<string, { id: string; prefab: string }>;
+  entities: Record<string, { id: string; prefab: string; props?: Props }>;
 };
+type Position = [number, number, number];
+type Props = { pose?: { position: Position } };
 type State = { x: number; score: number; entities: string[]; rules?: Record<string, unknown> };
+
+/** What the SDK names for a game with every hook that the editor knows here. */
+const SUPPORT = ['project', 'track', 'arena', 'scene', 'action', 'test', 'mark'];
 
 /** One deliberately broken behaviour per check; the default script is a conformant game. */
 export type FakeScript = {
@@ -60,6 +66,16 @@ export type FakeScript = {
   placementUnsupported?: boolean;
   /** C11: a placed entity survives the revert. */
   placementSticks?: boolean;
+  /** C15: a moved thing stays where it was first. */
+  stuckThing?: boolean;
+  /** C15: closing the arena does not give the player's run back. */
+  arenaKeepsScore?: boolean;
+  /** The score the game starts with. */
+  bootScore?: number;
+  /** C16: hooks the game lacks, by their name in `ready.editor`. */
+  lacks?: string[];
+  /** C16: going back to a moment leaves the score. */
+  rewindKeepsScore?: boolean;
   /** C12: the tap step after which the game asks for no Back. */
   noBackAfter?: string;
   suspendElapsedMs?: number;
@@ -137,6 +153,10 @@ let sessionsCreated = 0;
 export class FakeSession implements Session {
   readonly manifest: GameManifest;
   closed = false;
+  readonly support: readonly string[];
+  private readonly at = new Map<string, Position>();
+  private marked?: { state: State; tick: number };
+  private arenaScore?: number;
   readonly scans: number[] = [];
   private tick = 0;
   private paused = false;
@@ -150,7 +170,9 @@ export class FakeSession implements Session {
     readonly options: OpenOptions,
   ) {
     this.manifest = { ...MANIFEST, ...script.manifest };
+    this.support = SUPPORT.filter((name) => !script.lacks?.includes(name));
     this.design = fakeDesign(script);
+    this.state.score = script.bootScore ?? 0;
     this.showRules();
     if (script.requires && !options.capabilities.includes(script.requires)) {
       throw new Error(`boot failed: ${script.requires} is missing`);
@@ -218,6 +240,7 @@ export class FakeSession implements Session {
     if (this.script.refusesCrossing && Number(rules['rules.low']) + 1 > Number(rules['rules.high']))
       throw new Error('low must stay below high');
     const ids = Object.keys(this.design.entities);
+    this.stand(Object.values(this.design.entities).map(({ id, props }) => ({ id, position: props?.pose?.position })));
     this.state.entities = this.script.placementSticks ? [...new Set([...this.state.entities, ...ids])] : ids;
     const { wrongApplies } = this.script;
     const isScene =
@@ -267,6 +290,46 @@ export class FakeSession implements Session {
 
   async validatePlacement(): Promise<{ ok: boolean; reason?: string }> {
     return this.script.placementUnsupported ? { ok: false, reason: 'placement is not supported' } : { ok: true };
+  }
+
+  /** Puts things where they belong and takes the others away. */
+  private stand(things: { id: string; position?: Position }[]): void {
+    for (const id of this.at.keys())
+      if (!this.script.placementSticks && !things.some((thing) => thing.id === id)) this.at.delete(id);
+    for (const { id, position } of things)
+      if (position && !(this.script.stuckThing && this.at.has(id))) this.at.set(id, position);
+  }
+
+  async setMode(): Promise<void> {}
+
+  async project({ x, y }: FramePoint): Promise<Position> {
+    return [x * 100, y * 100, 0];
+  }
+
+  async places(ids: readonly string[]): Promise<Record<string, FramePoint | null>> {
+    const placeOf = (id: string) => {
+      const at = this.at.get(id);
+      return at ? { x: at[0] / 100, y: at[1] / 100 } : null;
+    };
+    return Object.fromEntries(ids.map((id) => [id, placeOf(id)]));
+  }
+
+  async arena({ phase, layout }: ArenaUpdate): Promise<void> {
+    this.arenaScore ??= this.state.score;
+    this.stand(layout);
+    this.state.score = this.script.arenaKeepsScore || phase !== 'close' ? 0 : this.arenaScore;
+  }
+
+  async mark(): Promise<PlacementResult> {
+    this.marked = structuredClone({ state: this.state, tick: this.tick });
+    return { ok: true };
+  }
+
+  async again(): Promise<PlacementResult> {
+    const { score } = this.state;
+    this.tick = this.marked!.tick;
+    this.state = { ...structuredClone(this.marked!.state), ...(this.script.rewindKeepsScore && { score }) };
+    return { ok: true };
   }
 
   async scan(n: number): Promise<TargetHit[]> {

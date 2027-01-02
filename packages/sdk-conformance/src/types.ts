@@ -1,5 +1,5 @@
 import type { Patch } from '@ogm/contracts/bridge';
-import type { ControlDecl, GameManifest, SaveData } from '@ogm/contracts/game';
+import type { ArenaUpdate, ControlDecl, GameManifest, PlacementResult, SaveData } from '@ogm/contracts/game';
 import type { ActionFrame, Insets } from '@ogm/contracts/input';
 
 export const CHECK_IDS = [
@@ -18,8 +18,8 @@ export const CHECK_IDS = [
   'C13',
   'C14',
 ] as const;
-/** Only with `--editor`. C15 and C16 are the second half of #3772. */
-export const EDITOR_CHECK_IDS = ['C17'] as const;
+/** Only with `--editor`. */
+export const EDITOR_CHECK_IDS = ['C15', 'C16', 'C17'] as const;
 export type CheckId = (typeof CHECK_IDS)[number] | (typeof EDITOR_CHECK_IDS)[number] | 'C0';
 export type CheckStatus = 'pass' | 'fail' | 'unchecked';
 
@@ -33,6 +33,8 @@ export type CheckResult = {
 
 export type GameText = { coords: string; tick: number; mode: 'play' | 'edit'; state: unknown; players: unknown[] };
 export type TargetHit = { id: string; nx: number; ny: number };
+/** A point of the frame, from 0 to 1. */
+export type FramePoint = { x: number; y: number };
 export type BuildKind = 'test' | 'published';
 export type ViewportSize = { width: number; height: number };
 export type SuspendObservation = { elapsedMs: number; save?: SaveData<unknown> };
@@ -74,6 +76,20 @@ export interface Session {
     prefab: string,
     position: [number, number, number],
   ): Promise<{ ok: boolean; reason?: string } | null>;
+  /** What the build says the editor can do with it (`ready.editor`). */
+  readonly support: readonly string[];
+  /** Rejects when the game refuses the mode. */
+  setMode(mode: 'play' | 'edit'): Promise<void>;
+  /** The spot in the game under a point of the frame, null where there is none. */
+  project(at: FramePoint, prefab: string): Promise<[number, number, number] | null>;
+  /** Where things are in the frame, null for one that is not in it. */
+  places(ids: readonly string[]): Promise<Record<string, FramePoint | null>>;
+  /** Rejects with the game's `error` message when the arena refuses. */
+  arena(update: ArenaUpdate): Promise<void>;
+  /** Remembers this moment for `again`. */
+  mark(): Promise<PlacementResult>;
+  /** Back to the marked moment. */
+  again(): Promise<PlacementResult>;
   /** `editor.pick` over an n×n grid of the frame. */
   scan(n: number): Promise<TargetHit[]>;
   /** Screenshot to `path`; returns the number of distinct colours in a sample of its pixels. */

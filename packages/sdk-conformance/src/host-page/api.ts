@@ -13,6 +13,10 @@ export interface ConfApi {
   saves: SaveData<unknown>[];
   applied: { rev: number; result: string }[];
   placements: { ok: boolean; reason?: string }[];
+  /** `ready.editor` */
+  support: string[];
+  /** Sends a message and gives what the game answered it with: all of type `answer`, and its errors. */
+  ask(type: string, payload: unknown, answer: string): Promise<{ answers: unknown[]; errors: string[] }>;
   request(type: string, payload: unknown): Promise<unknown>;
   send(type: string, payload: unknown): void;
   suspend(): Promise<SuspendObservation>;
