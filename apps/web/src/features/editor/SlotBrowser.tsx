@@ -1,14 +1,18 @@
 import { useState, type ComponentProps } from 'react';
 
+import { browserAllowed, isAllowed } from '../../components/asset-browser/data';
+import { useAllowlist } from '../../components/asset-browser/use-allowlist';
 import type { AssetBrowserItem } from '../../components/glass';
-import { isPool, startingClip, withPicks } from './asset-slots';
+import { isPool, slotPicks, startingClip, withPicks } from './asset-slots';
 import { EditorAssetBrowser } from './EditorAssetBrowser';
 import type { ControlContext } from './Inspector';
 import { SlotClips, useClips } from './SlotClips';
+import { useTracks } from './slots/sound/tracks';
 
 /**
  * The asset browser at what the game approved for a slot. Its check puts the selected assets in the slot. An animation
- * slot plays one clip of one asset, which the creator can choose in the asset's review window.
+ * slot plays one clip of one asset, which the creator can choose in the asset's review window. A sound slot opens with
+ * the approved tracks it plays selected, at their artist when they share one, so unticking one takes it out.
  */
 export function SlotBrowser({
   slot,
@@ -24,6 +28,14 @@ export function SlotBrowser({
   const pool = isPool(control);
   const label = `${pool ? 'Add to' : 'Use for'} ${control.label}`;
 
+  const ids = animated ? [] : slotPicks(slot).map(({ id }) => id);
+  const tracks = useTracks(ids);
+  const allowlist = useAllowlist(sheet.gameId, ids.length > 0);
+  const approved = allowlist.data && browserAllowed(allowlist.data);
+  // A track the catalogue no longer has, or the game did not approve, is not offered, so it stays in the slot.
+  const current = ids.flatMap((id) => tracks.found?.find((item) => item.id === id && isAllowed(approved, item)) ?? []);
+  const packs = [...new Set(current.map(({ packId }) => packId))];
+
   const [selected, setSelected] = useState<string>();
   const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
   const clips = useClips(animated ? selected : undefined);
@@ -37,6 +49,7 @@ export function SlotBrowser({
     const value = withPicks(
       slot,
       items.map(({ id }) => (animated ? { id, clip } : { id })),
+      current.map(({ id }) => id),
     );
     if (value === undefined) return `Already in ${control.label}`;
     onPick(items, value);
@@ -45,7 +58,10 @@ export function SlotBrowser({
     <EditorAssetBrowser
       {...sheet}
       label={label}
+      loading={tracks.loading || allowlist.isLoading}
       initialPath={animated ? [] : ['audio', assetKind]}
+      initialSelection={current}
+      initialPacks={packs.length === 1 && packs[0] ? [packs[0]] : undefined}
       editorKind={assetKind}
       editorRig={rigId}
       names={names}

@@ -37,5 +37,8 @@ export function useTracks(ids: readonly string[]) {
     track: (id: string): AssetBrowserItem => known.get(id) ?? { id, name: nameFromId(id) },
     remember: (items: readonly AssetBrowserItem[]) => remember((before) => [...before, ...items]),
     failed: query.isError,
+    /** The tracks the catalogue still has, once it has answered. */
+    found: query.data,
+    loading: query.isLoading,
   };
 }
