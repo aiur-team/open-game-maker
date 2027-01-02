@@ -255,6 +255,14 @@ export async function releaseLease(
   });
 }
 
+/** Why a picked asset was not saved, and who can help. */
+const PICKED_ASSET_ERRORS: Partial<Record<string, string>> = {
+  slot_asset_refused: "Nothing was changed: the game can't use one of the picked assets. Pick another or report it.",
+  slot_asset_pack_not_set_up:
+    "Nothing was changed: this asset's pack isn't set up for this game yet. Ask the game's owner to add it.",
+  slot_asset_unavailable: 'Could not save this asset. Please try your changes again.',
+};
+
 export async function postTransaction(
   gameId: string,
   branch: string,
@@ -285,40 +293,8 @@ export async function postTransaction(
     if (error instanceof ApiError && error.status === 423) {
       return { ok: false, kind: 'lease-lost', holder: stringField(error.body, 'holder', 'other-session') };
     }
-    if (
-      error instanceof ApiError &&
-      error.status === 422 &&
-      stringField(error.body, 'error', '') === 'slot_asset_refused'
-    ) {
-      return {
-        ok: false,
-        kind: 'asset-unavailable',
-        message: "Nothing was changed: the game can't use one of the picked assets. Pick another or report it.",
-      };
-    }
-    if (
-      error instanceof ApiError &&
-      error.status === 422 &&
-      stringField(error.body, 'error', '') === 'slot_asset_pack_not_set_up'
-    ) {
-      return {
-        ok: false,
-        kind: 'asset-unavailable',
-        message:
-          "Nothing was changed: this asset's pack isn't set up for this game yet. Ask the game's owner to add it.",
-      };
-    }
-    if (
-      error instanceof ApiError &&
-      error.status === 503 &&
-      stringField(error.body, 'error', '') === 'slot_asset_unavailable'
-    ) {
-      return {
-        ok: false,
-        kind: 'asset-unavailable',
-        message: 'Could not save this asset. Please try your changes again.',
-      };
-    }
+    const message = error instanceof ApiError && PICKED_ASSET_ERRORS[stringField(error.body, 'error', '')];
+    if (message) return { ok: false, kind: 'asset-unavailable', message };
     if (error instanceof ApiError) {
       return { ok: false, kind: 'failure', status: error.status, message: error.message };
     }

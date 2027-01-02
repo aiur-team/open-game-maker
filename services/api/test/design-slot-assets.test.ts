@@ -64,10 +64,8 @@ describe('slot asset locker', () => {
     await createSlotAssetLocker({ assetsRoot: root, commit: () => client, log })('g_1', [TRACK, hero]);
     expect(log).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'design.slot_asset_refused' }));
     const entries = (client.execute.mock.calls[0]![0] as Extract<CommitOp, { kind: 'lock_slot_assets' }>).entries;
-    expect(entries.map(({ id, phase }) => [id, phase])).toEqual([
-      [TRACK, SLOT_MUSIC_PHASE],
-      [hero, undefined],
-    ]);
+    const locked = [[TRACK, SLOT_MUSIC_PHASE], [hero]];
+    expect(entries.map(({ id, phase }) => (phase ? [id, phase] : [id]))).toEqual(locked);
   });
 
   it('logs a refusal and keeps asking until the commit service accepts', async () => {
@@ -83,10 +81,12 @@ describe('slot asset locker', () => {
     expect(client.execute).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ event: 'design.slot_assets_refused' }));
     for (const [detail, answer] of [
-      ['gate error: Error', 'unavailable'],
       ['main moved during slot asset lock', 'unavailable'],
       ['blocklist unavailable', 'unavailable'],
       ['github rate limited', 'unavailable'],
+      ['host asset library verification is unavailable', 'unavailable'],
+      ['gate error: Error', 'unavailable'],
+      ['asset inventory mismatch with the host library', 'pack-not-set-up'],
       ['asset inventory does not cover kenney-music-loops and could not be refreshed', 'pack-not-set-up'],
     ] as const) {
       const verdict = { allowed: false as const, reasons: [{ code: 'rights' as const, detail }] };

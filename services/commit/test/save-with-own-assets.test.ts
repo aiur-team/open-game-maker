@@ -18,6 +18,7 @@ import { GitHubRequestError } from '../src/github-request.js';
 import { executeOperation } from '../src/ops/registry.js';
 import { RealBoundaryGate } from '../src/publish-gate/gate.js';
 import { contextWith, fakeRequest } from './helpers.js';
+import { setup } from './lock-slot-fixtures.js';
 import { encoded } from './publish-gate/tree-fixture.js';
 
 /*
@@ -257,9 +258,12 @@ describe('a picked song from a pack the game has not used yet (#4964)', () => {
     expect(await next.context.gate.evaluate({ ...next.at, kind: 'release' })).toEqual({ allowed: true, reasons: [] });
   });
 
-  it('says the pack is not set up when the library cannot be read', async () => {
+  it.each([
+    ['is not on this host', undefined],
+    ['cannot be read', join(host, 'gone')],
+  ])('says the pack is not set up when the library %s', async (_why, assetsRoot) => {
     const { context, written } = gameRepository({ files: await inventory(), root: host });
-    expect(await executeOperation(song, context)).toMatchObject({
+    expect(await executeOperation(song, { ...context, assetsRoot })).toMatchObject({
       ok: false,
       verdict: {
         reasons: [
@@ -268,6 +272,24 @@ describe('a picked song from a pack the game has not used yet (#4964)', () => {
       },
     });
     expect(written).toEqual([]);
+  });
+
+  it('extends the inventory of an imported game in its ogm folder', async () => {
+    const files = await inventory();
+    const at = (file: string) => `ogm/${file}`;
+    const { context, tree } = setup(
+      {
+        [at('gm.manifest.json')]: '{}',
+        [at('assets.allow.json')]: gameFiles()[ALLOWLIST],
+        [at('assets.lock.json')]: files[`${GAME}/assets.lock.json`],
+        [at('assets.inventory.json')]: files[INVENTORY],
+      },
+      { path: '' },
+    );
+    expect(await executeOperation(song, { ...context, assetsRoot: host })).toMatchObject({ ok: true });
+    const names = ['assets.lock.json', 'CREDITS.md', 'assets.inventory.json', 'gm.manifest.json'];
+    expect(tree()!.map(({ path }) => path)).toEqual(names.map(at));
+    expect(parseLibraryInventory(tree()![2]!.content).packs).toContain('kenney-music-loops');
   });
 
   it('still refuses a pack the game has not allowed, and writes nothing', async () => {

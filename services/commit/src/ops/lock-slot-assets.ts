@@ -163,8 +163,9 @@ export async function lockSlotAssets(
       { path: lockPath, content: `${JSON.stringify(next, null, 2)}\n` },
       { path: creditsPath, content: renderCredits(next, code) },
     ];
-    const coveredPath = inventoryPath(folder);
-    const covered = await readInventory(github.request, repository, base, folder);
+    const ogmDir = folder === 'ogm' ? folder : undefined;
+    const coveredPath = inventoryPath(repository.path, ogmDir);
+    const covered = await readInventory(github.request, repository, base, repository.path, ogmDir);
     const inventory = await refreshedInventory(covered, next, context.assetsRoot, coveredPath);
     if (typeof inventory === 'string') files.push({ path: coveredPath, content: inventory });
     else if (inventory !== null) return { ok: false, verdict: { allowed: false, reasons: [inventory] } };

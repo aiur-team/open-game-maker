@@ -152,31 +152,22 @@ describe('editor API classifications', () => {
     });
   });
 
-  it('gives a useful retry message when a selected asset could not be locked', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(503, { error: 'slot_asset_unavailable' })));
-    await expect(postTransaction(gameId, 'main', body())).resolves.toEqual({
-      ok: false,
-      kind: 'asset-unavailable',
-      message: 'Could not save this asset. Please try your changes again.',
-    });
-  });
-
-  it('says that no picked asset was saved when one cannot be shipped', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(422, { error: 'slot_asset_refused' })));
-    await expect(postTransaction(gameId, 'main', body())).resolves.toEqual({
-      ok: false,
-      kind: 'asset-unavailable',
-      message: "Nothing was changed: the game can't use one of the picked assets. Pick another or report it.",
-    });
-  });
-
-  it('says who can help when the picked asset pack is not set up for the game', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(422, { error: 'slot_asset_pack_not_set_up' })));
-    await expect(postTransaction(gameId, 'main', body())).resolves.toEqual({
-      ok: false,
-      kind: 'asset-unavailable',
-      message: "Nothing was changed: this asset's pack isn't set up for this game yet. Ask the game's owner to add it.",
-    });
+  it.each([
+    [503, 'slot_asset_unavailable', 'Could not save this asset. Please try your changes again.'],
+    [
+      422,
+      'slot_asset_refused',
+      "Nothing was changed: the game can't use one of the picked assets. Pick another or report it.",
+    ],
+    [
+      422,
+      'slot_asset_pack_not_set_up',
+      "Nothing was changed: this asset's pack isn't set up for this game yet. Ask the game's owner to add it.",
+    ],
+  ])('says why a picked asset was not saved: %i %s', async (status, error, message) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(status, { error })));
+    const result = await postTransaction(gameId, 'main', body());
+    expect(result).toEqual({ ok: false, kind: 'asset-unavailable', message });
   });
 
   it('reports a transport failure as retryable without claiming the write saved', async () => {

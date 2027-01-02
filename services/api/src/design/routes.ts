@@ -513,12 +513,11 @@ const routes = new Hono<ApiBindings>()
           });
         }
         const locked = await runtime.lockSlotAssets(gameId, slotIds);
-        if (locked === 'refused') throw new HttpError(422, 'slot_asset_refused');
-        if (locked === 'pack-not-set-up') throw new HttpError(422, 'slot_asset_pack_not_set_up');
-        if (locked !== 'locked') {
+        if (locked === 'unavailable') {
           deps.log({ event: 'design.slot_assets_not_attached', gameId, ids: slotIds, reason: 'lock_unavailable' });
           throw new HttpError(503, 'slot_asset_unavailable');
         }
+        if (locked !== 'locked') throw new HttpError(422, `slot_asset_${locked.replaceAll('-', '_')}`);
         lockedSlots = true;
         if (principal.kind === 'user') {
           try {
