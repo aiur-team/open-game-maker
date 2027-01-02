@@ -54,28 +54,35 @@ describe('a control changes only what the game says (#4896)', () => {
         expect(await padRepeated(seed, { ...puzzle, roundMs }, slips, says)).toContain(alsoColumn);
   });
 
-  /* A piece that lands by itself changes the column too, as the next one starts in the middle. */
+  /*
+   * A piece that lands by itself changes the column too, as the next one starts in the middle. Each case works out some
+   * 200 plays and waits for nothing: 3 s on an idle machine, 3.7 to 5.1 s on a shared runner, so 5 s is too few.
+   */
   it.each<[string, Game, Pad, object]>([
     ['whose down lowers the piece', puzzle, good, says],
     ['in rounds of 10 s', { ...puzzle, roundMs: 10_000 }, good, says],
     ['on a slow host', { ...puzzle, frameMs: 400, stateMs: 300 }, good, says],
     ['whose down lands each piece', puzzle, { ...good, 'move.down': lower(20_000) }, lands],
-  ])('does not fail a good game %s, and hardly lengthens its check', async (_how, game, pad, changes) => {
-    let [faults, twice, ms, before] = [0, 0, 0, 0];
-    for (let seed = 1; seed <= 100; seed += 1) {
-      await padVerdict(seed, game, pad);
-      before += clock;
-      const first = await padVerdict(seed, game, pad, {}, 1, {}, changes);
-      ms += clock;
-      if (!first.startsWith('fail')) continue;
-      faults += 1;
-      if ((await padVerdict(seed + 1_000, game, pad, {}, 2, {}, changes)).startsWith('fail')) twice += 1;
-    }
-    /* A fault counts once a second play says so too. */
-    expect(twice).toBe(0);
-    expect(faults).toBeLessThanOrEqual(3);
-    expect(ms).toBeLessThan(1.25 * before);
-  });
+  ])(
+    'does not fail a good game %s, and hardly lengthens its check',
+    async (_how, game, pad, changes) => {
+      let [faults, twice, ms, before] = [0, 0, 0, 0];
+      for (let seed = 1; seed <= 100; seed += 1) {
+        await padVerdict(seed, game, pad);
+        before += clock;
+        const first = await padVerdict(seed, game, pad, {}, 1, {}, changes);
+        ms += clock;
+        if (!first.startsWith('fail')) continue;
+        faults += 1;
+        if ((await padVerdict(seed + 1_000, game, pad, {}, 2, {}, changes)).startsWith('fail')) twice += 1;
+      }
+      /* A fault counts once a second play says so too. */
+      expect(twice).toBe(0);
+      expect(faults).toBeLessThanOrEqual(3);
+      expect(ms).toBeLessThan(1.25 * before);
+    },
+    30_000,
+  );
 
   it('judges a control at the other moment of its declaration', async () => {
     const pad: Pad = { ...slips, opens: turn };
