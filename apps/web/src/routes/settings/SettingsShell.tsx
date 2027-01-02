@@ -14,6 +14,12 @@ import './settings-shell.css';
 /** A tool opens as a page of its own, with Back to Tools. */
 const isToolPage = (pathname: string) => /^\/settings\/tools\/[^/]/iu.test(pathname);
 
+/** Remembered when it is chosen: whoever goes back before its page shows comes back to it all the same (#5267). */
+function chooseTab(to: string) {
+  const tab = tabOf(to);
+  if (tab) rememberTab(tab);
+}
+
 /** Settings: one title, the tabs this role sees and the open tab. */
 export function SettingsShell() {
   const { pathname } = useLocation();
@@ -45,7 +51,7 @@ export function SettingsShell() {
       </div>
       <StudioPageHeader bar="top" title="Settings" onBack={goBack} />
       <div className="settings-shell-body">
-        <GlassTabs label="Settings" tabs={links} />
+        <GlassTabs label="Settings" tabs={links} onChoose={chooseTab} />
         <div className="settings-shell-content">
           <Outlet />
         </div>
