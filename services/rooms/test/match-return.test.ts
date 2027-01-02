@@ -113,6 +113,17 @@ describe('a player whose connection breaks', () => {
     expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
   });
 
+  it('has the half minute of the lobby once the match is over', async () => {
+    const { room, host, guest, epoch } = await newMatch();
+    await drops(room, guest);
+    host.send('net.end.request', { epoch });
+    await waitFor(() => room.state.epoch === '', 'back in the lobby');
+    await passes(29);
+    expect(seatOf(room, 'guest')).toBeDefined();
+    await passes(2);
+    expect(seatOf(room, 'guest')).toBeUndefined();
+  });
+
   it('comes back when he had left the page before, so that his game never reached the common stop', async () => {
     const { room, host, guest, epoch } = await newMatch();
     answers(host, guest);

@@ -1092,6 +1092,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.pausedAt = 0;
     this.state.seed = 0;
     this.clearTickTimer();
+    this.restartRejoinWindows(shortWaitMs(this.timings));
     this.setPhase(this.initialPhase);
     this.updateAwayVote();
     if (this.clients.length === 0) this.armIdleTimer();
