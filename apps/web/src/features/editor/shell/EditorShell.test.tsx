@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { GameManifest } from '@ogm/contracts/browser';
+
 import { readChatAssets, removeChatAssets, stageChatAssets } from '../../build-chat/asset-draft';
 import { useEditorShell } from './context';
 import { PanelTools } from './panel-parts';
@@ -231,6 +233,16 @@ describe('snap and grid', () => {
     fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
     expect(screen.getByRole('switch', { name: 'Snap' })).toBeVisible();
     fireEvent.click(tiles().getByRole('button', { name: 'Sound' }));
+    expect(chips().queryByRole('button', { name: 'Settings' })).toBeNull();
+  });
+
+  it('give no gear of their own to the default controls, which go behind one that is there (#3402)', () => {
+    const [arena] = testCategories as [(typeof testCategories)[0]];
+    const inputs = { actions: { jump: 'button' } } as unknown as GameManifest['inputs'];
+    renderEditor({
+      categories: [{ ...arena, settings: undefined, canvas: undefined }],
+      manifest: { inputs } as GameManifest,
+    });
     expect(chips().queryByRole('button', { name: 'Settings' })).toBeNull();
   });
 });

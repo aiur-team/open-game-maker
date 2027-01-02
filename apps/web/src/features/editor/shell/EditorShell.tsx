@@ -129,7 +129,7 @@ export function EditorShell({
   const sceneOpen = showsScenes(category) && scene !== undefined && slots.sceneSettings !== undefined;
   const hasSettings = (of: EditorCategory | undefined) =>
     Boolean(of?.settings || of?.canvas || showsTests(of, arena?.tests));
-  const controlsHome = canSetControls(editor) ? (categories.find(hasSettings) ?? categories[0]) : undefined;
+  const controlsHome = canSetControls(editor) ? categories.find(hasSettings) : undefined;
   const hasDefaultControls = category !== undefined && category === controlsHome;
   const gear = sceneOpen ? 'scene' : hasSettings(category) || hasDefaultControls ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);
