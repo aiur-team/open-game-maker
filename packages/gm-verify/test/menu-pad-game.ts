@@ -19,12 +19,14 @@ const context = canvas.getContext('2d')!;
 const log: string[] = [];
 let screen = '';
 let hero = 0;
+let sword = false;
 function draw() {
   [canvas.width, canvas.height] = [innerWidth, innerHeight];
   context.fillStyle = { title: '#101830', hero: '#7a3c3c', play: '#3c7a3c' }[screen] ?? '#000';
   context.fillRect(0, 0, innerWidth, innerHeight);
   context.fillStyle = '#fff';
   if (screen === 'play') context.fillRect(innerWidth * 0.2 + hero, innerHeight * 0.4, 60, 60);
+  if (screen === 'play' && sword) context.fillRect(innerWidth * 0.6, innerHeight * 0.15, 90, 90);
 }
 addEventListener('resize', draw);
 
@@ -64,6 +66,14 @@ runtime.host.input.on('move', (value) => {
     draw();
   }
   held = pushed;
+});
+let attacking = false;
+runtime.host.input.on('attack', (value) => {
+  if (screen === 'play' && value === true && !attacking) {
+    sword = !sword;
+    draw();
+  }
+  attacking = value === true;
 });
 openTitle();
 

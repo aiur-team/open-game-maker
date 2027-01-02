@@ -9,5 +9,17 @@
   "a75449e291efff4a114fc6bc08fae229fca24391e6b2556ec979133b813ffc48": "A plain color box drawn for this board (prototypes/ui/editor-look/assets/look-fog.jpg)",
   "bd9077f7a857aa7d349a639d04bbf2825ea26fbfc533988f8a703fba2641037f": "A plain color box drawn for this board (prototypes/ui/editor-look/assets/look-golden-hour.jpg)",
   "d2823ee8fff12c29081156c84e1afe18dd4cce58651316acc40cb6bf8028895d": "A plain color box drawn for this board (prototypes/ui/editor-look/assets/look-night.jpg)",
-  "6721945f9d89ca63e62dd2f0f05303a775806a580468d87d263ae4f1042482c5": "A plain color box drawn for this board (prototypes/ui/editor-look/assets/look-noon.jpg)"
+  "6721945f9d89ca63e62dd2f0f05303a775806a580468d87d263ae4f1042482c5": "A plain color box drawn for this board (prototypes/ui/editor-look/assets/look-noon.jpg)",
+  "02459b95e8194fb45b67504c865ed8ae80ae2f915320d1ff9467c73c515a35f4": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-carried-1440x900.png)",
+  "fa0b3dd74d3ced8a619d6d03b28eea10d9af2c2f91fe07d1ced462ebbc43fff7": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-carried-390x844.png)",
+  "22bdb6c2ae881246d0097ebf3e1eac835535ca3fbce3d7d50835c7e440844931": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-carried-844x390.png)",
+  "80173eece1509e5fcc1daf9090200d903bc7148bd44131f778a69deff9ec9766": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-closed-1440x900.png)",
+  "15449928a64ad571e6847ecba0a71cf39fd43bcd10fa68efc9298bdd37c0949e": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-closed-390x844.png)",
+  "0678f299bb10623edfb8ec1222d8ba4317e573c83bd63a9f298d1d1cd2078be9": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-closed-844x390.png)",
+  "b74ca6bdce6d33628af091e1b48614a1ee0ac4c666bf30e526fd406692b5f724": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-open-1440x900.png)",
+  "30384c63b5c0f1b65adbdd12cece5a7a19e3ad4f8777b8d54135a5516e34438e": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-open-390x844.png)",
+  "4ba65028299249fde97450a73169faad13a4741de8f63797daa660bce4b62bc6": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-open-844x390.png)",
+  "dde413a5b7ae31376c910bcc5ffe3aadfdd72c3af863217ca834950cf8089546": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-placed-1440x900.png)",
+  "05b4ccad20bc494775f586c15220317a891443c01a982e2f8a392c32d2be1f0b": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-placed-390x844.png)",
+  "0bd1798dd6b5d2443681db65fead60bea48c786a2873899f2cc2bd2e507b07b9": "The app over its own test game (prototypes/ui/editor-pieces/stills/catalogue-placed-844x390.png)"
 }
