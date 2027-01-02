@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AssetManifest, CachePlan, Tier } from '@ogm/contracts';
+import { SLOT_MUSIC_BUDGET, SLOT_MUSIC_PHASE, type AssetManifest, type CachePlan, type Tier } from '@ogm/contracts';
 import { budgetReport } from './budget.js';
 import type { BuiltFileInfo } from './types.js';
 
@@ -45,11 +45,13 @@ export async function assetBudgetReports(
           groupEntries.some((entry) => entry.phase === 'stream') &&
           !groupEntries.some((entry) => entry.phase === 'ready');
         const ceiling = streamOnly ? (tier === 'desktop' ? 64 : 32) : tier === 'desktop' ? 4 : 1.5;
-        const defaultLimit = tier === 'desktop' ? 4 : 1.5;
-        const limit =
-          phase === 'boot'
-            ? undefined
-            : (configured?.[tier === 'desktop' ? 'desktop' : 'mobile'] ?? defaultLimit * 1024 * 1024);
+        const settingTier = tier === 'desktop' ? 'desktop' : 'mobile';
+        // A new game has no gm.manifest.json to record the limit of its picked songs in (#4433).
+        const defaultLimit =
+          streamOnly && phase === SLOT_MUSIC_PHASE
+            ? SLOT_MUSIC_BUDGET[settingTier]
+            : (tier === 'desktop' ? 4 : 1.5) * 1024 * 1024;
+        const limit = phase === 'boot' ? undefined : (configured?.[settingTier] ?? defaultLimit);
         if (limit !== undefined && (!Number.isFinite(limit) || limit < 0 || limit > ceiling * 1024 * 1024))
           throw new Error(
             `Invalid gm.manifest.json assetBudgets.lazy.${group} ${tier} budget (maximum ${ceiling} MiB)`,
@@ -61,7 +63,6 @@ export async function assetBudgetReports(
           );
         const report = budgetReport(manifest, details, tier, phase, limit, cachePlan, texture);
         if (phase === 'boot') return report;
-        const settingTier = tier === 'desktop' ? 'desktop' : 'mobile';
         return { ...report, setting: `gm.manifest.json assetBudgets.lazy.${groupKey}.${settingTier}` };
       }),
     );

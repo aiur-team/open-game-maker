@@ -169,8 +169,8 @@ export async function lockSlotAssets(
     const inventory = await refreshedInventory(covered, next, context.assetsRoot, coveredPath);
     if (typeof inventory === 'string') files.push({ path: coveredPath, content: inventory });
     else if (inventory !== null) return { ok: false, verdict: { allowed: false, reasons: [inventory] } };
-    if (fresh.some((entry) => entry.phase === SLOT_MUSIC_PHASE)) {
-      if (manifestText === null) return refused('path', 'gm.manifest.json is missing', manifestPath);
+    // A new game declares itself in src/manifest.ts and has no such file: its build takes the same budget by default.
+    if (manifestText !== null && fresh.some((entry) => entry.phase === SLOT_MUSIC_PHASE)) {
       const budgeted = withSlotMusicBudget(JSON.parse(manifestText) as Record<string, unknown>);
       if (budgeted !== null) files.push({ path: manifestPath, content: `${JSON.stringify(budgeted, null, 2)}\n` });
     }

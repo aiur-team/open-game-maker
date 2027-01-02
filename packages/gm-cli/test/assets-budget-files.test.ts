@@ -1,6 +1,7 @@
-import { SLOT_MUSIC_PHASE } from '@ogm/contracts';
+import { SLOT_MUSIC_BUDGET, SLOT_MUSIC_PHASE } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
+import { assetBudgetReports } from '../src/commands/build/assets/budget-reports.js';
 import { budgetReport } from '../src/commands/build/assets/budget.js';
 import { assembleManifest } from '../src/commands/build/assets/manifest.js';
 
@@ -141,5 +142,26 @@ describe('editor music limit', () => {
     expect(album([2_500_000, 2_500_000], 'lazy:music').exceeded).toEqual([
       { metric: 'bytes', value: 5_000_000, limit },
     ]);
+  });
+});
+
+describe('songs picked in a new game, which has no gm.manifest.json (#4433)', () => {
+  const over = async (bytes: number, phase: string, stream = 'stream') => {
+    const reports = await assetBudgetReports(
+      import.meta.dirname,
+      ['mobile'],
+      { assets: { song: { file: { '*': 'song.m4a' }, phase } } } as never,
+      { entries: [{ ids: ['song'], phase: stream, url: 'song.m4a', tiers: ['*'] }] } as never,
+      { 'song.m4a': { bytes } } as never,
+    );
+    return reports.find((report) => report.phase === phase)!.exceeded.length > 0;
+  };
+  it('allows each the size the editor allows, and no more', async () => {
+    expect(await over(SLOT_MUSIC_BUDGET.mobile, SLOT_MUSIC_PHASE)).toBe(false);
+    expect(await over(SLOT_MUSIC_BUDGET.mobile + 1, SLOT_MUSIC_PHASE)).toBe(true);
+  });
+  it('keeps the small limit for other groups, and for a song that does not stream', async () => {
+    expect(await over(2_000_000, 'lazy:ambience')).toBe(true);
+    expect(await over(2_000_000, SLOT_MUSIC_PHASE, 'ready')).toBe(true);
   });
 });
