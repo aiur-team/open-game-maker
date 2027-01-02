@@ -23,6 +23,16 @@ describe('editor.camera in the 2D template', () => {
     instance.dispose();
   });
 
+  it('hands the view of the editor to the level, also in another camera mode', async () => {
+    const { instance, context } = await mounted(true);
+    expect(context.camera.view).toBeUndefined();
+    instance.setView!({ pan: [-0.6, 0.1], zoom: 2 });
+    expect(context.camera.view).toEqual({ pan: [-0.6, 0.1], zoom: 2 });
+    instance.setCamera!('free');
+    expect(context.camera).toEqual({ mode: 'free', target: undefined, view: { pan: [-0.6, 0.1], zoom: 2 } });
+    instance.dispose();
+  });
+
   it('tracks a named target as it moves', async () => {
     const { instance, context } = await mounted(true);
     const platform = context.state.platforms[0]!;

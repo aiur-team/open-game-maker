@@ -1,4 +1,4 @@
-import type { ActionFrame, GameInstance, GameModule, Patch } from '@ogm/contracts';
+import type { ActionFrame, EditorView, GameInstance, GameModule, Patch } from '@ogm/contracts';
 import type { AssetLoader } from '@gm/sdk/assets';
 import { z } from 'zod';
 
@@ -102,8 +102,8 @@ export interface TemplateContext {
     screenToWorld(nx: number, ny: number): [number, number];
     worldToScreen(point: [number, number, number]): { x: number; y: number } | null;
   };
-  /** Bridge `editor.camera`; applied by the level scene while `editing()`. */
-  camera: { mode: 'follow' | 'free'; target?: string };
+  /** Bridge `editor.camera`; applied by the level scene while `editing()`. `view` is what the editor's Hand shows. */
+  camera: { mode: 'follow' | 'free'; target?: string; view?: EditorView };
   editing?: () => boolean;
   sceneryAssets?: AssetLoader;
   updateScenery?: () => void;
@@ -280,11 +280,11 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         return piece ? onScreen(context, [piece.x, piece.y, 0]) : null;
       },
       setCamera(mode, target) {
-        if (target !== undefined && !entityPosition(context.state, target)) {
+        if (target !== undefined && !entityPosition(context.state, target))
           throw new Error(`unknown camera target ${target}`);
-        }
-        context.camera = { mode, target };
+        context.camera = { ...context.camera, mode, target };
       },
+      setView: (view) => void (context.camera.view = view),
       editorArena: (update) => context.arena.update(update, context.state, context.design),
       setTest: (values) => context.arena.keepStill(values['test.still'] === true),
       validatePlacement(prefab, pose) {

@@ -68,9 +68,11 @@ it('puts everything back at home, once, and lets the game follow again', () => {
   show({ pan: [0.5, 0.1], zoom: 3 });
   restore.mockImplementation(() => {
     expect([camera.zoom, camera.scrollX, camera.scrollY, camera.useBounds]).toEqual([2, 100, 50, true]);
+    camera.startFollow({ x: 300, y: 200 } as Phaser.GameObjects.GameObject & { x: number; y: number });
   });
   show(home);
   show(home);
   expect(restore).toHaveBeenCalledOnce();
+  expect([camera.scrollX, camera.scrollY]).toEqual([100, 50]);
   expect(camera.getBounds()).toMatchObject({ x: 0, y: 0, width: 600, height: 400 });
 });

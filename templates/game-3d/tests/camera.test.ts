@@ -1,5 +1,5 @@
 import type { HostApi } from '@ogm/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_DESIGN, createGame } from '../src/game.js';
 
@@ -20,6 +20,14 @@ describe('editor.camera in the 3D template', () => {
     expect(controller.camera()).toEqual({ mode: 'free', target: undefined });
     instance.setCamera!('follow');
     expect(controller.camera()).toEqual({ mode: 'follow', target: undefined });
+  });
+
+  it('hands the view of the editor to the camera of the scene', async () => {
+    const { controller, instance } = await mounted();
+    const setView = vi.fn();
+    controller.attachScene({ pick: () => [], screenToWorld: () => null, worldToScreen: () => null, setView });
+    instance.setView!({ pan: [-0.6, 0.1], zoom: 2 });
+    expect(setView).toHaveBeenCalledWith({ pan: [-0.6, 0.1], zoom: 2 });
   });
 
   it('follows the default player or another one where they are now', async () => {

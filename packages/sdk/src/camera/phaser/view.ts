@@ -23,6 +23,7 @@ export function createPhaserView(
       camera.setScroll(scrollX, scrollY);
       camera.useBounds = useBounds;
       restore();
+      camera.setScroll(scrollX, scrollY); // A follow starts with its player in the middle.
       return;
     }
     if (!own) {

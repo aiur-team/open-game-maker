@@ -137,6 +137,69 @@ for (const name of ['game-2d', 'game-3d'])
     await find();
   });
 
+/* Issue 3695: Hand moves the game's own camera, so the whole level can be reached and worked on. */
+for (const name of ['game-2d', 'game-3d'])
+  test(`Hand reaches a part of a new ${name} beside the first screen, and a thing there can be worked on`, async ({
+    page,
+  }, { project }) => {
+    await openTemplate(page, name);
+    const button = (label: string) => page.getByRole('button', { name: label, exact: true });
+    const touch = project.name === 'phone';
+    const hand = await creator(page, touch);
+    const pull = async (from: Point, to: Point) => {
+      await hand.down(from);
+      await hand.move(to);
+      /* Still before it is let go: Chrome takes the tap after a flick for the end of the flick. */
+      await page.waitForTimeout(200);
+      await hand.move(to);
+      await hand.up();
+    };
+    const ring = selected(page);
+    const ringAt = ({ x, y }: Point) =>
+      expect
+        .poll(async () => {
+          const box = await ring.boundingBox();
+          return box ? Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y) : Infinity;
+        })
+        .toBeLessThan(12);
+    await category(page, 'Arena').click();
+
+    /* On a desktop all of the 3D room is on the first screen. */
+    await choose(page, 'Hand');
+    for (let pulls = name === 'game-3d' && !touch ? 1 : 2; pulls > 0; pulls--)
+      await pull(await stage(page, 0.6, 0.35), await stage(page, 0.3, 0.35));
+    await expect(page.locator('.game-frame')).toHaveCSS('transform', 'none');
+    await card(page, 'Walker').click();
+    await hand.tap(await stage(page, 0.4, 0.5));
+    await expect(ring).toHaveCount(1);
+
+    /* The thing stays under the finger that pulls the level, and is found there. */
+    const placed = await middle(ring);
+    const pulled = { x: placed.x + 40, y: placed.y - 30 };
+    await choose(page, 'Hand');
+    await pull(placed, pulled);
+    await choose(page, 'Select');
+    await expect(async () => {
+      await hand.tap(pulled);
+      await ringAt(pulled);
+    }).toPass({ timeout: 20_000 });
+
+    await pull(pulled, { x: pulled.x - 50, y: pulled.y });
+    await ringAt({ x: pulled.x - 50, y: pulled.y });
+    await button('Undo').click();
+    await ringAt(pulled);
+
+    /* So it does under the mouse that zooms. */
+    if (!touch) {
+      await page.mouse.move(pulled.x, pulled.y);
+      await page.mouse.wheel(0, 300);
+      await ringAt(pulled);
+    }
+
+    await mode(page, 'Play').click();
+    await expect(button('Pause')).toBeVisible();
+  });
+
 test('a new 3D game has a place to walk in from a shape and a name, and its opening leads out (#5114)', async ({
   page,
 }) => {
