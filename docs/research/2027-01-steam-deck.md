@@ -4,8 +4,9 @@ Ticket #5214. Tested on January 2, 2027, on main at 606d24dd.
 
 ## Result
 
-At the Deck's screen size (1280x800) the app can be used with a controller alone. Nothing had to be fixed. The installer
-and Big Picture are not tested yet.
+At the Deck's screen size (1280x800) a controller's D-pad reaches every control we walked, and a game can be started,
+paused and left with the controller alone. Nothing had to be fixed. Pressing every control was not tested, nor were the
+installer and Big Picture.
 
 ## Screen and focus
 
@@ -13,7 +14,9 @@ Chromium at 1280x800 with an emulated standard controller, and sample data.
 
 - **44 windows and panels** (menus, settings, versions, controls, editor panels, the on-screen keyboard): the D-pad
   reaches every control and gets stuck nowhere. These are the sheets of `walk-sheets-app`, `-editor` and `-play`, run
-  once at this size. The test opened each one with a click; from there on it was the controller. Pictures: [1](2027-01-steam-deck/windows-1.jpg), [2](2027-01-steam-deck/windows-2.jpg),
+  once at this size. The test opened each one with a click; from there on it was the D-pad. It was not tested what each control does when pressed, or closing each
+  one with B. Three editor panels (Monsters, Music, Allowed assets) showed that their assets could not load, and Budget was
+  partly loading, so controls that come with that data were not walked. Pictures: [1](2027-01-steam-deck/windows-1.jpg), [2](2027-01-steam-deck/windows-2.jpg),
   [3](2027-01-steam-deck/windows-3.jpg).
 - **6 pages** (title, sign-in, games, catalogue, New Game, Activity): none is wider than the screen, and every control can
   be reached. Sign-in, catalogue, New Game and Activity open with nothing selected; the first D-pad press selects
