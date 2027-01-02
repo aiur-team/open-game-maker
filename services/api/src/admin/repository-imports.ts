@@ -54,6 +54,8 @@ export const repositoryImportRoutes = new Hono<ApiBindings>()
     const actor = admin(c, 'game.create');
     const deps = c.get('deps');
     const { repository, title, ownerId = actor.userId } = await parseBody(c, ImportRepositoryRequest);
+    if (ownerId !== actor.userId && actor.platformRole !== 'admin')
+      throw new HttpError(403, 'import_owner_forbidden', 'Only an admin can import a game for someone else.');
     requireImportOwner(deps.db, ownerId);
     const limit = limitsOf(deps).import;
     if (!limit(actor.userId))

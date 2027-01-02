@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createInvitationAccepter, createWriteAccessReader } from '../../src/review-rounds/github.js';
 import { seededApp, X } from '../admin-fixture.js';
-import { asUser } from '../helpers.js';
+import { asUser, installUsers } from '../helpers.js';
 
 const found = {
   ...{ repository: 'Someone/Lantern-game', description: 'Light', stars: 4, fork: false, archived: false },
@@ -147,6 +147,26 @@ describe('importing a game by its repository alone', () => {
     expect(asked).toEqual([]);
     const response = await start({ repository, ownerId: X.creator.userId, title: 'Lights' }, X.admin);
     expect(await response.json()).toMatchObject({ title: 'Lights', ownerId: X.creator.userId });
+  });
+
+  it('lets a maker import only for themselves, so nobody reaches the import of another maker', async () => {
+    const { start, asked, deps } = await world();
+    const other = { ...X.creator, userId: 'u-maker2', displayName: 'u-maker2', email: 'u-maker2@example.com' };
+    installUsers(deps, [other]);
+    expect((await start()).status).toBe(201);
+    const before = asked.length;
+    const repository = 'someone/lantern-game';
+    const refused = await start({ repository, ownerId: X.creator.userId }, other);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({
+      error: 'import_owner_forbidden',
+      message: 'Only an admin can import a game for someone else.',
+    });
+    // The same answer whether that account exists or not.
+    expect((await start({ repository, ownerId: 'u-nobody' }, other)).status).toBe(403);
+    expect(asked).toHaveLength(before);
+    expect((await start({ repository, ownerId: X.creator.userId })).status).toBe(200);
+    expect((await start({ repository, ownerId: X.creator.userId }, X.admin)).status).toBe(200);
   });
 
   it('gives the same game to the same person, and another to someone else', async () => {

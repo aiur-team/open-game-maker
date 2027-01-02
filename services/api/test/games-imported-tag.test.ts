@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
+import { recordImport as recordImportByName } from '../src/game-imports/origin.js';
 import { createGameRow } from '../src/games/games.js';
 import { X, seededApp } from './admin-fixture.js';
 import { asUser } from './helpers.js';
@@ -83,6 +84,8 @@ it('flags imported games in the library list and leaves native games unflagged',
   recordImport(deps, recorded.id, 'recorded-import');
   const committed = repoGame(deps, 'committed-import');
   attachCheckout(deps, committed.slug!, 'committed-import', true, 34567);
+  const named = repoGame(deps, 'named-import');
+  recordImportByName(deps.db, named.id, 'someone/named-import');
   const native = repoGame(deps, 'native-game');
   attachCheckout(deps, native.slug!, 'native-game', false, 34568);
 
@@ -92,5 +95,6 @@ it('flags imported games in the library list and leaves native games unflagged',
   const imported = new Map(games.map((game) => [game.id, game.imported]));
   expect(imported.get(recorded.id)).toBe(true);
   expect(imported.get(committed.id)).toBe(true);
+  expect(imported.get(named.id)).toBe(true);
   expect(imported.get(native.id)).toBe(false);
 });
