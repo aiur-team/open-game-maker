@@ -7,6 +7,7 @@ import { useActiveFrame } from './use-active-frame';
 import { useAwayEvents } from './use-away-events';
 import { useAwayNote } from './use-away-note';
 import { useLeavingSave } from './use-leaving-save';
+import { useReturnMenu } from './use-return-menu';
 export { useEarlyAwayHold } from './early-away-hold';
 export { readAway, type AwayScope, type AwaySnapshot } from './away-storage';
 
@@ -67,6 +68,11 @@ export function useAwayPause({
   const latestSave = useRef<SaveData<unknown> | undefined>(undefined);
   const awaitingPersistence = useRef(false);
   const wasOpen = useRef(menuOpen);
+  const returnMenu = useReturnMenu(frame, captureSaves);
+  const shownRef = useRef(captureSaves);
+  shownRef.current = captureSaves;
+  const mayResumeRef = useRef(mayResume);
+  mayResumeRef.current = mayResume;
   const openMenuRef = useRef(openMenu);
   openMenuRef.current = openMenu;
   const requestRoomPauseRef = useRef(requestRoomPause);
@@ -86,20 +92,24 @@ export function useAwayPause({
     if (!snapshot || snapshot.inPlay === false) return;
     away.current = true;
     note.comesBack(snapshot);
+    returnMenu.opened();
     frame.pause();
     openMenuRef.current();
-  }, [buildId, frame, gameId, key, note, playerId, solo, scopeUser, scopeBranch]);
+  }, [buildId, frame, gameId, key, note, playerId, returnMenu, solo, scopeUser, scopeBranch]);
 
   useEffect(() => {
     if (wasOpen.current && !menuOpen) {
       away.current = false;
       note.wentOn();
+      const ours = returnMenu.closed();
       releaseHold?.();
+      // Before the game shows, nothing else lets go of the pause this menu began (#5229).
+      if (ours && !shownRef.current && mayResumeRef.current?.() !== false) frame?.resume();
       restoredSave.current = undefined;
       if (frame && !awaitingPersistence.current) clearAway(key); // Without a frame no game has read it yet.
     }
     wasOpen.current = menuOpen;
-  }, [frame, key, menuOpen, note, releaseHold]);
+  }, [frame, key, menuOpen, note, releaseHold, returnMenu]);
 
   useEffect(() => {
     if (!frame || buildId === undefined || !captureSaves) return;
@@ -180,5 +190,5 @@ export function useAwayPause({
     },
     [key, note],
   );
-  return { onSaveSnapshot, onSavePersisted, resetAway };
+  return { onSaveSnapshot, onSavePersisted, resetAway, alreadyReturned: returnMenu.repeats };
 }

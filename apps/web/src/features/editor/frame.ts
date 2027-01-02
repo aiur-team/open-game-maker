@@ -237,7 +237,8 @@ export type MountGameFrameOptions = Pick<GameFrameOptions, 'onEvent'> & {
   canHandleGamepadStart?(): boolean;
   /** Pause or another host menu has taken input, including before its dialog renders. */
   isHostMenuOpen?(): boolean;
-  onPauseRequest?(page?: 'more'): void;
+  /** `byGame`: the game asked for it itself, not a key, a pad or the pointer. */
+  onPauseRequest?(page?: 'more', byGame?: boolean): void;
   roomRequests?: boolean;
   onRoomMessage?(envelope: Envelope<string, unknown>): void;
   onLoadDone?(measurement: GameLoadDone): void;
@@ -722,7 +723,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     publish();
   });
   const stopPauseRequest = frame.on('host.pause', ({ page }) => {
-    if (!disposed) options.onPauseRequest?.(page === 'more' ? page : undefined);
+    if (!disposed) options.onPauseRequest?.(page === 'more' ? page : undefined, true);
   });
   const stopRunOptions = frame.on('host.runOptions', (request) => {
     if (disposed) return;
