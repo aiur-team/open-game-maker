@@ -279,7 +279,7 @@ class Player {
     if (await stickMovesState(this.page, this.hand, new GameState(this.page, this.item.id)))
       return void (await this.still('started'));
     throw new GameFault(
-      `it does not open in play: moving changed ${Math.round(share * 100)}% of the picture and no number of its state went with the stick; declare start.tap if it has a title`,
+      `it does not open in play: moving changed ${Math.round(share * 100)}% of the picture and no place of a hero or player in its state went with the stick; declare start.tap if it has a title`,
     );
   }
 

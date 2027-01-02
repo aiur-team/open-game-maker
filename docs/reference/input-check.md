@@ -155,8 +155,9 @@ these pairs, because only a person can judge them.
 ## A game without a title
 
 `"playArea": { "directToPlay": true }`, without a `start`. Then the first picture has to be play, and no start button is on
-it: moving changes at least a twentieth of it, or, where a small hero leaves most of it as it is, some number of the
-state that the game reports (`serialize()`) goes with the stick, right and left in turn, ten times in a row.
+it: moving changes at least a twentieth of it, or, where a small hero leaves most of it as it is, his place in
+the state that the game reports (`serialize()`: `players.0.pos.x`, `hero.x`, `entities.p0.p.0`) goes with the stick,
+right and left in turn, ten times in a row.
 
 The starter templates open like this. Once such a game gets a title, take `directToPlay` out and declare `start`. Their
 `controlBindings` are the keys that the game itself uses, so a new key is added there and nowhere else.

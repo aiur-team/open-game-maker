@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { heroPlace, reportsHero, StickFollow } from '../src/qa/stick-follow';
+import { heroPlace, playerPlace, reportsHero, StickFollow } from '../src/qa/stick-follow';
 import { StickSteers } from '../src/qa/stick-steers';
 import type { GameState } from './game-state';
 import { MOVES, type InputHand, type Try } from './input-hands';
@@ -61,9 +61,9 @@ function stick(tries: readonly Try[]): [Try, Try] | undefined {
 const OPENING_PUSHES = 2 * FOLLOWED + 4;
 
 /**
- * For a game without a title: whether some number of its state goes right and left with the stick, as a hero's place
- * does. A small hero on a plain map changes too little of the picture to tell his game from a menu, whose highlight
- * only jumps between two places.
+ * For a game without a title: whether the place of its hero or player in its state goes right and left with the stick.
+ * A small hero on a plain map changes too little of the picture to tell his game from a menu. No other number counts:
+ * a menu's cursor may glide with the stick too.
  */
 export async function stickMovesState(
   page: Pick<Page, 'waitForTimeout'>,
@@ -73,7 +73,7 @@ export async function stickMovesState(
   const pair = stick(hand.tries(PUSH_MS));
   let now = pair && (await state.ask());
   if (!pair || !now) return false;
-  const follow = new StickFollow(FOLLOWED);
+  const follow = new StickFollow(FOLLOWED, playerPlace);
   follow.from(now.state);
   for (let push = 0; push < OPENING_PUSHES && !follow.followed; push += 1) {
     await page.waitForTimeout(PAUSES_MS[push % PAUSES_MS.length]!);
