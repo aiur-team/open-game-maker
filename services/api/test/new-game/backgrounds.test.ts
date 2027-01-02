@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { NullRepoProvisioner } from '../../src/games/repo-provisioner.js';
 import { portraitVariantId } from '../../src/new-game/background-portrait.js';
 import { calmRetryId, hasCalmMiddle } from '../../src/new-game/backgrounds.js';
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { addFurtherOwner, asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 
 // Kevin, 2026-12-20: Logo and Background tabs. "On Background, the current logo sits on top automatically", "The
 // background prompt always asks for a calm middle. Check it in code on the result ... and retry once if it fails",
@@ -207,11 +207,8 @@ it('tells only the owner of a renamed game which logo it still has, until it tak
   /* The game went to somebody else, and its maker stayed on as a further owner. */
   const mainOwner = (ownerId: string) =>
     deps.db.update(schema.games).set({ ownerId }).where(eq(schema.games.id, id)).run();
-  const added = { addedBy: 'owner', addedAt: new Date().toISOString() };
-  deps.db
-    .insert(schema.gameOwners)
-    .values({ gameId: id, userId: 'owner', ...added })
-    .run();
+  const maker = { kind: 'user', userId: 'owner', email: 'owner@example.test', capability: 'creator' } as const;
+  addFurtherOwner(deps, id, { ...maker, displayName: 'owner', platformRole: 'none' });
   mainOwner('stranger');
   expect(await detail()).toMatchObject({ renamedLogo });
   expect(await detail('stranger')).not.toHaveProperty('renamedLogo');
