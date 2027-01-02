@@ -4,6 +4,7 @@ import type { CopyHistory, CopyUpstream } from '../copy-history.js';
 import type { OfferCarrier } from '../offer-carrier.js';
 import type { GameRepositoryRecords } from '../game-repository-record.js';
 import type { BoundaryGate } from '../gate.js';
+import type { PublicRepositories } from '../public-repositories.js';
 import type { StudioCheckouts } from '../studio-checkout.js';
 import type { TemplateLabel, TemplateSource } from '../template-source.js';
 import type { GameRepository, GitHubApp, GitHubRequest } from '../types.js';
@@ -43,6 +44,8 @@ export type OperationContext = {
   templates: TemplateSource;
   ownRepositories?: OwnRepositories;
   checkouts?: StudioCheckouts;
+  /** What people find when they look for a game to import (#4030). */
+  publicRepositories?: PublicRepositories;
   /** Moves an offer between the repositories of a copy and its original (#4912). */
   offers?: OfferCarrier;
   builderBotLogin: string;

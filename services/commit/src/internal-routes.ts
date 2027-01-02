@@ -5,6 +5,7 @@ import { bodyLimit } from 'hono/body-limit';
 
 import { createExternalUpdateChecker, type ExternalUpdateInput } from './external-game-update.js';
 import type { OperationContext, RepositoryResolver } from './ops/context.js';
+import { registerPublicRepositoryRoutes } from './public-repositories.js';
 import { registerSourceRoutes } from './source/routes.js';
 
 export type RefuseCaller = (context: Context) => Response | undefined;
@@ -64,18 +65,19 @@ export function registerExternalUpdateRoute(
   });
 }
 
-/** What the API reads of one game's repository. */
+/** What the API reads of one game's repository, and of those a game can be imported from. */
 export function registerGameRoutes(
   app: Hono,
   refuseCaller: RefuseCaller,
   dependencies: {
-    operations: Pick<OperationContext, 'app' | 'checkouts'>;
+    operations: Pick<OperationContext, 'app' | 'checkouts' | 'publicRepositories'>;
     repos: RepositoryResolver;
     sourceRepos?: RepositoryResolver;
   },
 ): void {
   const { repos, sourceRepos } = dependencies;
-  const { app: github, checkouts } = dependencies.operations;
+  const { app: github, checkouts, publicRepositories } = dependencies.operations;
+  registerPublicRepositoryRoutes(app, refuseCaller, publicRepositories);
   registerExternalUpdateRoute(app, refuseCaller, { app: github, repos: sourceRepos ?? repos });
   registerSourceRoutes(app, refuseCaller, { app: github, repos, checkouts });
 }

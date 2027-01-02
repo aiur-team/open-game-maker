@@ -1,9 +1,9 @@
-import { Hono } from 'hono';
 import { expect, it, vi } from 'vitest';
 
 import { GitHubRateLimitError, GitHubRequestError } from '../src/github-request.js';
-import { publicRepositories, registerPublicRepositoryRoutes } from '../src/public-repositories.js';
-import { fakeRequest, type Call } from './helpers.js';
+import { publicRepositories } from '../src/public-repositories.js';
+import { createCommitApp } from '../src/server.js';
+import { contextWith, fakeRequest, type Call } from './helpers.js';
 
 const remote = (full_name: string, fields: object = {}) => ({
   ...{ full_name, private: false, visibility: 'public', description: 'A game', size: 10, stargazers_count: 7 },
@@ -94,13 +94,12 @@ it('stays below the search limit of GitHub, and quiet for a minute once GitHub s
 it('answers only the API, and tells busy from unreachable', async () => {
   const answer = vi.fn<(call: Call) => unknown>(() => ({ items: [remote('a/lantern')] }));
   const { search } = service(answer);
-  const app = new Hono();
-  registerPublicRepositoryRoutes(
-    app,
-    (context) => (context.req.header('authorization') ? undefined : context.json({ error: 'unauthorized' }, 401)),
-    search,
-  );
-  const ask = async (body: unknown, headers: Record<string, string> = { authorization: 'Bearer x' }) => {
+  const { repos, ...operations } = contextWith(fakeRequest(() => ({})).request, { publicRepositories: search });
+  const serviceToken = 't'.repeat(32);
+  const audit = { append: async () => undefined };
+  const app = createCommitApp({ serviceToken, operations, repos, audit, remoteAddress: () => '127.0.0.1' });
+  const signedIn = { authorization: `Bearer ${serviceToken}` };
+  const ask = async (body: unknown, headers: Record<string, string> = signedIn) => {
     const init = { method: 'POST', headers, body: JSON.stringify(body) };
     const response = await app.request('/internal/public-repositories', init);
     return [response.status, await response.json()] as const;

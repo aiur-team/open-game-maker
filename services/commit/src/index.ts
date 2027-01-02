@@ -77,8 +77,6 @@ async function main(): Promise<void> {
     audit: new JsonlAuditWriter(config.dataDirectory),
     qaCreateFence: new QaCreateFence(config.dataDirectory),
     installations: github,
-    /* Its own client: a used-up search limit must not stop the App's other requests. */
-    publicRepositories: publicRepositories(async (owner) => accountRequest(await github.gitToken(owner), log)),
     operations: {
       app: github,
       gate: new RealBoundaryGate({ app: github, api, blocklist, ...evidence }),
@@ -98,6 +96,8 @@ async function main(): Promise<void> {
         asUser: config.repositoryCreateToken ? accountRequest(config.repositoryCreateToken, log) : undefined,
         wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
       },
+      /* Its own client: a used-up search limit must not stop the App's other requests. */
+      publicRepositories: publicRepositories(async (owner) => accountRequest(await github.gitToken(owner), log)),
       checkouts: studioCheckouts({
         dataDirectory: config.dataDirectory,
         token: (owner) => github.gitToken(owner),

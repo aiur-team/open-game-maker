@@ -23,7 +23,7 @@ afterEach(() => {
 /** The app over a fake commit service, and a fake GitHub that the agent account asks. */
 async function world() {
   const answers = {
-    search: (_body: Record<string, unknown>): Response => json({ repositories: [found] }),
+    search: () => json({ repositories: [found] }),
     commit: copied,
   };
   const asked: { path: string; body: Record<string, unknown> }[] = [];
@@ -43,7 +43,7 @@ async function world() {
     }
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
     asked.push({ path: pathname, body });
-    return pathname === '/internal/public-repositories' ? answers.search(body) : answers.commit();
+    return pathname === '/internal/public-repositories' ? answers.search() : answers.commit();
   });
   // The commit service's client keeps the `fetch` of its start.
   const world = await seededApp();
@@ -196,7 +196,9 @@ describe('importing a game by its repository alone', () => {
     expect(games()).toEqual([]);
     expect(commits()).toEqual([]);
   });
+});
 
+describe('the copy after an import', () => {
   it('says that the agent account has no access, and invites it again on a repeat', async () => {
     const { start, agent, commits } = await world();
     agent.invited = ['instance/other'];
