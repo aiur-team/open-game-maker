@@ -48,17 +48,33 @@ async function eventually<T>(own: OwnRepositories, read: () => Promise<T | undef
 }
 
 /** The credential that may create here: an App installation in an organization, the owner's own on a personal account. */
-async function creatorFor(run: Run): Promise<((body: Record<string, unknown>) => Promise<RemoteRepository>) | Refusal> {
-  const { owner } = run.record;
-  if (run.github.accountType === 'Organization')
+async function creatorFor(
+  owner: string,
+  github: AuthenticatedGitHub,
+  { asUser }: Pick<OwnRepositories, 'asUser'>,
+): Promise<((body: Record<string, unknown>) => Promise<RemoteRepository>) | Refusal> {
+  if (github.accountType === 'Organization')
     return async (body) =>
-      (await run.github.request<RemoteRepository>('POST /orgs/{org}/repos', { org: owner, ...body })).data;
-  const { asUser } = run.own;
+      (await github.request<RemoteRepository>('POST /orgs/{org}/repos', { org: owner, ...body })).data;
   if (!asUser) return refuse(NOT_SET_UP, 'OGM_REPOSITORY_CREATE_TOKEN is not set');
   const { data } = await asUser<{ login: string }>('GET /user');
   if (data.login.toLowerCase() !== owner.toLowerCase())
     return refuse(NOT_SET_UP, 'OGM_REPOSITORY_CREATE_TOKEN is of another account');
   return async (body) => (await asUser<RemoteRepository>('POST /user/repos', body)).data;
+}
+
+/** Whether a copy could get a repository of its own on this account, asked before anyone presses Fork (#5161). */
+export async function mayCreateRepository(
+  owner: string,
+  { app, ownRepositories }: Pick<OperationContext, 'app' | 'ownRepositories'>,
+): Promise<boolean> {
+  if (!ownRepositories) return false;
+  const github = await app.forOwner(owner);
+  if (github.accountType === 'Organization') {
+    if (!app.administers) throw new Error('the permissions of the App are unknown');
+    return app.administers(owner);
+  }
+  return typeof (await creatorFor(owner, github, ownRepositories)) === 'function';
 }
 
 const nameTaken = (error: unknown) =>
@@ -90,7 +106,7 @@ async function reserveRepository(run: Run): Promise<RemoteRepository | Refusal> 
     const existing = await look();
     if (existing && mine(existing)) return checked(existing);
     if (existing) continue;
-    create ??= await creatorFor(run);
+    create ??= await creatorFor(owner, run.github, own);
     if (typeof create !== 'function') return create;
     const askedBefore = run.record.step === 'creating';
     await save(run, { step: 'creating' });

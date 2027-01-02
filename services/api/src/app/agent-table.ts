@@ -189,6 +189,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/editor/stage': 'GET',
   '/api/v1/games/:gameId/external-source': 'GET',
   '/api/v1/games/:gameId/fork': 'POST',
+  '/api/v1/games/:gameId/fork-check': 'GET',
   '/api/v1/games/:gameId/forks': 'GET',
   '/api/v1/games/:gameId/inbox-dismissals/:id': 'DELETE',
   '/api/v1/games/:gameId/live/:ticket': 'GET',

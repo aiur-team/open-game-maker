@@ -5,9 +5,9 @@ import { Octokit } from 'octokit';
 import { fetchWithTimeout } from '../fetch-timeout.js';
 import { withSafeGitHubRequests } from '../github-request.js';
 import type { AuthenticatedGitHub, GitHubApp, GitHubIdentity, GitHubInstallations, GitHubRequest } from '../types.js';
-import { installationLookups } from './installation-lookup.js';
+import { installationLookups, installationOf } from './installation-lookup.js';
 import { installationRequests } from './installation-token.js';
-import { installationForUser, userTokenFor, type Installation } from './installation-user.js';
+import { installationForUser, userTokenFor } from './installation-user.js';
 import { readPrivateKey } from './private-key.js';
 
 type Clock = () => number;
@@ -101,16 +101,7 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<
     const cached = installations.get(key);
     if (cached !== undefined && now() - cached.fetchedAt < 10 * 60_000) return cached;
 
-    let match: Installation | undefined;
-    for (let page = 1; match === undefined; page += 1) {
-      const response = await appRequest<Installation[]>('GET /app/installations', {
-        per_page: 100,
-        page,
-        ...(signal ? { request: { signal } } : {}),
-      });
-      match = response.data.find((installation) => installation.account?.login?.toLowerCase() === key);
-      if (response.data.length < 100) break;
-    }
+    const match = await installationOf(appRequest, key, signal);
     if (match?.account?.type !== 'Organization' && match?.account?.type !== 'User') {
       throw new AppNotInstalledError(owner);
     }

@@ -8,6 +8,7 @@ import { api, apiFetch, ApiError } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
 import { useViewAs } from '../../../lib/api/view-as';
 import { useAdminMe } from '../../../routes/admin/api';
+import { ForkCheckNote, useForkCheck } from './ForkCheckNote';
 import { forkErrorText, forkRefusalText } from './fork-refusal';
 import { ForkDetails } from './ForkDetails';
 import { ForksTree } from './ForksTree';
@@ -127,6 +128,8 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
         ? authorizedPlayerForks(response)
         : publisherForks(response)
     : undefined;
+  const copy = useForkCheck(gameId, data?.forkReleaseId, [userId, sessionId, accessScope]);
+  const onFork = data?.forkReleaseId && copy.offered ? () => fork.mutate(data.forkReleaseId!) : undefined;
   const versions = useQuery({
     queryKey: ['game', gameId, 'offerable-versions', userId, sessionId, accessScope],
     queryFn: () =>
@@ -221,8 +224,9 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
             history={data.history}
             forks={nodes}
             onSelect={(item) => setSelected(item.id)}
-            onFork={data.forkReleaseId ? () => fork.mutate(data.forkReleaseId!) : undefined}
+            onFork={onFork}
             forking={fork.isPending}
+            checking={copy.checking}
             copyOf={data.forkedFrom?.title}
           />
         ) : null}
@@ -250,16 +254,17 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
         {data?.forkRefusal && !selectedFork && offerable.length === 0 ? (
           <p className="mf-note">{forkRefusalText(data.forkRefusal, data.forkTerms)}</p>
         ) : null}
+        {data?.forkReleaseId && !selectedFork && offerable.length === 0 ? <ForkCheckNote answer={copy.answer} /> : null}
         {fork.isError ? <p role="alert">{forkErrorText(fork.error)}</p> : null}
       </div>
-      {data?.forkReleaseId && !selectedFork && nodes.length > 0 && (
+      {onFork && !selectedFork && nodes.length > 0 && (
         <div className="ft-footer">
           <GlassButton
             tone="create"
             className="btn new block"
             block
-            disabled={fork.isPending}
-            onClick={() => fork.mutate(data.forkReleaseId!)}
+            disabled={fork.isPending || copy.checking}
+            onClick={onFork}
           >
             {fork.isPending ? 'Creating fork…' : 'Fork this game'}
           </GlassButton>

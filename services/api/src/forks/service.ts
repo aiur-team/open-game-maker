@@ -13,6 +13,7 @@ import { assignSlug } from '../games/slug.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { aliasArtifact } from './alias-artifact.js';
 import { buildResponse } from './build-response.js';
+import { checkCopyRights } from './copy-check.js';
 import { copySource } from './copy-source.js';
 import { ForkError, requireRelease } from './fork-source.js';
 import { findForksGame, forkRefusal, requireForkSource } from './forkable.js';
@@ -47,9 +48,8 @@ export async function forkGame(
 ): Promise<ForkResult> {
   const sourceGame = requireForkSource(deps, input.sourceGameId, input.actor);
   const source = requireRelease(deps, sourceGame.id, input.releaseId);
-  const rights = await runtime.checkRights(source.build.artifactPath, input.visibility, sourceGame.githubPath);
+  const rights = await checkCopyRights(deps, runtime, sourceGame, source.build, input.visibility);
   if (rights.length) throw new ForkError('rights', 422, { rights });
-
   const createdAt = runtime.now().toISOString();
   const gameId = stableId('g', runtime.now());
   const branchId = stableId('b', runtime.now());

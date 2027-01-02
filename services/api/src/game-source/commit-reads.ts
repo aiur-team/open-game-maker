@@ -80,3 +80,14 @@ export async function readCommitPlace(
   if (!place.success) throw new HttpError(503, 'commit_unavailable');
   return place.data;
 }
+
+const AllowedSchema = z.object({ allowed: z.boolean() });
+
+/** Whether this studio can make a repository on the account, as GitHub has its rights now. */
+export async function mayCreateRepository(deps: AppDeps, owner: string): Promise<boolean> {
+  const path = `/internal/repositories/${encodeURIComponent(owner)}/create`;
+  const response = await read(deps, path, 'repository_rights_unavailable', STATE_MS);
+  const answer = AllowedSchema.safeParse(response.ok ? await response.json().catch(() => null) : null);
+  if (!answer.success) throw new HttpError(503, 'repository_rights_unavailable');
+  return answer.data.allowed;
+}

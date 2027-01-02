@@ -10,12 +10,27 @@ const REASONS: Record<string, string> = {
   terms_not_recorded:
     'This game was made by someone else, and its author’s terms aren’t recorded here yet, so it can’t be forked.',
   terms_forbid_copy: 'The author of this game doesn’t allow copies of it, so it can’t be forked.',
+  rights: 'This game uses assets that can’t be copied, so it can’t be forked.',
+  no_own_repository:
+    'A copy of this game needs its own repository, and this studio can’t make one yet, so it can’t be forked.',
   host_file_grants: 'This game uses files its owner may not share, so it can’t be forked.',
 };
 
 /** The server's reason a game cannot be forked, in words for its reader. */
 export const forkRefusalText = (code: string, terms?: unknown): string =>
   [REASONS[code] ?? FALLBACK, ...(typeof terms === 'string' && terms ? [`Their terms: ${terms}`] : [])].join(' ');
+
+/** Whether a copy would go through, from the server's own check of the files. */
+export type ForkCheck =
+  { state: 'checking' | 'unavailable' } | { state: 'ready'; refusal: string | null; files?: string[] };
+
+/** What the page says of that check; nothing when the copy can be made. */
+export function forkCheckText(check: ForkCheck): string | undefined {
+  if (check.state === 'ready') return check.refusal === null ? undefined : forkRefusalText(check.refusal);
+  return check.state === 'checking'
+    ? 'Checking whether this game can be forked. For a large game this takes a minute.'
+    : 'We couldn’t check whether this game can be forked. Try again in a few minutes.';
+}
 
 /** Why making the fork failed. A refused copy brings its own sentence from the commit service. */
 export function forkErrorText(error: unknown): string {
