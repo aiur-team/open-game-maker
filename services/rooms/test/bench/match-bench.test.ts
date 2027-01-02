@@ -67,3 +67,37 @@ describe('a page that is loaded anew', () => {
     await expectOneMatch(again, guest, third);
   });
 });
+
+describe('a page that misses the resume', () => {
+  /** The host resumes while his friend has no network, and the friend is back before the room has noticed. */
+  async function missedResume() {
+    const [host, guest] = (await enter('host', 'guest')) as [BenchPage, BenchPage];
+    await bench.start();
+    host.pause();
+    await bench.run(1_000);
+    const lost = guest.connection;
+    guest.loseNetwork();
+    host.resume();
+    await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 5_000);
+    guest.findNetwork();
+    await bench.run(500);
+    return [host, guest, lost] as const;
+  }
+
+  it('plays on as soon as it is back', async () => {
+    const [host, guest] = await missedResume();
+    await expectOneMatch(host, guest);
+  });
+
+  it('keeps its seat when somebody opens the menu right then', async () => {
+    const [host, guest, lost] = await missedResume();
+    host.pause();
+    await bench.run(3_000);
+    bench.notices(lost);
+    await bench.run(40_000);
+    host.resume();
+    await bench.until('the match goes on', () => bench.room.state.matchPausedBy === '', 5_000);
+    expect(seat('guest')).toMatchObject({ connected: true, forfeited: false });
+    await expectOneMatch(host, guest);
+  });
+});

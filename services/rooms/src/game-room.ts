@@ -18,7 +18,7 @@ import { RateTable, validateDesignTx, validateInputFrame, verifyGrant, zeroPriva
 
 import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from './device-grant.js';
 import { clientGrant, rejection, sendDesign } from './room-errors.js';
-import { canStart, matchNews, mintEpoch, resumeAt, startPayload, tickAt } from './epoch.js';
+import { canStart, matchNews, mintEpoch, resumeAt, resumed, startPayload, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
 import { AwayVote } from './away-vote.js';
 import { awayFromAll, isLeftBehind } from './left-behind.js';
@@ -571,6 +571,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       if (this.state.epoch === '') return;
       const preparedPause = this.matchUsesBarrier && this.state.pausedAt !== 0;
       client.send('net.start', startPayload(this.state, this.authorityMode, seat?.seat, preparedPause));
+      // His page may have missed the last resume, and then it still stands where the match stopped (#4008).
+      if (this.state.pausedAt === 0) client.send('net.resume', resumed(this.state));
       if (preparedPause && seat !== undefined && this.state.matchResumeAt === 0) this.armMatchAckTimeout();
       if (this.matchUsesBarrier && this.state.pausedAt === 0 && seat !== undefined) this.probeMatchPositions();
       const news = matchNews(this.state, this.matchUsesBarrier ? this.matchPauseTick : undefined, seat !== undefined);
@@ -962,11 +964,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (this.state.matchPausedBy !== '') return;
     if (this.state.epoch === '' || this.state.pausedAt === 0) return;
     if (this.anySeatOffline()) return;
-    const now = Date.now();
-    const clock = resumeAt({ startAt: this.state.startAt, pausedAt: this.state.pausedAt }, now);
-    this.state.startAt = clock.startAt;
+    this.state.startAt = resumeAt(this.state, Date.now()).startAt;
     this.state.pausedAt = 0;
-    this.broadcast('net.resume', { epoch: this.state.epoch, tick: tickAt(clock, now), startAt: clock.startAt });
+    this.broadcast('net.resume', resumed(this.state));
   }
 
   /** A match forfeits the seat. Without one it is emptied, and kept for the same account (#3857) unless it was sent out. */
@@ -1301,23 +1301,11 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.matchProbeTimer = undefined;
     this.matchResumeTimer?.clear();
     this.matchResumeTimer = undefined;
-    if (
-      this.state.matchPausedBy !== '' &&
-      this.state.epoch !== '' &&
-      this.state.pausedAt === 0 &&
-      this.matchUsesBarrier
-    ) {
-      this.broadcast('net.resume', {
-        epoch: this.state.epoch,
-        tick: tickAt(this.state, Date.now()),
-        startAt: this.state.startAt,
-      });
-    } else if (this.state.matchPausedBy !== '' && this.state.epoch !== '' && this.state.pausedAt !== 0) {
-      const now = Date.now();
-      const clock = resumeAt(this.state, Math.max(now, this.state.pausedAt));
-      this.state.startAt = clock.startAt;
+    const { matchPausedBy, epoch, pausedAt } = this.state;
+    if (matchPausedBy !== '' && epoch !== '' && (pausedAt !== 0 || this.matchUsesBarrier)) {
+      this.state.startAt = resumeAt(this.state, Math.max(Date.now(), pausedAt)).startAt;
       this.state.pausedAt = 0;
-      this.broadcast('net.resume', { epoch: this.state.epoch, tick: tickAt(clock, now), startAt: clock.startAt });
+      this.broadcast('net.resume', resumed(this.state));
     }
     if (this.state.matchPausedBy !== '') this.broadcast('match.resumed', {});
     this.state.matchPausedBy = '';

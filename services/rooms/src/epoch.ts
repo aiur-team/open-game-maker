@@ -41,6 +41,11 @@ export function resumeAt(clock: EpochClock, now: number): EpochClock {
   return { startAt: clock.startAt + (now - clock.pausedAt), pausedAt: 0 };
 }
 
+/** The `net.resume` of a match that runs now. */
+export function resumed(match: EpochClock & { epoch: string }): object {
+  return { epoch: match.epoch, tick: tickAt(match, Date.now()), startAt: match.startAt };
+}
+
 /** At least `minPlayers` (one, unless a game says more) occupied, connected, non-forfeited seats exist, and each is ready unless forced. */
 export function canStart(seats: readonly SeatReadiness[], minPlayers = 1, force = false): boolean {
   const live = seats.filter((seat) => seat.userId !== '' && seat.connected && !seat.forfeited);
