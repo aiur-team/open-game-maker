@@ -44,7 +44,6 @@ import {
 } from '../../publish-sandbox.js';
 import { publishBuildHash } from '../../publish-build-hash.js';
 import { publishBuildArgs } from '../../publish-build-args.js';
-import { tellUndeclaredPlay } from '../../undeclared-play.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { publishWork } from '../../publish-work.js';
 import { publishGrants } from '../../file-grants.js';
@@ -713,9 +712,8 @@ export const command: GmCommand = {
         await record(checks);
         throw new CommandError(problems[0]!);
       }
-      const appCheck = { env: ctx.env, home, fallbackOrigin: env.OGM_APP_ORIGIN, checks, failCheck };
+      const appCheck = { env: ctx.env, home, fallbackOrigin: env.OGM_APP_ORIGIN, checks, failCheck, tell: ctx.err };
       await assertPublishAppAbilities(join(productionSnapshot, 'manifest.json'), appCheck);
-      await tellUndeclaredPlay(join(productionSnapshot, 'manifest.json'), ctx.err);
 
       await stageMiniForPublish({
         snapshot: productionSnapshot,

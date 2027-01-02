@@ -1,6 +1,6 @@
 import { boot, RuntimeImpl } from '@gm/sdk/core';
 import { createAssetLoader, pickTier } from '@gm/sdk/assets';
-import { createRig, defaultInputMapping, EditorCamera, RigSet, type ThreeCameraRig } from '@gm/sdk/camera';
+import { createRig, EditorCamera, RigSet, type ThreeCameraRig } from '@gm/sdk/camera';
 import { createRenderer, editorRings, type RendererHandle } from '@gm/sdk/three';
 import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
 import { OrthographicCamera, type Camera } from 'three';
@@ -144,12 +144,12 @@ async function start() {
     await scenery.update(controller.design());
     cameraRigs = new RigSet(
       () =>
-        createRig(controller.module.manifest.view, '3d', {
-          three: {
-            scene: sceneHandle!.scene,
-            viewport: () => ({ width: canvas.width, height: canvas.height }),
-          },
-        }),
+        createRig(
+          controller.module.manifest.view,
+          '3d',
+          { three: { scene: sceneHandle!.scene, viewport: () => ({ width: canvas.width, height: canvas.height }) } },
+          { manifestInputs: { keyboard: controller.module.manifest.controlBindings } },
+        ),
       undefined,
       runtime.localPlayerIndex,
     );
@@ -198,9 +198,7 @@ async function start() {
     sceneHandle.setCamera((cameraRigs.active as ThreeCameraRig).camera);
     runtime.attachInput({
       canvas,
-      mapping: defaultInputMapping(controller.module.manifest.view, {
-        keyboard: controller.module.manifest.controlBindings,
-      }),
+      mapping: cameraRigs.active.inputMapping,
       mapFrame: (frame) => (cameraRigs?.for(frame.playerIndex) as ThreeCameraRig | undefined)?.mapInput(frame) ?? frame,
     });
     runtime.onStep((dt, frames) => {
