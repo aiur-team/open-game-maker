@@ -185,9 +185,10 @@ function sliderTests(browser: () => Browser) {
       await apply(session, { 'player.speed': 12 });
       await session.sees(/^design\|12\|/);
       await expect.poll(async () => (await session.page.screenshot()).equals(before)).toBe(false);
-      const paused = await session.page.screenshot();
+      // The first value again gives the first picture, not the one of the change before (#4431).
+      await apply(session, { 'player.speed': 1 });
+      await expect.poll(async () => (await session.page.screenshot()).equals(before)).toBe(true);
       await apply(session, { 'player.speed': 2 });
-      await expect.poll(async () => (await session.page.screenshot()).equals(paused)).toBe(false);
       const ticks = (await session.log()).find((line) => line.startsWith('focus|false|'))!.split('|')[2];
       expect((await session.log()).filter((line) => line === 'frame|12')).toEqual([]);
       await session.page.evaluate(() => window.loveDesignHost.resume());

@@ -20,12 +20,12 @@ const lifecycle = [
   'function ogmTurn(value){if(ogmQuit||Browser.mainLoop.func==null||FS.analyzePath("/ogm-control").exists)return false;',
   'ogmControl(value);return true}',
   // A message the game has not read yet keeps its line. The game reads at once, also in a hidden tab. A paused game draws
-  // in the next animation frame: Safari's engine shows what is drawn outside one only with the next change (#4431).
-  'var ogmDrawing=0;',
+  // in the next two animation frames: Safari's engine shows each picture only once another follows (#4431).
+  'var ogmFrames=0;function ogmDraw(){ogmTurn("redraw");if(--ogmFrames>0)requestAnimationFrame(ogmDraw)}',
   'Module["ogmSend"]=function(name,text){var path="/ogm-"+name;',
   'if(FS.analyzePath(path).exists)text=FS.readFile(path,{encoding:"utf8"})+"\\n"+text;',
   'FS.writeFile(path,text);',
-  'if(ogmTurn("bridge")&&!ogmDrawing)ogmDrawing=requestAnimationFrame(function(){ogmDrawing=0;ogmTurn("redraw")})};',
+  'if(ogmTurn("bridge")){if(ogmFrames<1)requestAnimationFrame(ogmDraw);ogmFrames=2}};',
 ].join('');
 
 // Cache only GL_FRAMEBUFFER_COMPLETE (36053) per known attachment format combination; ask GLctx whenever anything is unknown.
