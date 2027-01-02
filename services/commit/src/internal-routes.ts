@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
-import { createExternalUpdateChecker, type ExternalUpdateInput } from './external-game-update.js';
+import { createExternalUpdateChecker, DAILY_CHECK_READS, type ExternalUpdateInput } from './external-game-update.js';
 import type { OperationContext, RepositoryResolver } from './ops/context.js';
 import { registerSourceRoutes } from './source/routes.js';
 
@@ -26,11 +26,13 @@ export function internalCallerGuard(
   };
 }
 
-function validExternalUpdate(value: unknown): value is Omit<ExternalUpdateInput, 'gameId'> {
+function validExternalUpdate(value: unknown): value is Omit<ExternalUpdateInput, 'gameId'> & { daily?: boolean } {
   if (!value || typeof value !== 'object') return false;
-  const input = value as Record<string, unknown>;
+  const { publicOnly = false, daily = false, ...input } = value as Record<string, unknown>;
   return (
     Object.keys(input).length === 4 &&
+    typeof publicOnly === 'boolean' &&
+    typeof daily === 'boolean' &&
     typeof input.upstream === 'string' &&
     input.upstream.length <= 140 &&
     /^[a-z\d-]+\/[a-z\d._-]+$/iu.test(input.upstream) &&
@@ -49,6 +51,7 @@ export function registerExternalUpdateRoute(
   dependencies: Pick<OperationContext, 'app' | 'repos'>,
 ): void {
   const check = createExternalUpdateChecker(dependencies);
+  const dailyCheck = createExternalUpdateChecker(dependencies, undefined, DAILY_CHECK_READS);
   app.post('/internal/external-games/:gameId/update', bodyLimit({ maxSize: 2048 }), async (context) => {
     const refused = refuseCaller(context);
     if (refused !== undefined) return refused;
@@ -57,7 +60,8 @@ export function registerExternalUpdateRoute(
     if (!/^g_[a-f0-9-]{36}$/u.test(gameId) || !validExternalUpdate(input))
       return context.json({ error: 'invalid_external_update' }, 400);
     try {
-      return context.json(await check({ ...input, gameId }));
+      const { daily, ...question } = input;
+      return context.json(await (daily ? dailyCheck : check)({ ...question, gameId }));
     } catch {
       return context.json({ error: 'external_update_unavailable' }, 503);
     }

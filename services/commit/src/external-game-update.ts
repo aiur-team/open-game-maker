@@ -1,5 +1,6 @@
 import { gameSourcePath, normalizeImportUrl } from '@ogm/contracts';
 
+import { AppNotInstalledError } from './auth/app.js';
 import { GitHubRequestError } from './github-request.js';
 import type { OperationContext } from './ops/context.js';
 import { normalizeGamePath } from './paths.js';
@@ -11,10 +12,15 @@ export type ExternalUpdateInput = {
   sourceId: number;
   targetId: number;
   importedRevision: string;
+  /** The App may reach a private original only through an account that is not this game's to use. */
+  publicOnly?: boolean;
 };
 
-type Update =
-  { status: 'unknown' | 'upToDate' } | { status: 'available'; currentRevision: string; upstreamRevision: string };
+type Visibility = 'public' | 'private';
+type Known =
+  | { status: 'upToDate' }
+  | { status: 'available'; currentRevision: string; upstreamRevision: string; commits: number; latest: string };
+type Update = { status: 'unknown' | 'unreadable' } | (Known & { visibility: Visibility });
 type Context = {
   app: OperationContext['app'];
   repos: { resolve(gameId: string, signal?: AbortSignal): Promise<GameRepository> };
@@ -22,14 +28,24 @@ type Context = {
 type PublicReader = ((url: string, signal: AbortSignal, gameId: string) => Promise<unknown>) & {
   ensureAvailable(gameId: string): void;
 };
-type UpdateCache = Map<string, { until: number; result: Update }>;
+/** Reads `path` below the original's own address. */
+type Original = { visibility: Visibility; read: (path: string) => Promise<unknown> };
+type UpdateCache = Map<string, { until: number; result: Known }>;
 const unknown: Update = { status: 'unknown' };
+const unreadable: Update = { status: 'unreadable' };
 const sha = /^[a-f0-9]{40}$/u;
 const maxRecipeBytes = 128 * 1024;
 const maxResponseBytes = 512 * 1024;
 
 function missing(error: unknown): boolean {
   return error instanceof GitHubRequestError && error.status === 404;
+}
+
+function refused(error: unknown): boolean {
+  return (
+    error instanceof AppNotInstalledError ||
+    (error instanceof GitHubRequestError && (error.status === 403 || error.status === 404))
+  );
 }
 
 /** Bound GitHub responses before Octokit or JSON parsing can buffer them. */
@@ -63,14 +79,14 @@ export async function boundedGitHubFetch(input: RequestInfo | URL, init?: Reques
   });
 }
 
-function createPublicReader(): PublicReader {
+function createPublicReader(hourlyReads: number): PublicReader {
   let requests: { at: number; gameId: string }[] = [];
   let cooldownUntil = 0;
   const ensureAvailable = (gameId: string) => {
     const now = Date.now();
     requests = requests.filter(({ at }) => at > now - 3_600_000);
     if (
-      requests.length >= 48 ||
+      requests.length >= hourlyReads ||
       requests.filter((entry) => entry.gameId === gameId).length >= 16 ||
       now < cooldownUntil
     )
@@ -191,17 +207,10 @@ async function remotePin(request: GitHubRequest, repository: GameRepository, inp
   return typeof source.revision === 'string' && sha.test(source.revision) ? source.revision : undefined;
 }
 
-async function ahead(
-  read: PublicReader,
-  signal: AbortSignal,
-  gameId: string,
-  baseUrl: string,
-  base: string,
-  head: string,
-) {
-  const data = await read(`${baseUrl}/compare/${base}...${head}?per_page=1`, signal, gameId);
-  return (
-    !!data &&
+/** How many commits `head` has on top of `base`, or 0 when it does not simply follow it. */
+async function ahead(original: Original, base: string, head: string): Promise<number> {
+  const data = await original.read(`/compare/${base}...${head}?per_page=1`);
+  return !!data &&
     typeof data === 'object' &&
     'status' in data &&
     data.status === 'ahead' &&
@@ -210,7 +219,69 @@ async function ahead(
     data.ahead_by > 0 &&
     'behind_by' in data &&
     data.behind_by === 0
+    ? data.ahead_by
+    : 0;
+}
+
+function isOriginal(data: unknown, sourceId: number, isPrivate: boolean): boolean {
+  return (
+    !!data &&
+    typeof data === 'object' &&
+    'id' in data &&
+    data.id === sourceId &&
+    'private' in data &&
+    data.private === isPrivate
   );
+}
+
+/** Anyone reads a public original. A private one is read only as the App, where its owner let the App in. */
+async function openOriginal(
+  app: Context['app'],
+  input: ExternalUpdateInput,
+  [owner, repo]: [string, string],
+  signal: AbortSignal,
+  readPublic: PublicReader,
+): Promise<Original | Update> {
+  const baseUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const found = await readPublic(baseUrl, signal, input.gameId);
+  if (found)
+    return isOriginal(found, input.sourceId, false)
+      ? { visibility: 'public', read: (path) => readPublic(`${baseUrl}${path}`, signal, input.gameId) }
+      : unknown;
+  if (input.publicOnly) return unreadable;
+  try {
+    const request = boundedRequest((await app.forOwner(owner, signal)).request, signal);
+    const read = async (path: string) =>
+      (await request<unknown>(`GET /repos/{owner}/{repo}${path}`, { owner, repo })).data;
+    return isOriginal(await read(''), input.sourceId, true) ? { visibility: 'private', read } : unknown;
+  } catch (error) {
+    if (refused(error)) return unreadable;
+    throw error;
+  }
+}
+
+/** The first line of a commit message, as text that is safe to show. */
+function subject(commit: unknown): string {
+  const message = (commit as { commit?: { message?: unknown } } | undefined)?.commit?.message;
+  if (typeof message !== 'string') return '';
+  return message
+    .trim()
+    .split('\n')[0]!
+    .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    .slice(0, 100)
+    .trim();
+}
+
+async function compare(original: Original, imported: string, currentRevision: string): Promise<Known | undefined> {
+  if (currentRevision !== imported && !(await ahead(original, imported, currentRevision))) return undefined;
+  const commits = await original.read('/commits?per_page=1');
+  const head: unknown = Array.isArray(commits) ? commits[0] : undefined;
+  const upstreamRevision = (head as { sha?: unknown } | undefined)?.sha;
+  if (typeof upstreamRevision !== 'string' || !sha.test(upstreamRevision)) throw new Error('invalid upstream revision');
+  if (upstreamRevision === currentRevision) return { status: 'upToDate' };
+  const count = await ahead(original, currentRevision, upstreamRevision);
+  if (!count) return undefined;
+  return { status: 'available', currentRevision, upstreamRevision, commits: count, latest: subject(head) };
 }
 
 async function check(
@@ -223,7 +294,6 @@ async function check(
 ): Promise<Update> {
   const parts = upstreamParts(input.upstream, input.importedRevision);
   if (!parts || !sha.test(input.importedRevision)) return unknown;
-  const [owner, repo] = parts;
   try {
     read.ensureAvailable(input.gameId);
     const repository = await context.repos.resolve(input.gameId, signal);
@@ -252,49 +322,34 @@ async function check(
       currentRevision = await remotePin(request, repository, input, head);
       if (!currentRevision) return unknown;
     }
-    const baseUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-    const source = await read(baseUrl, signal, input.gameId);
-    if (
-      !source ||
-      typeof source !== 'object' ||
-      !('id' in source) ||
-      source.id !== input.sourceId ||
-      !('private' in source) ||
-      source.private !== false
-    ) {
+    const original = await openOriginal(context.app, input, parts, signal, read);
+    if (!('read' in original)) {
       cache.delete(cacheKey);
-      return unknown;
+      return original;
     }
-    if (cached) return cached;
-    if (!currentRevision) return unknown;
-    if (
-      currentRevision !== input.importedRevision &&
-      !(await ahead(read, signal, input.gameId, baseUrl, input.importedRevision, currentRevision))
-    )
-      return unknown;
-    const commits = await read(`${baseUrl}/commits?per_page=1`, signal, input.gameId);
-    const upstreamHead = Array.isArray(commits) ? commits[0]?.sha : undefined;
-    if (typeof upstreamHead !== 'string' || !sha.test(upstreamHead)) throw new Error('invalid upstream revision');
-    let result: Update;
-    if (upstreamHead === currentRevision) result = { status: 'upToDate' };
-    else if (await ahead(read, signal, input.gameId, baseUrl, currentRevision, upstreamHead))
-      result = { status: 'available', currentRevision, upstreamRevision: upstreamHead };
-    else return unknown;
+    const { visibility } = original;
+    if (cached) return { ...cached, visibility };
+    const result = currentRevision && (await compare(original, input.importedRevision, currentRevision));
+    if (!result) return unknown;
     signal.throwIfAborted();
     if (cache.size >= 100) cache.delete(cache.keys().next().value!);
     cache.set(cacheKey, { until: Date.now() + 900_000, result });
-    return result;
+    return { ...result, visibility };
   } catch (error) {
     if (missing(error)) return unknown;
     throw error;
   }
 }
 
+/** Anonymous reads an hour. GitHub allows 60: the daily check has its own, so it never takes what the screen needs. */
+export const SCREEN_READS = 48;
+export const DAILY_CHECK_READS = 12;
+
 /** Recheck identities before reusing results and share a bounded anonymous GitHub budget. */
-export function createExternalUpdateChecker(context: Context, timeoutMs = 25_000) {
+export function createExternalUpdateChecker(context: Context, timeoutMs = 25_000, hourlyReads = SCREEN_READS) {
   const inFlight = new Map<string, Promise<Update>>();
   const cache: UpdateCache = new Map();
-  const read = createPublicReader();
+  const read = createPublicReader(hourlyReads);
   let checks: { at: number; sourceId: number; gameId: string }[] = [];
   let probes: { at: number; sourceId: number; gameId: string }[] = [];
   const admit = (input: ExternalUpdateInput) => {
