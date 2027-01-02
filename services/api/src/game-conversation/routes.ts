@@ -21,7 +21,7 @@ import type { JobRow } from '../jobs/repo.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { resourceOrigin } from '../app/browser-origins.js';
 import { ConversationAnswer, WorkProposal, type GameConversationScope, type TurnImage } from './adapter.js';
-import { changeInputs, changeReport, keptChange, reportsOn, taskFrom } from './change.js';
+import { changeInputs, changeReport, keptParts, reportsOn, taskFrom } from './change.js';
 import { configureGameConversation } from './config.js';
 import { creatorEditStatus, fileCreatorEdit } from './creator-edit.js';
 import { hasNoLimit, requireDailyRoom, requireRate } from './limits.js';
@@ -73,6 +73,8 @@ const messageBody = z
     changes: z.literal(true).optional(),
     /** The page can also change placed things with the editor's own actions (#4482). */
     things: z.literal(true).optional(),
+    /** The page can show what an answer points at, as buttons under it (#4461). */
+    show: z.literal(true).optional(),
     /** What the app sent before `context`. An app older than this server must still get its messages through. */
     view: z.unknown().optional(),
     attachments: z.array(Id).min(1).max(MAX_CHAT_ATTACHMENTS).optional(),
@@ -297,7 +299,7 @@ export default new Hono<ApiBindings>()
     // Upsert by turn id; its original seq remains the display order.
     const messages = changes.map(({ turn }) => present(deps, turn, origin));
     // `takes` says which newer fields a send may carry: an older server refuses the whole message with one.
-    const takes = deps.config.gameConversationChanges ? ['context', 'changes', 'things'] : ['context'];
+    const takes = deps.config.gameConversationChanges ? ['context', 'changes', 'things', 'show'] : ['context'];
     return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after, answering, takes });
   })
   .post(uploadsPath, async (c) => {
@@ -328,7 +330,7 @@ export default new Hono<ApiBindings>()
     requireFreshCreator(c, ctx);
     requireMeteredDispatch(c);
     const { deps, principal, scope, thread, adapter } = ctx;
-    const { requestId, message, context, changes, things, attachments = [] } = await parseBody(c, messageBody);
+    const { requestId, message, context, changes, things, show, attachments = [] } = await parseBody(c, messageBody);
     const noLimit = hasNoLimit(deps, principal);
     requireRate(deps, noLimit ? 'burst' : 'messages', principal.userId);
     requireUsableAssets(deps.db, message, { gameId: thread.gameId, userId: principal.userId });
@@ -377,7 +379,7 @@ export default new Hono<ApiBindings>()
       }
       const open = turnContext(turn);
       const canChange = changes && scope.kind === 'edit' && scope.branch === 'main' && !ctx.task;
-      const { settings, forThings } = await changeInputs(deps, thread.gameId, open, canChange, things);
+      const inputs = await changeInputs(deps, thread.gameId, open, canChange, { things, show });
       let answer: z.output<typeof ConversationAnswer>;
       try {
         answer = ConversationAnswer.parse(
@@ -391,8 +393,7 @@ export default new Hono<ApiBindings>()
             recent: recentTurns(deps.db, thread, turn.seq, RECENT_TURNS),
             ...(ctx.task ? { task: taskFacts(deps, ctx.task) } : {}),
             ...(open ? { context: open } : {}),
-            ...(settings ? { settings } : {}),
-            ...(forThings ? { things: true as const } : {}),
+            ...inputs.asked,
             ...(images.length ? { images } : {}),
             ...(running ? { running: running.title } : {}),
             signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
@@ -414,9 +415,9 @@ export default new Hono<ApiBindings>()
         throw new HttpError(409, 'conversation_scope_changed');
       // A stop answer never also starts work, whether or not anything was running.
       const canStartWork = current.scope.kind === 'edit' && current.scope.branch === 'main';
-      const change = canStartWork ? keptChange(deps, thread.gameId, settings, answer, forThings) : undefined;
+      const kept = canStartWork ? keptParts(deps, thread.gameId, inputs, open, answer) : {};
       const said = answer.stop ? { reply: answer.reply } : answer;
-      let saved = saveAnswer(deps.db, thread, turn.id, said, canStartWork, change);
+      let saved = saveAnswer(deps.db, thread, turn.id, said, canStartWork, kept);
       if (answer.stop && running) saved = saveStop(deps.db, thread, turn.id, running.jobId);
       return c.json(present(deps, await settle(c, current, saved), origin));
     }

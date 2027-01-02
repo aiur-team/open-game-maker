@@ -1,8 +1,9 @@
-import { useRef, type ComponentProps, type HTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentProps, type HTMLAttributes, type ReactNode } from 'react';
 
 import type { ControlDecl } from '@ogm/contracts/browser';
 
 import { GlassDevControl, type GlassSlider } from '../../../components/glass';
+import { useHailed } from '../chat-context/show-request';
 import type { ControlContext } from '../Inspector';
 import { useEditorShell } from '../shell';
 
@@ -20,6 +21,7 @@ export type SettingRowProps = {
   compared?: { value: unknown };
 };
 
+const INPUT = 'input:not([type="text"]), select, button';
 type Reset = NonNullable<ComponentProps<typeof GlassDevControl>['reset']>;
 
 export type SliderState = Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset' | 'was'>;
@@ -35,7 +37,7 @@ export function SettingFrame({
   ...handlers
 }: Omit<SettingRowProps, 'disabled' | 'context' | 'shipped'> &
   Omit<HTMLAttributes<HTMLDivElement>, 'onReset' | 'children'> & {
-    context: { control: Pick<ControlDecl, 'label' | 'applies' | 'next'> };
+    context: { control: Pick<ControlDecl, 'label' | 'applies' | 'next'> & Partial<Pick<ControlDecl, 'id'>> };
     /** See `GlassDevControl`. */
     wide?: ComponentProps<typeof GlassDevControl>['wide'];
     /** A function draws the way back itself: a slider has it beside its value. */
@@ -45,17 +47,25 @@ export function SettingFrame({
   const row = useRef<HTMLDivElement>(null);
   const { applies, next = manifest.editor?.next } = control;
   const note = applies === 'restart' ? 'Restart' : applies === 'next' ? next : undefined;
+  /* A button of the chat opened it (#4461). */
+  const hailed = useHailed(({ control: id, at }) => (id !== undefined && id === control.id ? at : undefined));
+  useEffect(() => {
+    if (hailed === undefined) return;
+    row.current?.querySelector<HTMLElement>(INPUT)?.focus({ preventScroll: true });
+    /* The row itself has no box (`display: contents`). */
+    row.current?.firstElementChild?.scrollIntoView?.({ block: 'center' });
+  }, [hailed]);
   const reset = onReset && {
     label: `Reset ${control.label}`,
     disabled: resetDisabled,
     onReset() {
       onReset();
       /* The button goes away with the change, and a controller would lose its place. */
-      row.current?.querySelector<HTMLElement>('input:not([type="text"]), select, button')?.focus();
+      row.current?.querySelector<HTMLElement>(INPUT)?.focus();
     },
   };
   return (
-    <div className="host" ref={row} {...handlers}>
+    <div className="host" ref={row} data-hailed={hailed !== undefined || undefined} {...handlers}>
       <GlassDevControl
         label={control.label}
         note={note}

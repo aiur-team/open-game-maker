@@ -52,6 +52,7 @@ type ThreadState = {
   takesContext?: boolean;
   takesChanges?: boolean;
   takesThings?: boolean;
+  takesShow?: boolean;
 };
 type PendingSends = Map<string, { message: string; promise: Promise<void> }>;
 const POLL_MS = 30_000;
@@ -96,6 +97,7 @@ function historyReader(
             takesContext: page.takes?.includes('context') ?? false,
             takesChanges: page.takes?.includes('changes'),
             takesThings: page.takes?.includes('things'),
+            takesShow: page.takes?.includes('show'),
           });
           return answering;
         }
@@ -244,6 +246,7 @@ async function deliverTurn(
       ...(attachmentIds.length ? { attachments: attachmentIds } : {}),
       ...(context && changes.canChange() ? { changes: true } : {}),
       ...(context && changes.canThings() ? { things: true } : {}),
+      ...(context && changes.canShow() ? { show: true } : {}),
     };
     const answered = await api<GameConversationTurn>(paths.send, {
       method: 'POST',

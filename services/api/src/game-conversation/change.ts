@@ -5,6 +5,7 @@ import {
   MAX_CHANGED,
   ThingStep,
   type EditorContext,
+  type OfferedShow,
   type OfferedStep,
   type OfferedThingStep,
 } from '@ogm/contracts';
@@ -14,6 +15,8 @@ import type { AppDeps } from '../app/types.js';
 import type { ConversationAnswer, WorkProposal } from './adapter.js';
 import { redact } from './headless.js';
 import { chatSettings, fitChange, withoutBlanks, type ChatSetting } from './settings-list.js';
+import type { ChatPanel } from './panels.js';
+import { fitShow } from './show.js';
 import type { Turn } from './store.js';
 
 /** What the page did with a turn's change, or the creator's press on "Make it a task". */
@@ -41,19 +44,19 @@ export function reportsOn(turn: Turn, changed: readonly (ChangedValue | ChangedT
   );
 }
 
-/** The settings this message may change. A design that cannot be read leaves the chat as it was: all is work. */
-export async function settingsFor(
+/** The settings this message may change, and the panels. A design that cannot be read leaves the chat as it was: all is work. */
+async function settingsFor(
   deps: AppDeps,
   gameId: string,
   context: EditorContext | undefined,
-): Promise<ChatSetting[] | undefined> {
-  if (!deps.config.gameConversationChanges || !context) return undefined;
+): Promise<{ settings?: ChatSetting[]; panels?: ChatPanel[] }> {
+  if (!deps.config.gameConversationChanges || !context) return {};
   try {
-    const settings = await chatSettings(deps, gameId, context);
-    return settings.length ? settings : undefined;
+    const { settings, panels } = await chatSettings(deps, gameId, context);
+    return { settings: settings.length ? settings : undefined, panels };
   } catch (error) {
     deps.log({ event: 'conversation_settings_unreadable', gameId, error: (error as Error).name });
-    return undefined;
+    return {};
   }
 }
 
@@ -63,11 +66,23 @@ export async function changeInputs(
   gameId: string,
   open: EditorContext | undefined,
   canChange: boolean | undefined,
-  things: boolean | undefined,
+  { things, show }: { things?: boolean; show?: boolean },
 ) {
-  const settings = canChange ? await settingsFor(deps, gameId, open) : undefined;
+  const { settings, panels } = canChange ? await settingsFor(deps, gameId, open) : {};
   const isThings = canChange && things && deps.config.gameConversationChanges && open?.mode === 'edit';
-  return { settings, forThings: isThings ? open : undefined };
+  /* On the main version of a game whose panels are known: a player and a task's chat have no editor beside them. */
+  const shown = show && panels?.length ? panels : undefined;
+  return {
+    settings,
+    forThings: isThings ? open : undefined,
+    panels: shown,
+    /** What the model is told of it. */
+    asked: {
+      ...(settings ? { settings } : {}),
+      ...(isThings ? { things: true as const } : {}),
+      ...(shown ? { panels: shown } : {}),
+    },
+  };
 }
 
 /**
@@ -106,7 +121,7 @@ export function fitThings(context: EditorContext, wanted: unknown): OfferedThing
  * The change that the turn keeps: `[]` for one that fits no setting, nothing where none was asked for. `things` is the
  * editor context where the page can also change placed things.
  */
-export function keptChange(
+function keptChange(
   deps: AppDeps,
   gameId: string,
   settings: ChatSetting[] | undefined,
@@ -122,6 +137,28 @@ export function keptChange(
     deps.log({ event: 'conversation_change_missing', gameId, settings: settings?.length ?? 0, unfit: isAsked });
   return kept;
 }
+
+/** The buttons under an answer that only points. What is changed or built needs no directions. */
+function keptShow(
+  { settings = [], panels }: Awaited<ReturnType<typeof changeInputs>>,
+  context: EditorContext | undefined,
+  { show, change, proposal, stop }: z.output<typeof ConversationAnswer>,
+): OfferedShow[] | undefined {
+  if (!panels || !context || proposal || stop || (Array.isArray(change) ? change.length : change)) return undefined;
+  return fitShow({ settings, panels, context }, show);
+}
+
+/** What the turn keeps beside its words. */
+export const keptParts = (
+  deps: AppDeps,
+  gameId: string,
+  inputs: Awaited<ReturnType<typeof changeInputs>>,
+  context: EditorContext | undefined,
+  answer: z.output<typeof ConversationAnswer>,
+) => ({
+  change: keptChange(deps, gameId, inputs.settings, answer, inputs.forThings),
+  show: keptShow(inputs, context, answer),
+});
 
 /** The person's own words as work, for a change that was not what they meant. It asks no model. */
 export function taskFrom(turn: Turn): z.output<typeof WorkProposal> {

@@ -13,7 +13,12 @@ import type { GameConversationTurn } from './game-conversation-turns';
 import type { threadPaths } from './game-conversation-paths';
 
 type Thread = {
-  store: StoreApi<{ turns: GameConversationTurn[]; takesChanges?: boolean; takesThings?: boolean }>;
+  store: StoreApi<{
+    turns: GameConversationTurn[];
+    takesChanges?: boolean;
+    takesThings?: boolean;
+    takesShow?: boolean;
+  }>;
   paths: ReturnType<typeof threadPaths>;
   viewerId: string;
   /** The chat's own key, under which the open editor offers its settings. */
@@ -114,6 +119,8 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
     canChange: () => Boolean(store.getState().takesChanges && changeEditor(settingsKey)),
     /** Whether it can also say that this page changes placed things (#4482). */
     canThings: () => Boolean(store.getState().takesThings && changeEditor(settingsKey)?.things),
+    /** Whether it can show what an answer points at (#4461). */
+    canShow: () => Boolean(store.getState().takesShow && changeEditor(settingsKey)),
     /** The things "Which one?" offers, and the step made for the one that was tapped. */
     whichOne: (turn: GameConversationTurn) => whichOne(changeEditor(settingsKey), turn),
     choose: (turn: GameConversationTurn, id: string) => make(chosen(turn, id), true),

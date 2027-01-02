@@ -1,6 +1,7 @@
 import {
   ChatChange,
   controlDeclSchema,
+  controlPanel,
   editorControlSets,
   chatSettingsOf,
   chatValue,
@@ -18,9 +19,16 @@ import type { AppDeps } from '../app/types.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { snapshotAt } from '../design/snapshot.js';
 import { resolveBranch } from '../design/store.js';
+import { dataLine } from './data-line.js';
+import { chatPanels, type ChatPanel } from './panels.js';
 
 /** A setting the chat may change, with its value when the message was sent. */
-export type ChatSetting = { setting: ChatSettingDecl; now: Settable };
+export type ChatSetting = {
+  setting: ChatSettingDecl;
+  now: Settable;
+  /** Where the editor has it. */
+  panel?: string;
+};
 
 const MAX_SETTINGS = 60;
 const isSettable = (value: unknown): value is Settable => ['number', 'boolean', 'string'].includes(typeof value);
@@ -39,7 +47,11 @@ function openControls(manifest: GameManifest, panel: string | undefined): Readon
  * What the main version declares and had at the design the message was sent from, the open panel's settings first. None
  * when the editor runs another build than that design has: its settings may be others.
  */
-export async function chatSettings(deps: AppDeps, gameId: string, context: EditorContext): Promise<ChatSetting[]> {
+export async function chatSettings(
+  deps: AppDeps,
+  gameId: string,
+  context: EditorContext,
+): Promise<{ settings: ChatSetting[]; panels: ChatPanel[] }> {
   const { source } = getDesignRuntime(deps);
   const { buildId, doc } = await snapshotAt(
     deps.sqlite,
@@ -47,19 +59,23 @@ export async function chatSettings(deps: AppDeps, gameId: string, context: Edito
     resolveBranch(deps.sqlite, gameId, 'main').id,
     context.rev,
   );
-  if (!buildId || buildId !== context.build) return [];
+  if (!buildId || buildId !== context.build) return { settings: [], panels: [] };
   const manifest = await source.manifest(gameId, buildId);
   const controls = z.array(controlDeclSchema).parse(manifest.controls ?? []);
   const open = openControls(manifest, context.panel);
   // The open panel's first. A long list of kinds of figures comes last, or it would push the others out.
   const place = ({ control, look }: ChatSettingDecl) => (look && 'kind' in look.who ? 2 : open.has(control.id) ? 0 : 1);
-  return chatSettingsOf(controls)
+  const { editorCategories: categories = [] } = manifest;
+  const settings = chatSettingsOf(controls)
     .sort((left, right) => place(left) - place(right))
     .flatMap((setting) => {
       const now = chatValue(setting, doc.globals);
-      return isSettable(now) ? [{ setting, now }] : [];
+      return isSettable(now)
+        ? [{ setting, now, panel: setting.look ? undefined : controlPanel(categories, setting.control.id) }]
+        : [];
     })
     .slice(0, MAX_SETTINGS);
+  return { settings, panels: chatPanels(categories) };
 }
 
 /** Labels and values are the game's own words: none of them can close the markers, or start a line. */
@@ -74,10 +90,8 @@ export function settingsLines(settings: readonly ChatSetting[]): string[] {
     if (widget.kind === 'count') return { min: widget.min, max: widget.max };
     return {};
   };
-  return settings.map(({ setting, now }) =>
-    JSON.stringify({ control: setting.id, label: cut(setting.label), now, ...range(setting) })
-      .replaceAll('<', '\\u003c')
-      .replaceAll('>', '\\u003e'),
+  return settings.map(({ setting, now, panel }) =>
+    dataLine({ control: setting.id, label: cut(setting.label), now, ...range(setting), panel }),
   );
 }
 

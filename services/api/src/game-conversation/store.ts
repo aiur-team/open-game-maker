@@ -7,6 +7,7 @@ import {
   type ChangedThings,
   type ChangedValue,
   type ChatAttachment,
+  type OfferedShow,
   type OfferedStep,
   type OfferedThingStep,
 } from '@ogm/contracts';
@@ -71,7 +72,7 @@ export function saveAnswer(
   id: string,
   answer: z.output<typeof ConversationAnswer>,
   canStartWork: boolean,
-  change?: (OfferedStep | OfferedThingStep)[],
+  { change, show }: { change?: (OfferedStep | OfferedThingStep)[]; show?: OfferedShow[] } = {},
 ): Turn {
   db.update(turns)
     .set({
@@ -79,6 +80,7 @@ export function saveAnswer(
       repliedAt: new Date().toISOString(),
       proposalJson: answer.proposal && canStartWork ? JSON.stringify(answer.proposal) : null,
       changeJson: change ? JSON.stringify(change) : null,
+      showJson: show ? JSON.stringify(show) : null,
     })
     .where(and(inThread(thread), eq(turns.id, id), isNull(turns.reply)))
     .run();
@@ -256,6 +258,7 @@ export function presentTurn(
       : null,
     change: turn.changeJson ? (JSON.parse(turn.changeJson) as (OfferedStep | OfferedThingStep)[]) : null,
     changed: turn.changedJson ? (JSON.parse(turn.changedJson) as (ChangedValue | ChangedThings)[]) : null,
+    show: turn.showJson ? (JSON.parse(turn.showJson) as OfferedShow[]) : null,
     jobId: turn.jobId,
     admissionError: turn.admissionError,
     stopJobId: turn.stopJobId,

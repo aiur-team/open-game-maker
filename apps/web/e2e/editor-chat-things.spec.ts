@@ -19,7 +19,7 @@ test('of two goblins the chat makes the tapped one blue, and moves it beside the
   await openArena(page, {}, {}, async (opened) => {
     await opened.route('**/api/v1/games/game/conversation/messages**', (route, request) => {
       if (request.method() !== 'POST') {
-        const takes = ['context', 'changes', 'things'];
+        const takes = ['context', 'changes', 'things', 'show'];
         return route.fulfill({ headers, json: { messages: [], nextAfter: 0, takes } });
       }
       const body = request.postDataJSON() as Sent;
@@ -28,12 +28,16 @@ test('of two goblins the chat makes the tapped one blue, and moves it beside the
         return route.fulfill({ headers, json: {} });
       }
       const ids = body.context.selected!.map(({ id }) => id);
+      const at = new Date().toISOString();
+      const none = { stopJobId: null, proposal: null, jobId: null, admissionError: null, changed: null, show: null };
+      const turn = { id: `turn_${++seq}`, seq, sentAt: at, repliedAt: at, attachments: [], reply: 'Here you go.' };
+      if (body.message.startsWith('where')) {
+        const show = [{ ids: [other], canvas: 'arena', label: 'Goblin Scout' }];
+        return route.fulfill({ headers, json: { ...body, ...turn, ...none, change: null, show } });
+      }
       const step = body.message.includes('blue')
         ? { look: { tint: '#2f6bff' } }
         : { move: true, near: { marks: [2] }, nearId: other };
-      const at = new Date().toISOString();
-      const none = { stopJobId: null, proposal: null, jobId: null, admissionError: null, changed: null };
-      const turn = { id: `turn_${++seq}`, seq, sentAt: at, repliedAt: at, attachments: [], reply: 'Here you go.' };
       const change = [{ who: { marks: [1] }, label: 'Goblin Brute', ids, ...step }];
       return route.fulfill({ headers, json: { ...body, ...turn, ...none, change } });
     });
@@ -93,4 +97,11 @@ test('of two goblins the chat makes the tapped one blue, and moves it beside the
     { changed: [{ did: 'look', ids: [brute!.id] }] },
     { changed: [{ did: 'move', ids: [brute!.id] }] },
   ]);
+
+  /* #4461: a button under the answer rings the one it means, and changes nothing. */
+  await say('where is the scout');
+  await chat.getByRole('button', { name: 'Goblin Scout' }).click();
+  await expect(page.locator('.selring[data-hailed]')).toBeInViewport();
+  await still('ringed');
+  expect(await arena()).toEqual([brute, scout]);
 });

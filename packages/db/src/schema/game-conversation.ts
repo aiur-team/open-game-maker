@@ -33,6 +33,8 @@ export const gameConversationTurns = sqliteTable(
     changeJson: text('change_json'),
     // What the page that sent the message made of them (ChangedValue[]); null until something did change.
     changedJson: text('changed_json'),
+    // What the answer points at in the editor (OfferedShow[]), as buttons under it; null for none.
+    showJson: text('show_json'),
   },
   (table) => [
     uniqueIndex('game_conversation_request').on(table.gameId, table.userId, table.scope, table.requestId),
