@@ -38,16 +38,17 @@ export function createLiveScenes<D, S>(options: {
     const success = () => {
       if (options.stillActive(active)) options.send('scene.applied', { ok: true }, envelope.id);
     };
-    const failure = () => {
-      if (options.stillActive(active))
-        options.send('scene.applied', { ok: false, error: 'scene edit failed' }, envelope.id);
+    /* The editor shows the creator why, in the game's own words. */
+    const failure = (error?: unknown) => {
+      const reason = (error instanceof Error && error.message.slice(0, 200)) || 'scene edit failed';
+      if (options.stillActive(active)) options.send('scene.applied', { ok: false, error: reason }, envelope.id);
     };
     try {
       const result = here === undefined ? hook.applyScene(scene.data) : hook.applyScene(scene.data, here);
       if (result) return options.waitForHook(active, Promise.resolve(result), success, failure);
       success();
-    } catch {
-      failure();
+    } catch (error) {
+      failure(error);
     }
   }
 

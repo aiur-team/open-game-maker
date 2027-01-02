@@ -20,8 +20,8 @@ export interface SceneHandle extends SceneAdapter {
   scene: Scene;
   camera: Camera;
   setCamera(camera: Camera): void;
-  /** Draws another place. */
-  setPlan(plan: Plan): void;
+  /** Draws another place. The pieces of `drawing` can be pointed at, and nothing else. */
+  setPlan: ReturnType<typeof drawPlace>['setPlan'];
   sync(state: GameSave): void;
   resize(width: number, height: number): void;
   dispose(): void;
@@ -46,7 +46,7 @@ export function createScene(plan: Plan): SceneHandle {
   /* What the editor can select: everything in the scene that carries the id of an entity. */
   const entities = () => {
     const found = new Map<string, Object3D>();
-    scene.traverse((object) => {
+    (place.pieces() ?? scene).traverse((object) => {
       if (typeof object.userData.entityId === 'string') found.set(object.userData.entityId, object);
     });
     return found;

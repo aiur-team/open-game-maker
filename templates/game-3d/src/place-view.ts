@@ -11,9 +11,18 @@ import {
   type Scene,
 } from 'three';
 
+import type { SceneDoc } from '@ogm/contracts';
+import { editorItems } from '@ogm/contracts/browser';
+
+import { manifest } from './manifest.js';
 import { reach, solidBoxes, type Plan } from './plan.js';
 
 const WALL_HEIGHT = 2;
+/** The pieces of a drawing that a player never sees. */
+const MARKS = ['opening', 'start'];
+const blocks = new Map(
+  editorItems(manifest.editorCategories!.find(({ id }) => id === 'map')!).map(({ id, block }) => [id, block]),
+);
 
 /** Cells joined into as few boxes as they lie in: every edge between two boxes costs a slow device time to draw. */
 export function joined(cells: readonly Cell[]): Box[] {
@@ -53,14 +62,34 @@ export function drawPlace(scene: Scene, plan: Plan) {
   const wallMaterial = new MeshStandardMaterial({ color: 0x89929a, roughness: 0.85 });
   const box = new BoxGeometry(1, 1, 1);
   const place = new Group();
-  scene.add(place);
+  const pieces = new Group();
+  scene.add(place, pieces);
+  const unseen = new MeshStandardMaterial({ visible: false });
+  const marks = new Map(MARKS.map((id) => [id, new MeshStandardMaterial({ color: blocks.get(id)?.color })]));
+
+  /** Each piece of the drawing by itself, for the editor to find: walls in one line are one box to look at. */
+  const setDrawing = (drawing: SceneDoc | undefined, { middle }: Plan) => {
+    pieces.clear();
+    for (const [id, { pose, props }] of Object.entries(drawing?.objects ?? {})) {
+      const item = String(props?.item);
+      const height = item === 'wall' ? WALL_HEIGHT : (blocks.get(item)?.height ?? 0) + 0.02;
+      const block = new Mesh(box, marks.get(item) ?? unseen);
+      block.scale.set(1, height, 1);
+      block.position.y = height / 2;
+      const piece = new Group();
+      piece.userData.entityId = `object:${id}`;
+      piece.position.set(Math.round(pose.x) - middle.x, 0, Math.round(pose.y) - middle.y);
+      pieces.add(piece.add(block));
+    }
+  };
 
   const clear = () => {
     for (const child of place.children) if (child instanceof InstancedMesh) child.dispose();
     place.clear();
   };
-  const setPlan = (next: Plan) => {
+  const setPlan = (next: Plan, drawing?: SceneDoc) => {
     clear();
+    setDrawing(drawing, next);
     const floors = joined(next.cells);
     const floor = new InstancedMesh(box, floorMaterial, floors.length);
     const at = new Matrix4();
@@ -79,9 +108,11 @@ export function drawPlace(scene: Scene, plan: Plan) {
   setPlan(plan);
   return {
     setPlan,
+    /** The pieces of the drawing that is being changed. */
+    pieces: () => (pieces.children.length ? pieces : undefined),
     dispose() {
       clear();
-      for (const made of [box, floorMaterial, wallMaterial]) made.dispose();
+      for (const made of [box, floorMaterial, wallMaterial, unseen, ...marks.values()]) made.dispose();
     },
   };
 }

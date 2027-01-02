@@ -224,6 +224,81 @@
 .settings-device-confirm > form > p {
   margin: 0;
 }
+.settings-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.settings-sheet > * {
+  margin: 0;
+}
+.settings-sheet > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+}
+.ogm-glass-sheet.settings-sheet {
+  overflow: hidden;
+}
+.settings-sheet > :is(header, .settings-device-actions) {
+  flex: none;
+}
+/* Wider than what it holds, so it cuts no shadow or focus ring. */
+.settings-sheet-body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 14px;
+  margin: -4px -20px;
+  padding: 4px 20px;
+  overflow: hidden auto;
+}
+.settings-sheet-body > * {
+  flex: none;
+}
+.settings-sheet-body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.settings-sheet-body :is(input, select) {
+  scroll-margin-block: 32px;
+}
+.settings-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+.settings-copy > p {
+  align-self: stretch;
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  .settings-device-scrim:has(> .settings-sheet) {
+    place-items: end center;
+    padding: 10px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .settings-device-scrim:has(> .settings-sheet) {
+    padding-block: 10px;
+  }
+  .ogm-glass-sheet.settings-sheet {
+    gap: 10px;
+    padding-block: 14px;
+  }
+  .settings-sheet-body,
+  .settings-sheet-body > form {
+    gap: 10px;
+  }
+  .settings-copy {
+    flex-direction: row;
+    align-items: center;
+  }
+  .settings-copy > p {
+    flex: 1;
+  }
+}
 .settings-device-actions {
   display: flex;
   flex-wrap: wrap;

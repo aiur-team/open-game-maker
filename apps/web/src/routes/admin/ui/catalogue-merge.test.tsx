@@ -38,6 +38,7 @@ it('keeps the newer catalogue entries in their original collections and order', 
   expect(entries('navigation')).toEqual([
     'pinned-navigation',
     'glass-page-tabs',
+    'glass-grip',
     'glass-row',
     'glass-user-list',
     'glass-tabs',

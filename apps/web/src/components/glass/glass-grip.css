@@ -1,0 +1,18 @@
+.ogm-glass-grip {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0 -8px 0 -10px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--ogm-radius-sm);
+  color: var(--ogm-ink-muted);
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+.ogm-glass-grip[aria-pressed='true'] {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-ink-ink);
+}

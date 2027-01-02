@@ -23,7 +23,7 @@ function world() {
     scene.children.filter(
       (child): child is Mesh<RingGeometry> => child instanceof Mesh && child.geometry instanceof RingGeometry,
     );
-  return { rings, drawn };
+  return { brute, rings, drawn };
 }
 
 const ring = { id: 'brute', state: 'selected', width: 80, height: 30, line: 3, color: '#74c8ed' } as const;
@@ -41,6 +41,15 @@ it('lays a ring flat on the ground under the thing, as wide as the editor says, 
   expect(drawn()).toHaveLength(1);
   expect(rings.drawRings([])).toBe(true);
   expect(drawn()).toHaveLength(0);
+});
+
+it('follows its thing, for the editor does not ask again when Undo puts that somewhere else', () => {
+  const { brute, rings, drawn } = world();
+  rings.drawRings([ring]);
+  const [mesh] = drawn();
+  brute.position.set(-3, 1, 2);
+  (mesh!.onBeforeRender as () => void)();
+  expect(mesh!.position.toArray()).toEqual([-3, 0.01, 2]);
 });
 
 it('says no for a thing it does not know, so the editor draws its own', () => {

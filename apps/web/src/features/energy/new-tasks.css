@@ -1,0 +1,38 @@
+.settings-row.new-tasks-how {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.settings-icon.new-tasks-size {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  padding-block: 9px;
+}
+.new-tasks-size > i {
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ogm-ink-ink) 25%, transparent);
+}
+.new-tasks-size > i[data-on] {
+  background: var(--ogm-role-create);
+}
+.new-tasks-size > :nth-child(1) {
+  height: 6px;
+}
+.new-tasks-size > :nth-child(2) {
+  height: 9px;
+}
+.new-tasks-size > :nth-child(3) {
+  height: 12px;
+}
+.new-tasks-size > :nth-child(4) {
+  height: 15px;
+}
+.new-tasks-size > :nth-child(5) {
+  height: 18px;
+}
+.new-tasks-agent .ogm-glass-segmented > button {
+  padding-inline: 4px;
+}

@@ -39,7 +39,8 @@ export function hereThings(shell: EditorShell, place: OpenPlace): PlacedThings {
     ...sceneChanges(open),
     disabled: false,
     error: place.error,
-    ids: things.all(),
+    /* Until the game says what is at a point, the nearest of these is meant: not the ground, unless it is selected. */
+    ids: [...new Set([...things.all(), ...open.selection.map(unitOf)])],
     move(units, at) {
       const refs = units.flatMap((unit) => pieceOf(doc, unit) ?? []);
       const [first] = refs;

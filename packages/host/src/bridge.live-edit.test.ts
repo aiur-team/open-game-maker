@@ -59,6 +59,16 @@ it('confirms the requested mode and scene updates for an editor', async () => {
   test.bridge.close();
 });
 
+it('says in the words of the game why it does not take a scene edit', async () => {
+  const response = { v: 1, id: 'no', t: 'scene.applied', payload: { ok: false, error: 'The door has to stay free' } };
+  const test = harness(() => 'editor', {}, false, response);
+  test.inbound(liveReady());
+  await test.bridge.whenReady;
+  await test.bridge.liveEdit.changeMode('edit');
+  await expect(test.bridge.liveEdit.applyScene(scene)).rejects.toThrow('The door has to stay free');
+  test.bridge.close();
+});
+
 it('rejects new scene edits as soon as Play is requested', async () => {
   const test = harness(() => 'editor');
   test.inbound(liveReady());

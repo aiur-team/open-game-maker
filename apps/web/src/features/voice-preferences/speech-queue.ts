@@ -2,18 +2,21 @@ import { speak, type SpeakHandle, type SpeakOptions } from '@ogm/voice-client';
 
 type PlaybackCallbacks = Pick<SpeakOptions, 'onEnd' | 'onError'>;
 type Entry = { owner: symbol; text: string } & PlaybackCallbacks;
-type Playback = { entry: Entry; handle?: SpeakHandle };
+type Playback = { entry: Entry; handle?: SpeakHandle; read: number };
 const queue: Entry[] = [];
 let current: Playback | undefined;
 
 function next() {
   if (current || !queue.length) return;
   const entry = queue.shift()!;
-  const playback: Playback = { entry };
+  const playback: Playback = { entry, read: 0 };
   current = playback;
   try {
     playback.handle = speak(entry.text, {
       onError: entry.onError,
+      onProgress: (read) => {
+        playback.read = read;
+      },
       onEnd: () => {
         if (current !== playback) return;
         current = undefined;
@@ -26,6 +29,14 @@ function next() {
     entry.onError?.('failed');
     next();
   }
+}
+
+/**
+ * How far the text being read aloud has got, in characters rather than seconds: a reply's caption only needs the share
+ * that was heard (useSpokenCaption).
+ */
+export function speechProgress(): { played: number; received: number } | undefined {
+  return current && { played: current.read, received: current.entry.text.length };
 }
 
 export function enqueueSpeech(owner: symbol, text: string, callbacks?: PlaybackCallbacks) {
