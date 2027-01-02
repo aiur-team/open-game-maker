@@ -6,7 +6,12 @@ import type { WorkerBuild } from '../worker-builds/worker-build';
 import { buildPercent } from './taskMenuSummary';
 
 /** What a chat's turns say about the tasks they started. */
-export type ChatTurn = { jobId: string | null; ticket?: { number: number | null } | null };
+export type ChatTurn = {
+  id: string;
+  jobId: string | null;
+  ticket?: { state: string; number: number | null } | null;
+  proposal?: { plan: { title: string } } | null;
+};
 type Tasks = { workers: WorkerBuild[]; past: PastTicket[] };
 type Input = {
   gameId: string;
@@ -31,6 +36,17 @@ const jobTask = (job: MemberJob): WorkerBuild => ({
   last: budgetPauseLabel(job) ?? jobWhy(job) ?? job.stageText ?? undefined,
 });
 
+/** The same for a request that is being filed as a ticket of its own, without a job. Filed, the list has it. */
+const filedTask = (gameId: string, { id, ticket, proposal }: ChatTurn): WorkerBuild[] =>
+  proposal && ticket?.state === 'filing'
+    ? [
+        {
+          ...{ ticket: `${gameId}:${id}`, title: proposal.plan.title, state: 'queued' },
+          ...{ percent: null, etaSeconds: null },
+        },
+      ]
+    : [];
+
 /** One game's tasks in two groups: those this chat started, and the rest. Another game's tasks are in neither. */
 export function chatTasks({ gameId, turns, jobs, workers, past }: Input): { fromChat: Tasks; rest: Tasks } {
   const own = turns.flatMap(({ jobId }) => (jobId ? [jobs.get(jobId)] : [])).filter((job) => job?.gameId === gameId);
@@ -46,8 +62,12 @@ export function chatTasks({ gameId, turns, jobs, workers, past }: Input): { from
   const finished = (ticket: PastTicket) =>
     tickets.has(ticket.ticket) || Boolean(ticket.jobId && jobIds.has(ticket.jobId));
   const listed = new Set(here.filter(({ listed }) => listed?.kind !== 'pull').map(({ ticket }) => ticket));
+  for (const { ticket } of closed) listed.add(`${gameId}:${ticket}`);
   const waiting = new Map(
-    own.flatMap((job) => (job && !isTerminal(job.state) ? [[jobTask(job).ticket, jobTask(job)] as const] : [])),
+    [
+      ...turns.flatMap((turn) => (turn.jobId ? [] : filedTask(gameId, turn))),
+      ...own.flatMap((job) => (job && !isTerminal(job.state) ? [jobTask(job)] : [])),
+    ].map((task) => [task.ticket, task] as const),
   );
   return {
     fromChat: {

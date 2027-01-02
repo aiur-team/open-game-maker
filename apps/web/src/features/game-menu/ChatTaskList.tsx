@@ -24,6 +24,8 @@ export function ChatTaskList({
   turns,
   jobs,
   loading,
+  historyError,
+  reload,
   onOpenJob,
 }: {
   gameId: string;
@@ -32,6 +34,8 @@ export function ChatTaskList({
   jobs: ReadonlyMap<string, MemberJob | null | undefined>;
   /** The chat's history is not read yet, so nobody can say which tasks are its own. */
   loading: boolean;
+  historyError: boolean;
+  reload(): unknown;
   onOpenJob(jobId: string): void;
 }) {
   const client = useQueryClient();
@@ -52,14 +56,16 @@ export function ChatTaskList({
     ...{ scope: 'game' as const, context, taskImages, gameCovers: covers, gameTitles: new Map(), creatorId: viewerId },
     cards: reviewCards(rows.reviews, [...rows.commands, ...rows.decisions], []),
   };
-  const unread = agents.unread || openWork.error || past.error;
+  /* Without the history nobody can say which tasks are this chat's. A later read that fails leaves the turns as they were. */
+  const chatUnread = historyError && !turns.length;
+  const unread = chatUnread || agents.unread || openWork.error || past.error;
   const empty = [fromChat, rest].every((tasks) => !tasks.workers.length && !tasks.past.length);
   const openJob = (ticket: string) => {
     const job = [...jobs.values()].find((item) => item && String(item.aiurIssueNumber ?? item.id) === ticket);
     if (job) onOpenJob(job.id);
     return Boolean(job);
   };
-  if (loading || (empty && (agents.loading || past.loading)))
+  if (loading || (empty && (agents.loading || past.loading || openWork.loading)))
     return (
       <div className="tab-list task-screen">
         <GlassTaskLoading label="Loading tasks…" />
@@ -73,6 +79,7 @@ export function ChatTaskList({
           title="Could not load every task"
           detail="Check your connection and try again."
           onRetry={() => {
+            if (chatUnread) void reload();
             for (const key of TASK_LIST_KEYS) void client.invalidateQueries({ queryKey: [key] });
           }}
         />

@@ -57,7 +57,10 @@ type GameConversationProps = {
   priorMessages?: ReactNode;
 };
 /** What a chat knows of the work it started. */
-export type ChatThread = Pick<ReturnType<typeof useGameConversation>, 'turns' | 'loading'> & {
+export type ChatThread = Pick<
+  ReturnType<typeof useGameConversation>,
+  'turns' | 'loading' | 'historyError' | 'reload'
+> & {
   jobs: ReturnType<typeof useChatWork>;
 };
 
@@ -301,7 +304,7 @@ export function GameConversation({
   return (
     <section className="build-chat-chat" aria-label={`Private chat for ${title}`}>
       {onBack && <ChatHead title={title} gameId={gameId} onBack={onBack} />}
-      {views(content, { turns, loading, jobs: work })}
+      {views(content, { turns, loading, historyError, reload, jobs: work })}
     </section>
   );
 }

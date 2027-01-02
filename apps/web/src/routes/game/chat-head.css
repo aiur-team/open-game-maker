@@ -31,7 +31,7 @@
   .edit-workspace-chat:not(.ticket-chat):has(.ticket-chat-tabs) > .chat-head > .tt {
     padding-right: 190px;
   }
-  .edit-workspace-chat:not(.ticket-chat) .ticket-chat-tabs {
+  .edit-workspace-chat:not(.ticket-chat):has(> .chat-head) .ticket-chat-tabs {
     position: absolute;
     top: 6px;
     right: 62px;

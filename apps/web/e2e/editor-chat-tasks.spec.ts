@@ -59,10 +59,14 @@ for (const size of [
 
     await tab('Chat').click();
     await expect(box).toHaveValue('And new music');
-    /* Folded from Tasks, the message bar stands there again. */
+    /* Folded from Tasks, the message bar stands there again, and Escape puts the keys in it. */
     await tab('Tasks').click();
     await chat.getByRole('button', { name: 'Minimise' }).click();
     await expect(box).toHaveValue('And new music');
+    await box.click();
+    await tab('Tasks').click();
+    await tab('Tasks').press('Escape');
+    await expect(box).toBeFocused();
   });
 }
 

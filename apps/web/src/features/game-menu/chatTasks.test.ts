@@ -20,7 +20,7 @@ const job = (id: string, aiurIssueNumber: number | null, over: Partial<MemberJob
 const group = (input: Partial<Parameters<typeof chatTasks>[0]>, ...jobs: MemberJob[]) => {
   const { fromChat, rest } = chatTasks({
     ...{ gameId: 'g_1', workers: [], past: [] },
-    turns: jobs.map(({ id }) => ({ jobId: id })),
+    turns: jobs.map(({ id }) => ({ id: `turn_${id}`, jobId: id })),
     jobs: new Map(jobs.map((item) => [item.id, item])),
     ...input,
   });
@@ -56,6 +56,15 @@ it('shows a started task before it has a ticket, and not once it has ended', () 
     fromChat: ['g_1:j_new'],
     rest: [],
   });
+});
+
+it('shows a request while it is filed as a ticket, and then only the row the list has', () => {
+  const turn = (state: string, number: number | null) => ({
+    ...{ id: 'turn_1', jobId: null, ticket: { state, number }, proposal: { plan: { title: 'A cave' } } },
+  });
+  expect(group({ turns: [turn('filing', null)] })).toEqual({ fromChat: ['g_1:turn_1'], rest: [] });
+  expect(group({ turns: [turn('working', 7)], workers: [worker('g_1:7')] })).toEqual({ fromChat: ['g_1:7'], rest: [] });
+  expect(group({ turns: [turn('working', 7)], past: [past('g_1', '7')] })).toEqual({ fromChat: ['past 7'], rest: [] });
 });
 
 it('puts a pull request with the task it works on, not with the one that has its number', () => {
