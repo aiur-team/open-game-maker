@@ -1,4 +1,4 @@
-/** Observe a visible WebGL frame; optionally report later draws until disposed. */
+/** Observe a visible WebGL frame, drawn or copied with `blitFramebuffer`; optionally report later draws until disposed. */
 export function observeFirstFrame(
   onFrame: () => void,
   options: { canvas?: HTMLCanvasElement; onDraw?(): void } = {},
@@ -16,13 +16,17 @@ export function observeFirstFrame(
       { name: 'drawArraysInstanced', countIndex: 2, instanceIndex: 3 },
       { name: 'drawElementsInstanced', countIndex: 1, instanceIndex: 4 },
       { name: 'drawRangeElements', countIndex: 3 },
+      { name: 'blitFramebuffer', countIndex: 8 },
     ]) {
       const proto = ctor.prototype;
       if (!Object.prototype.hasOwnProperty.call(proto, name)) continue;
       const original = Reflect.get(proto, name) as (...args: number[]) => void;
       const wrapped = function (this: WebGLRenderingContext, ...args: number[]) {
+        const blit = name === 'blitFramebuffer';
+        if (blit && !observed && (draws + 1) % 8 === 0) clearShownCanvas(this);
         original.apply(this, args);
-        const count = args[countIndex];
+        // A copy counts when its mask includes the colours.
+        const count = blit ? args[countIndex]! & this.COLOR_BUFFER_BIT : args[countIndex];
         const instances = instanceIndex === undefined ? 1 : args[instanceIndex];
         if (disposed || !count || count < 0 || !instances || instances < 0 || (observed && drawPending)) return;
         const canvas = this.canvas;
@@ -59,7 +63,8 @@ export function observeFirstFrame(
         }
         // Sample only every eighth draw until visible content arrives, limiting
         // GPU readbacks during startup. A uniform black boot frame is not ready.
-        if (++draws % 8 !== 0 || !hasVisibleContent(this)) return;
+        if (++draws % 8 !== 0 || !(blit ? readCanvas(this, () => hasVisibleContent(this)) : hasVisibleContent(this)))
+          return;
         observed = true;
         if (!options.onDraw) dispose();
         queueMicrotask(onFrame);
@@ -77,6 +82,27 @@ export function observeFirstFrame(
     for (const restore of restorers) restore();
   }
   return dispose;
+}
+
+/** A copy leaves its source bound for reading: read the canvas instead, then put the source back. */
+function readCanvas<T>(context: WebGLRenderingContext, read: () => T): T {
+  const gl = context as WebGL2RenderingContext;
+  const source = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  try {
+    return read();
+  } finally {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source);
+  }
+}
+
+/**
+ * Chromium clears a canvas it has shown at the next draw or read, but not at a copy. A read after the copy would then
+ * erase the picture, so read one pixel before it.
+ */
+function clearShownCanvas(gl: WebGLRenderingContext): void {
+  if (gl.getParameter(gl.FRAMEBUFFER_BINDING) !== null) return;
+  readCanvas(gl, () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)));
 }
 
 function hasVisibleContent(gl: WebGLRenderingContext): boolean {

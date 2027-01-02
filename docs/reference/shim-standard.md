@@ -22,7 +22,8 @@ Use the host's single pause and resume lifecycle. Pause native simulation and au
 
 `fitFrame(view, touch, screen, controls, options)` returns a safe-area rectangle. It aspect-fits freely by default;
 set `integerScale: true` for the existing mGBA device-pixel fit. It reserves room for host touch controls when requested.
-`observeFirstFrame` reports a visible, non-uniform WebGL frame and returns a cleanup function.
+`observeFirstFrame` reports a visible, non-uniform WebGL frame and returns a cleanup function. It watches the draw calls
+and, in WebGL 2, `blitFramebuffer` to the canvas, for an engine that draws off screen and copies the finished picture.
 
 `createKeyInput(bindings, clock, page, target?)` delivers synthetic host-action edges to a private target, or to the
 supplied target. It releases held keys on pause, blur and disposal; a held action must be released before it can fire
