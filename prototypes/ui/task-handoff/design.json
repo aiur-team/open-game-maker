@@ -1,5 +1,6 @@
 {
   "approval": null,
+  "note": "Treatment A (the a pages) is approved. Treatments B and C are not approved.",
   "code": [
     "prototype.html",
     "a-desktop.html",
