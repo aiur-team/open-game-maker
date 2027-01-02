@@ -43,16 +43,31 @@ function useApproval(gameId: string, enabled: boolean) {
   return { user, approval, queries: [list, scope] };
 }
 
+type Approval = ReturnType<typeof useApproval>['approval'];
+
+/** The packs a chip names, of those in the game's asset scope. */
+const namedPacks = (catalogue: AssetsChip['catalogue'], approval: Approval) =>
+  catalogue?.packs?.length ? catalogue.packs.filter((id) => approval?.packs.has(id)) : undefined;
+/** The packs whose assets can show in the game once they are approved, when a request can name them all. */
+const scopePacks = (approval: Approval) =>
+  approval && approval.packs.size <= MAX_PACKS ? [...approval.packs] : undefined;
+
+/** Where the whole catalogue starts for a chip: an asset from any pack outside these never gets a card. */
+export function useCataloguePacks(gameId: string, catalogue: AssetsChip['catalogue']) {
+  const { approval, queries } = useApproval(gameId, catalogue !== undefined);
+  return {
+    packs: namedPacks(catalogue, approval) ?? scopePacks(approval),
+    loading: queries.some(({ isLoading }) => isLoading),
+  };
+}
+
 /**
  * The approved assets a chip's catalogue query finds, a page at a time. The catalogue answers for the approved assets;
  * the game's asset scope (#2382) is applied here, to the question and again to the answer.
  */
 export function useApprovedAssets(gameId: string, catalogue: AssetsChip['catalogue'], words: string) {
   const { user, approval, queries } = useApproval(gameId, catalogue !== undefined);
-  const packs = useMemo(
-    () => (catalogue?.packs?.length ? catalogue.packs.filter((id) => approval?.packs.has(id)) : undefined),
-    [catalogue, approval],
-  );
+  const packs = useMemo(() => namedPacks(catalogue, approval), [catalogue, approval]);
   /** One request, or where the game approved more packs than one can name, several to ask one after the other. */
   const requests = useMemo((): BrowseParams[] => {
     if (!catalogue || !approval || packs?.length === 0) return [];
@@ -107,8 +122,6 @@ export function useApprovedAssets(gameId: string, catalogue: AssetsChip['catalog
       requests.length && pages.hasNextPage && !pages.isFetching && !pages.isError
         ? () => void pages.fetchNextPage()
         : undefined,
-    /** The packs whose assets can show here once they are approved, when a request can name them all. */
-    packs: packs ?? (approval && approval.packs.size <= MAX_PACKS ? [...approval.packs] : undefined),
   };
 }
 

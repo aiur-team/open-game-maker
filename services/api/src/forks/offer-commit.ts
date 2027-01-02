@@ -163,6 +163,7 @@ export async function commitOffer(deps: AppDeps, runtime: ReleaseRuntime, offer:
     kind: 'bring_offer',
     ...offered,
     offer: offerBranch(offerId),
+    ...(copy.unreleasedInGit ? {} : { unreleased: true as const }),
     ...(waiting ? { waiting: waiting.offeredCommit! } : {}),
   });
   if (result.ok) {

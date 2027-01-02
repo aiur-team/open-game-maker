@@ -54,6 +54,8 @@ async function fixture() {
   commit();
   const revision = remoteGit('rev-parse', 'HEAD');
 
+  /* The owner may read a private original, so the name is there. */
+  deps.config.instanceOwnerId = X.creator.userId;
   const imported = createGameRow(deps.db, {
     ownerId: X.creator.userId,
     title: 'Imported game',

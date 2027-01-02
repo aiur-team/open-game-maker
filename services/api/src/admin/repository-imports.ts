@@ -34,8 +34,13 @@ function limitsOf(deps: AppDeps) {
 const secondsUntil = (time = 0) => Math.max(1, Math.ceil((time - Date.now()) / 1_000));
 const privateResponse = { 'Cache-Control': 'no-store' };
 
-/** The owner must be able to edit the game: an allow-list maker or admin who has signed up. */
-export function requireImportOwner(db: Db, ownerId: string): void {
+/**
+ * The owner must be able to edit the game: an allow-list maker or admin who has signed up. Only an admin names somebody
+ * else.
+ */
+export function requireImportOwner(db: Db, actor: { userId: string; platformRole: string }, ownerId: string): void {
+  if (ownerId !== actor.userId && actor.platformRole !== 'admin')
+    throw new HttpError(403, 'import_owner_forbidden', 'Only an admin can import a game for someone else.');
   const owner = db
     .select({ role: schema.allowedUsers.role })
     .from(schema.user)
@@ -59,9 +64,7 @@ export const repositoryImportRoutes = new Hono<ApiBindings>()
     const actor = admin(c, 'game.create');
     const deps = c.get('deps');
     const { repository, title, ownerId = actor.userId } = await parseBody(c, ImportRepositoryRequest);
-    if (ownerId !== actor.userId && actor.platformRole !== 'admin')
-      throw new HttpError(403, 'import_owner_forbidden', 'Only an admin can import a game for someone else.');
-    requireImportOwner(deps.db, ownerId);
+    requireImportOwner(deps.db, actor, ownerId);
     const { request, import: imports } = limitsOf(deps);
     if (!request(actor.userId))
       throw new HttpError(429, 'import_busy', 'Too many requests right now. Wait a moment and try again.', {

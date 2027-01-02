@@ -1,4 +1,5 @@
 /** Play in `gm qa inputs`: tries the controls of one case until they change the game, over as many rounds as it takes. */
+import type { Look } from '../src/qa/each-control';
 import { pressCounts } from '../src/qa/input-check';
 import {
   JointProof,
@@ -12,6 +13,7 @@ import {
 } from '../src/qa/play-state';
 import { pressOn } from '../src/qa/press-on';
 import { changedCells, type Grid } from '../src/qa/reach';
+import { answersAgain, provesEach } from './each-play';
 import { GameState } from './game-state';
 import { controlSet, MOVES, type Try } from './input-hands';
 import {
@@ -26,7 +28,6 @@ import {
   backWithin,
   QUIET_LOOKS,
   SETTLE_MS,
-  SETTLED_CELLS,
   SLOWEST_ANSWER_MS,
   CLOSE_MS,
   ROUND_OVER_MS,
@@ -39,6 +40,7 @@ import {
   Tally,
   type Started,
   unproven,
+  settled,
   turnedCard,
   onPath,
   controlsShown,
@@ -55,7 +57,7 @@ export class InputPlay {
   readonly #closed = new Set<string>();
   /** Controls after which the app's text box came, in how many new rounds in a row. */
   readonly #ended = new Map<string, number>();
-  /** How often only the picture showed that a button opened a screen, and the buttons whose second press went on in play. */
+  /** How often only the picture showed that a button opened a screen, and buttons whose second press went on in play. */
   readonly #screens = new Map<string, number>();
   readonly #plays = new Set<string>();
   /** How often a press that the state judged opened no screen. */
@@ -72,12 +74,13 @@ export class InputPlay {
   #heldMs = HELD_MS;
   readonly #clock: PlayClock;
   readonly #together = new JointProof();
+  readonly #waits: Look[] = [];
   /** Whether the state changed by itself: then it alone judges. */
   #lives = false;
 
+  /** `longestMs`: the longest the controls are tried. */
   constructor(
     readonly player: Started,
-    /** The longest the controls are tried. */
     readonly longestMs = LONGEST_PLAY_MS,
   ) {
     this.#state = new GameState(player.page, player.item.id);
@@ -117,13 +120,8 @@ export class InputPlay {
     const from = Date.now();
     await this.player.again();
     /* The scene that opens a round is no waiting in play: measured as such, it would outweigh every press after. */
-    const settle = settles ? Math.min(SETTLE_MS, (this.#life ?? SETTLE_MS * 3) / 3) : 0;
-    /* Only looks that fit: in a round of a few seconds on a slow host, two whole looks would leave no time to press. */
-    const look = this.#brief ? BRIEF.stayMs : STAY_MS;
-    for (const end = Date.now() + settle; Date.now() + 2 * look <= end && (await this.player.inPlay());) {
-      const first = await this.player.watch(look);
-      if (changedCells(first, await this.player.watch(look)) < SETTLED_CELLS) break;
-    }
+    const settleMs = settles ? Math.min(SETTLE_MS, (this.#life ?? SETTLE_MS * 3) / 3) : 0;
+    await settled(this.player, this.#brief ? BRIEF.stayMs : STAY_MS, Date.now() + settleMs);
     this.#clock.away(from);
     this.#roundAt = Date.now();
   }
@@ -183,9 +181,8 @@ export class InputPlay {
 
   /** Whether play goes on after a look: in brief rounds also a moment later, so that a round's end is not taken for the game. */
   async #playsOn(): Promise<boolean> {
-    if (!this.#brief) return true;
-    await this.player.page.waitForTimeout(ROUND_END_MS);
-    return this.player.inPlay();
+    if (this.#brief) await this.player.page.waitForTimeout(ROUND_END_MS);
+    return !this.#brief || this.player.inPlay();
   }
 
   /** Whether this button may still turn out to open a screen. Walking never does, and may well end at a wall. */
@@ -338,9 +335,9 @@ export class InputPlay {
        press needs no such look, as one that counts is pressed again, and in a new round too (see #answersAgain). */
     if (!control && changed > this.#quiet && pressCounts(changed, 0) && !(await this.#playsOn())) return undefined;
     if (control && (await this.#openedScreen(control, idle, after))) return undefined;
-    if (!control) {
-      this.#together.waited(changed);
-    } else this.#together.pressed(control.name, changed);
+    if (control) this.#together.pressed(control.name, changed);
+    else this.#together.waited(changed);
+    if (!control) this.#waits.push({ fields: [], cells: changed, left: false });
     return changed;
   }
 
@@ -378,14 +375,14 @@ export class InputPlay {
     return standsOut(look, PICTURE_BAR, () => this.#clock.playedMs >= this.longestMs);
   }
 
-  /** In rounds of a few seconds: the same control again and again, since two short looks agree by chance. */
-  async #answersAgain(control: Try): Promise<boolean> {
-    let hits = 1;
-    for (let test = 1; hits < BRIEF.hits && test === hits; test += 1) {
-      const changed = await this.#wholeTrial(control);
-      if (changed !== undefined && (await this.#counts(changed))) hits += 1;
-    }
-    return hits >= BRIEF.hits;
+  /** In brief rounds: whether the same control answers again and again (see `answersAgain`). */
+  #answersAgain(control: Try): Promise<boolean> {
+    const trial = async (one?: Try) => {
+      const changed = await this.#wholeTrial(one);
+      if (!one) this.#quiet = Math.max(this.#quiet, changed ?? 0);
+      return changed;
+    };
+    return answersAgain(control, this.#waits, trial, () => this.#clock.playedMs >= this.longestMs);
   }
 
   /** The controls of this way of playing. None can be pressed out of play, where a menu or a result answers instead. */
@@ -403,9 +400,15 @@ export class InputPlay {
     }));
   }
 
-  /** The controls of play that no press has proven, once these were. */
-  notProven(proven: readonly string[] = []): string {
-    return unproven(this.player.hand.tries(), proven);
+  /** Proves every control the game declares by itself. */
+  each(): Promise<string> {
+    this.#clock.start();
+    return provesEach({
+      ...{ plays: () => this.play(), inRound: () => this.#inRound() },
+      ...{ player: this.player, state: this.#state, brief: () => this.#brief, again: () => this.#again() },
+      opened: (control, idle, first) => this.#openedScreen(control, idle, first),
+      over: () => this.#clock.playedMs >= this.longestMs,
+    });
   }
 
   /** Tries the controls until presses have changed the picture, for good and more than waiting does. */
@@ -416,10 +419,8 @@ export class InputPlay {
     this.#clock.start();
     /** Controls that seemed to answer. */
     const counted: Try[] = [];
-    /* Some control seemed to answer: it gets the longest time to stand out. */
-    let suspected = false;
-    /* The time ran out while one was ahead of looks without a press. */
-    let ahead = false;
+    /* Some control seemed to answer: it gets the longest time to stand out. Or the time ran out while it was ahead. */
+    let [suspected, ahead] = [false, false];
     const over = () =>
       this.#clock.playedMs >=
       (this.#tally.pressed < FAIR_PRESSES || suspected || this.#lives ? this.longestMs : PLAY_MS);
@@ -485,16 +486,15 @@ export class InputPlay {
       }
       if (this.#tally.pressed === before && !search.close) await page.waitForTimeout(1_000);
     }
-    const lost = this.#life === undefined && !(await this.player.inPlay());
     throw noAnswer({
       ...{ presses: this.#tally.presses, mostly: this.#tally.mostly },
       tried: this.#tally.tried || this.#state.answered || this.#life !== undefined || !!this.#left.size,
       ahead: ahead || !!search.ahead,
-      lost,
+      lost: this.#life === undefined && !(await this.player.inPlay()),
       brief: this.#brief,
       stirs: !this.#lives && this.#together.stirs(),
       screens: [...this.#screens.keys()],
-      notProven: this.notProven(),
+      notProven: unproven(this.player.hand.tries()),
     });
   }
 }

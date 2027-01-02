@@ -18,6 +18,7 @@ import { readOffer } from './offer-commit.js';
 import { offerableVersions } from './offer-range.js';
 import { declineOffer, offerChange, pendingOffers, takeOffer } from './offers.js';
 import { publicResourceRoot } from '../app/browser-origins.js';
+import { copyCheck } from './copy-check.js';
 import { forkableCards } from './forkable-cards.js';
 import { forkTree } from './fork-tree.js';
 import { ForkError, forkGame, listForks } from './service.js';
@@ -68,6 +69,12 @@ const routes = new Hono<ApiBindings>()
     const result = listForks(deps, gameId, actor);
     const offers = pendingOffers(deps, gameId, actor);
     return c.json({ ...result, ...forkTree(deps, gameId, actor, result.forks, offers), offers });
+  })
+  .get('/games/:gameId/fork-check', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
+    const deps = c.get('deps');
+    return c.json(await copyCheck(deps, releaseRuntimeFor(deps), c.req.param('gameId'), actor));
   })
   .get('/games/:gameId/offerable', async (c) => {
     c.header('Cache-Control', 'no-store');

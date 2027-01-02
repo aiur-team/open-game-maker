@@ -43,6 +43,27 @@ it.each<[EditorSize, boolean]>([
   expect(tools()).toBe(true);
 });
 
+it.each<EditorSize>(['portrait', 'landscape', 'desktop'])(
+  'has a way back to the closed panel of an only category in %s',
+  (size) => {
+    renderEditor({ size, categories: [testCategories[1]!] });
+    const panel = navs();
+    screen.getByRole('button', { name: 'Collapse the panel' }).focus();
+    press('Collapse the panel');
+    expect(navs()).toEqual(['top']);
+    expect(tiles().getByRole('button', { name: 'Sound' })).toHaveFocus();
+    press('Sound');
+    expect(navs()).toEqual(panel);
+  },
+);
+
+it('opens a folded category nav from its one tile', () => {
+  renderEditor({ size: 'landscape' });
+  press('Collapse the categories');
+  fireEvent.click(tiles().getByRole('button', { name: 'Arena' }));
+  expect(tiles().getByRole('button', { name: 'Sound' })).toBeVisible();
+});
+
 describe('the navs', () => {
   it.each<[EditorSize, string[]]>([
     ['portrait', ['top', 'left', 'bottom']],
@@ -83,7 +104,8 @@ describe('the navs', () => {
     const again = renderEditor({ size: 'landscape' });
     expect(screen.queryByRole('button', { name: 'Sound' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Select tool, show the tools' })).toBeVisible();
-    expect(screen.getByRole('navigation', { name: 'Subcategories' })).toHaveClass('strip');
+    /* A closed panel leaves no bar behind. */
+    expect(navs()).toEqual(['top', 'left']);
     again.unmount();
 
     const other = renderEditor({ size: 'landscape', gameId: 'another' });
@@ -93,7 +115,7 @@ describe('the navs', () => {
     expect(screen.getByRole('button', { name: 'Collapse the tools' })).toBeVisible();
   });
 
-  it('folds the drawer on a swipe down and opens it on a swipe up, but not from its content', async () => {
+  it('closes the drawer on a swipe down, but not from its content, and opens it from its category', async () => {
     renderEditor({ slots: { assets: () => <p>Cards</p> } });
     const drawer = () => screen.getByRole('region', { name: 'Catalogue' });
     /* A panel of 300px, 200px of them its list. */
@@ -113,19 +135,13 @@ describe('the navs', () => {
     expect(drawer().style.getPropertyValue('--panel-height')).toBe('390px');
     swipe(drawer().querySelector('.grab')!, 0, 90);
     expect(screen.queryByText('Cards')).toBeNull();
-    swipe(chips().getByRole('button', { name: 'Environment' }), 0, -90);
-    expect(screen.getByText('Cards')).toBeVisible();
-    expect(drawer()).not.toHaveAttribute('data-height');
+    expect(screen.queryByRole('region', { name: 'Catalogue' })).toBeNull();
     sizes.mockRestore();
     /* The click that ends a drag is over by then. */
     await new Promise((done) => setTimeout(done));
-  });
-
-  it('opens a folded category nav from its one tile', () => {
-    renderEditor({ size: 'landscape' });
-    press('Collapse the categories');
     fireEvent.click(tiles().getByRole('button', { name: 'Arena' }));
-    expect(tiles().getByRole('button', { name: 'Sound' })).toBeVisible();
+    expect(screen.getByText('Cards')).toBeVisible();
+    expect(drawer()).not.toHaveAttribute('data-height');
   });
 
   it('leaves only the bar while the game runs from the editor', () => {

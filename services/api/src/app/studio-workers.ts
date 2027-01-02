@@ -22,7 +22,9 @@ import { queueEnergyReminders } from '../energy/reminders.js';
 import { readEnergySnapshot } from '../energy/source.js';
 import { sendResourceThresholdMail } from '../energy/threshold-mail.js';
 import { executorNotifyTick } from '../executor-thread/notify-loop.js';
+import { startOriginalWatch } from '../external-games/watch.js';
 import { startDraftCleanup } from '../game-drafts/cleanup.js';
+import { startRepositoryWatch } from '../games/repository-watch.js';
 import { workerSkillPack } from '../internal/worker-skills.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { createPlannerTerminals } from '../jobs/planner-terminals.js';
@@ -206,6 +208,7 @@ async function startBeforeRoutes(studio: Studio) {
   const stopAppCheckQueue = startAppCheckQueue(deps);
   const stopBuildSweep = startBuildSweep(deps, { graceMs: 30 * 60_000, intervalMs: 60_000 });
   const stopEditorCommits = startEditorCommits(deps);
+  const stopRepositoryWatch = startRepositoryWatch(deps);
   const stopTaskRetirements = startTaskRetirementSweep(deps);
   const inputChecks = startInputChecks(deps);
   const prodFeed = startProdFeed(deps);
@@ -221,6 +224,7 @@ async function startBeforeRoutes(studio: Studio) {
     stopAppCheckQueue,
     stopBuildSweep,
     stopEditorCommits,
+    stopRepositoryWatch,
     stopTaskRetirements,
     inputChecks,
     prodFeed,
@@ -330,6 +334,7 @@ async function startAfterRoutes(
     log,
   );
   const stopEnergyReminders = startEnergyReminders(deps);
+  const originalWatch = startOriginalWatch(deps);
   // Give the first scheduled pass one interval to start before the independent monitor checks it.
   recordReconcileHeartbeat(db, Date.now());
   const aiur = startAiurLoops(env.OGM_AIUR_ENABLED, {
@@ -361,12 +366,14 @@ async function startAfterRoutes(
       early.stopEstimateRefinement();
       early.stopBuildSweep();
       early.stopEditorCommits();
+      early.stopRepositoryWatch();
       early.stopTaskRetirements();
       qaReportDelivery.stop();
       aiur.decisionWaits?.stop();
       aiur.reviewDelivery?.stop();
       aiur.executorNotify?.stop();
       stopEnergyReminders();
+      originalWatch.stop();
       reviewNotifications.stop();
       firstPlayableNotifications.stop();
       early.stopBriefingPush();
@@ -381,6 +388,7 @@ async function startAfterRoutes(
       appCheckQueue: early.stopAppCheckQueue(),
       resourceMail: resourceMail.idle(),
       costReadings: costReadings.idle(),
+      originalWatch: originalWatch.idle(),
       qaReviewDaemon: endQaReviewDaemon(deps),
     }),
   };

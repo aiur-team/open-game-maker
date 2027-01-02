@@ -367,10 +367,7 @@ async function playThrough(
   const play = new InputPlay(player, longer * LONGEST_PLAY_MS);
   if (item.way === 'touch' || (item.way === 'mouse' && !plan.ownMouse))
     said.push(`controls: ${await play.controlsShown()}`);
-  const moved = await play.play();
-  said.push(`${moved} changed the game${play.notProven(moved.replace(/ \(in \d.*\)$/u, '').split(' and '))}`);
-  const skipped = player.hand.skipped();
-  if (skipped.length) said.push(`not tried, as they leave play: ${skipped.join(', ')}`);
+  said.push(await play.each());
   await player.still('played');
   await context.close();
   if (took > STARTED_MS) {

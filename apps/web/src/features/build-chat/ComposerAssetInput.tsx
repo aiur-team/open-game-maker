@@ -7,6 +7,7 @@ import { readChatAssets, removeChatAssets, stageChatAssets, useChatAssets } from
 import { ComposerAssetDrawer, type ComposerAssetGame } from './ComposerAssetDrawer';
 import { startPointing, stopPointing, unpoint, usePointing } from '../editor/point/point-store';
 import { removeContextPart, useContextChips, usePointOffer } from './context-draft';
+import { useCatalogueOpen } from '../editor/place/catalogue-open';
 import { useKeptMessage } from './message-draft';
 
 const slotStyles = `
@@ -83,7 +84,16 @@ export function ComposerAssetInput({
     const openDrawer = (event: MouseEvent) => {
       event.preventDefault();
       event.stopImmediatePropagation();
-      setOpen(true);
+      /* In the editor the catalogue is the panel beside the game (#5150). */
+      const { ready, show } = useCatalogueOpen.getState();
+      if (ready)
+        show({
+          opener: attach ?? undefined,
+          onUpload: attachmentsEnabled
+            ? () => shadow.querySelector<HTMLInputElement>('input[type="file"]')?.click()
+            : undefined,
+        });
+      else setOpen(true);
     };
     attach?.addEventListener('click', openDrawer, true);
     return () => {
@@ -133,7 +143,9 @@ export function ComposerAssetInput({
     void sendTagsOnly();
   };
 
-  const showTags = assets.length > 0 && !draftOnly;
+  /* The same pieces never show twice: the tags wait while the catalogue is open (#5150). */
+  const choosing = useCatalogueOpen((catalogue) => catalogue.open);
+  const showTags = !choosing && assets.length > 0 && !draftOnly;
   const showContext = chips.length > 0 && !draftOnly;
   return (
     <>

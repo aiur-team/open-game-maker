@@ -252,7 +252,7 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const body = await parseBody(c, RegisterGameBody);
     const ownerId = body.ownerId ?? actor.userId;
-    requireImportOwner(deps.db, ownerId);
+    requireImportOwner(deps.db, actor, ownerId);
     // The instance's unit and env file follow the builder's `ogm-aiur@<repository>` convention, so a registration that
     // only names the port and checkout still lands on the daemon row the fleet and the Commands poller read.
     const instance = body.repo.name.toLowerCase();

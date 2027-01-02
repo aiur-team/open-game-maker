@@ -28,3 +28,27 @@ test('the update chat of an imported game keeps the look of every chat', async (
   await expect(chosen).toHaveCSS('color', 'rgb(15, 14, 22)');
   await expectSameInEveryTheme(page, page.getByRole('main'));
 });
+
+test('the notice of a new original stays readable above its two buttons on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
+  await installAuthRoutes(page, { signedIn: true });
+  await installBuildRoutes(page);
+  const notice = {
+    id: 'n1',
+    kind: 'upstream.update',
+    title: 'Original updated: Lantern',
+    body: '3 new commits, 1111111 \u2192 2222222. Latest: Add a boss',
+    data: { gameId: job.gameId, revision: '2'.repeat(40) },
+  };
+  await page.route(/\/notifications\?/u, (route) =>
+    authenticatedJson(route, route.request().url().includes('upstream.update') ? [notice] : []),
+  );
+  await page.route(/\/notifications\/stream/u, (route) =>
+    route.fulfill({ contentType: 'text/event-stream', body: 'event: cursor\ndata: 1\n\n' }),
+  );
+  await page.goto('/all');
+  const toast = page.locator('.notify-choices');
+  await expect(toast.getByRole('button', { name: 'Integrate with an agent' })).toBeVisible();
+  expect((await toast.boundingBox())!.height).toBeLessThan(150);
+});
