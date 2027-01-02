@@ -1,7 +1,8 @@
 /** The second half of play in `gm qa inputs`: every control the game declares has to change it by itself (#4896). */
-import { AT_FIRST, EachControl, type Look } from '../src/qa/each-control';
+import { AT_FIRST, EachControl, type Look, type Verdict } from '../src/qa/each-control';
 import { blindSteps, pressCounts } from '../src/qa/input-check';
 import { pressAnswer, SCREEN_SHARE, type StateSample } from '../src/qa/play-state';
+import { SideEffects, stateLook } from '../src/qa/side-effects';
 import { changedCells, type Grid } from '../src/qa/reach';
 import type { GameState } from './game-state';
 import { controlSet, MOVES, shownControls, type Try } from './input-hands';
@@ -62,6 +63,9 @@ export async function answersAgain(
   return verdict() === 'proven';
 }
 
+/** Why a control is left open that was proven. */
+const MORE = 'it seems to change more than inputs.changes says';
+
 const quoted = (names: readonly string[]): string => names.map((name) => `"${name}"`).join(', ');
 
 /** In an order left to chance, so that no press always gets the same part of a round of the game. */
@@ -119,6 +123,9 @@ class EachPlay {
     const left = !(await player.inPlay());
     const answer = after && state.onlyPlaced(control, pressAnswer(idle, after));
     if (answer?.quiet.length) this.#lives = true;
+    /* What changes as play ends belongs to its end. */
+    const sides = after && !left && Object.keys(player.plan.changes).length ? stateLook(idle, after) : undefined;
+    if (sides) this.effects.add(control?.name, sides);
     this.#looks += 1;
     if (state.lag > PROMPT_MS) this.#slow += 1;
     /* A hero who turns where he stands changes the picture too: only his place counts where the game gives it. */
@@ -127,6 +134,38 @@ class EachPlay {
     else if (control && !MOVES.test(control.name) && cells >= SCREEN_SHARE * pictures[0]!.length)
       if ((await this.game.opened(control, pictures, pictured)) || this.game.brief()) this.#screens.add(control.name);
     return { fields: answer?.answered ?? [], cells, left };
+  }
+
+  readonly effects = new SideEffects();
+
+  /** What a control may change, as the game declares it. */
+  #may({ name }: Try): string[] | undefined {
+    return this.game.player.plan.changes[actionOf(name)];
+  }
+
+  /** Whether the control has to be pressed on, since it seems to change more than it may. */
+  #suspected(control: Try): boolean {
+    const may = this.#may(control);
+    return !!may && this.effects.suspects(control.name, may);
+  }
+
+  /** What the presses of these controls changed beside what they may. */
+  beside(controls: readonly Try[]) {
+    const came = { faults: [] as string[], open: [] as string[], said: [] as string[] };
+    const unchecked = new Map<string, string[]>();
+    for (const control of controls) {
+      const may = this.#may(control);
+      if (!may) continue;
+      const fault = this.effects.fault(control.name, may);
+      const doubt = this.effects.doubt(control.name, may);
+      const why = this.effects.unchecked(control.name, may);
+      if (fault) came.faults.push(fault);
+      else if (this.#suspected(control)) came.open.push(control.name);
+      else if (doubt) came.said.push(doubt);
+      if (!fault && why) unchecked.set(why, [...(unchecked.get(why) ?? []), control.name]);
+    }
+    for (const [why, names] of unchecked) came.said.push(`not checked what ${quoted(names)} may change: ${why}`);
+    return came;
   }
 
   /** Back into play from where a control led, as a player would go, or by a new round. */
@@ -176,11 +215,15 @@ class EachPlay {
       open.delete(name);
       found[as].push(name);
     };
-    while (open.size && !this.game.over()) {
+    const suspected = () => controls.filter((one) => found.proven.includes(one.name) && this.#suspected(one));
+    for (let more = suspected(); (open.size || more.length) && !this.game.over(); more = suspected()) {
       /* Whoever only goes one way soon stands at a wall: the other ways go on until the last of them is proven. */
       const moving = [...open.keys()].some((name) => MOVES.test(name));
       const pressed = controls.filter(
-        ({ name }) => open.has(name) || (moving && found.proven.includes(name) && MOVES.test(name)),
+        (one) =>
+          open.has(one.name) ||
+          more.includes(one) ||
+          (moving && found.proven.includes(one.name) && MOVES.test(one.name)),
       );
       for (const control of shuffled([...pressed, ...WAITS])) {
         if (this.game.over()) break;
@@ -220,8 +263,9 @@ class EachPlay {
   ): Promise<'proven' | 'nothing' | 'unclear' | 'open' | 'away'> {
     let lost = 0;
     let pair: (Offered | undefined)[] = [];
+    let verdict: Verdict;
     while (!this.game.over()) {
-      if (lost >= MOMENT_TRIES) return 'away';
+      if (lost >= MOMENT_TRIES) return verdict ?? 'away';
       await this.game.again();
       let there = true;
       for (const places of way) {
@@ -245,10 +289,10 @@ class EachPlay {
         lost += 1;
         continue;
       }
-      const verdict = this.proof.verdict(control.name, this.game.brief());
-      if (verdict) return verdict;
+      verdict ??= this.proof.verdict(control.name, this.game.brief());
+      if (verdict && !(verdict === 'proven' && this.#suspected(control))) return verdict;
     }
-    return 'open';
+    return verdict ?? 'open';
   }
 }
 
@@ -305,17 +349,26 @@ async function atOtherMoments(game: EachGame, offered: readonly Offered[]) {
       control,
       steps.map((step) => places(step)),
     );
+    const proven = () => {
+      const { faults, open, said } = moment.beside([control]);
+      came.faults.push(...faults);
+      came.open.push(...open);
+      came.said.push(...said);
+      if (open.length) came.doubt ??= MORE;
+    };
     /* Another set has it at another place: the one that is up from the start is proven as any control is. */
     if (verdict === 'away' && places(actionOf(control.name)).length > 1) {
       await game.again();
-      const { proven } = await moment.inTurn([control]);
-      if (proven.length) {
+      if ((await moment.inTurn([control])).proven.length) {
         came.said.push(`${control.name} changed the game`);
+        proven();
         continue;
       }
     }
-    if (verdict === 'proven') came.said.push(`${says}, and works after ${then}`);
-    else if (verdict === 'nothing' && !moment.doubt) came.faults.push(`${says}, and nothing after ${then} either`);
+    if (verdict === 'proven') {
+      came.said.push(`${says}, and works after ${then}`);
+      proven();
+    } else if (verdict === 'nothing' && !moment.doubt) came.faults.push(`${says}, and nothing after ${then} either`);
     else {
       came.open.push(control.name);
       came.doubt ??= verdict === 'away' ? `${then} did not get there` : moment.doubt;
@@ -338,6 +391,8 @@ export async function provesEach(game: EachGame): Promise<string> {
   const play = new EachPlay(game);
   const found = await play.inTurn(controls.filter(({ name }) => !player.plan.doesNothing[actionOf(name)]));
   const dead = play.doubt ? [] : found.nothing;
+  /* One that is never pressed, as it has no other moment, is said to be not checked. */
+  const beside = play.beside(controls.filter(({ name }) => !player.plan.doesNothing[actionOf(name)]?.then));
   const other = await atOtherMoments(game, offered);
   const faults = [
     ...(dead.length ? [`${quoted(dead)} did nothing: make it work, or say when in inputs.doesNothing`] : []),
@@ -345,20 +400,26 @@ export async function provesEach(game: EachGame): Promise<string> {
     ...(found.away.length
       ? [`${quoted(found.away)} never came on the screen in play: say in inputs.doesNothing how to get to it`]
       : []),
+    ...beside.faults,
     ...other.faults,
   ];
   if (faults.length) throw new NothingMoved(faults.join('; '));
-  const open = [...(play.doubt ? found.nothing : []), ...found.unclear, ...found.open, ...other.open];
+  const open = new Set([
+    ...(play.doubt ? found.nothing : []),
+    ...[...found.unclear, ...found.open, ...beside.open, ...other.open],
+  ]);
   const proven = found.proven.join(', ') || 'none';
-  if (open.length) {
+  if (open.size) {
     const why =
       (other.open.length ? other.doubt : undefined) ??
       play.doubt ??
+      (beside.open.length ? MORE : undefined) ??
       'the time ran out, or it answers only now and then';
-    throw new Error(`no result for ${quoted(open)}, a person has to look: ${why}; proven: ${proven}`);
+    throw new Error(`no result for ${quoted([...open])}, a person has to look: ${why}; proven: ${proven}`);
   }
   return [
     `each control by itself changed the game: ${proven}`,
+    ...beside.said,
     ...other.said,
     ...untried,
     ...(play.plays(found.proven) ? [] : [`${await game.plays()} changed the game`]),
