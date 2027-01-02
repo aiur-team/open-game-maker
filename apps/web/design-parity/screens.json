@@ -12196,7 +12196,8 @@
         "apps/web/src/tokens.css"
       ],
       "resources": ["prototypes/ui/editor-properties/", "apps/web/design-parity/fonts/"],
-      "own": ["apps/web/src/features/editor/properties/", "apps/web/src/components/glass/glass-editor-find.css"]
+      "own": ["apps/web/src/features/editor/properties/", "apps/web/src/components/glass/glass-editor-find.css"],
+      "known": ["390x844 done"]
     },
     "editor-one-landscape": {
       "source": "prototypes/ui/editor-properties/design.json",
