@@ -96,6 +96,20 @@ describe('whose rights an agent has', () => {
     expect((await send(`/games/${OTHERS_GAME}`, headers)).status).toBe(200);
   });
 
+  it('reads Commands and the task list for an administrator, and not for a maker', async () => {
+    const { agent, role, send } = await agentFixture();
+    const { headers } = await agent();
+    const statuses = async () => {
+      const seen = [];
+      for (const path of ['/me/commands', '/me/tasks', '/me/executor/thread'])
+        seen.push((await send(path, headers)).status);
+      return seen;
+    };
+    expect(await statuses()).toEqual([403, 403, 403]);
+    role(EMAIL, 'admin');
+    expect(await statuses()).toEqual([200, 200, 403]);
+  });
+
   it('leaves the word that an input fault may pass to the instance owner in person', async () => {
     const { agent, deps, send, user } = await agentFixture();
     deps.config.instanceOwnerId = user.id;

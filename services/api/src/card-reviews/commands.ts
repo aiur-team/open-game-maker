@@ -83,7 +83,7 @@ async function openOf(deps: AppDeps, cards: Card[]): Promise<{ cards: Card[]; in
 }
 
 /**
- * The relay's review cards (`card.json` rounds and worker questions) as core Commands for the instance owner, so the
+ * The relay's review cards (`card.json` rounds and worker questions) as core Commands, so the
  * Tasks and Reviews screens show them without aiur (#3441): recent, not yet answered or dismissed in the app, on an open ticket.
  * Empty when `OGM_REVIEW_CARDS_DIR` is unset. Never throws: anything unreadable is left out and marks the read
  * incomplete.

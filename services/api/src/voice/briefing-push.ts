@@ -7,6 +7,7 @@ import { sizeClassRow } from '../budget/estimate.js';
 import { getBudgetSettings, type BudgetDefaults } from '../budget/settings.js';
 import { budgetStatus } from '../budget/status.js';
 import { toUnits } from '../budget/units.js';
+import { userOwnsCommands } from '../commands/owner.js';
 import { parseCommandOptions } from '../job-commands/options.js';
 import { decisionFocus } from './decision-focus.js';
 import type { QuestionSession } from './question-session.js';
@@ -147,7 +148,7 @@ export async function buildBriefing(deps: BriefingDeps, target: VoiceTarget): Pr
     ? (deps.db.select().from(schema.jobProjections).where(eq(schema.jobProjections.jobId, job.id)).get()?.stageText ??
       job.state)
     : null;
-  const mayReadCommands = !!deps.instanceOwnerId && target.creator_id === deps.instanceOwnerId;
+  const mayReadCommands = userOwnsCommands(deps.db, target.creator_id, deps.instanceOwnerId);
   const session =
     mayReadCommands && target.kind === 'questions' && deps.questionSession
       ? await deps.questionSession(target.game_id)

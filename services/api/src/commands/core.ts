@@ -5,9 +5,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { CommandAnswerBody } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { isReviewAdmin } from '../games/review-admin.js';
 import { HttpError } from '../app/errors.js';
-import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { isForCreator } from '../job-commands/correlate.js';
@@ -56,7 +54,7 @@ export function owner(c: import('hono').Context<ApiBindings>): {
   daemon: 'core' | 'pc';
   repo?: { owner: string; name: string };
 } {
-  const principal = instanceOwner(c);
+  const principal = requireCommandOwner(c).userId;
   const deps = c.get('deps');
   refuseAiurOff(deps);
   const daemon = c.req.query('daemon') ?? 'core';
@@ -64,16 +62,6 @@ export function owner(c: import('hono').Context<ApiBindings>): {
   const found = coreDaemon(deps, daemon);
   if (!found) throw new HttpError(503, 'core_daemon_unavailable');
   return { ...found, principal, daemon };
-}
-// The instance owner's own account, checked without reaching a daemon.
-export function instanceOwner(c: import('hono').Context<ApiBindings>): string {
-  requireCommandOwner(c);
-  const deps = c.get('deps');
-  const user = requirePrincipal(c, ['user']);
-  const ownerId = deps.config.instanceOwnerId;
-  if (!ownerId || user.userId !== ownerId || (!isReviewAdmin(deps, user) && user.capability !== 'creator'))
-    throw new HttpError(403, 'forbidden');
-  return user.userId;
 }
 export function coreDaemon(
   deps: AppDeps,
@@ -101,7 +89,7 @@ function validated(decision: Decision): GameCommand {
 
 export default new Hono<ApiBindings>()
   .get('/me/core-commands', async (c) => {
-    instanceOwner(c);
+    requireCommandOwner(c);
     const deps = c.get('deps');
     if (aiurOff(deps)) return c.json({ commands: [], targets: [], targetsUnavailable: false, ...AIUR_OFF });
     const entries = coreEntries(deps);
