@@ -156,8 +156,12 @@ const JOB = {
 /** The conversation opens from its message bar; the boards show the game's picture above it. */
 async function openChat(page: Page) {
   await page.locator('.ogm-board.ev').waitFor(timeout);
+  /* On a computer only a sent message opens it, and one that is open stays open: it opens in a narrower window. */
+  const size = page.viewportSize()!;
+  if (size.width >= 1024) await page.setViewportSize({ ...size, width: 1000 });
   await page.locator('.edit-workspace-chat aiur-composer textarea').click(timeout);
   await page.locator('.edit-workspace-chat .chat-head').waitFor(timeout);
+  if (size.width >= 1024) await page.setViewportSize(size);
   await page.addStyleTag({
     content: `.edit-workspace-game::after{content:'';position:absolute;inset:0;background:url('/_blob/${VALLEY}') center/cover}`,
   });
