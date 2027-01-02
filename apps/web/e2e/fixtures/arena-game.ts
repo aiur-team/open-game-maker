@@ -4,7 +4,7 @@ import type { EditorRing, HeldThing } from '@ogm/contracts/game';
 import { DesignDocSchema, type DesignDoc } from '@ogm/contracts/browser';
 
 /* From the source, for the parts of `createHd2d` that need no renderer. */
-import { boot } from '../../../../packages/sdk/src/core';
+import { arenaWaves, boot } from '../../../../packages/sdk/src/core';
 import { linkHd2d } from '../../../../packages/sdk/src/core/hd2d-link';
 import { savedScene } from '../../../../packages/sdk/src/hd2d/saved';
 import { createCounterGame, type CounterSave } from '../../../../packages/sdk/src/test/fixtures/counter-game';
@@ -12,7 +12,8 @@ import { createCounterGame, type CounterSave } from '../../../../packages/sdk/sr
 /*
  * An SDK game with an arena, for Editor v2's specs. Its run counts its steps. The arena is 8 by 16 cells inside walls,
  * with one thing to a cell, and its things walk to the right while it plays. It has no model for an asset named
- * `unshipped`, which only its arena finds out. Its level has the same floor and walls, and takes everything but a boss.
+ * `unshipped`, which only its arena finds out. Where its manifest says it plays waves, a thing at the right wall is down,
+ * and the next wave comes when the last one is. Its level has the same floor and walls, and takes everything but a boss.
  */
 const COLUMNS = 8;
 const ROWS = 16;
@@ -22,6 +23,8 @@ const isWall = (x: number, z: number) => x === 0 || x === COLUMNS - 1 || z < WAL
 type Design = Partial<DesignDoc>;
 let arena: ArenaPlacement[] | undefined;
 let level: string[] = [];
+/* The waves that are still to come. */
+let waves: ArenaPlacement[][] = [];
 let playing = false;
 /* What the editor set for this test. */
 let tests: Record<string, unknown> = {};
@@ -106,7 +109,9 @@ const game: GameModule<Design, CounterSave> = {
         if (phase !== 'close' && layout.some(({ asset }) => asset?.includes('unshipped')))
           throw new Error('This build has no model for it.');
         playing = phase === 'play';
-        arena = phase === 'close' ? undefined : layout;
+        const ids = playing && manifest.editor?.waves ? arenaWaves(layout) : [];
+        waves = ids.map((wave) => layout.filter(({ id }) => wave.includes(id)));
+        arena = phase === 'close' ? undefined : (waves.shift() ?? layout);
       },
       setTest: (values: Record<string, unknown>) => void (tests = values),
       editorAction: (id: string) => void actions.push(id),
@@ -131,6 +136,7 @@ if (own) hasLight(own);
 runtime.onStep(() => {
   if (arena) {
     if (playing && tests['test.still'] !== true) for (const thing of arena) thing.position[0] += 0.02;
+    if (waves.length && arena.every(({ position }) => position[0] >= COLUMNS - 1)) arena = waves.shift();
     return;
   }
   const save = runtime.instance.serialize();

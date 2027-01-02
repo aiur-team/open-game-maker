@@ -117,9 +117,9 @@ const LockMark = () => (
   </span>
 );
 
-const WaveNumber = ({ wave }: { wave?: number }) =>
+const WaveNumber = ({ wave, refused }: { wave?: number; refused?: boolean }) =>
   wave && wave > 1 ? (
-    <span className="mark" data-wave>
+    <span className="mark" data-wave data-refused={refused || undefined}>
       {wave}
     </span>
   ) : null;
@@ -142,7 +142,7 @@ function Ring({ id, locked, wave, inGame, children }: RingProps) {
   return box ? (
     <div className="ent" style={box}>
       {inGame ? null : <div className="selring" data-locked={locked} data-refused={refused || undefined} />}
-      {locked ? <LockMark /> : <WaveNumber wave={wave} />}
+      {locked ? <LockMark /> : <WaveNumber wave={wave} refused={refused} />}
       {children}
     </div>
   ) : null;

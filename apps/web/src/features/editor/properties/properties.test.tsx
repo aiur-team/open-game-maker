@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ArenaPlacement, ControlDecl, EditorCategory, EditorField, Entity } from '@ogm/contracts/browser';
 
+import { useCanvasView } from '../canvas-view';
 import type { PanelChange } from '../panel-changes';
 import Properties from '../slots/properties';
 import { usePlacedThings } from '../tools/placed-things';
@@ -184,11 +185,33 @@ it('has a wave where the game plays waves, numbered on the canvas from the secon
   expect(rows()).toEqual([...VALUES.slice(0, 3), 'Wave', ...VALUES.slice(3), 'Copy', 'Lock', 'Delete']);
   press('Wave more');
   expect(placement(editor).wave).toBe(2);
+  /* Over a spot the game refuses it is red, as its ring. */
+  act(() => useCanvasView.setState({ refused: true }));
+  expect(document.querySelector('.mark[data-wave]')).toHaveAttribute('data-refused');
+  act(() => useCanvasView.setState({ refused: undefined }));
   await select(editor, 'two');
   expect(document.querySelector('.mark[data-wave]')).toHaveTextContent('2');
   await editor.press('Undo');
   expect(placement(editor)).not.toHaveProperty('wave');
   expect(document.querySelector('.mark[data-wave]')).toBeNull();
+  /* No number past the last wave, and no step of Undo that does nothing. */
+  await select(editor, 'one');
+  type('Wave', '50');
+  press('Wave more');
+  expect(placement(editor).wave).toBe(20);
+  await settle();
+  await editor.press('Undo');
+  expect(placement(editor)).not.toHaveProperty('wave');
+});
+
+it('gives a locked thing another wave, in a row that is not dim', async () => {
+  const editor = await arena({ manifest: { gizmos, editor: { waves: true } } as never });
+  await select(editor, 'one');
+  press('Lock');
+  expect(screen.getByRole('button', { name: 'X more' }).closest('[data-locked]')).not.toBeNull();
+  expect(screen.getByRole('button', { name: 'Wave more' }).closest('[data-locked]')).toBeNull();
+  press('Wave more');
+  expect(placement(editor)).toMatchObject({ wave: 2, thing: { locked: true } });
 });
 
 describe('a thing in the design', () => {
