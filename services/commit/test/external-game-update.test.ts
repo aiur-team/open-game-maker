@@ -308,36 +308,6 @@ describe('external game update limits', () => {
     expect(calls).toHaveLength(authenticatedCalls);
   });
 
-  it('gives the daily check a small budget of its own', async () => {
-    const { context, input, fetcher } = fixture();
-    const daily = createExternalUpdateChecker(context, undefined, DAILY_CHECK_READS);
-    const screen = createExternalUpdateChecker(context);
-    for (let index = 0; index < 3; index += 1) await daily({ ...input, gameId: `game-${index}` });
-    await expect(daily({ ...input, gameId: 'game-extra' })).rejects.toThrow('rate limited');
-    expect(fetcher).toHaveBeenCalledTimes(DAILY_CHECK_READS);
-    await expect(screen(input)).resolves.toMatchObject({ status: 'available' });
-  });
-
-  it('gives the screen what the daily check found', async () => {
-    const options: Options = { head: remotePin };
-    const { context, input } = fixture(options);
-    const cache: UpdateCache = new Map();
-    const daily = createExternalUpdateChecker(context, undefined, DAILY_CHECK_READS, cache);
-    const screen = createExternalUpdateChecker(context, undefined, undefined, cache);
-    const now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
-    try {
-      expect(await screen(input)).toMatchObject({ status: 'upToDate' });
-      options.head = latest;
-      clock.mockReturnValue(now + 900_001);
-      expect(await daily(input)).toMatchObject({ status: 'available' });
-      options.head = remotePin;
-      expect(await screen(input)).toMatchObject({ status: 'available' });
-    } finally {
-      clock.mockRestore();
-    }
-  });
-
   it('limits repeated cached checks for one game before they consume the shared budget', async () => {
     const { check, input, fetcher } = fixture();
     const now = Date.now();
@@ -368,6 +338,38 @@ describe('external game update limits', () => {
     await expect(check({ ...input, gameId: 'game-extra' })).rejects.toThrow('busy');
     release({ owner: 'alice', name: 'game', path: '', slug: 'game', visibility: 'private' });
     await Promise.all(running);
+  });
+});
+
+describe('external game daily check', () => {
+  it('gives the daily check a small budget of its own', async () => {
+    const { context, input, fetcher } = fixture();
+    const daily = createExternalUpdateChecker(context, undefined, DAILY_CHECK_READS);
+    const screen = createExternalUpdateChecker(context);
+    for (let index = 0; index < 3; index += 1) await daily({ ...input, gameId: `game-${index}` });
+    await expect(daily({ ...input, gameId: 'game-extra' })).rejects.toThrow('rate limited');
+    expect(fetcher).toHaveBeenCalledTimes(DAILY_CHECK_READS);
+    await expect(screen(input)).resolves.toMatchObject({ status: 'available' });
+  });
+
+  it('gives the screen what the daily check found', async () => {
+    const options: Options = { head: remotePin };
+    const { context, input } = fixture(options);
+    const cache: UpdateCache = new Map();
+    const daily = createExternalUpdateChecker(context, undefined, DAILY_CHECK_READS, cache);
+    const screen = createExternalUpdateChecker(context, undefined, undefined, cache);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      expect(await screen(input)).toMatchObject({ status: 'upToDate' });
+      options.head = latest;
+      clock.mockReturnValue(now + 900_001);
+      expect(await daily(input)).toMatchObject({ status: 'available' });
+      options.head = remotePin;
+      expect(await screen(input)).toMatchObject({ status: 'available' });
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
 
