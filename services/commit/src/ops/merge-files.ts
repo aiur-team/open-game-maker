@@ -16,9 +16,9 @@ type States = { before: State; here: State; offered: State };
 export type MergedFiles = {
   /** What changes in the repository's own files. */
   entries: (TreeEntry | InlineEntry)[];
-  /** Scenes, presets, fights and assets that both changed. Each is taken as offered, unless it is to be kept. */
+  /** Scenes, presets, fights, assets and, in a takeover, code that both changed. Each is taken as offered, unless it is to be kept. */
   saved: SavedClash[];
-  /** Files of code that both changed at the same place. */
+  /** Files of code that both changed at the same place, and nobody can choose between. */
   code: string[];
   /** The last state that both have. */
   before: State;
@@ -124,6 +124,26 @@ async function mergeFile(states: States, path: string, found: (FolderEntry | und
   }
 }
 
+/** A file of code that both changed at the same place, as it is once its maker chose whose counts there. */
+async function chosenFile(states: States, path: string, found: (FolderEntry | undefined)[], keep: Keep) {
+  const [base, here, offered] = found;
+  const change = (entry: FolderEntry | undefined) => (entry ? 'changed' : 'deleted');
+  const seen = createHash('sha256')
+    .update(here ? `${here.mode} ${here.sha}` : '')
+    .digest('hex');
+  const clash: SavedClash = { kind: 'code', id: path, name: path, here: change(here), offered: change(offered), seen };
+  const ours = keep(clash);
+  /* Only where both changed the same place does one of them count: the rest of both stays. */
+  if (base && here && offered && found.every(isPlainFile)) {
+    const texts = [states.before.text(base), states.here.text(here), states.offered.text(offered)];
+    const [was, mine, theirs] = (await Promise.all(texts)) as [string, string, string];
+    const content = await mergeText(was, mine, theirs, ours ? 'ours' : 'theirs');
+    const mode = here.mode === base.mode ? offered.mode : here.mode;
+    if (content !== undefined) return { clash, entry: { path, mode, type: 'blob' as const, content } };
+  }
+  return ours ? { clash } : { clash, entry: asOffered(path, offered, here) };
+}
+
 /** The credits follow from the lock, so they are written again when the lock was joined from two. */
 async function renderedCredits(
   { here }: States,
@@ -165,7 +185,20 @@ async function lastShared({ request, repository }: Target, ours: string, theirs:
  */
 export async function mergeFiles(
   { request, repository }: Target,
-  { ours, theirs, keep, base }: { ours: string; theirs: string; keep: Keep; base?: string },
+  {
+    ours,
+    theirs,
+    keep,
+    base,
+    chooseCode,
+  }: {
+    ours: string;
+    theirs: string;
+    keep: Keep;
+    base?: string;
+    /** Its maker chooses between two states of a file of code. Otherwise such a clash refuses it. */
+    chooseCode?: boolean;
+  },
 ): Promise<MergedFiles> {
   const [before, here, offered] = await Promise.all(
     [base ?? (await lastShared({ request, repository }, ours, theirs)), ours, theirs].map((sha) =>
@@ -200,7 +233,11 @@ export async function mergeFiles(
     else if (path !== 'scenery.json' && !isCredits(path)) {
       const merged = await mergeFile(states, path, found, clashes.settle(path, keep));
       if (merged) entries.push(merged);
-      else code.push(path);
+      else if (chooseCode && !isAssetFile(path)) {
+        const { clash, entry } = await chosenFile(states, path, found, keep);
+        saved.push(clash);
+        if (entry) entries.push(entry);
+      } else code.push(path);
     }
   }
   /* A lock that can't be read, or that credits one pack in two ways, is for its makers to put right. */

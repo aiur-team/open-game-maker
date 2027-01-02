@@ -3,6 +3,7 @@ import {
   OfferContents,
   type BoundaryVerdict,
   type CommitResult,
+  type DesignDoc,
   type MergePlan,
 } from '@ogm/contracts';
 import type { schema } from '@ogm/db';
@@ -19,7 +20,12 @@ import { ForkError } from './fork-source.js';
 type Offer = Pick<
   typeof schema.forkOffers.$inferSelect,
   'id' | 'targetGameId' | 'sourceGameId' | 'sourceBranchId' | 'toRev' | 'offeredCommit' | 'sourceBuildId' | 'contents'
->;
+> & {
+  /** For a takeover: the design that was released, which its version may have gone on from since. */
+  design?: DesignDoc;
+  /** The game of the two that is the copy. */
+  startGameId?: string;
+};
 
 /** Why a commit can't be merged into the original, for the one who asked: whose code clashes, or what it may not hold. */
 export function mergeRefusal(result: Extract<CommitResult, { ok: false }>): ForkError {
@@ -64,6 +70,8 @@ export async function planCommittedOffer(
     offeredCommit,
     base,
     saved,
+    startGameId: offer.startGameId ?? sourceGameId,
+    ...(offer.design ? { end: offer.design } : {}),
   };
   try {
     return await prepareTakenPlan(deps.sqlite, getDesignRuntime(deps).source, input, runtime.now());

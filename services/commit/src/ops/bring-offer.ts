@@ -1,38 +1,31 @@
 import { DesignDocSchema, isEditorSave, ROOT_GAME_PATH } from '@ogm/contracts';
 
 import { mainHead } from '../boundary/inputs.js';
-import { ontoLine, type Moved, type OfferCarrier } from '../offer-carrier.js';
+import { ontoLine, type Moved } from '../offer-carrier.js';
 import { refused } from '../result.js';
 import type { BoundaryVerdict, CommitResult, GameRepository, GitHubRequest } from '../types.js';
 import type { OperationContext } from './context.js';
 import { distributeDesign } from './distribute-design.js';
-import { holds } from '../source/commit-place.js';
 import { changedPaths, readGameFolder } from './game-folder.js';
 import { createCommit, createTree, type TreeEntry } from './git-data.js';
 import { isAutomation, travels } from './merge-files.js';
-import { digestOf, offerContents, stateAt, withChanges, type Side } from './offer-contents.js';
+import { madeFrom, sharedWith, sideAt, unrelated, type Both, type Repositories } from './exchanged.js';
+import { digestOf, offerContents, withChanges } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { statusOf, tipOf } from './save-version.js';
-import { findCommit, keepOffered, offeredHere, storedCommit } from './stored-commit.js';
+import { findCommit, keepOffered, offeredHere } from './stored-commit.js';
 import { checkOffered } from './take-offer.js';
 import { keptFromPublic } from './unreleased-work.js';
 
 type BringOffer = ExtractCommitOp<'bring_offer'>;
 type ReadOffer = ExtractCommitOp<'read_offer'>;
 type DropOffer = ExtractCommitOp<'drop_offer'>;
-type Repositories = { copy: GameRepository; original: GameRepository; carrier: OfferCarrier };
-
-const unrelated: CommitResult = {
-  ok: false,
-  unrelated: true,
-  verdict: { allowed: false, reasons: [{ code: 'denylist', detail: 'the copy and its original share no history' }] },
-};
 
 const nameOf = ({ owner, name }: GameRepository) => `${owner}/${name}`.toLowerCase();
 
 /** Undefined when one of them has no repository of its own: then nothing of one can be brought into the other. */
-async function repositoriesOf(
-  op: BringOffer | ReadOffer | DropOffer,
+export async function repositoriesOf(
+  op: { gameId: string; copyId: string },
   context: OperationContext,
 ): Promise<Repositories | undefined> {
   const [original, copy] = [await context.repos.resolve(op.gameId), await context.repos.resolve(op.copyId)];
@@ -75,71 +68,7 @@ async function savedSince(request: GitHubRequest, copy: GameRepository, version:
   });
 }
 
-/** The commit of the copy that an offer was made from: it says what the original has once it took the offer. */
-const madeFrom = (message: string) =>
-  /^offer: what is offered\n\nOffered-From: ([0-9a-f]{40})$/u.exec(message.trim())?.[1];
 const messageFor = (from: string) => `offer: what is offered\n\nOffered-From: ${from}`;
-
-const sideAt = async (request: GitHubRequest, repository: GameRepository, sha: string): Promise<Side> => ({
-  ...{ request, repository },
-  state: await stateAt(request, repository, sha),
-});
-
-/** The copy's maker can write all of the copy, so what it says of a commit counts only when the files agree. */
-const sameFiles = (one: Side, other: Side) =>
-  !changedPaths(one.state.entries, other.state.entries).some((path) => travels(path));
-
-/** One commit that both have. A copy without the original's history has another one with the same files for it. */
-type Both = { there: string; here: string };
-type Shared = {
-  /** What both have: the last commit first. */
-  shared: Both[];
-  /** The commit of the copy that the original has the contents of. */
-  since: string;
-};
-
-/** Where the copy started; undefined when it isn't known to be a copy of this original. */
-async function startOf(
-  { copy, original, carrier }: Repositories,
-  context: OperationContext,
-  { gameId, base }: { gameId: string; base: string },
-): Promise<Both | undefined> {
-  const ancestor = await carrier.ancestor({ ...copy, sha: base }, original);
-  if (!ancestor) return undefined;
-  if ('shared' in ancestor) return { there: ancestor.shared, here: ancestor.shared };
-  if (ancestor.noted.gameId !== gameId) return undefined;
-  const { request } = await context.app.forOwner(original.owner);
-  const { sha } = await storedCommit(context, request, gameId, original, ancestor.noted.sha);
-  if (!(await holds(request, original, sha, 'main'))) return undefined;
-  const own = await context.app.forOwner(copy.owner);
-  const [there, here] = [await sideAt(request, original, sha), await sideAt(own.request, copy, ancestor.first)];
-  return sameFiles(there, here) ? { there: sha, here: ancestor.first } : undefined;
-}
-
-async function sharedWith(
-  repositories: Repositories,
-  context: OperationContext,
-  { gameId, base, taken = [] }: { gameId: string; base: string; taken?: string[] | undefined },
-): Promise<Shared | undefined> {
-  const { copy, original } = repositories;
-  const start = await startOf(repositories, context, { gameId, base });
-  if (!start) return undefined;
-  const [here, there] = await Promise.all([copy, original].map(async ({ owner }) => context.app.forOwner(owner)));
-  for (const sha of taken) {
-    const own = await offeredHere(here!.request, copy, sha);
-    if (!own) continue;
-    const from = madeFrom((await findCommit(there!.request, original, sha))?.message ?? '');
-    if (!from || !(await holds(here!.request, copy, from, base))) continue;
-    if (!(await holds(there!.request, original, sha, 'main'))) continue;
-    if (await holds(there!.request, original, sha, start.there)) break;
-    if (own !== sha && !sameFiles(await sideAt(there!.request, original, sha), await sideAt(here!.request, copy, own)))
-      continue;
-    const last = { there: sha, here: own };
-    const holdsBoth = await holds(there!.request, original, start.there, sha);
-    return { shared: holdsBoth ? [last] : [last, start], since: from };
-  }
-  return { shared: [start], since: start.here };
-}
 
 /** Where the offer starts from, and what has to change there for it to hold all that is offered. */
 async function prepare(op: BringOffer | ReadOffer, context: OperationContext, repositories: Repositories) {
@@ -148,7 +77,10 @@ async function prepare(op: BringOffer | ReadOffer, context: OperationContext, re
   if (op.from !== undefined && !(await findCommit(request, copy, op.from)))
     return refused('denylist', 'the repository lacks the offered version');
   const base = op.from ?? (await mainHead(request, copy));
-  const both = await sharedWith(repositories, context, { gameId: op.gameId, base, taken: op.taken });
+  const both = await sharedWith(repositories, context, {
+    ...{ gameId: op.gameId, base, until: 'main', first: 'takeover' },
+    ...{ taken: op.taken, takeovers: op.takeovers },
+  });
   if (!both) return unrelated;
   const files = await distributeDesign(request, copy, base, DesignDocSchema.parse(JSON.parse(op.design)));
   const saves = op.from === undefined ? [] : await savedSince(request, copy, base);

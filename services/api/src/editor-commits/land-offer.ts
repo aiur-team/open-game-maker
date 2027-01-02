@@ -1,4 +1,4 @@
-import { MergePlanSchema } from '@ogm/contracts';
+import { MergePlanSchema, clashesInGit } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 
@@ -51,7 +51,7 @@ async function land(
   if (!row) return {};
   const { gameId } = row;
   const { carries, conflicts } = MergePlanSchema.parse(JSON.parse(row.planJson));
-  const choices = conflicts.filter(({ saved }) => saved?.kind === 'asset');
+  const choices = conflicts.filter(({ saved }) => saved && clashesInGit(saved));
   const take = choices.flatMap(({ saved, resolution }) =>
     resolution === 'ours' ? [{ id: saved!.id, seen: saved!.seen ?? '' }] : [],
   );

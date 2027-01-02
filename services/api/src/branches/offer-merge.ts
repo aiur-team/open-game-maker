@@ -135,14 +135,18 @@ export async function prepareTakenPlan(
     /** The design of the last commit that both have. */
     base: DesignDoc;
     saved: SavedClash[];
+    /** The copy: its first design holds the scenery that both started with. */
+    startGameId: string;
+    /** What is offered, when it isn't the source version's design at `toRev`. */
+    end?: DesignDoc;
   },
   now: Date,
 ): Promise<MergePlan> {
   const sourceBranch = resolveBranch(sqlite, input.sourceGameId, input.sourceBranchId);
   const targetBranch = resolveBranch(sqlite, input.gameId, input.targetBranchId);
   const [start, end, { doc: target }, manifest] = await Promise.all([
-    snapshotAt(sqlite, source, resolveBranch(sqlite, input.sourceGameId, 'main').id, 0),
-    snapshotAt(sqlite, source, sourceBranch.id, input.toRev),
+    snapshotAt(sqlite, source, resolveBranch(sqlite, input.startGameId, 'main').id, 0),
+    input.end ? { doc: input.end } : snapshotAt(sqlite, source, sourceBranch.id, input.toRev),
     snapshotAt(sqlite, source, targetBranch.id),
     manifestFor(source, targetBranch),
   ]);

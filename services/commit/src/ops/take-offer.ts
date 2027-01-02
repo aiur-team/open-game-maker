@@ -6,6 +6,7 @@ import type { OperationContext } from './context.js';
 import { changedPaths, readGameFolder, type FileChange } from './game-folder.js';
 import { holds } from '../source/commit-place.js';
 import { createCommit, createTree } from './git-data.js';
+import { madeFrom, tookOver } from './exchanged.js';
 import { mergeFiles, type Keep, type MergedFiles } from './merge-files.js';
 import { designOf, digestOf } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
@@ -87,6 +88,16 @@ export async function checkTaken(
   return evaluate(context, change, commits, await changesIn(change, commits.onto, commits.sha));
 }
 
+/**
+ * Whether `onto` has what an offer or a takeover goes on top of. A takeover can go on top of an offer that the original
+ * took: the copy holds that one as the commit it was made from.
+ */
+async function standsOn({ repository, request }: Omit<Change, 'gameId'>, parent: string, onto: string, over: boolean) {
+  if (await holds(request, repository, parent, onto)) return true;
+  const from = over && madeFrom((await findCommit(request, repository, parent))?.message ?? '');
+  return Boolean(from && (await holds(request, repository, from, onto)));
+}
+
 /** A commit with what is offered merged into `onto`, that no branch holds yet. The design in it stays as it was. */
 export async function mergeTaken(
   context: OperationContext,
@@ -95,12 +106,14 @@ export async function mergeTaken(
   onto: string,
 ): Promise<{ sha: string; merged: MergedFiles } | CommitResult> {
   /* An offer was shown as what it changes in its first parent: git could find another commit that both have. */
-  const parent = offer && (await findCommit(request, repository, theirs))?.parents[0]?.sha;
-  if (offer && !(parent && (await holds(request, repository, parent, onto))))
+  const commit = offer && (await findCommit(request, repository, theirs));
+  const parent = commit ? commit.parents[0]?.sha : undefined;
+  const over = Boolean(commit && tookOver(commit.message));
+  if (offer && !(parent && (await standsOn({ repository, request }, parent, onto, over))))
     return refused('denylist', 'the commit that the offer goes on top of is not there');
   const merged = await mergeFiles(
     { request, repository },
-    { ours: onto, theirs, keep, ...(parent ? { base: parent } : {}) },
+    { ours: onto, theirs, keep, chooseCode: over, ...(parent ? { base: parent } : {}) },
   );
   if (merged.code.length) return clashing(merged.code);
   const { data } = await request<{ tree: { sha: string } }>('GET /repos/{owner}/{repo}/git/commits/{commit_sha}', {

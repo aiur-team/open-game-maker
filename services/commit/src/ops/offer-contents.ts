@@ -31,9 +31,9 @@ type Offered = {
   after: Side;
   /** The files that differ. */
   changed: string[];
-  /** Where the commits of the copy start that are not in the original yet, and where they end. */
-  since: string;
-  base: string;
+  /** Where the commits of the copy start that are not in the original yet, and where they end; neither where nobody may read them. */
+  since?: string;
+  base?: string;
 };
 
 export async function stateAt(request: GitHubRequest, repository: GameRepository, sha: string): Promise<State> {
@@ -122,6 +122,7 @@ async function historyOf({
   since,
   base,
 }: Offered): Promise<OfferContents['history']> {
+  if (since === undefined || base === undefined) return { commits: [], count: 0 };
   const at = { owner: copy.owner, repo: copy.name, basehead: `${since}...${base}`, per_page: 100 };
   const route = 'GET /repos/{owner}/{repo}/compare/{basehead}';
   type Page = { total_commits: number; commits: { commit: { message: string; author: { date: string } } }[] };
