@@ -14,7 +14,7 @@ export type PlayManifest = {
   controlBindings?: Record<string, string>;
   inputs?: {
     actions?: Record<string, string>;
-    controls?: Record<string, { layout?: string; stick?: string }>;
+    controls?: Record<string, { layout?: string; stick?: string; landscape?: string }>;
     touch?: string;
     touchGroups?: unknown;
   };
@@ -132,13 +132,13 @@ export function startsInPlay(manifest: PlayManifest): boolean {
   return manifest.playArea !== false && manifest.playArea?.directToPlay === true;
 }
 
-/** The game's gameplay layout determines whether the host must draw a move stick. */
+/** The host must draw a move stick when the game's gameplay layout has one, and so has the one for a sideways screen. */
 export function expectsHostStick(manifest: PlayManifest): boolean {
   if (manifest.inputs?.touch === 'self') return false;
   const controls = manifest.inputs?.controls;
   if (controls) {
-    const set = controls.gameplay;
-    return set?.layout !== 'tap' && set?.stick === 'move';
+    const sets = [controls.gameplay, controls[controls.gameplay?.landscape ?? 'gameplay']];
+    return sets.every((set) => set?.layout !== 'tap' && set?.stick === 'move');
   }
   return (
     !manifest.inputs?.touchGroups && manifest.inputs?.touch !== 'self' && manifest.inputs?.actions?.move === 'stick'

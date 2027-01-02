@@ -3,6 +3,8 @@ import { dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
 
+import { askedControls, type ControlSet } from '@ogm/contracts/input';
+
 export function findControlsGame(cwd: string): string | undefined {
   let current = resolve(cwd);
   for (;;) {
@@ -132,10 +134,26 @@ function literal(expression: ts.Expression): unknown {
 }
 
 /** The host maps a controller from `externalGamepadMappings` alone once it exists, so a set without an entry gets a dead controller. */
-export function setsWithoutPadMapping(inputs: unknown, sets: string[]): string[] {
+export function setsWithoutPadMapping(inputs: unknown, controls: Record<string, ControlSet> = {}): string[] {
   const mappings = (inputs as { externalGamepadMappings?: unknown }).externalGamepadMappings;
   if (!mappings || typeof mappings !== 'object') return [];
-  return sets
+  return Object.keys(askedControls(controls))
     .filter((name) => !Object.hasOwn(mappings, name))
     .map((name) => `inputs.externalGamepadMappings: ${name} has no entry, so a controller does nothing there`);
+}
+
+/** A set that stands in sideways has to be one the host can swap in without the game knowing. */
+export function landscapeErrors(controls: Record<string, ControlSet> = {}): string[] {
+  return Object.entries(controls).flatMap(([name, set]) => {
+    if (!set.landscape) return [];
+    const other = Object.hasOwn(controls, set.landscape) ? controls[set.landscape]! : undefined;
+    const at = `inputs.controls.${name}: landscape ${set.landscape}`;
+    if (!other || other === set || set.landscape === 'gameplay')
+      return [`${at} must name another declared set, never gameplay`];
+    const pointers = [set, other].map(({ pointer, pc }) => JSON.stringify([pointer, pc]));
+    return [
+      ...(other.landscape ? [`${at} must not name a landscape set itself`] : []),
+      ...(pointers[0] === pointers[1] ? [] : [`${at} must have the same pointer and pc`]),
+    ];
+  });
 }

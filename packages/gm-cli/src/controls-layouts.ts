@@ -1,6 +1,7 @@
 import { diamondPlaces, rowSide } from '@gm/host';
 import type { ControlSet } from '@ogm/contracts';
 import { gameManifestSchema } from '@ogm/contracts/game';
+import { askedControls } from '@ogm/contracts/input';
 
 import type { GmContext } from './command.js';
 import { checkControls } from './controls-check.js';
@@ -31,7 +32,7 @@ interface Drawn {
   left: string;
   diamond: boolean;
   places: { button: Button; place: string }[];
-  /** The set this one rearranges for another screen size. */
+  /** The set this one stands in for on a sideways screen, or rearranges for another screen size. */
   variantOf?: string;
 }
 
@@ -234,6 +235,15 @@ function differences(set: Drawn, home: Drawn | undefined): string[] {
   return differs;
 }
 
+/** Shared places among the sets a player can meet one after another: those for upright, and those for sideways. */
+function sharedByShape(controls: Record<string, ControlSet>, drawn: Drawn[]): string[] {
+  const shapes = [false, true].map((landscape) => {
+    const sets = new Set(Object.values(askedControls(controls, landscape)));
+    return sharedPlaces(drawn.filter(({ name }) => sets.has(controls[name]!)));
+  });
+  return [...new Set(shapes.flat())];
+}
+
 /** Group a game's control sets by the layout a player sees, and say where they drift from one layout per game. */
 export function planControls(controls: Record<string, ControlSet>): ControlsPlan {
   const drawn = Object.entries(controls)
@@ -247,10 +257,11 @@ export function planControls(controls: Record<string, ControlSet>): ControlsPlan
   for (const set of drawn)
     set.variantOf = drawn.find(
       (other) =>
-        SIZE_SUFFIX.test(set.name) &&
-        set.name.replace(SIZE_SUFFIX, '') === other.name &&
-        other.left === set.left &&
-        actionsOf(other) === actionsOf(set),
+        controls[other.name]!.landscape === set.name ||
+        (SIZE_SUFFIX.test(set.name) &&
+          set.name.replace(SIZE_SUFFIX, '') === other.name &&
+          other.left === set.left &&
+          actionsOf(other) === actionsOf(set)),
     )?.name;
   const owners = layoutOwners(drawn);
   const home = drawn.find((set) => set.name === 'gameplay');
@@ -267,7 +278,7 @@ export function planControls(controls: Record<string, ControlSet>): ControlsPlan
       ...movedActions(drawn),
       ...drawn.flatMap(({ name }) => outsideDiamond(name, controls[name]!)),
     ],
-    shared: sharedPlaces(drawn),
+    shared: sharedByShape(controls, drawn),
   };
 }
 

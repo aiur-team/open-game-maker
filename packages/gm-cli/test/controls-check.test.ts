@@ -257,3 +257,32 @@ it('names each control set that a game mapping the controller per set leaves out
     'inputs.externalGamepadMappings: menu has no entry, so a controller does nothing there',
   ]);
 });
+
+it('takes another set for a sideways screen, and names one the host cannot swap in', () => {
+  const { gameplay } = inputs.controls;
+  const low = { layout: 'dpad', stick: 'move', buttons: [] };
+  const check = (controls: object, more: object = {}) => checkControls(game({ ...inputs, controls, ...more }));
+  const named = (landscape: string) => ({ ...gameplay, landscape });
+  expect(check({ gameplay: named('low'), low })).toEqual([]);
+  /* A controller never asks for it, so it needs no map of its own. */
+  const externalGamepadMappings = { gameplay: { move: 'leftStick' } };
+  expect(check({ gameplay: named('low'), low }, { externalGamepadMappings })).toEqual([]);
+
+  const other = 'must name another declared set, never gameplay';
+  expect(check({ gameplay: named('lwo'), low })).toEqual([`inputs.controls.gameplay: landscape lwo ${other}`]);
+  expect(check({ gameplay, low: { ...low, landscape: 'low' } })).toEqual([
+    `inputs.controls.low: landscape low ${other}`,
+  ]);
+  expect(check({ gameplay, menu: { ...low, landscape: 'gameplay' } })).toEqual([
+    `inputs.controls.menu: landscape gameplay ${other}`,
+  ]);
+  expect(check({ gameplay: named('low'), low: { ...low, landscape: 'flat' }, flat: low })).toEqual([
+    'inputs.controls.gameplay: landscape low must not name a landscape set itself',
+  ]);
+  const actions = { ...inputs.actions, at: 'stick', hit: 'button', alt: 'button', drag: 'button', zoom: 'axis' };
+  const pointer = { position: 'at', primary: 'hit', secondary: 'alt', drag: 'drag', zoom: 'zoom' };
+  const mouse = { layout: 'tap', kind: 'pointer', pointer, buttons: [] };
+  expect(check({ gameplay: named('mouse'), mouse }, { actions })).toEqual([
+    'inputs.controls.gameplay: landscape mouse must have the same pointer and pc',
+  ]);
+});
