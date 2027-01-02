@@ -245,6 +245,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/snapshots': 'POST',
   '/api/v1/games/:gameId/snapshots/:snapshotId': 'GET',
   '/api/v1/games/:gameId/source': 'GET',
+  '/api/v1/games/:gameId/takeover': 'GET POST',
   '/api/v1/games/:gameId/tickets/:ticket/claim': 'POST',
   '/api/v1/games/:gameId/tickets/:ticket/conversation': 'GET POST',
   '/api/v1/games/:gameId/tickets/:ticket/conversation/uploads': 'POST',
