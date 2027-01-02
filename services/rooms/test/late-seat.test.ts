@@ -93,6 +93,58 @@ describe('a connected seat that is late', () => {
     stopOwner();
   }, 20_000);
 
+  it('stops the match again when its line dies during the three beats', async () => {
+    const { room, guest, play, silent, stopOwner, stopGuest } = await match();
+    await sleep(1_500);
+    stopGuest();
+    silent.add(guest);
+    await waitFor(() => names(room).includes('guest'), 'waits for the guest', 4_000);
+    silent.delete(guest);
+    const stopBack = play(guest);
+    guest.send('net.pause.position', { epoch: room.state.epoch, tick: 90 });
+    await waitFor(() => room.state.matchResumeAt !== 0, 'the three beats', 3_000);
+    stopBack();
+    silent.add(guest);
+    await waitFor(() => room.state.matchPausedBy === '', 'the match goes on', 4_000);
+    // At once would be too early: the countdown is no silence.
+    await sleep(500);
+    expect(room.state.matchPausedBy).toBe('');
+    await waitFor(() => room.state.matchPausedBy === 'guest', 'stops for the guest again', 4_000);
+    stopOwner();
+  }, 25_000);
+
+  it('does not hold the next match for somebody the last one waited for', async () => {
+    const { room, owner, guest, silent, stopOwner, stopGuest } = await match();
+    await sleep(1_500);
+    stopGuest();
+    silent.add(guest);
+    await waitFor(() => names(room).includes('guest'), 'waits for the guest', 4_000);
+    const { epoch } = room.state;
+    owner.send('net.end.request', { epoch });
+    await waitFor(() => room.state.epoch === '', 'the match ends');
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '' && room.state.epoch !== epoch, 'the next match');
+    for (const page of [owner, guest]) page.send('net.pause.position', { epoch: room.state.epoch, tick: 0 });
+    await sleep(900);
+    expect(room.state.matchPausedBy).toBe('');
+    stopOwner();
+  }, 15_000);
+
+  it('only makes the match wait until every page runs an SDK that can stop on a common tick', async () => {
+    const { room, owner, guest, play } = await running();
+    const stopOwner = play(owner);
+    const stopGuest = play(guest);
+    await sleep(1_500);
+    stopGuest();
+    await sleep(3_000);
+    expect(room.state.matchPausedBy).toBe('');
+    for (const page of [owner, guest]) page.send('net.pause.position', { epoch: room.state.epoch, tick: 0 });
+    await waitFor(() => room.state.matchPausedBy === 'guest', 'paused for the guest', 3_500);
+    stopOwner();
+  }, 15_000);
+});
+
+describe('a match that waits for a late seat', () => {
   it('gives a seat that was heard again the whole time to answer', async () => {
     const { room, guest, seat, silent, stopOwner, stopGuest } = await match({ seatReconnectSec: 4 });
     await sleep(1_500);
@@ -147,54 +199,4 @@ describe('a connected seat that is late', () => {
     stopBack();
     stopOwner();
   }, 20_000);
-
-  it('stops the match again when its line dies during the three beats', async () => {
-    const { room, guest, play, silent, stopOwner, stopGuest } = await match();
-    await sleep(1_500);
-    stopGuest();
-    silent.add(guest);
-    await waitFor(() => names(room).includes('guest'), 'waits for the guest', 4_000);
-    silent.delete(guest);
-    const stopBack = play(guest);
-    guest.send('net.pause.position', { epoch: room.state.epoch, tick: 90 });
-    await waitFor(() => room.state.matchResumeAt !== 0, 'the three beats', 3_000);
-    stopBack();
-    silent.add(guest);
-    await waitFor(() => room.state.matchPausedBy === '', 'the match goes on', 4_000);
-    // At once would be too early: the countdown is no silence.
-    await sleep(500);
-    expect(room.state.matchPausedBy).toBe('');
-    await waitFor(() => room.state.matchPausedBy === 'guest', 'stops for the guest again', 4_000);
-    stopOwner();
-  }, 25_000);
-
-  it('does not hold the next match for somebody the last one waited for', async () => {
-    const { room, owner, guest, silent, stopOwner, stopGuest } = await match();
-    await sleep(1_500);
-    stopGuest();
-    silent.add(guest);
-    await waitFor(() => names(room).includes('guest'), 'waits for the guest', 4_000);
-    const { epoch } = room.state;
-    owner.send('net.end.request', { epoch });
-    await waitFor(() => room.state.epoch === '', 'the match ends');
-    owner.send('net.start.request', { force: true });
-    await waitFor(() => room.state.epoch !== '' && room.state.epoch !== epoch, 'the next match');
-    for (const page of [owner, guest]) page.send('net.pause.position', { epoch: room.state.epoch, tick: 0 });
-    await sleep(900);
-    expect(room.state.matchPausedBy).toBe('');
-    stopOwner();
-  }, 15_000);
-
-  it('only makes the match wait until every page runs an SDK that can stop on a common tick', async () => {
-    const { room, owner, guest, play } = await running();
-    const stopOwner = play(owner);
-    const stopGuest = play(guest);
-    await sleep(1_500);
-    stopGuest();
-    await sleep(3_000);
-    expect(room.state.matchPausedBy).toBe('');
-    for (const page of [owner, guest]) page.send('net.pause.position', { epoch: room.state.epoch, tick: 0 });
-    await waitFor(() => room.state.matchPausedBy === 'guest', 'paused for the guest', 3_500);
-    stopOwner();
-  }, 15_000);
 });
