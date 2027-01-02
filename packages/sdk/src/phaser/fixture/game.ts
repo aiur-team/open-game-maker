@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 
-import type { GameInstance } from '@ogm/contracts';
+import type { ActionFrame, GameInstance } from '@ogm/contracts';
 
 import { EventRing } from '../../core/events.js';
 import type { SdkHostApi } from '../../core/host-api.js';
 import { RuntimeImpl } from '../../core/runtime.js';
+import { cameraPresets } from '../camera-presets.js';
 import { createPhaserGame } from '../game.js';
 import { bindLifecycle } from '../lifecycle.js';
 
@@ -16,6 +17,7 @@ declare global {
       running(): boolean;
       frame(dt: number): void;
       play(fps: number): { timer: number; animation: number };
+      follow(fps: number, ownShare?: number): number;
       dispose(): void;
     };
   }
@@ -23,12 +25,15 @@ declare global {
 
 const deltas: number[] = [];
 class Level extends Phaser.Scene {
+  follow: (dt: number) => void = () => undefined;
+
   constructor() {
     super('level');
   }
 
   override update(_time: number, delta: number) {
     deltas.push(delta);
+    this.follow(delta / 1000);
   }
 }
 
@@ -70,6 +75,22 @@ window.__loop = {
       .once('animationcomplete', () => (at.animation = now));
     for (let frame = 1; frame <= 3 * fps; frame += 1) next((now = (frame * 1000) / fps));
     return at;
+  },
+  /** How far the camera got in half a second, to somebody who jumped 100 pixels away. */
+  follow(fps, ownShare) {
+    const scene = game.scene.getScene('level') as Level;
+    scene.data.set('level.bounds', { x: 0, y: 0, width: 4000, height: 4000 });
+    const camera = scene.cameras.main;
+    const at: [number, number, number] = [2000, 2000, 0];
+    const rig = cameraPresets.topdown(scene, camera);
+    rig.attach({ position: () => at }, 0);
+    if (ownShare) camera.setLerp(ownShare);
+    runtime.render(0);
+    const from = camera.scrollX;
+    at[0] += 100;
+    scene.follow = (dt) => rig.update(dt, {} as ActionFrame);
+    for (let frame = 0; frame < fps / 2; frame += 1) runtime.render(1 / fps);
+    return camera.scrollX - from;
   },
   dispose: () => bindLifecycle(runtime, game, 'level').dispose(),
 };

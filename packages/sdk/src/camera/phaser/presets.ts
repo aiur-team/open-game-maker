@@ -33,6 +33,9 @@ function worldToScreen(camera: Phaser.Cameras.Scene2D.Camera, point: Vec3): { x:
   };
 }
 
+/** The part of the way that a following camera takes in a sixtieth of a second. */
+const FOLLOW_SHARE = 0.1;
+
 function followingRig(
   id: 'iso' | 'topdown' | 'side',
   scene: Phaser.Scene,
@@ -40,6 +43,7 @@ function followingRig(
 ): CameraRig {
   const proxy = { x: 0, y: 0 };
   let target: { position(): Vec3 } | undefined;
+  let share = FOLLOW_SHARE;
   const bounds = levelBounds(scene);
   const zoom = scene.data.get('camera.zoom');
   camera.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
@@ -56,13 +60,18 @@ function followingRig(
       const [x, y] = nextTarget.position();
       proxy.x = x;
       proxy.y = y;
-      camera.startFollow(proxy, true, 0.1, 0.1);
+      share = FOLLOW_SHARE;
+      camera.startFollow(proxy, true, share, share);
     },
-    update() {
+    update(dt) {
       if (!target) return;
       const [x, y] = target.position();
       proxy.x = x;
       proxy.y = y;
+      /* Phaser takes its share once per drawn frame, however long that was. A game that set its own share keeps it. */
+      if (camera.lerp.x !== share || camera.lerp.y !== share) return;
+      share = 1 - (1 - FOLLOW_SHARE) ** (dt * 60);
+      camera.setLerp(share);
     },
     worldToScreen: (point) => worldToScreen(camera, point),
   };
