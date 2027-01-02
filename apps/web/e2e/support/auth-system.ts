@@ -17,11 +17,12 @@ export async function forwardSystemApi(page: Page, baseURL: string, system: Syst
     // A live event stream must not be buffered by route.fetch.
     if (
       incoming.pathname === '/api/v1/notifications/stream' ||
-      // WebKit takes a request sent on to another port for one to another site, and keeps the answer from the page.
-      (!isWebKit && route.request().method() === 'GET' && incoming.pathname === '/auth/get-session') ||
-      (!isWebKit &&
-        route.request().method() === 'GET' &&
-        (/\/jobs\/[^/]+\/chat$/.test(incoming.pathname) || /\/transactions$/.test(incoming.pathname)))
+      // WebKit takes a request sent on to another port for one to another site and keeps the answer from the page, so
+      // there an answer that ends goes through route.fetch. Its live streams stay cut off.
+      (route.request().method() === 'GET' &&
+        ((incoming.pathname === '/auth/get-session' && !isWebKit) ||
+          /\/jobs\/[^/]+\/chat$/.test(incoming.pathname) ||
+          (/\/transactions$/.test(incoming.pathname) && !(isWebKit && incoming.searchParams.get('format') === 'json'))))
     ) {
       return route.continue({ url: target.href });
     }

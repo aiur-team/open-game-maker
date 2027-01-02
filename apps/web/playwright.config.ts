@@ -30,7 +30,8 @@ const shardMatches = shard
     )
   : null;
 
-// OGM_WEB_E2E_BROWSER=webkit runs the same specs in Safari's engine (#4311). CI does not.
+// OGM_WEB_E2E_BROWSER=webkit runs specs in Safari's engine (#4311). CI does not. Specs that pass Chromium's own flags
+// or use its debugging protocol can't run there.
 // eslint-disable-next-line no-restricted-properties
 const inWebKit = process.env.OGM_WEB_E2E_BROWSER === 'webkit';
 
