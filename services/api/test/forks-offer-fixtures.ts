@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
+import { sha256Canonical } from '@ogm/design-log';
 import { eq } from 'drizzle-orm';
 import { expect } from 'vitest';
 
@@ -124,7 +125,7 @@ export async function publishOfferedFork(context: Awaited<ReturnType<typeof offe
       branchId: branch.id,
       buildId: build.id,
       headRev: branch.headRev,
-      sha256: 'f'.repeat(64),
+      sha256: sha256Canonical({ entries: {}, entityOps: {} }),
       entriesJson: '[]',
       entityOpsJson: '[]',
       foldSha: 'a'.repeat(40),

@@ -1,4 +1,4 @@
-import { gameFolder, type Build } from '@ogm/contracts';
+import { gameFolder } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import type { Actor } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
@@ -11,29 +11,18 @@ import { ensureMainBranch, stableId } from '../design/store.js';
 import { findGame, findVisibleGame, gameCreatorNames, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import type { ReleaseRuntime } from '../releases/service.js';
-import { aliasArtifact } from './alias-artifact.js';
+import { aliasArtifact, releasedDesign } from './alias-artifact.js';
 import { buildResponse } from './build-response.js';
 import { checkCopyRights, seesFiles } from './copy-check.js';
 import { copySource } from './copy-source.js';
-import { ForkError, requireRelease } from './fork-source.js';
+import { ForkError, requireRelease, type ForkResult } from './fork-source.js';
 import { findForksGame, forkRefusal, requireForkSource } from './forkable.js';
 import { readInheritedSaves, storeInheritedSaves } from './inherited-saves.js';
 import { mayOfferChange } from './permissions.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
 
-export { ForkError };
-export type ForkResult = {
-  game: {
-    id: string;
-    name: string;
-    ownerId: string;
-    visibility: 'public' | 'private';
-    forkedFrom: { gameId: string; releaseId: string };
-  };
-  build: Build;
-  release: null;
-};
+export { ForkError, type ForkResult };
 
 export async function forkGame(
   deps: AppDeps,
@@ -50,6 +39,7 @@ export async function forkGame(
   const source = requireRelease(deps, sourceGame.id, input.releaseId);
   const rights = await checkCopyRights(deps, runtime, sourceGame, source, input.visibility);
   if (rights.length) throw new ForkError('rights', 422, seesFiles(sourceGame, input.actor) ? { rights } : undefined);
+  const design = await releasedDesign(deps, source.release);
   const createdAt = runtime.now().toISOString();
   const gameId = stableId('g', runtime.now());
   const branchId = stableId('b', runtime.now());
@@ -104,7 +94,7 @@ export async function forkGame(
   };
   const copy = findGame(deps.db, gameId);
   const inherited = await readInheritedSaves(deps, copy, saves ?? []);
-  const cleanupArtifact = await aliasArtifact(deps.config.gamesRoot, source.build.artifactPath, gameId, buildId);
+  const cleanupArtifact = await aliasArtifact(deps.config.gamesRoot, source.build, { gameId, buildId, design });
   try {
     deps.db.transaction((tx) => {
       const branch = ensureMainBranch(deps.sqlite, gameId, { id: branchId, now: new Date(createdAt) });
