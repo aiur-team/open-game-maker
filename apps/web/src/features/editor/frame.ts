@@ -1,4 +1,4 @@
-import { startupTimer } from './frame-startup-timer';
+import { startGoesOn, startupTimer } from './frame-startup-timer';
 import { restoreDeadline } from './restore-deadline';
 import { frameRenderInfo } from './frame-render-info';
 import { seekFrameReplay } from './frame-replay-seek';
@@ -625,8 +625,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       onFault: pauses.faultsTo(options.onFault, () => disposed),
       onFatal: closeSceneWork,
       onError: (failure) => {
-        /* The game declined an optional command and keeps running. */
-        if (failure.code === 'unsupported' || failure.code === 'hd2d_rejected') return;
+        /* The game declined an optional command and keeps running, or its failed start is no news. */
+        if (['unsupported', 'hd2d_rejected'].includes(failure.code) || startGoesOn(failure.code, current)) return;
         if (failure.code === 'apply_failed') {
           if (designs.refuse(failure.message, failure.replyTo)) return;
           designs.lose();

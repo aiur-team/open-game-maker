@@ -126,7 +126,8 @@ import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
-import { PlayFailure, RELOADED_ONCE } from './PlayFailure';
+import { PlayFailure } from './PlayFailure';
+import { initialFrameState, useAutoRestart } from './auto-restart';
 import { frameSaveScope, playSaveScope, useSaveBranchScope } from './save-branch';
 import { usePlayOnly } from './play-only';
 import { usePlayerSaves } from './use-player-saves';
@@ -152,8 +153,6 @@ import { GameExtras, gameExtraElements, frameRoomFacts, playsOn, type GameExtraP
 import './game.css';
 import './game-prototype.css';
 import { useCreatorCapability } from '../../lib/api/capability';
-
-const initialFrameState: GameFrameState = { bridgeState: 'connecting', dropped: 0 };
 
 type GameTestState = {
   bridgeState: GameFrameState['bridgeState'];
@@ -213,7 +212,9 @@ export function GameScreen({
   isGameRouteRef.current = isGameRoute;
   const isScopeRoute = useMatch('/g/:gameId/assets/scope') !== null;
   const wantsEdit = searchParams.get('mode') === 'edit';
-  const [frameState, setFrameState] = useState(initialFrameState);
+  const [toldState, setFrameState] = useState(initialFrameState);
+  const [frameAttempt, setFrameAttempt] = useState(0);
+  const { frameState, restarts } = useAutoRestart(toldState, gameId, frameAttempt, setFrameAttempt);
   const externalGame = frameState.manifest?.capabilities.includes('external-game') === true;
   const snapshotsUnavailable = frameState.manifest?.capabilities.includes('no-snapshot') === true;
   const declaredControls = (frameState.manifest as typeof frameState.manifest & { controls?: unknown[] })?.controls;
@@ -391,7 +392,6 @@ export function GameScreen({
     mode === 'edit' &&
     sceneSelection !== null &&
     (frameState.bridgeState === 'error' || (sceneLoading && (liveHead === null || selectedSceneStatus === 'failed')));
-  const [frameAttempt, setFrameAttempt] = useState(0);
   const snapshotGeneration = useRef(0);
   const snapshotResumeGeneration = useRef<number | undefined>(undefined);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
@@ -576,14 +576,6 @@ export function GameScreen({
     setFrameState(initialFrameState);
     setAudioStartedAttempt(null);
   }, [gameId, branch, frameSnapshot, linkedSnapshot, activePreview?.buildId, frameAttempt]);
-  /* Retry once if the entry module, assets, or first-frame observer stalled on a busy host. */
-  const [autoRetried, setAutoRetried] = useState(false);
-  const autoRetrying = RELOADED_ONCE.has(frameState.errorCode ?? '') && !autoRetried;
-  useEffect(() => {
-    if (!autoRetrying) return;
-    setAutoRetried(true);
-    setFrameAttempt((attempt) => attempt + 1);
-  }, [autoRetrying]);
   /* A game with a build has an editor whatever its creation status says (a game without a repository still builds). */
   const uncreated = mode === 'edit' && noBuild && gameUncreated(game.data);
   const stage = useQuery({
@@ -1888,7 +1880,7 @@ export function GameScreen({
     build,
     buildId: runningBuildId,
     principalScope: verified ? JSON.stringify([session?.user?.id, session?.session?.id]) : undefined,
-    loadRestarts: Number(autoRetried),
+    loadRestarts: restarts,
   });
   /* The game confirmed the snapshot's payload: the review Play gate reads this from the app window. */
   const snapshotRestored =
@@ -1953,18 +1945,10 @@ export function GameScreen({
   useEffect(() => {
     if (!playtestHead || frameRef.current !== frameController) return;
     const unsupported = frameState.bridgeState === 'ready' && !sceneLoading;
-    const failed = selectedSceneStatus === 'failed' || (frameState.bridgeState === 'error' && !autoRetrying);
+    const failed = selectedSceneStatus === 'failed' || frameState.bridgeState === 'error';
     if (unsupported) pushToast('Could not open scene in the game');
     if (unsupported || failed) exitScenePlaytest();
-  }, [
-    autoRetrying,
-    exitScenePlaytest,
-    frameController,
-    frameState.bridgeState,
-    playtestHead,
-    sceneLoading,
-    selectedSceneStatus,
-  ]);
+  }, [exitScenePlaytest, frameController, frameState.bridgeState, playtestHead, sceneLoading, selectedSceneStatus]);
   useEffect(() => {
     // A scene test can play in the editor's frame. Leaving the selection restores a fresh game.
     if (sceneSelection === null && (resetSceneFrame.current || (sceneFrame && sceneFrame.frame === frameRef.current))) {
@@ -1976,10 +1960,7 @@ export function GameScreen({
   /** The lighting panel edits the running game, so it hides while the map covers it. */
   const [mapOpen, setMapOpen] = useState(false);
   const playFailed = useAskAgain(
-    (accessFailed ||
-      (frameState.bridgeState === 'error' && !autoRetrying) ||
-      designLoadFailed ||
-      linkedDesignUnavailable) &&
+    (accessFailed || frameState.bridgeState === 'error' || designLoadFailed || linkedDesignUnavailable) &&
       !(mode === 'edit' && mapOpen),
     [account, me, game, design, linkedDesign, snapshotAccess],
   );
@@ -1999,7 +1980,7 @@ export function GameScreen({
   const { reportFault, reportRestoreError } = usePlayTelemetry({
     gameId,
     buildId: runningBuildId,
-    frameState,
+    frameState: toldState,
     failed: playFailed,
     designLoadFailed,
   });
