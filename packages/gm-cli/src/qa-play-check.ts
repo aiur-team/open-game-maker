@@ -1,3 +1,5 @@
+import { controlsFor } from '@ogm/contracts/input';
+
 import { nudged } from './qa-play-blend.js';
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
 import { stateMoved, type StateInputChange } from './qa-play-state.js';
@@ -14,7 +16,7 @@ export type PlayManifest = {
   controlBindings?: Record<string, string>;
   inputs?: {
     actions?: Record<string, string>;
-    controls?: Record<string, { layout?: string; stick?: string }>;
+    controls?: Record<string, { layout?: string; stick?: string; landscape?: string }>;
     touch?: string;
     touchGroups?: unknown;
   };
@@ -132,17 +134,15 @@ export function startsInPlay(manifest: PlayManifest): boolean {
   return manifest.playArea !== false && manifest.playArea?.directToPlay === true;
 }
 
-/** The game's gameplay layout determines whether the host must draw a move stick. */
-export function expectsHostStick(manifest: PlayManifest): boolean {
+/** The gameplay layout of this screen's shape determines whether the host must draw a move stick. */
+export function expectsHostStick(manifest: PlayManifest, landscape = false): boolean {
   if (manifest.inputs?.touch === 'self') return false;
   const controls = manifest.inputs?.controls;
   if (controls) {
-    const set = controls.gameplay;
+    const set = controlsFor(controls, landscape).gameplay;
     return set?.layout !== 'tap' && set?.stick === 'move';
   }
-  return (
-    !manifest.inputs?.touchGroups && manifest.inputs?.touch !== 'self' && manifest.inputs?.actions?.move === 'stick'
-  );
+  return !manifest.inputs?.touchGroups && manifest.inputs?.actions?.move === 'stick';
 }
 
 /** The key bound to a move, rightward first: one step of the player when the host draws no stick. */

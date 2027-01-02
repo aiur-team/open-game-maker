@@ -6,7 +6,7 @@ import { missingPointerControls } from '../core/boot-capabilities.js';
 import type { BuildKind, Runtime } from '../core/runtime.js';
 import { loadReport } from '../shim-mgba/load-report.js';
 import type { ExternalGameContext, ExternalGameOptions, ExternalSavePort } from './boot.js';
-import { finishExternalSession, installExternalControls, prepareExternalClose } from './boot-input.js';
+import { connectTouches, finishExternalSession, installExternalControls, prepareExternalClose } from './boot-input.js';
 import { externalModule } from './boot-module.js';
 import { createExternalStorage, type ExternalStorage } from './storage.js';
 
@@ -194,6 +194,7 @@ export class ExternalSession<D> {
       if (this.lastSettings) this.adapter.settings?.(this.lastSettings);
       if (this.lastViewport) this.adapter.viewport?.(this.lastViewport);
       this.initialized = true;
+      connectTouches(this);
       if (this.checkpointPending) {
         this.checkpointPending = false;
         this.runtime.host.events.emit('checkpoint', {});

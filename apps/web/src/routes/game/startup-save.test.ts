@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
   tabId: 'tab_test',
 }));
 vi.mock('../../features/editor/api', () => api);
-import { saveOptions, selectStartupSave } from './startup-save';
+import { saveOptions } from './startup-save';
 import type { PlayerSaves } from './player-saves';
 import type { AwaySnapshot } from './away-pause';
 import { markSuccessor, readAway, rememberStored, scopedAway, storageKey, writeAway } from './away-storage';
@@ -327,7 +327,7 @@ describe('coming back to a game that names its run', () => {
     await expect(start(manifest)).resolves.toEqual({ saveSchemaVersion: 1, data: { profile, local: { seed: 4 } } });
   });
 
-  it('releases the away pause in the same tab and judges the run by when the player left', async () => {
+  it('keeps the away pause for a run it gives back, and judges that run by when the player left', async () => {
     const releaseAway = vi.fn();
     const save = { saveSchemaVersion: 1, data: { profile, local: { seed: 4 } } };
     await expect(start(blobs, { buildId: 'b', save, at: Date.now() - 30 * 60_000 }, releaseAway)).resolves.toEqual({
@@ -335,32 +335,22 @@ describe('coming back to a game that names its run', () => {
       data: { profile },
     });
     expect(releaseAway).toHaveBeenCalledOnce();
+    releaseAway.mockClear();
     await expect(start(blobs, { buildId: 'b', save, at: Date.now() - 60_000 }, releaseAway)).resolves.toEqual(save);
+    expect(releaseAway).not.toHaveBeenCalled();
   });
 
-  /* The game stores its first save only some seconds after the start; a reload before that lost the run (#5231). */
-  it.each([
-    ['keeps a recent run for a second reload, as old as it is', 1, true],
-    ['lets a run go that is over', 30, false],
-  ])('%s', async (_name, minutes, kept) => {
-    const key = storageKey('game', 'u');
-    const save = { saveSchemaVersion: 1, data: { profile, local: { seed: 4 } } };
-    const at = Date.now() - minutes * 60_000;
-    writeAway(key, { ...scopedAway('b', save, 'u', 'main', true), at });
-    const awayHold = { current: false };
-    const options = selectStartupSave({
-      scope: { gameId: 'game', buildId: 'b', playerId: 'u', branch: 'main', unavailable: false },
-      room: { current: undefined },
-      menu: { current: false },
-      awayHold,
-      openMenu: vi.fn(),
-      reportError: vi.fn(),
-      restorePlayer: true,
-      onSnapshotRestored: vi.fn(),
-    });
-    await options.startupRestore!(blobs);
-    expect(awayHold.current).toBe(false);
-    const note = readAway('game', 'b', 'u', { userId: 'u', branch: 'main' });
-    expect(note).toEqual(kept ? { buildId: 'b', save, at, inPlay: false } : undefined);
+  it('releases the away pause when the player left before the first save, or the save did not come', async () => {
+    const releaseAway = vi.fn();
+    const left = { buildId: 'b', at: Date.now() };
+    api.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
+    await expect(start(blobs, left, releaseAway)).resolves.toBeUndefined();
+    expect(releaseAway).toHaveBeenCalledOnce();
+    cloud({ profile, local: null }, minutesAgo(1));
+    await expect(start(blobs, left, releaseAway)).resolves.toBeDefined();
+    expect(releaseAway).toHaveBeenCalledTimes(2);
+    api.getOptionalSaves.mockRejectedValue(new Error('offline'));
+    await expect(start(blobs, left, releaseAway)).rejects.toThrow();
+    expect(releaseAway).toHaveBeenCalledTimes(3);
   });
 });

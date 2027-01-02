@@ -5616,6 +5616,765 @@
       ],
       "known": ["1440x900 frame"]
     },
+    "editor-change-going-live-phone": {
+      "source": "prototypes/ui/editor-review-loop/design.json",
+      "page": "going-live-phone",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-change-going-live",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".rl",
+          "live": ".editor-change .rl"
+        },
+        "state": {
+          "design": ".rl .pill",
+          "live": ".editor-change .pill"
+        },
+        "title": {
+          "design": ".rl-hd b",
+          "live": ".editor-change .rl-hd b"
+        },
+        "steps": {
+          "design": ".rl-steps",
+          "live": ".editor-change .rl-steps"
+        },
+        "done": {
+          "design": ".rl-steps li:first-child .rl-dot",
+          "live": ".editor-change .rl-steps li:first-child .rl-dot"
+        },
+        "now": {
+          "design": ".rl-steps .now",
+          "live": ".editor-change .rl-steps .now"
+        },
+        "last": {
+          "design": ".rl-steps li:last-child",
+          "live": ".editor-change .rl-steps li:last-child"
+        },
+        "progress": {
+          "design": ".rl > .bar",
+          "live": ".editor-change .rl > .bar"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/worker-builds/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/EditorReviewLoop.dc.html",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/components/glass/GlassEditorChange.tsx",
+        "apps/web/src/components/glass/glass-editor-change.css",
+        "apps/web/src/routes/game/EditChange.tsx",
+        "apps/web/src/components/glass/GlassEditorRelease.tsx",
+        "apps/web/src/routes/game/EditRelease.tsx"
+      ],
+      "known": ["390x844 frame", "390x844 card", "390x844 steps", "390x844 now", "390x844 progress"]
+    },
+    "editor-change-live-phone": {
+      "source": "prototypes/ui/editor-review-loop/design.json",
+      "page": "live-phone",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-change-live",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".rl",
+          "live": ".editor-change .rl"
+        },
+        "state": {
+          "design": ".rl .pill",
+          "live": ".editor-change .pill"
+        },
+        "title": {
+          "design": ".rl-hd b",
+          "live": ".editor-change .rl-hd b"
+        },
+        "version": {
+          "design": ".rl-row .sub",
+          "live": ".editor-change .rl-row .sub"
+        },
+        "play-live": {
+          "design": ".rl-row .orb",
+          "live": ".editor-change .rl-row .orb"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/worker-builds/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/EditorReviewLoop.dc.html",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/components/glass/GlassEditorChange.tsx",
+        "apps/web/src/components/glass/glass-editor-change.css",
+        "apps/web/src/routes/game/EditChange.tsx",
+        "apps/web/src/components/glass/GlassEditorRelease.tsx",
+        "apps/web/src/routes/game/EditRelease.tsx"
+      ],
+      "known": ["390x844 frame"]
+    },
+    "editor-change-not-live-phone": {
+      "source": "prototypes/ui/editor-review-loop/design.json",
+      "page": "not-live-phone",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-change-not-live",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".rl",
+          "live": ".editor-change .rl"
+        },
+        "state": {
+          "design": ".rl .pill",
+          "live": ".editor-change .pill"
+        },
+        "title": {
+          "design": ".rl-hd b",
+          "live": ".editor-change .rl-hd b"
+        },
+        "reason": {
+          "design": ".rl-alert",
+          "live": ".editor-change .rl-alert"
+        },
+        "again": {
+          "design": ".rl-row .btn",
+          "live": ".editor-change .rl-row .btn"
+        },
+        "report": {
+          "design": ".rl-row .orb",
+          "live": ".editor-change .rl-row .orb"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/worker-builds/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/EditorReviewLoop.dc.html",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/components/glass/GlassEditorChange.tsx",
+        "apps/web/src/components/glass/glass-editor-change.css",
+        "apps/web/src/routes/game/EditChange.tsx",
+        "apps/web/src/components/glass/GlassEditorRelease.tsx",
+        "apps/web/src/routes/game/EditRelease.tsx"
+      ],
+      "known": ["390x844 frame"]
+    },
+    "editor-change-going-live-landscape": {
+      "source": "prototypes/ui/editor-review-loop/design.json",
+      "page": "going-live-landscape",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-change-going-live",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".rl",
+          "live": ".editor-change .rl"
+        },
+        "state": {
+          "design": ".rl .pill",
+          "live": ".editor-change .pill"
+        },
+        "title": {
+          "design": ".rl-hd b",
+          "live": ".editor-change .rl-hd b"
+        },
+        "steps": {
+          "design": ".rl-steps",
+          "live": ".editor-change .rl-steps"
+        },
+        "done": {
+          "design": ".rl-steps li:first-child .rl-dot",
+          "live": ".editor-change .rl-steps li:first-child .rl-dot"
+        },
+        "now": {
+          "design": ".rl-steps .now",
+          "live": ".editor-change .rl-steps .now"
+        },
+        "last": {
+          "design": ".rl-steps li:last-child",
+          "live": ".editor-change .rl-steps li:last-child"
+        },
+        "progress": {
+          "design": ".rl > .bar",
+          "live": ".editor-change .rl > .bar"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/worker-builds/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/EditorReviewLoop.dc.html",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/components/glass/GlassEditorChange.tsx",
+        "apps/web/src/components/glass/glass-editor-change.css",
+        "apps/web/src/routes/game/EditChange.tsx",
+        "apps/web/src/components/glass/GlassEditorRelease.tsx",
+        "apps/web/src/routes/game/EditRelease.tsx"
+      ],
+      "known": ["844x390 frame", "844x390 card", "844x390 steps", "844x390 now", "844x390 progress"]
+    },
+    "editor-change-live-landscape": {
+      "source": "prototypes/ui/editor-review-loop/design.json",
+      "page": "live-landscape",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-change-live",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".rl",
+          "live": ".editor-change .rl"
+        },
+        "state": {
+          "design": ".rl .pill",
+          "live": ".editor-change .pill"
+        },
+        "title": {
+          "design": ".rl-hd b",
+          "live": ".editor-change .rl-hd b"
+        },
+        "version": {
+          "design": ".rl-row .sub",
+          "live": ".editor-change .rl-row .sub"
+        },
+        "play-live": {
+          "design": ".rl-row .orb",
+          "live": ".editor-change .rl-row .orb"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/worker-builds/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/EditorReviewLoop.dc.html",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/components/glass/GlassEditorChange.tsx",
+        "apps/web/src/components/glass/glass-editor-change.css",
+        "apps/web/src/routes/game/EditChange.tsx",
+        "apps/web/src/components/glass/GlassEditorRelease.tsx",
+        "apps/web/src/routes/game/EditRelease.tsx"
+      ],
+      "known": ["844x390 frame"]
+    },
+    "editor-change-not-live-landscape": {
+      "source": "prototypes/ui/editor-review-loop/design.json",
+      "page": "not-live-landscape",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-change-not-live",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".rl",
+          "live": ".editor-change .rl"
+        },
+        "state": {
+          "design": ".rl .pill",
+          "live": ".editor-change .pill"
+        },
+        "title": {
+          "design": ".rl-hd b",
+          "live": ".editor-change .rl-hd b"
+        },
+        "reason": {
+          "design": ".rl-alert",
+          "live": ".editor-change .rl-alert"
+        },
+        "again": {
+          "design": ".rl-row .btn",
+          "live": ".editor-change .rl-row .btn"
+        },
+        "report": {
+          "design": ".rl-row .orb",
+          "live": ".editor-change .rl-row .orb"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/worker-builds/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/EditorReviewLoop.dc.html",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/components/glass/GlassEditorChange.tsx",
+        "apps/web/src/components/glass/glass-editor-change.css",
+        "apps/web/src/routes/game/EditChange.tsx",
+        "apps/web/src/components/glass/GlassEditorRelease.tsx",
+        "apps/web/src/routes/game/EditRelease.tsx"
+      ],
+      "known": ["844x390 frame"]
+    },
+    "editor-change-going-live-desktop": {
+      "source": "prototypes/ui/editor-review-loop/design.json",
+      "page": "going-live-desktop",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-change-going-live",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".rl",
+          "live": ".editor-change .rl"
+        },
+        "state": {
+          "design": ".rl .pill",
+          "live": ".editor-change .pill"
+        },
+        "title": {
+          "design": ".rl-hd b",
+          "live": ".editor-change .rl-hd b"
+        },
+        "steps": {
+          "design": ".rl-steps",
+          "live": ".editor-change .rl-steps"
+        },
+        "done": {
+          "design": ".rl-steps li:first-child .rl-dot",
+          "live": ".editor-change .rl-steps li:first-child .rl-dot"
+        },
+        "now": {
+          "design": ".rl-steps .now",
+          "live": ".editor-change .rl-steps .now"
+        },
+        "last": {
+          "design": ".rl-steps li:last-child",
+          "live": ".editor-change .rl-steps li:last-child"
+        },
+        "progress": {
+          "design": ".rl > .bar",
+          "live": ".editor-change .rl > .bar"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/worker-builds/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/EditorReviewLoop.dc.html",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/components/glass/GlassEditorChange.tsx",
+        "apps/web/src/components/glass/glass-editor-change.css",
+        "apps/web/src/routes/game/EditChange.tsx",
+        "apps/web/src/components/glass/GlassEditorRelease.tsx",
+        "apps/web/src/routes/game/EditRelease.tsx"
+      ],
+      "known": ["1440x900 frame", "1440x900 card", "1440x900 steps", "1440x900 now", "1440x900 progress"]
+    },
+    "editor-change-live-desktop": {
+      "source": "prototypes/ui/editor-review-loop/design.json",
+      "page": "live-desktop",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-change-live",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".rl",
+          "live": ".editor-change .rl"
+        },
+        "state": {
+          "design": ".rl .pill",
+          "live": ".editor-change .pill"
+        },
+        "title": {
+          "design": ".rl-hd b",
+          "live": ".editor-change .rl-hd b"
+        },
+        "version": {
+          "design": ".rl-row .sub",
+          "live": ".editor-change .rl-row .sub"
+        },
+        "play-live": {
+          "design": ".rl-row .orb",
+          "live": ".editor-change .rl-row .orb"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/worker-builds/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/EditorReviewLoop.dc.html",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/components/glass/GlassEditorChange.tsx",
+        "apps/web/src/components/glass/glass-editor-change.css",
+        "apps/web/src/routes/game/EditChange.tsx",
+        "apps/web/src/components/glass/GlassEditorRelease.tsx",
+        "apps/web/src/routes/game/EditRelease.tsx"
+      ],
+      "known": ["1440x900 frame"]
+    },
+    "editor-change-not-live-desktop": {
+      "source": "prototypes/ui/editor-review-loop/design.json",
+      "page": "not-live-desktop",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-change-not-live",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".rl",
+          "live": ".editor-change .rl"
+        },
+        "state": {
+          "design": ".rl .pill",
+          "live": ".editor-change .pill"
+        },
+        "title": {
+          "design": ".rl-hd b",
+          "live": ".editor-change .rl-hd b"
+        },
+        "reason": {
+          "design": ".rl-alert",
+          "live": ".editor-change .rl-alert"
+        },
+        "again": {
+          "design": ".rl-row .btn",
+          "live": ".editor-change .rl-row .btn"
+        },
+        "report": {
+          "design": ".rl-row .orb",
+          "live": ".editor-change .rl-row .orb"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/worker-builds/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/EditorReviewLoop.dc.html",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "own": [
+        "apps/web/src/components/glass/GlassEditorChange.tsx",
+        "apps/web/src/components/glass/glass-editor-change.css",
+        "apps/web/src/routes/game/EditChange.tsx",
+        "apps/web/src/components/glass/GlassEditorRelease.tsx",
+        "apps/web/src/routes/game/EditRelease.tsx"
+      ],
+      "known": ["1440x900 frame"]
+    },
     "editor-sound": {
       "source": "docs/design/ux-canvas/project/V2CellarSound.dc.html",
       "route": "/g/cellar?mode=edit",
@@ -8302,14 +9061,17 @@
       }
     },
     "game-settings": {
-      "source": "docs/design/ux-canvas/project/GameSettings.dc.html",
+      "source": "prototypes/ui/small-states/design.json",
+      "page": "logo-cog-phone",
+      "only": "title",
       "route": "/all?spotlight=g_blobs",
       "fixture": "game-settings",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
       "own": [
         "apps/web/src/features/game-menu/family/GameTools.tsx",
-        "apps/web/src/routes/games/game-detail-board.css"
+        "apps/web/src/routes/games/game-detail-board.css",
+        "apps/web/src/routes/games/GameNameField.tsx"
       ],
       "implementation": [
         "apps/web/index.html",
@@ -8323,71 +9085,62 @@
         "apps/web/src/routes/games/",
         "apps/web/src/tokens.css"
       ],
-      "resources": [
-        "docs/design/ux-canvas/project/support.js",
-        "docs/design/ux-canvas/project/proto.js",
-        "docs/design/ux-canvas/project/glass.css",
-        "apps/web/design-parity/fonts/"
-      ],
+      "resources": ["prototypes/ui/small-states/logo-cog-phone.html", "apps/web/design-parity/fonts/"],
       "parts": {
-        "cover": {
-          "design": ".list .art.hero",
-          "live": ".games-spotlight-media"
+        "title": {
+          "design": ".ss-name input",
+          "live": ".games-name input"
+        },
+        "version": {
+          "design": ".games-version-pill",
+          "live": ".games-version-pill"
         },
         "close": {
-          "design": ".list .orb.x",
+          "design": ".games-close",
           "live": ".games-close"
         },
-        "title": {
-          "design": ".list .trow h2",
-          "live": ".games-title-row h1"
-        },
         "plays": {
-          "design": ".list .plays",
+          "design": ".games-plays-pill",
           "live": ".games-plays-pill"
         },
         "description": {
-          "design": ".list .desc",
+          "design": ".games-tagline",
           "live": ".games-tagline"
         },
-        "tags": {
-          "design": ".list .tags",
-          "live": ".games-detail-tags"
-        },
         "play": {
-          "design": ".list .acts .go",
+          "design": ".games-play",
           "live": ".games-play"
         },
         "edit": {
-          "design": ".list .acts .new",
+          "design": ".games-edit",
           "live": ".games-edit"
         },
         "settings": {
-          "design": ".list .acts .orb",
+          "design": ".games-settings",
           "live": ".games-settings"
         },
         "activity": {
-          "design": ".list .gs-tile:nth-of-type(1)",
+          "design": "[data-menu-tool='activity']",
           "live": "[data-menu-tool='activity']"
         },
         "versions": {
-          "design": ".list .gs-tile:nth-of-type(2)",
+          "design": "[data-menu-tool='versions']",
           "live": "[data-menu-tool='versions']"
         },
         "forks": {
-          "design": ".list .gs-tile:nth-of-type(3)",
+          "design": "[data-menu-tool='forks']",
           "live": "[data-menu-tool='forks']"
         },
         "access": {
-          "design": ".list .gs-tile:nth-of-type(4)",
+          "design": "[data-menu-tool='access']",
           "live": "[data-menu-tool='access']"
         },
         "assets": {
-          "design": ".list .gs-tile:nth-of-type(5)",
+          "design": "[data-menu-tool='assets']",
           "live": "[data-menu-tool='assets']"
         },
         "download": {
-          "design": ".list .gs-tile:nth-of-type(6)",
+          "design": "[data-menu-tool='download']",
           "live": "[data-menu-tool='download']"
         }
       }

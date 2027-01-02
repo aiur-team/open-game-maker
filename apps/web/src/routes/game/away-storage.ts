@@ -4,6 +4,8 @@ import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 const stored = new Map<string, string>();
 /** The stored save that one save object goes on from. Only a save taken on leaving has one, never an autosave. */
 const origins = new WeakMap<SaveData<unknown>, string>();
+/** When the player left the run in a save read from a note: written again it stays as old as it is (#5229). */
+const leftAt = new WeakMap<SaveData<unknown>, number>();
 
 /** By away key: the player tries a failed start again, so the note is for the next frame, not for the one that goes. */
 export const leavesAgain = new Set<string>();
@@ -37,6 +39,7 @@ export function scopedAway(
     ...(userId === undefined || branch === undefined ? {} : { userId, branch }),
     ...(save ? { save } : {}),
     ...(save && origins.has(save) ? { after: origins.get(save) } : {}),
+    ...(save && leftAt.has(save) ? { at: leftAt.get(save) } : {}),
     ...(inPlay === true ? {} : { inPlay: false }),
   };
 }
@@ -67,6 +70,7 @@ export function readAway(
     if (!snapshot.save) return { buildId, ...left };
     const after = typeof snapshot.after === 'string' ? { after: snapshot.after } : {};
     if (after.after !== undefined) origins.set(snapshot.save, after.after);
+    if (left.at !== undefined) leftAt.set(snapshot.save, left.at);
     return { buildId, save: snapshot.save, ...after, ...left };
   } catch {
     return undefined;

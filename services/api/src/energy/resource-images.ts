@@ -1,12 +1,18 @@
-import { schema, type Db } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { and, desc, inArray } from 'drizzle-orm';
 
+import type { AppDeps } from '../app/types.js';
+import { decidedPictures, isPicture, roundStill } from '../tasks/task-picture.js';
+
 type ImageWork = { id: string; gameId: string; issue: number | null; active: boolean; previous: boolean };
-type ReviewItem = { kind?: unknown; ref?: unknown; role?: unknown } | null;
 const ticketKey = (gameId: string, ticket: string | number) => `${gameId}:${ticket}`;
 
 // Existing review blob policy serves these URLs. Query only jobs the viewer may see and reuse the latest result still.
-export function resourceTaskImages(db: Db, appOrigin: string, work: ImageWork[]): Map<string, string> {
+export async function resourceTaskImages(
+  { db, blobStore }: Pick<AppDeps, 'db' | 'blobStore'>,
+  appOrigin: string,
+  work: ImageWork[],
+): Promise<Map<string, string>> {
   const images = new Map<string, string>();
   const jobs = new Map(work.filter(({ active, previous }) => active || previous).map((row) => [row.id, row]));
   if (jobs.size === 0) return images;
@@ -28,6 +34,15 @@ export function resourceTaskImages(db: Db, appOrigin: string, work: ImageWork[])
     if (job) link(job, child.issue);
   }
   if (tickets.size === 0) return images;
+  const show = (id: string, hash: string) => images.set(id, new URL(`/blobs/sha256/${hash.slice(7)}`, appOrigin).href);
+
+  /* A job stands for all its tickets: the latest choice or open request among them comes before any other still. */
+  const decided = [...jobByTicket].flatMap(([key, id]) => {
+    const { gameId } = jobs.get(id)!;
+    return decidedPictures(db, gameId, key.slice(gameId.length + 1)).map((picture) => ({ id, ...picture }));
+  });
+  for (const { id, hash } of decided.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)))
+    if (!images.has(id) && (await isPicture(blobStore, hash))) show(id, hash);
 
   const rounds = db
     .select({
@@ -48,16 +63,8 @@ export function resourceTaskImages(db: Db, appOrigin: string, work: ImageWork[])
   for (const round of rounds) {
     const id = jobByTicket.get(ticketKey(round.gameId, round.ticket));
     if (id === undefined || images.has(id)) continue;
-    const items = JSON.parse(round.media) as ReviewItem[];
-    if (round.category === 'gameplay' && !items.some((item) => item?.kind === 'build')) continue;
-    const still = items.find(
-      (item) =>
-        item?.kind === 'still' &&
-        item.role !== 'target' &&
-        typeof item.ref === 'string' &&
-        /^sha256:[0-9a-f]{64}$/u.test(item.ref),
-    );
-    if (typeof still?.ref === 'string') images.set(id, new URL(`/blobs/sha256/${still.ref.slice(7)}`, appOrigin).href);
+    const still = roundStill(round);
+    if (still) show(id, still);
   }
   return images;
 }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   GlassBackgroundPreview,
   GlassLogoLoading,
+  GlassLogoOffer,
   GlassLogoPreview,
   GlassWorkingLine,
 } from '../../../components/glass';
@@ -33,6 +34,24 @@ export function ImageWorkingDemo() {
     <div className="ui-demo-chat">
       <GlassLogoLoading />
       <GlassWorkingLine label="Making the logo" />
+    </div>
+  );
+}
+
+/** After a rename: the offer, and the two logos once the new one is made. */
+export function LogoOfferDemo() {
+  const [made, setMade] = useState(false);
+  const [taken, setTaken] = useState(false);
+  return (
+    <div style={{ position: 'relative', aspectRatio: '16 / 9' }}>
+      <GlassLogoOffer
+        old="/brand/logo.webp"
+        renamed={made ? '/brand/gm.webp' : undefined}
+        working={false}
+        taken={taken}
+        onMake={() => setMade(true)}
+        onTake={setTaken}
+      />
     </div>
   );
 }

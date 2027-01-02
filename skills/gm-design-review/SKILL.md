@@ -85,7 +85,9 @@ what OGM puts in it.
    `hasAudio`) or `file:<path>` for a local PNG, JPEG or MP4; copy shared media into the workspace first.
    A still composited from generated art first runs `gm images record <composite> --from <image-record.json>`;
    game art in a still passes `gm look readability <image>` (every score at least 7) before it is posted.
-3. **A playable round** runs `gm live-build` after each change. Include a build item with `"ref": "live"`, its
+3. **A playable round** runs `gm live-build` after each change. Before posting, commit, then run `gm preview` on
+   that commit: the card plays that build, also after the worker has ended, and a post without it is refused (a game
+   with its OGM files in `ogm/` needs none). Include a build item with `"ref": "live"`, its
    scenario, and a non-empty `notes` array of concise playtest observations. Give the submission a `question`.
    On the relay card, set `preview_url` to `https://<app-host>/live/<slug>/<ticket>?scenario=<name>`. The card can
    offer Play while the PR is open, once the workspace preview passes the Play gate.

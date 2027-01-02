@@ -6,7 +6,7 @@ import { listGameCommandRefs } from '../commands/list.js';
 import type { GameRow } from '../games/games.js';
 import { reviewRecipients } from '../games/review-admin.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
-import { insertNotification } from '../notify/store.js';
+import { insertNotification, toldNow } from '../notify/store.js';
 import { isQaGame } from '../qa/state.js';
 import { createCreatorEditRounds } from '../game-conversation/live-rounds.js';
 import { latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
@@ -251,7 +251,7 @@ async function deliverBatch(
       const notification = persistBatch(deps, batch, [], []);
       deps.db
         .update(schema.notifications)
-        .set({ dataJson: JSON.stringify({ ...notification.data, deliveryPending: 0 }) })
+        .set({ dataJson: JSON.stringify({ ...notification.data, ...toldNow() }) })
         .where(eq(schema.notifications.id, notification.id))
         .run();
     }
@@ -261,7 +261,7 @@ async function deliverBatch(
   await deliver(notification);
   deps.db
     .update(schema.notifications)
-    .set({ dataJson: JSON.stringify({ ...notification.data, deliveryPending: 0 }) })
+    .set({ dataJson: JSON.stringify({ ...notification.data, ...toldNow() }) })
     .where(eq(schema.notifications.id, notification.id))
     .run();
 }

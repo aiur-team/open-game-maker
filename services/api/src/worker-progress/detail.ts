@@ -4,6 +4,7 @@ import type { BlobHash } from '@ogm/blob-store';
 import type { AppDeps } from '../app/types.js';
 import type { MediaSigner } from '../build-chat/store.js';
 import { aiurMediaTiming, capped, MAX_AIUR_MEDIA_BYTES } from '../commands/aiur-media.js';
+import type { DecidedPicture } from '../tasks/task-picture.js';
 import { belongsToGame, type ticketScope } from './scope.js';
 import type { TaskPlan } from './task-plan.js';
 
@@ -34,6 +35,8 @@ export type TicketDetailView = {
     url: string;
     caption: string | null;
     capturedAt: string | null;
+    /** A list's picture that the creator chose, or an open request shows; absent for the agent's own. */
+    from?: DecidedPicture['from'];
   }[];
   // Files still copying: the panel polls until none are left, even for a closed ticket.
   mediaPending: number;

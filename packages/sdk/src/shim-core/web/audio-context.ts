@@ -5,7 +5,10 @@ type Instance = {
   master: GainNode;
   running: boolean;
   resume: () => Promise<void>;
-  restoreResume: () => void;
+  suspend: () => Promise<void>;
+  /** The game stopped this sound itself, so a press the host passed on must not start it. */
+  suspendedByGame: boolean;
+  restoreMethods: () => void;
   pendingResumes: number;
   waiters: Set<{ resolve: () => void; reject: (reason: unknown) => void }>;
 };
@@ -25,6 +28,17 @@ function resolveRunning(instance: Instance): void {
 
 function closedError(): DOMException {
   return new DOMException('Audio context is closed', 'InvalidStateError');
+}
+
+/** Put `value` in place of a context's own method, and return how to put the method back. */
+function replaceMethod(context: AudioContext, name: 'resume' | 'suspend', value: () => Promise<void>): () => void {
+  const original = Object.getOwnPropertyDescriptor(context, name);
+  Object.defineProperty(context, name, { configurable: true, writable: true, value });
+  return () => {
+    if (context[name] !== value) return;
+    if (original) Object.defineProperty(context, name, original);
+    else Reflect.deleteProperty(context, name);
+  };
 }
 
 /** Control contexts made by a staged factory or registered by a wrapped game constructor. */
@@ -58,7 +72,7 @@ class AudioContextController {
   private apply(instance: Instance): void {
     const { context, master } = instance;
     if (context.state === 'closed') {
-      instance.restoreResume();
+      instance.restoreMethods();
       this.contexts.delete(context);
       rejectWaiters(instance, closedError());
       return;
@@ -68,7 +82,8 @@ class AudioContextController {
     master.gain.value = running && !this.muted ? this.volume : 0;
     if (instance.running === running) return;
     instance.running = running;
-    const action = running ? instance.resume() : context.suspend();
+    if (running) instance.suspendedByGame = false;
+    const action = running ? instance.resume() : instance.suspend();
     if (running) instance.pendingResumes += 1;
     void action.then(
       () => {
@@ -107,12 +122,17 @@ class AudioContextController {
   /**
    * A press or release the host passed on is no gesture in this frame, but the player made it on the page around it, and
    * that page lets the frame play sound. Whether that is enough is the browser's decision: ask it to start what the game
-   * already has, and count the sound as unlocked only once it runs.
+   * already has, and count the sound as unlocked only once it runs. Once unlocked, a press still brings back sound that a
+   * phone call or the system stopped without a pause; iPhone calls that state `interrupted`.
+   * Sound that the game suspended stays as it is.
    */
   readonly hostPress = (): void => {
-    if (this.unlocked || this.paused || this.disposed) return;
-    for (const { context, resume } of this.contexts.values()) {
-      if (context.state !== 'suspended') continue;
+    if (this.paused || this.disposed) return;
+    for (const instance of this.contexts.values()) {
+      const { context, resume } = instance;
+      if (context.state === 'running' || context.state === 'closed') continue;
+      if (this.unlocked && instance.suspendedByGame) continue;
+      instance.suspendedByGame = false;
       this.asked = true;
       void resume().catch(() => undefined);
     }
@@ -140,9 +160,9 @@ class AudioContextController {
     this.ensureRoom();
     const master = context.createGain();
     master.gain.value = 0;
-    const original = Object.getOwnPropertyDescriptor(context, 'resume');
     const resume = context.resume.bind(context);
-    const gatedResume = () => this.gameResume(context);
+    const nativeSuspend = context.suspend;
+    const suspend = () => nativeSuspend.call(context);
     let instance: Instance | undefined;
     const onStateChange = () => {
       if (!instance || this.contexts.get(context) !== instance) return;
@@ -154,20 +174,27 @@ class AudioContextController {
       }
       resolveRunning(instance);
     };
-    const restoreResume = () => {
+    const restores: (() => void)[] = [];
+    const restoreMethods = () => {
       context.removeEventListener?.('statechange', onStateChange);
-      if (context.resume !== gatedResume) return;
-      if (original) Object.defineProperty(context, 'resume', original);
-      else Reflect.deleteProperty(context, 'resume');
+      for (const restore of restores) restore();
     };
     try {
-      Object.defineProperty(context, 'resume', { configurable: true, writable: true, value: gatedResume });
+      restores.push(replaceMethod(context, 'resume', () => this.gameResume(context)));
+      restores.push(
+        replaceMethod(context, 'suspend', () => {
+          if (instance) instance.suspendedByGame = true;
+          return suspend();
+        }),
+      );
       master.connect(context.destination);
       instance = {
         context,
         master,
         resume,
-        restoreResume,
+        suspend,
+        suspendedByGame: false,
+        restoreMethods,
         running: context.state === 'running',
         pendingResumes: 0,
         waiters: new Set(),
@@ -177,7 +204,7 @@ class AudioContextController {
       this.apply(instance);
     } catch (error) {
       this.contexts.delete(context);
-      restoreResume();
+      restoreMethods();
       master.disconnect();
       throw error;
     }
@@ -204,6 +231,7 @@ class AudioContextController {
   private gameResume(context: AudioContext): Promise<void> {
     const instance = this.registered(context);
     if (context.state === 'closed') return Promise.reject(closedError());
+    instance.suspendedByGame = false;
     void this.resume(context);
     if (instance.running && instance.pendingResumes === 0 && context.state === 'running') return Promise.resolve();
     return new Promise((resolve, reject) => instance.waiters.add({ resolve, reject }));
@@ -227,10 +255,10 @@ class AudioContextController {
     this.disposed = true;
     this.listeners.abort();
     for (const instance of this.contexts.values()) {
-      const { context, master, restoreResume } = instance;
+      const { context, master, restoreMethods } = instance;
       master.gain.value = 0;
       master.disconnect();
-      restoreResume();
+      restoreMethods();
       rejectWaiters(instance, closedError());
       if (context.state !== 'closed') void context.close().catch(() => undefined);
     }

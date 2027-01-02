@@ -1,5 +1,6 @@
 {
   "b41ca858c3db857958f18631ddecdb7110428683daf9fa4c0dc42c4ce6ebd7ec": "Open Game Maker logo (prototypes/ogm-glass/img/gm.webp)",
+  "3cbeb026bfb40a115858cd440487303b74bcd0d0488cc13d60fbf94179132066": "Grey boxes of our own starter level (prototypes/2d-on-3d/captures/camera-turned.png)",
   "83593e1d284b6f1afeab721999f3ebecd53d4bf7a92f98d79db182f3c4d34b43": "A screen of the app without game art (prototypes/ui/new-game/stills/genre-1180x820.png)",
   "01388e7987b0ef1e2f06f16ae02314b27b026a40b2f713d5ef9ffa964fab4b1e": "A screen of the app without game art (prototypes/ui/new-game/stills/genre-1440x900.png)",
   "0b3650ce3473901569f4c995611a42c97496ddef117b5c789c8a1d256d9a4f8f": "A screen of the app without game art (prototypes/ui/new-game/stills/genre-390x844.png)",
@@ -37,5 +38,9 @@
   "47e40fcc047df1936465fea68e48ab7160ff69f990f2951486f8fc05ebc0bf6f": "The app over its own test game (prototypes/ui/editor-pieces/stills/message-sent-390x844.png)",
   "8686cd41a3f45e5ad401f338701d83a685c415a36a625a6ee9011700a420574d": "The app over its own test game (prototypes/ui/editor-pieces/stills/message-sent-844x390.png)",
   "6fd92a20e9c238b087a054e2fc98c5e468b63cf0f091d3475f8e18d180904e33": "The app over its own test game (prototypes/ui/editor-pieces/stills/message-sent-1440x900.png)",
-  "21292332b63866400b24b4ed7a2cf0c31569bbe5b5c4f391045f80ac249109e5": "The app over its own test game (prototypes/ui/editor-pieces/stills/chat-and-catalogue-1440x900.png)"
+  "21292332b63866400b24b4ed7a2cf0c31569bbe5b5c4f391045f80ac249109e5": "The app over its own test game (prototypes/ui/editor-pieces/stills/chat-and-catalogue-1440x900.png)",
+  "4cd686427ca43cb5f437df70421110f1860bec44c176639cf044fb5eff5396d5": "The app over its own test game (prototypes/ui/editor-pieces/stills/handle-left-390x844.png)",
+  "966b753839007a434c6cf8c915fd8b5bcadb470ce5b2dc1670e1e0fae767d735": "The app over its own test game (prototypes/ui/editor-pieces/stills/handle-left-844x390.png)",
+  "d98baba8908b49cf1276704f724153f6aea21ccd794ca8dae51fc261508934bb": "The app over its own test game (prototypes/ui/editor-pieces/stills/handle-right-390x844.png)",
+  "910ed12ec9c40dd7a7fbcf29cb3c3e5b53d49fd12223bc027c40914da87838f8": "The app over its own test game (prototypes/ui/editor-pieces/stills/handle-right-844x390.png)"
 }

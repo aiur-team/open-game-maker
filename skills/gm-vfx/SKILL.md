@@ -18,6 +18,7 @@ are gm-performance; this skill is what the effect is and how it looks.
 | An authored effect at one place, in either engine: campfire, torch, cast, aura on a weapon | Effekseer via `@gm/sdk/vfx` | [references/effekseer.md](references/effekseer.md) |
 | Ambient air: leaves, motes, embers, wind | `@gm/sdk/hd2d` particles (presets `forest-leaves`, `forest-motes`, `soft-motes`, `campfire-embers`) | gm-hd2d |
 | three.js world puffs, sparks, flashes, dirt, rings, cracks, scorch decals | `Fx3d` in `@gm/sdk/fx` (one InstancedMesh per kind) | plan particles and `reserve(n)` impact sets before `build()` |
+| Weather and water: rain, snow, fog, a wet street, reflections | rain and its splashes from pixelfx; xprite-phase for weather over a whole scene; water that mirrors what stands beside it from gm-pixel-art's living-water page; Wet Pixels only in Godot | `gm skills search rain --engine browser` |
 | A burst Phaser's own emitter does well (bullet casings, coins) | Phaser 4 `ParticleEmitter`, one per effect, reused | cap with `maxAliveParticles`, never `maxParticles` ([below](#caps)) |
 
 Search tools too: `gm assets search <effect words> --kind tool --use all` finds catalogued libraries and techniques

@@ -5,7 +5,7 @@
 import { availableParallelism, loadavg } from 'node:os';
 
 import { gameInputSchema, gameStartSchema } from '@ogm/contracts/game';
-import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
+import { askedControls, HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
 
 export const INPUT_CHECK_VERSION = 3;
 
@@ -76,6 +76,8 @@ export type InputPlan = {
   actions: ReturnType<typeof gameInputSchema.parse>['actions'];
   /** Controls that do nothing at a declared moment, by action or way of a stick. */
   doesNothing: NonNullable<ReturnType<typeof gameInputSchema.parse>['doesNothing']>;
+  /** The fields of the game's state that a control may change, by the same names. */
+  changes: Record<string, string[]>;
   /** What changes where the app puts the actions on a controller: the maps of an imported game, and its Start button. */
   padMaps: { external?: Record<string, Record<string, unknown>>; pause?: string; portable?: Record<string, string> };
   /** The game plays with the mouse itself, so the app never shows its on-screen controls to one (`takesMouse` in the host). */
@@ -129,6 +131,7 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
     sets: {},
     actions: {},
     doesNothing: {},
+    changes: {},
     padMaps: {},
     ownMouse: false,
     bindings: {},
@@ -139,14 +142,15 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
 
   const inputs = gameInputSchema.safeParse(manifest.inputs);
   if (!inputs.success) problems.push('inputs: not valid; run gm check controls');
-  const { actions = {}, controls = {}, shortcuts = {}, doesNothing = {} } = inputs.data ?? {};
-  Object.assign(plan, { sets: controls, actions, doesNothing, padMaps: padMaps(manifest, inputs.data) });
+  const { actions = {}, controls = {}, shortcuts = {}, doesNothing = {}, changes = {} } = inputs.data ?? {};
+  Object.assign(plan, { sets: controls, actions, doesNothing, changes, padMaps: padMaps(manifest, inputs.data) });
   plan.ownMouse =
     inputs.data?.mouse === 'game' || Object.values(controls).some((set) => 'kind' in set && set.kind === 'pointer');
   if (!controls.gameplay) problems.push('inputs.controls has no gameplay set');
   if (!Object.values(controls).some((set) => set.stick || set.secondStick || set.buttons.length))
     problems.push('inputs.controls draws no on-screen control');
-  const covered = onScreen(controls);
+  /* What only a sideways screen shows is missing on a phone held upright. */
+  const covered = onScreen(askedControls(controls));
   plan.shortcuts = Object.entries(shortcuts).filter(([action]) => actions[action]);
   const stands = (action: string) =>
     covered.has(action) || ELSEWHERE.includes(shortcuts[action] ?? '') || covered.has(shortcuts[action] ?? '');
@@ -160,12 +164,20 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
     .flatMap(([name, { then }]) => [name, ...steps(then)])
     .filter((name) => !isControl(name, actions));
   if (unknown.length) problems.push(`inputs.doesNothing names no control: ${unknown.join(', ')}`);
+  const strange = Object.keys(changes).filter((name) => !isControl(name, actions));
+  if (strange.length) problems.push(`inputs.changes names no control: ${strange.join(', ')}`);
   if (!Object.keys(actions).length) problems.push('inputs.actions names nothing that a player does');
 
   plan.bindings = manifest.controlBindings ?? {};
   if (!Object.keys(plan.bindings).length) problems.push('controlBindings names no key');
   plan.text = (manifest.screens ?? []).map(({ tap }) => steps(tap)).filter((path) => path.some(isText));
   return plan;
+}
+
+/** The plan for one way of playing, with the control sets as its screen draws them. A controller keeps the upright ones. */
+export function planOn(plan: InputPlan, { way, width, height }: InputCase): InputPlan {
+  const drawn = way === 'touch' || way === 'mouse';
+  return { ...plan, sets: askedControls(plan.sets, drawn && width > height) };
 }
 
 function padMaps({ portable }: LooseManifest, inputs: Record<string, unknown> = {}): InputPlan['padMaps'] {
