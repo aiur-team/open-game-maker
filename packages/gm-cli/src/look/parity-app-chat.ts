@@ -13,10 +13,21 @@ type Said = Record<string, unknown> & { type: string };
 type CallWindow = Window & { say(frame: Said): void };
 
 /** A microphone that hears nothing and a voice service of our own, which says what `say` is given. */
-const answerCalls = (page: Page) =>
-  page.evaluate(() => {
-    /* An answer that is being spoken stays so. */
-    speechSynthesis.speak = () => {};
+const answerCalls = (page: Page, readTo?: string) =>
+  page.evaluate((readTo) => {
+    /*
+     * An answer that is being spoken stays so. With `readTo`, answers are read through, and the one that holds it is
+     * read up to there and stays, as a board shows a reply mid-sentence.
+     */
+    speechSynthesis.speak = (utterance) => {
+      if (readTo === undefined) return;
+      const at = utterance.text.indexOf(readTo);
+      setTimeout(() =>
+        at < 0
+          ? utterance.onend?.(new SpeechSynthesisEvent('end', { utterance }))
+          : utterance.onboundary?.(new SpeechSynthesisEvent('boundary', { utterance, charIndex: at })),
+      );
+    };
     navigator.mediaDevices.getUserMedia = () =>
       Promise.resolve(new AudioContext().createMediaStreamDestination().stream);
     window.WebSocket = class extends EventTarget {
@@ -43,7 +54,7 @@ const answerCalls = (page: Page) =>
       }
       close() {}
     } as unknown as typeof WebSocket;
-  });
+  }, readTo);
 const say = (page: Page, frame: Said) => page.evaluate((said) => (window as unknown as CallWindow).say(said), frame);
 
 /** Nothing is under the pointer and nothing has the focus. */
@@ -88,9 +99,9 @@ const CALL: Turn[] = [
   },
 ];
 
-async function startCall(page: Page, turns: Turn[]) {
+async function startCall(page: Page, turns: Turn[], readTo?: string) {
   await page.locator('.ogm-board.ev').waitFor(timeout);
-  await answerCalls(page);
+  await answerCalls(page, readTo);
   const composer = page.locator('.edit-workspace-chat aiur-composer');
   await page.clock.setFixedTime(NOW - 42_000);
   await composer.getByRole('button', { name: 'Voice', exact: true }).click(timeout);
@@ -187,7 +198,8 @@ export const CHAT_FIXTURES: Record<string, AppFixture> = {
     ...editor,
     post: { ...editor.post, '/api/v1/voice/dictation-token': TOKEN, ...answers(CALL) },
     async arrive(page) {
-      await startCall(page, CALL);
+      // VoiceLiveFull.dc.html dims "and send you a clip", which is still to be said.
+      await startCall(page, CALL, 'and send');
       await overValley(page);
       await rest(page);
     },
