@@ -36,6 +36,7 @@ it('maps /me to the three app roles', () => {
 it('lowers the role it is given and never raises it', () => {
   expect(applyViewAs(admin, 'player')).toMatchObject({ capability: 'player', platformRole: 'none' });
   expect(applyViewAs(admin, 'creator')).toMatchObject({ capability: 'creator', platformRole: 'none' });
+  expect(applyViewAs({ ...admin, commandOwner: true }, 'creator').commandOwner).toBe(false);
   const player = { capability: 'player' as const, platformRole: 'none' as const };
   expect(applyViewAs(player, 'admin')).toBe(player);
   expect(applyViewAs(admin, null)).toBe(admin);

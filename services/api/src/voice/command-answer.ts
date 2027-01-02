@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { findCommand } from '../build-chat/store.js';
+import { userOwnsCommands } from '../commands/owner.js';
 import { answerCommand } from '../job-commands/answer.js';
 import { parseCommandOptions } from '../job-commands/options.js';
 import { jobFor } from './briefing-push.js';
@@ -18,7 +19,7 @@ export async function answerVoiceCommand(
   request: VoiceCommandAnswerRequest,
 ): Promise<VoiceCommandAnswerResponse> {
   const target = request.target;
-  if (!deps.config.instanceOwnerId || target.creator_id !== deps.config.instanceOwnerId) return { status: 'failed' };
+  if (!userOwnsCommands(deps.db, target.creator_id, deps.config.instanceOwnerId)) return { status: 'failed' };
   if (!voiceActor(deps.db, target)) return { status: 'failed' };
   if (target.kind === 'questions') return answerProductQuestion(deps, { ...request, target });
   const job = jobFor(deps.db, target);

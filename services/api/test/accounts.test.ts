@@ -75,21 +75,23 @@ describe('accounts routes', () => {
       platformRole: 'admin',
       capability: 'creator',
       requireGameGrants: false,
-      commandOwner: false,
+      commandOwner: true,
     });
   });
 
   // #1782: the menu skips Command reads for everyone else, so players never poll /me/commands into a 403.
-  it('tells only the configured instance owner that they may read Commands', async () => {
+  it('tells the instance owner and every administrator, and nobody else, that they may read Commands', async () => {
     const deps = makeDeps();
     const member: TestUser = { ...owner, userId: 'u-member', email: 'member@example.com', platformRole: 'none' };
-    installUsers(deps, [owner, member]);
-    deps.config.instanceOwnerId = owner.userId;
+    const maker: TestUser = { ...member, userId: 'u-maker', email: 'maker@example.com' };
+    installUsers(deps, [owner, member, maker]);
+    deps.config.instanceOwnerId = member.userId;
     const { app } = await makeApp(deps);
     const flag = async (userId: string) =>
       ((await (await app.request('/api/v1/me', { headers: asUser(userId) })).json()) as { commandOwner: boolean })
         .commandOwner;
     expect(await flag(owner.userId)).toBe(true);
-    expect(await flag(member.userId)).toBe(false);
+    expect(await flag(member.userId)).toBe(true);
+    expect(await flag(maker.userId)).toBe(false);
   });
 });
