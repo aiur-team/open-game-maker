@@ -93,6 +93,8 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
       'DELETE /api/v1/games/*/branches/*/lease',
       'GET /api/v1/games/*/branches/*/editor/baseline',
       'GET /api/v1/games/*/branches/*/transactions',
+      'GET /api/v1/games/*/branches/*/reapply/*',
+      'POST /api/v1/games/*/branches/*/reapply/*/answers',
       'GET /api/v1/games/*/editor/fallback',
       'GET /api/v1/games/*/editor/previews',
       'GET /api/v1/games/*/editor/scenes',
@@ -192,10 +194,6 @@ export const homeOnly: Readonly<Record<string, { why: string; asks: readonly str
 export const nobodyAnswers: Readonly<Record<string, string>> = {
   'components/glass/catalogue/animation-stage.ts * /api/catalog/unavailable-resource':
     'the component gallery shows a picture that failed',
-  'features/editor/api.ts GET /api/v1/games/*/branches/*/reapply':
-    'a fault: the API has /reapply/:buildId, so the editor never asks what to do with changes when a new build arrives (#5277)',
-  'features/editor/api.ts POST /api/v1/games/*/branches/*/reapply':
-    'the same fault: the API has /reapply/:buildId/answers',
   'features/worker-builds/useTicketSend.ts POST /api/v1/core/tickets/*/conversation/uploads':
     'never sent: the bar of a task of Open Game Maker itself offers no pictures (`attachmentsEnabled`)',
   'features/worker-builds/useTicketSend.ts POST /api/v1/uploads': 'never sent: this is the address without a task',

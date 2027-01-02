@@ -426,27 +426,6 @@
   z-index: 4;
 }
 
-.reapply-card.ogm-glass-pane {
-  position: absolute;
-  inset: max(16px, var(--safe-t)) max(16px, var(--safe-r)) max(16px, var(--safe-b)) max(16px, var(--safe-l));
-  z-index: 9;
-  overflow: auto;
-  padding: 20px;
-}
-
-.reapply-card h2,
-.reapply-card h3 {
-  font-family: var(--display);
-}
-
-.reapply-card li {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-block: 6px;
-}
-
 @media (max-width: 600px) {
   .game-screen .play-bar {
     padding-right: max(12px, var(--safe-r));

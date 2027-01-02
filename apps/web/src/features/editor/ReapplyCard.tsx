@@ -1,86 +1,80 @@
 import { useMemo, useState } from 'react';
 
 import type { ReapplyReport } from '@ogm/contracts/browser';
-import { GlassButton, GlassPane } from '../../components/glass';
+import { GlassButton, GlassDevControl, GlassDialog, GlassSegmented } from '../../components/glass';
+import type { ReapplyAnswer } from './api';
+import { lostChanges } from './builds';
+import { reapplyRows, type ReapplyNames, type ReapplyOption } from './reapply-rows';
 import { editorSfx } from './sfx';
+import './reapply-card.css';
 
-type ReapplyCardProps = {
+type ReapplyCardProps = ReapplyNames & {
   report: ReapplyReport;
-  onConfirm(choices: Record<string, unknown>): void;
+  onConfirm(answers: ReapplyAnswer[]): Promise<void>;
 };
 
-export function ReapplyCard({ report, onConfirm }: ReapplyCardProps) {
-  const [choices, setChoices] = useState<Record<string, unknown>>({});
-  const required = useMemo(
-    () => [...report.needsChoice.map(({ key }) => key), ...report.conflicts.map(({ key }) => key)],
-    [report],
-  );
-  const choose = (key: string, value: unknown) => setChoices((current) => ({ ...current, [key]: value }));
-  const complete = required.every((key) => Object.hasOwn(choices, key));
-
+/** Asks the maker, before a new build opens, which of two values each setting keeps that both of them changed. */
+export function ReapplyCard({ report, manifest, doc, onConfirm }: ReapplyCardProps) {
+  const rows = useMemo(() => reapplyRows(report, { manifest, doc }), [report, manifest, doc]);
+  const [picked, setPicked] = useState<Readonly<Record<string, ReapplyAnswer['choice']>>>({});
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const lost = lostChanges(report);
+  /* The maker's own value, or the nearest to it, stands first. */
+  const choiceOf = ({ keys, options }: (typeof rows)[number]) =>
+    (options.find(({ choice }) => choice === picked[keys[0]!]) ?? options[0]!).choice;
+  const open = async () => {
+    editorSfx('confirm');
+    setBusy(true);
+    setFailed(false);
+    try {
+      await onConfirm(rows.flatMap((row) => row.keys.map((key) => ({ key, choice: choiceOf(row) }))));
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  };
   return (
-    <GlassPane strong role="region" className="reapply-card" aria-label="Apply the new build">
-      <h2>Review your changes</h2>
-      <ReportGroup title="Carried" count={report.carried.length}>
-        {report.carried.map((key) => (
-          <li key={key}>{key}</li>
-        ))}
-      </ReportGroup>
-      <ReportGroup title="Renamed" count={report.renamed.length}>
-        {report.renamed.map(({ from, to }) => (
-          <li key={from}>{`${from} → ${to}`}</li>
-        ))}
-      </ReportGroup>
-      <ReportGroup title="Needs a choice" count={report.needsChoice.length}>
-        {report.needsChoice.map(({ key, mine, allowed }) => (
-          <li key={key}>
-            <span>{key}</span>
-            <GlassButton size="sm" onClick={() => choose(key, mine)}>
-              {`Keep my ${key}`}
-            </GlassButton>
-            <GlassButton size="sm" onClick={() => choose(key, allowed)}>
-              {`Use allowed ${key}`}
-            </GlassButton>
-          </li>
-        ))}
-      </ReportGroup>
-      <ReportGroup title="Conflicts" count={report.conflicts.length}>
-        {report.conflicts.map(({ key, mine, builder }) => (
-          <li key={key}>
-            <span>{key}</span>
-            <GlassButton size="sm" onClick={() => choose(key, mine)}>
-              {`Keep my ${key}`}
-            </GlassButton>
-            <GlassButton size="sm" onClick={() => choose(key, builder)}>
-              {`Use builder ${key}`}
-            </GlassButton>
-          </li>
-        ))}
-      </ReportGroup>
-      <ReportGroup title="Dropped" count={report.dropped.length}>
-        {report.dropped.map(({ key, reason }) => (
-          <li key={key}>{`${key} — ${reason}`}</li>
-        ))}
-      </ReportGroup>
-      <GlassButton
-        tone="go"
-        disabled={!complete}
-        onClick={() => {
-          editorSfx('confirm');
-          onConfirm(choices);
-        }}
-      >
-        Apply update
+    <GlassDialog
+      inline
+      title="The new version changes things you set"
+      className="reapply-card"
+      backdropClassName="reapply-card-scrim"
+      /* The version has arrived, so there is nothing to go back to. */
+      onClose={() => undefined}
+    >
+      {rows.length > 0 && (
+        <div className="reapply-card-rows">
+          {rows.map((row) => (
+            <GlassDevControl key={row.keys[0]} label={row.label} note={row.of}>
+              <GlassSegmented
+                label={row.of ? `${row.label}, ${row.of}` : row.label}
+                value={choiceOf(row)}
+                disabled={busy}
+                options={row.options.map((option) => ({ value: option.choice, label: <OptionLabel {...option} /> }))}
+                onValueChange={(choice) =>
+                  setPicked((now) => ({ ...now, [row.keys[0]!]: choice as ReapplyAnswer['choice'] }))
+                }
+              />
+            </GlassDevControl>
+          ))}
+        </div>
+      )}
+      {lost > 0 && <p>{lost === 1 ? '1 change no longer fits' : `${lost} changes no longer fit`}</p>}
+      {failed && <p role="alert">The new version could not be opened. Try again.</p>}
+      <GlassButton tone="go" block disabled={busy} onClick={() => void open()}>
+        Open the new version
       </GlassButton>
-    </GlassPane>
+    </GlassDialog>
   );
 }
 
-function ReportGroup({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
-  return (
-    <section>
-      <h3>{`${title} ${count}`}</h3>
-      {count > 0 ? <ul>{children}</ul> : null}
-    </section>
-  );
+function OptionLabel({ name, text, color }: ReapplyOption) {
+  if (color)
+    return (
+      <>
+        {name}: <i role="img" aria-label={color} style={{ backgroundColor: color }} />
+      </>
+    );
+  return text === undefined ? name : `${name}: ${text}`;
 }

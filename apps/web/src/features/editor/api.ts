@@ -381,22 +381,32 @@ export async function getOptionalPublished(gameId: string, etag?: string): Promi
   return { available: true, modified: true, etag: nextEtag, value: { gameId, buildId, id: releaseId, version } };
 }
 
+/** What the new build does to the maker's changes. */
 export function getOptionalReapply(
   gameId: string,
   branch: string,
-  fromBuildId: string,
-  toBuildId: string,
+  buildId: string,
 ): Promise<OptionalCapability<ReapplyReport>> {
-  const query = new URLSearchParams({ from: fromBuildId, to: toBuildId });
-  return optionalApi(`${branchPath(gameId, branch, '/reapply')}?${query}`);
+  return optionalApi(branchPath(gameId, branch, `/reapply/${segment(buildId)}`));
 }
+
+export type ReapplyAnswer = {
+  key: string;
+  /** `discard` lets go of a value the new build does not allow: the builder's stays. */
+  choice: 'use_allowed' | 'discard' | 'keep_mine' | 'use_builder';
+};
 
 export function submitReapply(
   gameId: string,
   branch: string,
-  choices: Record<string, unknown>,
-): Promise<OptionalCapability<{ accepted: true }>> {
-  return optionalApi(branchPath(gameId, branch, '/reapply'), { method: 'POST', json: { choices } });
+  buildId: string,
+  lease: { sessionId: string; token: number },
+  answers: readonly ReapplyAnswer[],
+): Promise<{ rev: number }> {
+  return api(branchPath(gameId, branch, `/reapply/${segment(buildId)}/answers`), {
+    method: 'POST',
+    json: { ...lease, answers },
+  });
 }
 
 export function parseTransactionEvent(event: MessageEvent<string>): Transaction {
