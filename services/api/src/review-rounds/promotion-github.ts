@@ -4,7 +4,7 @@ import { schema } from '@ogm/db';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { reviewRepoPath } from './github.js';
-import { landing, mergeHead, readPull, type PullDetail } from './landing.js';
+import { landing, mergeHead, readPull, ticketRepo, type PullDetail } from './landing.js';
 import type { PlayCheck } from './nobody-plays.js';
 import type { Promotion } from './promotion-store.js';
 
@@ -103,7 +103,11 @@ export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: Ga
 }
 
 /** One repair ticket per game: a later failure comments on it while it is open. */
-export async function fileRepair(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
+export async function fileRepair(ctx: PromotionContext, row: Promotion, game: GameRow) {
+  // Where the game's tickets are, which for a game in a repository of its own is not where its pull request is.
+  const repo = ticketRepo(ctx, game);
+  const code = `${game.githubOwner}/${game.githubRepo}`;
+  const of = repo.toLowerCase() === code.toLowerCase() ? '' : code;
   const key = `creator-promotion-repair:${game.id}`;
   const known = ctx.deps.db.select().from(schema.appMeta).where(eq(schema.appMeta.key, key)).get();
   const text = [
@@ -113,7 +117,7 @@ export async function fileRepair(ctx: PromotionContext, row: Promotion, game: Ga
       : row.kind
         ? 'Its maker still opens the empty starter.'
         : 'Prod still serves the previous version.',
-    ...(row.pr ? [`PR: #${row.pr}`] : []),
+    ...(row.pr ? [`PR: ${of}#${row.pr}`] : []),
     ...(row.mergeSha ? [`Merge: ${row.mergeSha}`] : []),
     ...(row.version ? [`Version: ${row.version}`] : []),
   ].join('\n\n');

@@ -20,8 +20,10 @@ import {
   type GmRun,
   type PromotionContext,
 } from './promotion-github.js';
+import { createChatEdits } from './chat-edits.js';
 import { advanceFirstBuild, createFirstBuilds, LOOK_AGAIN, LOOK_MS, stopFirstBuild } from './first-build.js';
 import { NOT_WAITING, playCheck, waitForPlayers, type PlayCheck } from './nobody-plays.js';
+import { ticketRepo } from './landing.js';
 import {
   approvedEdit,
   enqueueApproved,
@@ -43,6 +45,8 @@ export type { GitHubRequest, GmRun } from './promotion-github.js';
 const PUBLISH_TIMEOUT_MS = 180 * 60_000;
 // gm promote retries each call 3 x 60 s; its prod call is idempotent, so a failed run is retried for a while.
 const PROMOTE_TIMEOUT_MS = 10 * 60_000;
+/** A build takes minutes, and a release check longer, so a publish that could not end is not repeated at once. */
+const PUBLISH_AGAIN_MS = 5 * 60_000;
 const PROMOTE_RETRY_MS = 20 * 60_000;
 // Errors that are not a known step failure (GitHub refusing a call, say) retry; past this they fail the promotion.
 const STUCK_MS = 60 * 60_000;
@@ -92,10 +96,15 @@ async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
   }
   const waits = await waitForPlayers(ctx, row, game);
   if (waits) return waits;
+  if (row.retryAt && ctx.now() < Date.parse(row.retryAt)) return null;
   if (row.waitsFor) writePromotion(ctx.deps.db, { ...row, waitsFor: undefined });
   const result = await ctx.gm(['publish', game.slug!, '--sha', row.mergeSha!, '--json'], PUBLISH_TIMEOUT_MS);
-  if (result.code === LOOK_AGAIN) return null;
+  // Another publish of the game ran, or the build waits for its release check, which makes the release by itself.
+  if (result.code === LOOK_AGAIN) return { retryAt: new Date(ctx.now() + PUBLISH_AGAIN_MS).toISOString() };
   const out = lastJson(result.stdout);
+  // A private game's build gets no release: its maker opens it, and nobody else plays it.
+  const isPrivate = out?.publishResult === 'skipped' && game.visibility === 'private';
+  if (result.code === 0 && out?.state === 'done' && isPrivate) return { step: 'drafted' };
   // A skipped or pending release is not a published one.
   if (result.code !== 0 || out?.state !== 'done' || out.publishResult || typeof out.buildId !== 'string')
     throw new StepFailure('publish_failed');
@@ -158,9 +167,12 @@ function wasStopped(db: Db, repo: string, { ticket }: Promotion): boolean {
     .some((row) => row.terminalState === 'cancelled' || (row.cancelRequestedAt && !row.terminalState));
 }
 
-async function repair(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string): Promise<void> {
+async function repair(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<void> {
   if (row.kind) await stopFirstBuild(ctx, row, game);
-  writePromotion(ctx.deps.db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
+  const repairTicket = await fileRepair(ctx, row, game);
+  // Its maker may have pressed Try again meanwhile.
+  if (readPromotion(ctx.deps.db, row.gameId, row.ticket)?.stepAt === row.stepAt)
+    writePromotion(ctx.deps.db, { ...row, repairTicket });
 }
 
 async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
@@ -170,7 +182,7 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
   const repo = `${game.githubOwner}/${game.githubRepo}`;
   const at = () => new Date(ctx.now()).toISOString();
   if (row.step === 'failed') {
-    await repair(ctx, row, game, repo);
+    await repair(ctx, row, game);
     return;
   }
   try {
@@ -178,7 +190,11 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
     if (next) writePromotion(db, { ...row, ...NOT_WAITING, ...next, stepAt: at() });
   } catch (error) {
     if (!(error instanceof StepFailure) && ctx.now() - Date.parse(row.stepAt) <= STUCK_MS) throw error;
-    if (error instanceof StepFailure && ['pr_closed', 'no_pr'].includes(error.message) && wasStopped(db, repo, row)) {
+    if (
+      error instanceof StepFailure &&
+      ['pr_closed', 'no_pr'].includes(error.message) &&
+      wasStopped(db, ticketRepo(ctx, game), row)
+    ) {
       /* Nobody is to repair what its creator stopped (#3682). */
       writePromotion(db, { ...row, step: 'failed', failedStep: row.step, error: STOPPED, stepAt: at() });
       return;
@@ -187,7 +203,7 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
     // Record the failure first: a repair ticket the tracker refuses now is filed on a later pass.
     const failed: Promotion = { ...row, step: 'failed', failedStep: row.step, error: reason, stepAt: at() };
     writePromotion(db, failed);
-    await repair(ctx, failed, game, repo);
+    await repair(ctx, failed, game);
   }
 }
 
@@ -219,12 +235,14 @@ export function createPromotions(
   };
   const looked = new Map<string, number>();
   const queueFirstBuilds = createFirstBuilds(ctx);
+  const queueChatEdits = createChatEdits(ctx);
   let running = false;
   return async (): Promise<void> => {
     if (running) return;
     running = true;
     try {
       enqueueApproved(deps.db, ctx.now());
+      await queueChatEdits();
       if (io.firstBuilds) await queueFirstBuilds();
       const rows = openPromotions(deps.db).sort((a, b) => (a.mergedAt ?? '').localeCompare(b.mergedAt ?? ''));
       for (const listed of rows) {

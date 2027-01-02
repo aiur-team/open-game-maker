@@ -5,9 +5,10 @@ import type { ReviewRound } from './store.js';
 // A thumbs-up on a creator-edit round promotes it (#3326): merge, CDN publish (#3307), prod promotion (#3321). One
 // record per game ticket in app_meta, so a second approval or a replayed sync finds the first and starts nothing.
 
+/** `drafted`: in the game its maker opens, which has no players: a first build, or an edit of a private game. */
 export type PromotionStep = 'queued' | 'merging' | 'publishing' | 'promoting' | 'live' | 'drafted' | 'failed';
 export type Promotion = {
-  /** A new game's first build (first-build.ts) ends as the game's draft; without a kind it is an approved edit. */
+  /** A new game's first build (first-build.ts); without a kind it is an approved edit. */
   kind?: 'first-build';
   jobId?: string;
   roundId: string;
@@ -69,7 +70,7 @@ export function dropPromotion(db: Db, { gameId, ticket }: Promotion): void {
 }
 
 // Approvals older than this are never queued: the first run on a host must not promote every edit approved before it.
-const APPROVAL_WINDOW_MS = 2 * 60 * 60_000;
+export const APPROVAL_WINDOW_MS = 2 * 60 * 60_000;
 
 /** Queue every recently approved creator-edit round that has no promotion yet. */
 export function enqueueApproved(db: Db, now: number): void {
@@ -137,13 +138,36 @@ export function approvedEdit(db: Db, gameId: string, buildId: string): Promotion
   );
 }
 
+/** An edit whose promotion stopped goes on where it stopped (#4981); false when there is nothing to go on with. */
+export function retryPromotion(db: Db, gameId: string, ticket: string, at: string): boolean {
+  const row = readPromotion(db, gameId, ticket);
+  if (!row || row.kind || row.step !== 'failed' || !row.failedStep || row.error === STOPPED) return false;
+  /* Its repair ticket stays open and hears of it if this fails too. */
+  const again = { step: row.failedStep, stepAt: at, failedStep: undefined, error: undefined, retryAt: undefined };
+  writePromotion(db, { ...row, ...again, repairTicket: undefined });
+  return true;
+}
+
+// Reasons the card has words for. Others can hold text of GitHub or of an error.
+const REASONS = new Set([
+  ...['no_pr', 'pr_closed', 'pr_lacks_approved_commit', 'merge_timeout', 'publish_failed', 'cdn_not_verified'],
+  ...['promote_failed', STOPPED],
+]);
+
 /** What the review card shows. A first build goes to no player, so its card says nothing about going live. */
 export function promotionStatus(promotion: Promotion | undefined) {
   return promotion && !promotion.kind
     ? {
         step: promotion.step,
         ...(promotion.version ? { version: promotion.version } : {}),
+        ...(promotion.step === 'live' ? { liveAt: promotion.stepAt } : {}),
         ...(promotion.failedStep ? { failedStep: promotion.failedStep } : {}),
+        ...(promotion.step === 'failed'
+          ? {
+              reason: REASONS.has(promotion.error ?? '') ? promotion.error : 'other',
+              mayRetry: promotion.error !== STOPPED,
+            }
+          : {}),
         ...(isWaiting(promotion) ? { waitsFor: promotion.waitsFor } : {}),
       }
     : undefined;

@@ -77,7 +77,7 @@ it.each(['this edit', 'a newer one'])('waits with its promotion while production
   writePromotion(deps.db, live);
   clock += 61_000;
   await run();
-  expect(shown()).toEqual({ step: 'live' });
+  expect(shown()).toMatchObject({ step: 'live' });
 });
 
 it('goes on waiting, and files no repair, when somebody plays just as production is to get the version', async () => {
