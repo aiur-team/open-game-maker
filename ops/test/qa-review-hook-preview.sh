@@ -31,6 +31,7 @@ if [[ $name == phone && -n ${OGM_TEST_REPLACE_PREVIEW:-} ]]; then
   printf '%s\n' "$OGM_TEST_REPLACE_PREVIEW" > "$OGM_TEST_PREVIEW_FILE"
 fi
 [[ $name != session ]] || exit "${OGM_TEST_SESSION_RC:-0}"
+[[ $name != phone || ${OGM_TEST_PHONE_RC:-0} != 3 ]] || echo 'nothing to compare: players already have this version'
 [[ $name != phone ]] || exit "${OGM_TEST_PHONE_RC:-0}"
 [[ $name != notify ]] || exit "${OGM_TEST_NOTIFY_RC:-0}"
 [[ $name != paid || ${OGM_TEST_PAID_ENABLED:-0} != 1 ]] || echo "paid APIs during gameplay are on: nothing to refuse"
@@ -115,6 +116,10 @@ assert_eq 1 "$rc" 'phone check failure propagates'
 assert_grep 'exit=2 qa-phone-performance' "$scratch/out"
 assert_grep 'exit=0 qa-test-games' "$scratch/out"
 assert_grep 'complete qa-preview-hook' "$scratch/out"
+# Nothing to compare the speed with is no failure; the report says why (#5052).
+OGM_TEST_PHONE_RC=3 run "$base" "$head"
+assert_grep 'unchecked qa-phone-performance: players already have this version' "$scratch/out"
+assert_not_grep 'exit=3 qa-phone-performance' "$scratch/out"
 # With the aiur service stopped, the notice is unchecked and the MVP report asks for a check by hand. A fault stays one.
 OGM_TEST_NOTIFY_RC=3 run "$base" "$head"
 assert_grep 'unchecked qa-executor-notify: the aiur service is not running' "$scratch/out"

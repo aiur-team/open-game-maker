@@ -109,5 +109,12 @@ describe('the next version beside the one players have', () => {
 
   it('gives no verdict when a reading is missing', async () => {
     expect(await compare({ blobs: { warmMs: NaN } })).toMatchObject({ failures: [], incomplete: true });
+    const second = await compare({ blobs: { coldMs: 30_000 } }, { blobs: { warmMs: NaN } });
+    expect(second).toMatchObject({ failures: [expect.stringContaining('Blobs, first load')], incomplete: true });
+  });
+
+  it('does not take one picture more for a slower frame time', async () => {
+    const oneMore = { shell: { frameP95Ms: 33.4 }, blobs: { frameP95Ms: 50 } };
+    expect((await compare(oneMore, oneMore)).failures).toEqual([]);
   });
 });

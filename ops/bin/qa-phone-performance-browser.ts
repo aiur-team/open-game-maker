@@ -107,10 +107,13 @@ async function frameIntervals(page: Page, game: boolean): Promise<number> {
       new Promise<number[]>((resolve) => {
         const values: number[] = [];
         let previous = 0;
+        let first = 0;
+        // Two seconds at full speed, so that two slow pictures don't make the reading; a slow device stops after ten.
         const tick = (time: number) => {
           if (previous) values.push(time - previous);
+          else first = time;
           previous = time;
-          if (values.length === 30) resolve(values);
+          if (values.length === 120 || (values.length >= 30 && time - first > 10_000)) resolve(values);
           else requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
@@ -223,7 +226,7 @@ export async function measurePhonePerformance(
   let slot: Awaited<ReturnType<typeof acquireSlot>> | undefined;
   let browser: Browser | undefined;
   try {
-    slot = await acquireSlot({ runtimeDir: env.XDG_RUNTIME_DIR, waitMs: 90_000 });
+    slot = await acquireSlot({ runtimeDir: env.XDG_RUNTIME_DIR, waitMs: 300_000 });
     browser = await chromium.launch({
       headless: true,
       args: [

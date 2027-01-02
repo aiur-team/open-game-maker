@@ -17,8 +17,8 @@ function envFile(path: string): Record<string, string> {
   return values;
 }
 
-/** A reason that names no address and no credential, so the log may show it. */
-class CannotCompare extends Error {}
+/** No verdict, and no fault of the new version. The reason names no address and no credential, so the log may show it. */
+class NothingToCompare extends Error {}
 
 async function servedCommit(origin: string, build?: string): Promise<string | undefined> {
   const answer = await fetch(new URL('/ogm-build.json', origin), {
@@ -32,11 +32,14 @@ async function servedCommit(origin: string, build?: string): Promise<string | un
 /** The version the preview serves and the one players have, both served by this machine's preview. */
 async function versions(app: string, publicApp: string | undefined) {
   const next = await servedCommit(app);
-  if (!next) throw new CannotCompare('the preview does not say which version it serves');
+  if (!next) throw new Error('the preview does not say which version it serves');
   const players = publicApp && URL.canParse(publicApp) ? await servedCommit(publicApp) : undefined;
-  if (!players) throw new CannotCompare('the public app does not say which version players have');
-  if ((await servedCommit(app, players)) !== players)
-    throw new CannotCompare(`the preview no longer keeps ${players.slice(0, 12)}, the version players have`);
+  if (!players) throw new NothingToCompare('the public app does not say which version players have');
+  if (players === next) throw new NothingToCompare('players already have this version');
+  const kept = await servedCommit(app, players);
+  if (kept === next) throw new NothingToCompare('the preview server is older than this check; restart ogm-web-preview');
+  if (kept !== players)
+    throw new NothingToCompare(`the preview has no build of ${players.slice(0, 12)}, the version players have`);
   return { next, players };
 }
 
@@ -88,8 +91,12 @@ main()
     process.exitCode = code;
   })
   .catch((error: unknown) => {
+    if (error instanceof NothingToCompare) {
+      process.stdout.write(`nothing to compare: ${error.message}\n`);
+      process.exitCode = 3;
+      return;
+    }
     // Browser errors may contain sensitive URLs or credentials; avoid logging them.
-    const reason = error instanceof CannotCompare ? error.message : 'check configuration and production availability';
-    process.stderr.write(`phone performance measurement failed: ${reason}\n`);
+    process.stderr.write('phone performance measurement failed; check configuration and production availability\n');
     process.exitCode = 2;
   });

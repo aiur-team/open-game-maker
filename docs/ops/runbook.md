@@ -1357,11 +1357,14 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    timed from the game frame's navigation to its first playable frame, so the shell's own load is not in it.
 
    **Red means slower than the version players have** (#5052). The same run measures that version too, on the same
-   machine: `ogm-web-preview` keeps its build, and the preview serves it to a browser with the cookie
-   `ogm-preview-build=<commit>`. A load or the frame time fails when it is more than a quarter slower, and at least
-   500 ms (frame time: 12 ms), in two rounds. Exit 1 names each number beside the one players have. Exit 2 is no verdict:
-   a reading is missing, or the preview keeps no build of the version players have. That is so until the first
-   release after this check was installed.
+   machine. `ogm-web-preview ensure` keeps its build, or builds it again, and the preview serves it to a browser with
+   the cookie `ogm-preview-build=<commit>`. A load fails when it is more than a quarter slower and at least 500 ms, the
+   frame time when it is more than a quarter slower and at least 20 ms, each in two rounds. Exit 1 names each number
+   beside the one players have; exit 2 means that a reading is missing.
+
+   The hook prints `unchecked qa-phone-performance` with the reason when there is nothing to compare: players already
+   have this version, the public app doesn't say which one they have, or the preview has no build of it. This holds no
+   release up. After an update of `apps/web/tools/preview-*.mjs`, restart `ogm-web-preview.service`.
 
    The report also names a Blobs load above 8 seconds, or a second load above 2 seconds, as `overLimit`. No verdict hangs
    on it: this machine's speed is not a phone's. Not covered: the editor and other screens, a cost that only shows

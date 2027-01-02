@@ -169,4 +169,12 @@ assert_eq 0 "$(kept "$second")" 'an older preview is not'
 assert_eq 4 "$(find "$OGM_WEB_PREVIEW_DIR" -maxdepth 1 -name 'build.*' | wc -l | tr -d ' ')" 'three previews and the version players have'
 next_preview "$(git -C "$checkout" rev-parse HEAD)"
 assert_eq 0 "$(kept "$third")" 'after a release the older version goes'
+# Players go back to a version whose build is gone: it is built again beside the new preview, which stays the one served.
+next_preview "$third"
+assert_eq 1 "$(kept "$third")" 'the version players have is built again'
+assert_grep "$(git -C "$checkout" rev-parse HEAD)" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+next_preview "$(printf 'f%.0s' {1..40})" 2> "$scratch/gone.err"
+assert_grep 'could not build ffffffffffff' "$scratch/gone.err"
+assert_grep "$(git -C "$checkout" rev-parse HEAD)" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+assert_eq 0 "$(find "$OGM_WEB_PREVIEW_DIR" -maxdepth 1 -name '.pending.*' | wc -l | tr -d ' ')" 'no half build stays'
 printf 'web-preview: ok\n'

@@ -6,13 +6,13 @@ type Round = Partial<Record<Version, PhoneReport>>;
 
 /**
  * Slower counts from a quarter more, as two runs of one version differ by up to 17 %. The least difference keeps a small
- * number from failing by chance: half a second for a load, most of one picture at 60 a second for the frame time.
+ * number from failing by chance: half a second for a load, more than one picture at 60 a second for the frame time.
  */
 const SLOWER = 1.25;
 const METRICS = [
   { metric: 'coldMs', name: 'first load', least: 500 },
   { metric: 'warmMs', name: 'second load', least: 500 },
-  { metric: 'frameP95Ms', name: 'frame time', least: 12 },
+  { metric: 'frameP95Ms', name: 'frame time', least: 20 },
 ] as const;
 const SURFACES = { shell: 'games list', blobs: 'Blobs' } as const;
 
@@ -54,7 +54,8 @@ export async function comparePhoneVersions(measure: (version: Version) => Promis
     rounds.push(round);
     for (const version of order) {
       const report = (round[version] = await measure(version));
-      if (report.incomplete) return { rounds, failures: [], incomplete: true };
+      // What the first round found stays in the report; without a second one it is no verdict.
+      if (report.incomplete) return { rounds, failures, incomplete: true };
     }
     const slower = slowerThanPlayers(round.next!.measurements, round.players!.measurements);
     failures = [...slower].filter(([key]) => !seen || seen.has(key)).map(([, text]) => text);

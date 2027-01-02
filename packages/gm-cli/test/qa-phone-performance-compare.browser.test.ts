@@ -71,8 +71,8 @@ beforeAll(async () => {
 afterAll(() => servers.forEach((server) => server.close()));
 
 /** The check as the deploy hook runs it, while the preview serves `commit`. */
-async function check(commit: string) {
-  const current = join(state, `current-${commit.slice(0, 4)}`);
+async function check(commit: string, name = commit.slice(0, 4)) {
+  const current = join(state, `current-${name}`);
   symlinkSync(build(commit), current);
   const port = await listen(createPreviewServer({ dir: current, api: `http://127.0.0.1:${env.OGM_TEST_API}` }));
   return new Promise<{ code: number; out: string; err: string }>((resolve) =>
@@ -99,9 +99,13 @@ it('fails a version whose game loads slower, and names the number', async () => 
   expect(code).toBe(1);
 }, 240_000);
 
-it('gives no verdict without a build of the version players have', async () => {
+it('has nothing to compare when players have this version, or the preview has no build of theirs', async () => {
+  published = SAME;
+  expect(await check(SAME, 'again')).toMatchObject({
+    code: 3,
+    out: 'nothing to compare: players already have this version\n',
+  });
   published = 'd'.repeat(40);
-  const { code, out, err } = await check(PLAYERS);
-  expect([code, out]).toEqual([2, '']);
-  expect(err).toContain('the preview no longer keeps dddddddddddd, the version players have');
+  const missing = 'nothing to compare: the preview has no build of dddddddddddd, the version players have\n';
+  expect(await check(PLAYERS)).toMatchObject({ code: 3, out: missing });
 }, 60_000);

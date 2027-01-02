@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /** The builds `ogm-web-preview` keeps beside `current`. */
@@ -31,7 +31,8 @@ const commitOf = (build) => {
 export function askedBuild(current, cookie = '') {
   const commit = /(?:^|;\s*)ogm-preview-build=([^;]*)/u.exec(cookie)?.[1];
   if (commit === undefined) return undefined;
-  const build = keptBuilds(current).find((kept) => commitOf(kept) === commit);
+  // The served build first: a commit that was built twice is the newer one.
+  const build = [current, ...keptBuilds(current)].find((kept) => commitOf(kept) === commit);
   if (!build) throw new Error('this build is not kept');
-  return build;
+  return realpathSync(build);
 }
