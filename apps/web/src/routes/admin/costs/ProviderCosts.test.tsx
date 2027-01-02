@@ -84,10 +84,10 @@ const resources = {
   players: [],
   assets: [
     {
-      kind: 'voice',
-      label: 'Voice lines',
+      kind: 'audio',
+      label: 'Audio',
       count: 3,
-      items: [{ id: '1', label: 'Gate keeper', detail: 'Moon Harbor', gasPercent: 4.8 }],
+      items: [{ id: '1', label: 'Harbor song', detail: 'Moon Harbor', gasPercent: 4.8 }],
     },
     { kind: 'models', label: '3D models', count: 6, items: [{ id: '2', label: 'Stall', gasPercent: 1 }] },
   ],
@@ -223,7 +223,13 @@ it('keeps the question open and says so when a stop fails', async () => {
 });
 
 it('shows in a service what is left there and what it made, and never an old reading as a figure', async () => {
-  renderPage(costs([provider('agents', 400, null), provider('elevenlabs', 34.6, 40)]));
+  renderPage(
+    costs([
+      provider('agents', 400, null),
+      provider('elevenlabs', 34.6, 40),
+      provider('images', 5, 20, { stopped: byYou }),
+    ]),
+  );
   fireEvent.click(await screen.findByRole('button', { name: /Agent plans/ }));
   const plans = screen.getByRole('dialog', { name: 'Agent plans' });
   const left = await within(plans).findByRole('region', { name: 'Left now' });
@@ -234,9 +240,16 @@ it('shows in a service what is left there and what it made, and never an old rea
 
   fireEvent.click(screen.getByRole('button', { name: /ElevenLabs voice/ }));
   const voice = screen.getByRole('dialog', { name: 'ElevenLabs voice' });
-  expect(await within(voice).findByText('Gate keeper')).toBeVisible();
-  expect(within(voice).getByText('600 of 1,000 characters')).toBeVisible();
-  expect(within(voice).queryByText('Stall')).toBeNull();
+  expect(await within(voice).findByText('600 of 1,000 characters')).toBeVisible();
+  expect(within(voice).queryByText('Harbor song')).toBeNull();
+  fireEvent.click(within(voice).getByRole('button', { name: 'Close' }));
+
+  // Also while it is stopped, and with the sound: fal makes every counted asset.
+  fireEvent.click(screen.getByRole('button', { name: /Image generation/ }));
+  const images = within(screen.getByRole('dialog', { name: /^Turn Image generation back on/ }));
+  expect(await images.findByText('Harbor song')).toBeVisible();
+  expect(images.getByText('Stall')).toBeVisible();
+  expect(images.getByRole('link', { name: 'Open the bill' })).toBeVisible();
 });
 
 it('saves the price of one agent plan and leaves the other alone', async () => {

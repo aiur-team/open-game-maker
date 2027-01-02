@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 
+import type { EnergyLimits } from '@ogm/contracts/browser';
+
 import { Icon } from '../../components/Icon';
 import {
   GlassButton,
@@ -16,7 +18,7 @@ import { useEnergyAdmin, useSaveEnergy } from '../../features/energy/api';
 import { SettingsSheet } from '../settings/SettingsSheet';
 import { AdminError } from './AdminError';
 import { adminKeys, adminRequest, invalidateAdmin, useAdminBudget, useAdminSettings } from './api';
-import { dollarText, parseDollars } from './money';
+import { dollars, dollarText, parseDollars } from './money';
 import type { AdminSettings } from './types';
 import './build-limits.css';
 
@@ -41,14 +43,17 @@ export function BuildLimits() {
     onSuccess: () => invalidateAdmin(adminKeys.settings(), adminKeys.budget()),
   });
   const saveEnergy = useSaveEnergy();
-  if (settings.isPending || budget.isPending || energy.isPending) return <p role="status">Loading…</p>;
-  if (settings.isError || budget.isError || energy.isError)
-    return <AdminError errors={[settings.error, budget.error, energy.error]} />;
+  // What was read once stays, with an open sheet and its message, when reading it again fails.
+  if (!settings.data || !budget.data || !energy.data)
+    return settings.isPending || budget.isPending || energy.isPending ? (
+      <p role="status">Loading…</p>
+    ) : (
+      <AdminError errors={[settings.error, budget.error, energy.error]} />
+    );
 
-  const { slots, resetZone, platformCapMicroUsd } = settings.data;
-  const { limits } = energy.data;
-  // The day has one limit. Where a second, lower one was set before, it is the one that counts until Save ends it.
-  const day = Math.min(platformCapMicroUsd, limits.day ?? Infinity);
+  const { slots, resetZone } = settings.data;
+  const { usage } = energy.data;
+  const most = amounts(settings.data, energy.data.limits);
   const show = (which: Open) => {
     save.reset();
     saveEnergy.reset();
@@ -63,7 +68,7 @@ export function BuildLimits() {
       <div className="settings-group">
         <Limit name="New games at once" value={slots.new_game} onOpen={() => show('new_game')} />
         <Limit name="Edits at once" value={slots.edit} onOpen={() => show('edit')} />
-        <Limit name="Most in a day" value={dollarText(day)} onOpen={() => show('most')} />
+        <Limit name="Most in a day" value={dollarText(most.day)} onOpen={() => show('most')} />
         <Limit name="Day starts in" value={zoneName(resetZone)} onOpen={() => show('zone')} />
         <PaidWhilePlaying />
       </div>
@@ -81,13 +86,17 @@ export function BuildLimits() {
       {open === 'most' && (
         <Most
           {...sheet}
-          values={{ day, week: limits.week, month: limits.month }}
+          values={most}
+          used={usage}
           busy={busy}
-          onSave={async (next) => {
+          onSave={async (edits) => {
             try {
-              if (next.day !== platformCapMicroUsd) await save.mutateAsync({ platformCapMicroUsd: next.day });
-              if (limits.day !== null || next.week !== limits.week || next.month !== limits.month)
-                await saveEnergy.mutateAsync({ limits: { ...next, day: null } });
+              // The limits are saved as a whole, so what was not edited here is what another admin saved last.
+              const [{ data: cap }, { data: now }] = await Promise.all([settings.refetch(), energy.refetch()]);
+              const next = { ...amounts(cap ?? settings.data, (now ?? energy.data).limits), ...edits };
+              // Builds are checked against the cap; agents read the day's limit beside the week's.
+              await save.mutateAsync({ platformCapMicroUsd: next.day });
+              await saveEnergy.mutateAsync({ limits: next });
               close();
             } catch {
               // The sheet stays open and says so.
@@ -107,6 +116,15 @@ export function BuildLimits() {
     </section>
   );
 }
+
+type Amounts = { day: number; week: number | null; month: number | null };
+
+/** A day's limit is stored in two places; where they differ, the lower one counts until Save makes them the same. */
+const amounts = (settings: AdminSettings, { day, week, month }: EnergyLimits): Amounts => ({
+  day: Math.min(settings.platformCapMicroUsd, day ?? Infinity),
+  week,
+  month,
+});
 
 function Limit({ name, value, onOpen }: { name: string; value: ReactNode; onOpen(): void }) {
   return (
@@ -135,6 +153,7 @@ function LimitSheet({
     <SettingsSheet
       title={title}
       detail={detail}
+      saving={busy}
       onClose={onClose}
       actions={
         <GlassButton tone="go" labelStyle="display" type="submit" form={formId} block disabled={busy || wrong}>
@@ -181,23 +200,50 @@ function AtOnce({
   );
 }
 
-type Amounts = { day: number; week: number | null; month: number | null };
-
-function Most({ values, onSave, ...sheet }: SheetProps & { values: Amounts; onSave(next: Amounts): void }) {
+function Most({
+  values,
+  used,
+  onSave,
+  ...sheet
+}: SheetProps & { values: Amounts; used: Record<keyof Amounts, number>; onSave(edits: Partial<Amounts>): void }) {
   const textOf = (value: number | null) => (value === null ? '' : dollarText(value));
-  const [day = textOf(values.day), setDay] = useState<string>();
-  const [week = textOf(values.week), setWeek] = useState<string>();
-  const [month = textOf(values.month), setMonth] = useState<string>();
+  // Only a change made here is kept; until then it is what is saved now.
+  const [typed, setTyped] = useState<Partial<Record<keyof Amounts, string>>>({});
+  const { day = textOf(values.day), week = textOf(values.week), month = textOf(values.month) } = typed;
   // Empty is no limit; the day always has one.
   const optional = (text: string) => (text.trim() === '' ? null : (parseDollars(text) ?? undefined));
   const next = { day: parseDollars(day), week: optional(week), month: optional(month) };
   const wrong = next.day === null || next.week === undefined || next.month === undefined;
+  const edits = (Object.keys(typed) as (keyof Amounts)[]).map((name) => [name, next[name]]);
   return (
-    <LimitSheet {...sheet} title="Most for all builds" wrong={wrong} onSave={() => onSave(next as Amounts)}>
+    <LimitSheet
+      {...sheet}
+      title="Most for all builds"
+      wrong={wrong}
+      onSave={() => onSave(Object.fromEntries(edits) as Partial<Amounts>)}
+    >
       <div className="settings-group">
-        <Amount name="In a day" value={day} wrong={next.day === null} onChange={setDay} />
-        <Amount name="In a week" value={week} wrong={next.week === undefined} onChange={setWeek} />
-        <Amount name="In a month" value={month} wrong={next.month === undefined} onChange={setMonth} />
+        <Amount
+          name="In a day"
+          value={day}
+          used={used.day}
+          wrong={next.day === null}
+          onChange={(text) => setTyped({ ...typed, day: text })}
+        />
+        <Amount
+          name="In a week"
+          value={week}
+          used={used.week}
+          wrong={next.week === undefined}
+          onChange={(text) => setTyped({ ...typed, week: text })}
+        />
+        <Amount
+          name="In a month"
+          value={month}
+          used={used.month}
+          wrong={next.month === undefined}
+          onChange={(text) => setTyped({ ...typed, month: text })}
+        />
       </div>
     </LimitSheet>
   );
@@ -207,17 +253,23 @@ function Most({ values, onSave, ...sheet }: SheetProps & { values: Amounts; onSa
 export function Amount({
   name,
   value,
+  used,
   wrong,
   onChange,
 }: {
   name: string;
   value: string;
+  /** What was used of it so far, in micro-dollars. */
+  used?: number;
   wrong: boolean;
   onChange(value: string): void;
 }) {
   return (
     <GlassRow className="settings-row limit-amount">
-      <span className="settings-grow">{name}</span>
+      <span className="settings-grow">
+        {name}
+        {used !== undefined && <small>{dollars(used)} used</small>}
+      </span>
       <GlassInput
         variant="flat"
         aria-label={name}

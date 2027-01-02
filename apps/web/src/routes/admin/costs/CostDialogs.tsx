@@ -163,6 +163,32 @@ function Spent({ cost, until }: { cost: Cost; until: string }) {
   );
 }
 
+/** What is left at a provider, what it made, its history and its bill, whether it is stopped or not. */
+function About({ id, about }: Pick<DialogProps, 'id' | 'about'>) {
+  const { history } = about.cost;
+  return (
+    <>
+      {id !== 'total' && <ProviderReadings id={id} />}
+      {history.length > 0 && (
+        <Group title="History">
+          {history.map((event) => {
+            const { what, who } = historyText(event);
+            return (
+              <GlassRow key={`${event.at} ${event.kind}`} className="settings-row">
+                <span className="settings-grow">
+                  {what}
+                  <small>{who}</small>
+                </span>
+              </GlassRow>
+            );
+          })}
+        </Group>
+      )}
+      <LimitLink about={about} />
+    </>
+  );
+}
+
 function EditDialog({ id, about, changes, onClose, onStop }: DialogProps & { onStop(): void }) {
   const { cost } = about;
   // Only a change made here is kept; until then it is what is saved now.
@@ -181,6 +207,7 @@ function EditDialog({ id, about, changes, onClose, onStop }: DialogProps & { onS
     <SettingsSheet
       title={about.name}
       detail={about.reading}
+      saving={changes.isPending || plans.busy}
       onClose={onClose}
       actions={
         <div className="settings-sheet-two">
@@ -214,23 +241,7 @@ function EditDialog({ id, about, changes, onClose, onStop }: DialogProps & { onS
             </GlassRow>
           </div>
         )}
-        {id !== 'total' && <ProviderReadings id={id} />}
-        {cost.history.length > 0 && (
-          <Group title="History">
-            {cost.history.map((event) => {
-              const { what, who } = historyText(event);
-              return (
-                <GlassRow key={`${event.at} ${event.kind}`} className="settings-row">
-                  <span className="settings-grow">
-                    {what}
-                    <small>{who}</small>
-                  </span>
-                </GlassRow>
-              );
-            })}
-          </Group>
-        )}
-        <LimitLink about={about} />
+        <About id={id} about={about} />
         <Failed changes={changes} />
         {plans.failed && <p role="alert">Change could not be saved. Try again.</p>}
       </div>
@@ -264,7 +275,12 @@ function usePlans(shown: boolean) {
       if (!changed.length) return done();
       save.mutate(
         { caps: Object.fromEntries(changed.map(({ id, usd }) => [id, usd])) },
-        { onSuccess: () => void invalidateAdmin(adminKeys.costs()).then(done) },
+        {
+          onSuccess: () => {
+            void invalidateAdmin(adminKeys.costs());
+            done();
+          },
+        },
       );
     },
     rows: caps && (
@@ -292,6 +308,7 @@ function ResumeDialog({ id, about, changes, onClose }: DialogProps) {
     <SettingsSheet
       title={`Turn ${about.name} back on`}
       detail={cost.stopped ? stoppedText(cost.stopped) : undefined}
+      saving={changes.isPending}
       onClose={onClose}
       actions={
         <GlassButton
@@ -325,6 +342,7 @@ function ResumeDialog({ id, about, changes, onClose }: DialogProps) {
             <Amount name="New limit" value={limit} wrong={usd === null} onChange={setLimit} />
           </div>
         )}
+        <About id={id} about={about} />
         <Failed changes={changes} />
       </div>
     </SettingsSheet>

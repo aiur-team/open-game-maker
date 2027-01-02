@@ -1138,7 +1138,7 @@ if a limit check fails. The command restores the prior QA budget. If the command
 
 ## Costs per provider
 
-Admin → Resources shows what each provider costs this billing period (#3721). The studio API reads each provider at most
+Settings → Budget shows what each provider costs this billing period (#3721). The studio API reads each provider at most
 once an hour and keeps the figure in `cost_readings`; opening the page reads only the database. After a failed read the
 last figure stays with its age, and the next tries wait 1, 2, 4 … hours, a day at most; the API logs `cost_read_failed`
 with the provider and the HTTP status. A provider with no key or no readable bill shows "No reading", never $0.
@@ -1148,7 +1148,7 @@ the table names; a restart of the API picks them up.
 
 | Line | Read from | Setting and smallest permission |
 | --- | --- | --- |
-| Agent plans | the monthly plan prices entered in Resources | none |
+| Agent plans | the monthly plan prices entered there | none |
 | OpenRouter | the key's spend this UTC month | `OPENROUTER_API_KEY` in `OGM_OPENROUTER_ENV_FILE` (the key Energy reads) |
 | ElevenLabs voice | the next invoice, an estimate; only for a monthly plan in dollars | `ELEVENLABS_API_KEY` in `OGM_VOICE_ENV_FILE`, with User read |
 | Netlify | nothing: Netlify's public API answers no credits, invoices or spend | none |

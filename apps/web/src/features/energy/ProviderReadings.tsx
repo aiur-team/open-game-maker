@@ -6,13 +6,13 @@ import { EnergyHistory } from './EnergyHistory';
 import { amount, periodText, resetText, shareText } from './resource-format';
 import './provider-readings.css';
 
-/** Whose readings tell about a line of the costs, and which kinds of assets it makes. */
-const OF: Partial<Record<ProviderId, { from: string[]; makes?: (kind: string) => boolean }>> = {
-  agents: { from: ['claude', 'codex'] },
+/** Whose readings tell about a line of the costs. Every asset that is counted was made at fal. */
+const OF: Partial<Record<ProviderId, { from: string[]; makes?: boolean }>> = {
+  agents: { from: ['claude', 'codex', 'aiur'] },
   openrouter: { from: ['openrouter'] },
-  elevenlabs: { from: ['elevenlabs'], makes: (kind) => kind === 'voice' || kind === 'audio' },
+  elevenlabs: { from: ['elevenlabs'] },
   netlify: { from: ['netlify'] },
-  images: { from: ['fal'], makes: (kind) => kind !== 'voice' && kind !== 'audio' },
+  images: { from: ['fal'], makes: true },
 };
 const MONTH_MS = 30 * 86_400_000;
 
@@ -20,9 +20,8 @@ const MONTH_MS = 30 * 86_400_000;
 export function ProviderReadings({ id }: { id: ProviderId }) {
   const about = OF[id];
   const energy = useEnergyAdmin(about !== undefined);
-  const assets = useResourceAdminContexts(about?.makes !== undefined).data?.assets ?? [];
+  const made = useResourceAdminContexts(about?.makes).data?.assets ?? [];
   const sources = energy.data?.resources.filter(({ provider }) => about?.from.includes(provider)) ?? [];
-  const made = assets.filter(({ kind }) => about?.makes?.(kind));
   const now = Date.now();
   return (
     <>
@@ -108,7 +107,13 @@ function Reading({
         )}
       </span>
       <span className="resource-amount">
-        {left !== null ? `${left}%` : balance ? amount(source.left, unit) : 'Unknown'}
+        {left !== null
+          ? `${left}%`
+          : balance
+            ? amount(source.left, unit)
+            : limit === null && used !== null
+              ? ''
+              : 'Unknown'}
       </span>
     </GlassRow>
   );

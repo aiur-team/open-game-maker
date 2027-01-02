@@ -380,7 +380,13 @@ async function installAdminRoutes(
       return route.fulfill({ status: 204, body: '' });
     }
     if (path === '/api/v1/energy/admin')
-      return json(route, { limits: { day: null, week: null, month: null }, caps: [], resources: [], history: [] });
+      return json(route, {
+        limits: { day: null, week: null, month: null },
+        usage: { day: 0, week: 0, month: 0 },
+        caps: [],
+        resources: [],
+        history: [],
+      });
     if (path === '/api/v1/admin/costs') return json(route, costs);
     if (path === '/api/v1/admin/settings' && request.method() === 'GET') {
       return json(route, currentSettings);

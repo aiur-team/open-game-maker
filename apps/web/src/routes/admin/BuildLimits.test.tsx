@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../../app/query';
@@ -13,7 +13,10 @@ const replies = (day: number | null) => ({
   },
   'admin/budget': { inUse: { new_game: 1, edit: 0 }, resetsAt: '2027-01-02T05:00:00.000Z' },
   'admin/gameplay': { paidApisDuringGameplay: false },
-  'energy/admin': { limits: { day, week: null, month: 300_000_000 } },
+  'energy/admin': {
+    limits: { day, week: null, month: 300_000_000 },
+    usage: { day: 3_250_000, week: 20_000_000, month: 90_000_000 },
+  },
 });
 
 let answers: Record<string, unknown>;
@@ -59,6 +62,7 @@ it('changes how many new games are made at once, and nothing else', async () => 
 it('saves the most for a day, a week and a month, where empty is no limit but the day keeps one', async () => {
   const sent = open();
   fireEvent.click(await screen.findByRole('button', { name: /^Most in a day ?\$40$/ }));
+  expect(screen.getByText('$3.25 used')).toBeVisible();
   write('In a day', '');
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   write('In a day', '$50');
@@ -68,18 +72,18 @@ it('saves the most for a day, a week and a month, where empty is no limit but th
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(sent).toEqual([
     'PATCH admin/settings {"platformCapMicroUsd":50000000}',
-    'PUT energy/admin/limits {"day":null,"week":120000000,"month":null}',
+    'PUT energy/admin/limits {"day":50000000,"week":120000000,"month":null}',
   ]);
 });
 
-it('shows the lower of two limits an earlier version let a day have, and leaves one', async () => {
+it('shows the lower of two limits an earlier version let a day have, and makes them the same', async () => {
   const sent = open(25_000_000);
   fireEvent.click(await screen.findByRole('button', { name: /^Most in a day ?\$25$/ }));
   save();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(sent).toEqual([
     'PATCH admin/settings {"platformCapMicroUsd":25000000}',
-    'PUT energy/admin/limits {"day":null,"week":null,"month":300000000}',
+    'PUT energy/admin/limits {"day":25000000,"week":null,"month":300000000}',
   ]);
 });
 
@@ -87,13 +91,27 @@ it('keeps a limit that another admin changed while the sheet was open', async ()
   const sent = open();
   fireEvent.click(await screen.findByRole('button', { name: /^Most in a day/ }));
   write('In a day', '50');
-  answers['energy/admin'] = { limits: { day: null, week: 90_000_000, month: 300_000_000 } };
-  await act(() => queryClient.invalidateQueries());
-  await waitFor(() => expect(screen.getByRole('textbox', { name: 'In a week' })).toHaveValue('$90'));
-  expect(screen.getByRole('textbox', { name: 'In a day' })).toHaveValue('50');
+  // Saved by the other admin after this page read it.
+  answers['energy/admin'] = { ...replies(null)['energy/admin'], limits: { day: null, week: 90_000_000, month: null } };
   save();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(sent).toEqual(['PATCH admin/settings {"platformCapMicroUsd":50000000}']);
+  expect(sent).toEqual([
+    'PATCH admin/settings {"platformCapMicroUsd":50000000}',
+    'PUT energy/admin/limits {"day":50000000,"week":90000000,"month":null}',
+  ]);
+});
+
+/* With no cap stored the server answers the sum of everyone's allowance, which no build is checked against. */
+it('keeps a day limit when only the week changes', async () => {
+  const sent = open(50_000_000);
+  fireEvent.click(await screen.findByRole('button', { name: /^Most in a day/ }));
+  write('In a week', '120');
+  save();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(sent).toEqual([
+    'PATCH admin/settings {"platformCapMicroUsd":40000000}',
+    'PUT energy/admin/limits {"day":40000000,"week":120000000,"month":300000000}',
+  ]);
 });
 
 it('lets games use paid services while they are played', async () => {
