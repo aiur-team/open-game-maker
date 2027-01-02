@@ -102,7 +102,7 @@ describe('player report approval', () => {
     expect(await cards()).toEqual([]);
   });
 
-  it('shows the owner, and only the owner, a card with the report, screenshot, build and reporter type', async () => {
+  it('shows the owner and an administrator, and no player, a card with the report, screenshot, build and reporter type', async () => {
     const { fileWithBundle, cards, app } = await setup();
     const reportId = await fileWithBundle();
     const [card, ...rest] = (await cards()) as Card[];
@@ -117,10 +117,9 @@ describe('player report approval', () => {
       headers: asUser(ids.owner),
     });
     expect(screenshot.status).toBe(200);
-    for (const user of [ids.player, ids.admin]) {
-      const theirCards = await cards(user);
-      expect(Array.isArray(theirCards) ? theirCards : []).toEqual([]);
-    }
+    expect(await cards(ids.admin)).toEqual([card]);
+    const playersCards = await cards(ids.player);
+    expect(Array.isArray(playersCards) ? playersCards : []).toEqual([]);
     const theirs = await app.request(new URL(card!.report!.screenshot!.url).pathname, { headers: asUser(ids.player) });
     expect(theirs.status).toBe(403);
   });
