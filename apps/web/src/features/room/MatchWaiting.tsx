@@ -6,6 +6,11 @@ import type { RoomSessionSnapshot } from './session';
 
 import './match-waiting.css';
 
+/** In a running match this page hears nothing from the room: its own line is lost, and no other player is to blame. */
+export function losesRoom(snapshot: RoomSessionSnapshot): boolean {
+  return snapshot.status === 'connected' && snapshot.quiet === true && snapshot.matchLobby?.running === true;
+}
+
 type Stage = 'none' | 'ring' | 'label';
 
 /**
@@ -18,7 +23,8 @@ export function MatchWaiting({ snapshot }: { snapshot?: RoomSessionSnapshot }) {
     seats !== undefined &&
     snapshot?.status === 'connected' &&
     snapshot.matchLobby?.running === true &&
-    snapshot.matchPause === undefined;
+    snapshot.matchPause === undefined &&
+    !losesRoom(snapshot);
   const [stage, setStage] = useState<Stage>('none');
   useEffect(() => {
     setStage('none');
