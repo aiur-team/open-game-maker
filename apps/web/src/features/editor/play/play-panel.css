@@ -97,9 +97,9 @@
   justify-content: center;
 }
 /* The bar has no categories while the game runs, so its row is 4px lower than in Edit, and so is the app's Menu button. */
-.app-chrome:has(.ogm-board.ev[data-size='landscape'][data-playing]:not([inert] *)) {
+.app-chrome:has(.ogm-board.ev[data-size='landscape'][data-playing]:not([inert] *, .ui-specimen *)) {
   --studio-orb-top: calc(var(--safe-t) + 9px);
 }
-.app-chrome:has(.ogm-board.ev[data-size='desktop'][data-playing]:not([inert] *)) {
+.app-chrome:has(.ogm-board.ev[data-size='desktop'][data-playing]:not([inert] *, .ui-specimen *)) {
   --studio-orb-top: calc(var(--safe-t) + 15px);
 }

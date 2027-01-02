@@ -3,18 +3,18 @@
 
 /* Released New Game steps own their chrome; catalogue details keep their full-width layout. */
 .app-chrome:has(:is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-logo-head, .ngf)):where(
-    :not(:has(.new-style-detail, .ogm-catalogue-detail))
+    :not(:has(.new-style-detail, .ogm-catalogue-detail, .ui-library))
   ) {
   padding: max(0px, var(--safe-t)) max(14px, var(--safe-r)) max(0px, var(--safe-b)) max(14px, var(--safe-l));
 }
 .app-chrome:has(:is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-logo-head, .ngf)):where(
-    :not(:has(.new-style-detail, .ogm-catalogue-detail))
+    :not(:has(.new-style-detail, .ogm-catalogue-detail, .ui-library))
   )
   > main {
   width: 100%;
 }
 .app-chrome:has(:is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-logo-head, .ngf)):where(
-    :not(:has(.new-style-detail, .ogm-catalogue-detail))
+    :not(:has(.new-style-detail, .ogm-catalogue-detail, .ui-library))
   )
   > :is(.studio-logo, .studio-menu-control) {
   display: none;
