@@ -6,11 +6,19 @@ import { ensureMainBranch } from '../src/design/store.js';
 import { repositoryWatcher } from '../src/games/repository-watch.js';
 import { setup as setUpNotices } from '../src/notify/routes.js';
 import { listNotifications } from '../src/notify/store.js';
+import { addFurtherOwner } from './helpers.js';
 import { ids, now, setup } from './release-fixtures.js';
 
 const { branches, games, sceneSettings } = schema;
 const second = { game: 'g_00000000-0000-4000-8000-000000000009', owner: 'u_00000000-0000-4000-8000-000000000012' };
 const OWNER = 'u_00000000-0000-4000-8000-000000000011';
+const further = {
+  kind: 'user',
+  userId: 'u_00000000-0000-4000-8000-000000000071',
+  platformRole: 'none',
+  capability: 'creator',
+  email: 'further@example.test',
+} as const;
 afterEach(() => void vi.unstubAllGlobals());
 
 /** Two games in one repository, one in another that stays private, and one that is a folder of the instance's. */
@@ -72,6 +80,7 @@ it('follows a repository that was made public on GitHub, and tells each owner on
   version('Only in the studio', null);
   version('Released long ago', 'd'.repeat(40), 'merged');
   deps.db.insert(sceneSettings).values({ gameId: ids.game, scene: 'cellar', name: 'The cellar', inPool: false }).run();
+  addFurtherOwner(deps, ids.game, further);
   await look();
   expect(asked).toHaveLength(2);
   expect(recorded()).toEqual(['private', 'private', 'private', 'private']);
@@ -85,6 +94,7 @@ it('follows a repository that was made public on GitHub, and tells each owner on
     'Everyone can read its unreleased work: Night mode, Boss rush, The cellar.',
   ];
   expect(told(OWNER)).toEqual([lantern]);
+  expect(told(further.userId)).toEqual([lantern]);
   expect(told(second.owner)).toEqual([['Harbour is public on GitHub now', 'Everyone can read its files.']]);
   expect(artifactEpoch(deps.db, 'game', ids.game)).not.toBe('');
 

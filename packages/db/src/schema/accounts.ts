@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
+import { user } from './auth.js';
+
 const createdAt = () => text('created_at').notNull();
 type LogoReservation = { title: string; expiresAt: number };
 
@@ -155,6 +157,22 @@ export const gameGrants = sqliteTable(
       .references(() => invitations.id),
   },
   (table) => [primaryKey({ columns: [table.gameId, table.userId] }), index('game_grants_user_index').on(table.userId)],
+);
+
+// Who owns a game beside its main owner (`games.owner_id`), with the same rights (#5063).
+export const gameOwners = sqliteTable(
+  'game_owners',
+  {
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    addedBy: text('added_by').notNull(),
+    addedAt: text('added_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.gameId, table.userId] }), index('game_owners_user_index').on(table.userId)],
 );
 
 // Owner-managed access is separate from invitation grants, so an explicit Hide can override an older invite.

@@ -21,7 +21,6 @@ import {
   findGame,
   findVisibleGame,
   gameResponse,
-  gameCreatorName,
   gameCreatorNames,
   hasGameGrant,
   getGameAccess,
@@ -29,6 +28,7 @@ import {
   listGames,
   mayReachTestGame,
   ownerFor,
+  ownerNames,
 } from './games.js';
 import { creationLook } from './creation-look.js';
 import { gameMedia, gameMediaBuilds } from './media.js';
@@ -337,7 +337,7 @@ const routes = new Hono<ApiBindings>()
         : viewerMedia;
     return directCardJson(c, cardBuilds[0]?.buildId, {
       ...gameResponse(game, c.get('deps').db),
-      creatorName: gameCreatorName(c.get('deps').db, game),
+      ...ownerNames(c.get('deps').db, game),
       canEdit: authorize(actorFromPrincipal(principal), 'game.edit', { ownerId, gameAccess }).ok,
       canManageAccess: principal.capability === 'creator' && hasOwnerRights(c.get('deps'), game, principal),
       canManageRelease:
@@ -459,7 +459,7 @@ const routes = new Hono<ApiBindings>()
           .run();
     });
     const updated = findGame(deps.db, game.id);
-    return c.json({ ...gameResponse(updated, deps.db), creatorName: gameCreatorName(deps.db, updated) });
+    return c.json({ ...gameResponse(updated, deps.db), ...ownerNames(deps.db, updated) });
   })
   .post('/games/:id/provision', async (c) => {
     const principal = requirePrincipal(c, ['user']);

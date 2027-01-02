@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { Db } from '@ogm/db';
 import { schema } from '@ogm/db';
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 
 import { prepared } from '../app/prepared.js';
 import type { AppDeps } from '../app/types.js';
@@ -108,8 +108,56 @@ export function gameSlugFor(db: Db, gameId: string): string | null {
 
 export type Owned = Pick<GameRow, 'id' | 'ownerId'>;
 
+/** Further owners (#5063), each only while the allow list has them as a maker or an administrator. */
+const furtherOwners = (db: Db) => {
+  const { allowedUsers, gameOwners, user } = schema;
+  const allowed = and(eq(allowedUsers.email, sql`lower(${user.email})`), ne(allowedUsers.role, 'player'));
+  return db
+    .select({ gameId: gameOwners.gameId, userId: user.id, name: user.name, email: user.email })
+    .from(gameOwners)
+    .innerJoin(user, eq(user.id, gameOwners.userId))
+    .innerJoin(allowedUsers, allowed)
+    .orderBy(gameOwners.addedAt, gameOwners.userId)
+    .$dynamic();
+};
+const furtherOfUser = prepared((db: Db) =>
+  furtherOwners(db)
+    .where(eq(schema.gameOwners.userId, sql.placeholder('userId')))
+    .prepare(),
+);
+const furtherOfGame = prepared((db: Db) =>
+  furtherOwners(db)
+    .where(eq(schema.gameOwners.gameId, sql.placeholder('gameId')))
+    .prepare(),
+);
+const furtherGames = (db: Db, userId: string): string[] =>
+  furtherOfUser(db)
+    .all({ userId })
+    .map(({ gameId }) => gameId);
+
+/** The accounts that own the game, its main owner first. */
+export const ownerIds = (db: Db, game: Owned): string[] => [
+  ...new Set([
+    game.ownerId,
+    ...furtherOfGame(db)
+      .all({ gameId: game.id })
+      .map(({ userId }) => userId),
+  ]),
+];
+
+/** Who a game's page names: its creator, and everyone who owns it with the main owner first. */
+export function ownerNames(db: Db, game: GameRow) {
+  const creatorName = gameCreatorName(db, game);
+  const further = furtherOfGame(db)
+    .all({ gameId: game.id })
+    .filter(({ userId }) => userId !== game.ownerId)
+    .map(({ userId, name, email }) => ({ userId, name: sessionDisplayName(name, email) }));
+  return { creatorName, owners: [{ userId: game.ownerId, name: creatorName }, ...further] };
+}
+
 /** Whether this account is an owner of the game. Every question of what an owner may do is asked here. */
-export const isOwner = (db: Db, game: Owned, userId: string): boolean => game.ownerId === userId;
+export const isOwner = (db: Db, game: Owned, userId: string): boolean =>
+  game.ownerId === userId || furtherGames(db, userId).includes(game.id);
 
 /** The owner to ask the policy about: the account itself when it is one. */
 export const ownerFor = (db: Db, game: Owned, userId: string): string =>
@@ -192,6 +240,7 @@ export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.
           : or(
               eq(schema.games.visibility, 'listed'),
               eq(schema.games.ownerId, actor.userId),
+              inArray(schema.games.id, furtherGames(db, actor.userId)),
               inArray(schema.games.id, visibleIds),
               inArray(
                 schema.games.id,
