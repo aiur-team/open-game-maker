@@ -10,6 +10,7 @@ import { playCheck, STILL_WAITS_MS, type PlayCheck } from '../src/review-rounds/
 import { createPromotions, type GitHubRequest, type GmRun } from '../src/review-rounds/promotion.js';
 import {
   addPromotion,
+  approvedEdit,
   enqueuePromotion,
   promotionStatus,
   readPromotion,
@@ -146,32 +147,88 @@ it('ends a program that hangs together with what it started, and reads none of i
   expect(await playCheck(join(folder, 'missing'))(game)).toBe('unknown');
 });
 
-it('does not publish an edit that waited over a newer version that holds it', async () => {
+/** An edit that waits, a game whose live version was built from another commit, and what GitHub says of the two. */
+function beside(status: string | undefined | Error, step: 'publishing' | 'promoting' = 'publishing') {
   const { deps } = setup();
   seedRelease(deps, 'build_1', true);
-  const fake = fakeGitHub();
-  const live = { releaseState: 'released' as const, publishedReleaseId: 'rel_build_1' };
   deps.db
     .update(schema.builds)
     .set({ gitSha: 'b'.repeat(40) })
     .run();
   const row = { gameId, ticket: '12', roundId: 'r', sha, createdAt: now, stepAt: now, mergeSha: 'a'.repeat(40) };
-  addPromotion(deps.db, { ...row, step: 'publishing', mergedAt: now });
-  let plays: 'somebody' | 'nobody' = 'somebody';
-  let clock = Date.parse(now);
+  /* The version went out a second after the merge. */
+  addPromotion(deps.db, { ...row, step, mergedAt: new Date(Date.parse(now) - 1_000).toISOString() });
+  const release = () => deps.db.update(schema.games).set({ publishedReleaseId: 'rel_build_1' }).run();
+  const fake = fakeGitHub();
+  const github: GitHubRequest = async (method, path, body) => {
+    if (!path.includes(`/compare/${row.mergeSha}...`)) return fake.github(method, path, body);
+    if (status instanceof Error) throw status;
+    return { status };
+  };
   const gm = fakeGm({ code: 0, buildId: 'build_1' });
-  const github: GitHubRequest = async (method, path, body) =>
-    path.includes(`/compare/${row.mergeSha}...`) ? { status: 'ahead' } : fake.github(method, path, body);
-  const run = createPromotions(deps, { github, gm, plays: async () => plays, now: () => clock });
+  return { deps, gm, github, release, edit: () => readPromotion(deps.db, gameId, '12') };
+}
+
+it.each([
+  ['ahead', { step: 'live', version: '1.1.0' }, ['promote']],
+  ['diverged', { step: 'failed', error: 'live_version_unclear', repairTicket: 901 }, []],
+  [new Error('github_review_http_404'), { step: 'failed', error: 'live_version_unclear' }, []],
+])('publishes no edit that waited over a version released meanwhile: %s', async (status, ends, runs) => {
+  const { deps, gm, github, release, edit } = beside(status);
+  let clock = Date.parse(now);
+  const plays = vi.fn<PlayCheck>(async () => 'somebody');
+  const run = createPromotions(deps, { github, gm, plays, now: () => clock });
   await run();
-  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'publishing', waitsFor: 'somebody' });
-  /* Somebody releases the edit merged after it by hand, and then the players leave. */
-  deps.db.update(schema.games).set(live).run();
-  plays = 'nobody';
+  expect(edit()).toMatchObject({ step: 'publishing', waitsFor: 'somebody' });
+  /* Somebody releases by hand while the program still looks who plays. */
+  plays.mockImplementation(async () => (release(), 'nobody'));
   for (let pass = 0; pass < 2; pass++) {
     clock += 61_000;
     await run();
   }
-  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'live', version: '1.1.0' });
-  expect(gm.mock.calls.map(([args]) => args[0])).toEqual(['promote']);
+  expect(edit()).toMatchObject(ends);
+  expect(gm.mock.calls.map(([args]) => args[0])).toEqual(runs);
+});
+
+it('publishes an edit over an older build that only got a save since the merge', async () => {
+  const { deps, gm, github, release, edit } = beside('diverged');
+  const saved = deps.db.select().from(schema.releases).get()!;
+  const at = (seconds: number) => new Date(Date.parse(now) + seconds * 1_000).toISOString();
+  writePromotion(deps.db, { ...edit()!, mergedAt: at(1) });
+  deps.db
+    .insert(schema.releases)
+    .values({ ...saved, id: 'rel_save', seq: saved.seq + 1, version: '1.1.1', gitTag: 'save', publishedAt: at(2) })
+    .run();
+  release();
+  deps.db.update(schema.games).set({ publishedReleaseId: 'rel_save' }).run();
+  await createPromotions(deps, { github, gm, plays: async () => 'nobody', now: () => Date.parse(now) })();
+  expect(gm.mock.calls.map(([args]) => args[0])).toEqual(['publish']);
+  expect(edit()).toMatchObject({ step: 'promoting' });
+});
+
+it('goes on waiting for players while GitHub does not answer', async () => {
+  const { deps, gm, github, release, edit } = beside(new Error('github_review_http_503'));
+  release();
+  let clock = Date.parse(now);
+  const run = createPromotions(deps, { github, gm, plays: async () => 'somebody', now: () => clock });
+  for (let pass = 0; pass < 4; pass++) {
+    clock += 40 * 60_000;
+    await run();
+  }
+  expect(edit()).toMatchObject({ step: 'publishing', waitsFor: 'somebody' });
+});
+
+it('calls no edit live that the game went back from, so its build stays held (#5324)', async () => {
+  const { deps, gm, github, release, edit } = beside('behind', 'promoting');
+  release();
+  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  for (let pass = 0; pass < 2; pass++) await run();
+  expect(edit()).toMatchObject({ step: 'failed', error: 'taken_back' });
+  expect(edit()).not.toHaveProperty('repairTicket');
+  const build = { id: 'build_2', gitSha: 'a'.repeat(40) };
+  deps.db
+    .insert(schema.builds)
+    .values({ ...deps.db.select().from(schema.builds).get()!, ...build })
+    .run();
+  expect(approvedEdit(deps.db, gameId, 'build_2')).toBeDefined();
 });
