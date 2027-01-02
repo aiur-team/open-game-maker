@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs';
 import { devices, expect, test, webkit, type Page, type TestInfo } from '@playwright/test';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
-import { mockGamesRoutes } from './fixtures/games-routes';
+import { mockTask, numbered, type Line } from './fixtures/task-conversation';
 
 // #3518: a finished task with several runs and no creator messages opens at its newest line on a phone, scrolls back
 // to the start a page at a time, and a running task adds lines without a reload.
@@ -21,8 +20,6 @@ async function ownMessageBox(page: Page) {
     });
   await expect.poll(uncovered).toBe(true);
 }
-
-type Line = { id: string; at: string; text: string; kind?: 'step' };
 
 const pageSize = 60;
 
@@ -54,32 +51,6 @@ function story(): Line[] {
     lines.push({ id: `r${run}-end`, at: at(59), kind: 'step', text: 'Finished this run' });
   }
   return lines;
-}
-
-async function mockTask(page: Page, detail: Record<string, string> = {}) {
-  await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
-  await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
-  await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
-  await page.route('**/api/v1/me/core-commands', (route) => route.fulfill({ json: { commands: [], targets: [] } }));
-  await installAuthRoutes(page, { signedIn: true });
-  await mockGamesRoutes(page);
-  await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
-  await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) =>
-    route.fulfill({ json: { title: 'Jump task', status: 'working', media: [], timeline: [], ...detail } }),
-  );
-  await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
-  await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
-    route.fulfill({ json: { workers: [{ ticket: '1', title: 'Jump task', state: 'in-progress', percent: 50 }] } }),
-  );
-  await page.route('**/api/v1/games/*/tickets/*/workflow?activity=1', (route) =>
-    route.fulfill({ json: { workflow: null } }),
-  );
-  await page.route('**/api/v1/games/*/tickets/*/timeline?activity=1', (route) =>
-    route.fulfill({ json: { timeline: [] } }),
-  );
-  await page.route('**/api/v1/games/*/tickets/*/stills?activity=1', (route) =>
-    route.fulfill({ json: { stills: [], pending: 0 } }),
-  );
 }
 
 async function checkHistory(page: Page, info: TestInfo) {
@@ -382,12 +353,6 @@ test('WebKit phone: a long task history keeps its place through three older page
   } finally {
     await browser.close();
   }
-});
-
-const numbered = (n: number): Line => ({
-  id: `l${n}`,
-  at: new Date(Date.UTC(2026, 11, 18, 10, 0, n)).toISOString(),
-  text: `Line ${n}. ${'The jump controls were checked on the smaller phone. '.repeat(1 + (n % 3))}`,
 });
 
 /** A task read by Aiur's package. Answers with the lines asked for by exact count, which only the package does. */
