@@ -46,6 +46,20 @@ and plays through its master gain. Call it before the glue runs. It returns `hos
 `setVolume(settings)` and `dispose()`. Synthetic key, touch and mouse events on the `hosted` targets count as host
 presses.
 
+## Input and state options
+
+`createExternalShim` takes these options. Each may be left out, and then nothing changes.
+
+- `types(event)` says whether a key press is text the game asked for, so the key does not act for the host too.
+- `state()` returns what tests read as the game's state. Only a test build asks for it.
+- `receiveTouch(contact)` gets each finger on the game, as `start`, `move`, `end` or `cancel` with a position from 0 to 1.
+  It starts once the engine runs, needs a host that sends touch contacts, and does nothing on any other. A pause lifts
+  every finger. Do not also call `connectExternalPointer` with `receiveTouch`, or each finger arrives twice.
+- `passSource: true` gives each frame the device its action came from: `touch`, `keyboard`, `gamepad` or `pointer`. A
+  release names the device that pressed. Without the option every frame says `gamepad`, as before. Presses from two devices
+  in the same step are merged, so they share one name. An adapter made without the shim gets the device as the third
+  argument of its bindings.
+
 ## Save files in MEMFS
 
 `ExternalStorageConfig.memfs` takes `{ root, files }` with a fixed list, or `{ root, exclude }` for an engine that names
