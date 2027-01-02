@@ -43,6 +43,18 @@ async function readQaApi(
   });
 }
 
+/** The user id of the fixed QA maker; a session of any other account is refused. */
+export async function qaMakerId(origin: string, qa: QaSession, request: typeof fetch = fetch): Promise<string> {
+  const email = qa.OGM_QA_EMAIL?.trim().toLowerCase();
+  if (!email || !/^qa-health-maker@[^@\s]+$/u.test(email)) throw new Error('the fixed QA maker session is required');
+  const response = await readQaApi(origin, '/api/v1/me', qa, request, 'QA session');
+  if (!response.ok) throw new Error(`QA session returned HTTP ${response.status}`);
+  const identity = Identity.safeParse(await response.json().catch(() => undefined));
+  if (!identity.success || identity.data.user.email.toLowerCase() !== email)
+    throw new Error('the session does not match the QA game owner');
+  return identity.data.user.id;
+}
+
 /** The shared preview's fixed QA maker must own the test game and be the signed-in creator. */
 export async function requireQaChatIdentity(
   origin: string,
@@ -50,12 +62,7 @@ export async function requireQaChatIdentity(
   qa: QaSession,
   request: typeof fetch = fetch,
 ): Promise<void> {
-  const email = qa.OGM_QA_EMAIL?.trim().toLowerCase();
-  if (!email || !/^qa-health-maker@[^@\s]+$/u.test(email)) throw new Error('the fixed QA maker session is required');
-  const response = await readQaApi(origin, '/api/v1/me', qa, request, 'QA session');
-  if (!response.ok) throw new Error(`QA session returned HTTP ${response.status}`);
-  const identity = Identity.safeParse(await response.json().catch(() => undefined));
-  if (!identity.success || identity.data.user.id !== ownerId || identity.data.user.email.toLowerCase() !== email)
+  if ((await qaMakerId(origin, qa, request)) !== ownerId)
     throw new Error('the session does not match the QA game owner');
 }
 

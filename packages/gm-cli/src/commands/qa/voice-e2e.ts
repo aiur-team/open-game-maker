@@ -4,6 +4,7 @@ import { join, relative, resolve } from 'node:path';
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { withBrowser, withWebkit } from '../../qa.js';
+import { endQaUnfinishedGame, qaMakerId } from '../../qa-chat-access.js';
 import { webDeploymentSha } from '../../qa-deployment.js';
 import { costLine, elevenLabsUsage, voiceE2e, voiceE2eStepsPassed } from '../../qa-voice-e2e.js';
 import { CheckUnavailable, requireExecutorThread } from '../../qa-executor-access.js';
@@ -86,6 +87,8 @@ export const command: GmCommand = {
       if (expected && !sha.startsWith(expected))
         throw new Error(`expected web build ${expected}, preview serves ${sha}`);
       if (target === 'executor') await requireExecutorThread(origin, qa);
+      // Another browser's run leaves its New Game unfinished, and the offer to continue it covers the chat.
+      else await endQaUnfinishedGame(origin, await qaMakerId(origin, qa), qa);
       const evidence = engine === 'webkit' ? 'voice-e2e-webkit' : 'voice-e2e';
       out = resolve(ctx.cwd, (flags.out as string | undefined) ?? join('assets-local/review/app', evidence, sha));
       const run = (browser: Parameters<typeof voiceE2e>[0]) =>

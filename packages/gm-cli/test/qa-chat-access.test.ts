@@ -4,6 +4,7 @@ import {
   closeQaDraft,
   endQaUnfinishedGame,
   latestTerminalJob,
+  qaMakerId,
   requireChatAvailable,
   requireQaChatIdentity,
   resolveOpenTask,
@@ -182,4 +183,11 @@ describe('QA game owner identity', () => {
       'QA session returned HTTP 401',
     );
   });
+});
+
+it('names the QA maker only for its own session', async () => {
+  const user = { id: 'u_qa', email: qa.OGM_QA_EMAIL };
+  await expect(qaMakerId(origin, qa, response({ user, capability: 'creator' }))).resolves.toBe('u_qa');
+  const other = { user: { id: 'u_other', email: 'someone@example.test' }, capability: 'creator' };
+  await expect(qaMakerId(origin, qa, response(other))).rejects.toThrow('does not match');
 });

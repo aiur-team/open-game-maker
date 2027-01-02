@@ -35,6 +35,9 @@ vi.mock('../src/qa-executor-voice.js', async (original) => ({
 const preview = 'https://preview.example.test';
 const sha = 'a'.repeat(40);
 const other = 'b'.repeat(40);
+const email = 'qa-health-maker@example.test';
+/** The deployment marker and the QA maker's identity. */
+const served = () => Response.json({ sha, user: { id: 'u_qa', email }, capability: 'creator' });
 const writeDeploymentVerdict = vi.fn();
 const voiceResult = {
   steps: ['new-game-dictation', 'dictation', 'two-way'].map((name) => ({ name, ok: true })),
@@ -50,7 +53,7 @@ async function voiceCommand(...argv: string[]) {
     join(cwd, 'api.env'),
     'OGM_APP_ORIGIN=https://app.example.test\nOGM_API_PORT=4300\nOGM_INTERNAL_TOKEN=t\n',
   );
-  writeFileSync(join(cwd, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=s\nOGM_QA_SESSION_COOKIE=v\n');
+  writeFileSync(join(cwd, 'qa.env'), `OGM_QA_EMAIL=${email}\nOGM_QA_SESSION_COOKIE_NAME=s\nOGM_QA_SESSION_COOKIE=v\n`);
   const { args, flags } = parseFlags(command.name, command.flags, argv);
   const out: string[] = [];
   const err: string[] = [];
@@ -89,7 +92,7 @@ it.each([
   { args: ['--sha', sha.slice(0, 12)], evidence: 'voice-e2e', browser: 'chromium' },
   { args: ['--browser', 'webkit'], evidence: 'voice-e2e-webkit', browser: 'webkit' },
 ])('uses the preview deployment SHA to identify $browser evidence', async ({ args, evidence, browser }) => {
-  const fetcher = vi.fn(async () => Response.json({ sha }));
+  const fetcher = vi.fn(async () => served());
   vi.stubGlobal('fetch', fetcher);
 
   const { code, out } = await voiceCommand(...args, '--json');
@@ -97,7 +100,12 @@ it.each([
   expect(code).toBe(0);
   const outDir = `assets-local/review/app/${evidence}/${sha}`;
   expect(JSON.parse(out[0]!)).toMatchObject({ ok: true, sha, out: outDir });
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  // An unfinished New Game of an earlier run would cover the chat with the offer to continue it.
+  expect(fetcher).toHaveBeenCalledWith(
+    `${preview}/api/v1/new-game/unfinished`,
+    expect.objectContaining({ method: 'DELETE', headers: { cookie: 's=v', 'x-ogm-expected-user-id': 'u_qa' } }),
+  );
   expect(fetcher).toHaveBeenCalledWith(`${preview}/ogm-build.json`, expect.anything());
   expect(voiceE2e).toHaveBeenCalledWith(
     { engine: browser },
@@ -137,7 +145,7 @@ it.each([
   ['changed', Response.json({ sha: other }), `web build changed during voice E2E from ${sha} to ${other}`],
   ['unavailable', new Response(null, { status: 503 }), 'deployment marker returned 503'],
 ])('leaves the browser report unverified when the final deployment marker is %s', async (_case, response, error) => {
-  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ sha })).mockResolvedValueOnce(response);
+  const fetcher = vi.fn(async () => (voiceE2e.mock.calls.length ? response : served()));
   vi.stubGlobal('fetch', fetcher);
 
   const { code, err } = await voiceCommand('--sha', sha);
@@ -151,7 +159,7 @@ it.each([
 it('fails a successful build workflow when its clip is missing', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ sha })),
+    vi.fn(async () => served()),
   );
   voiceE2e.mockResolvedValue(voiceResult);
 
@@ -258,4 +266,15 @@ it('fails the Executor target when its thread cannot be reached', async () => {
   expect(code).toBe(1);
   expect(err.join('\n')).toContain('could not reach the Executor thread (ECONNRESET)');
   expect(executorVoiceE2e).not.toHaveBeenCalled();
+});
+
+it('leaves the New Game of any other account alone', async () => {
+  const fetcher = vi.fn(async () => Response.json({ sha, user: { id: 'u_other', email: 'someone@example.test' } }));
+  vi.stubGlobal('fetch', fetcher);
+
+  const { code } = await voiceCommand();
+
+  expect(code).toBe(1);
+  expect(fetcher).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'DELETE' }));
+  expect(voiceE2e).not.toHaveBeenCalled();
 });
