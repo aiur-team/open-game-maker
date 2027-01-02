@@ -18,6 +18,14 @@ function placeUnder(rows: Element[], { clientX, clientY }: PointerEvent): number
   return rows.indexOf((under ?? (level.length === 1 && columns(rows[0]) === 1 ? level[0] : undefined))!);
 }
 
+/** Whether the row still lies under the pointer once it is there: a short one that passed a tall one would go back. */
+function settles(row: Element | undefined, other: Element | undefined, y: number): boolean {
+  if (!row || !other) return false;
+  const [from, to] = [row.getBoundingClientRect(), other.getBoundingClientRect()];
+  if (to.top === from.top) return true;
+  return to.top > from.top ? y >= to.bottom - from.height : y < to.top + from.height;
+}
+
 /** How many rows stand side by side. */
 function columns(row: Element | null | undefined): number {
   const [first, ...rest] = rowsBeside(row).map((each) => each.getBoundingClientRect());
@@ -61,6 +69,7 @@ export function GlassGrip({
     const follow = (event: PointerEvent) => {
       const rows = rowsBeside(button.current?.closest('[data-grip-row]'));
       const to = placeUnder(rows, event);
+      if (!settles(rows[index], rows[to], event.clientY)) return;
       if (to !== index && to >= 0 && to < count) dropped.current = true;
       move(to);
     };
@@ -85,7 +94,9 @@ export function GlassGrip({
     // While it is held the arrows move the row, not the focus, and Escape puts it down instead of leaving the page.
     event.preventDefault();
     event.stopPropagation();
-    if (step) move(index + step);
+    // Above a short last line of a grid, down is its end.
+    const hasLineBelow = Math.floor(index / column) < Math.floor((count - 1) / column);
+    if (step) move(step > 1 && hasLineBelow ? Math.min(index + step, count - 1) : index + step);
     else setHeld(false);
   };
   return (

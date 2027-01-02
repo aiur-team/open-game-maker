@@ -1,9 +1,10 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, type QueryClient } from '@tanstack/react-query';
 import { readList } from '../../lib/api/read-list';
 import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
+import { withPendingMoves } from './step-moves';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
-export const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
+const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
 const featuresQuery = (gameId: string | undefined, creatorId: string | undefined) => ({
   queryKey: ['build-order-features', creatorId, gameId],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -19,8 +20,10 @@ export const documentQuery = (
   feature: string | undefined,
 ) => ({
   queryKey: ['build-order', creatorId, gameId, feature],
-  queryFn: ({ signal }: { signal: AbortSignal }) =>
-    readList<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal }),
+  queryFn: async ({ signal, client }: { signal: AbortSignal; client: QueryClient }) => {
+    const order = await readList<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal });
+    return withPendingMoves(client, gameId, order);
+  },
   enabled: Boolean(creatorId && gameId && feature),
   staleTime: 15_000,
 });

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '../../lib/api/client';
 import { noteServerTime } from '../../lib/api/server-clock';
@@ -25,10 +25,12 @@ const titles = () => [...document.querySelectorAll('.ogm-work-card-title')].map(
 function show({ source, refuses = false }: { source?: 'off'; refuses?: boolean }) {
   let steps = [10, 11, 12];
   const moves: unknown[] = [];
+  let gate: Promise<void> | undefined;
   vi.mocked(api).mockImplementation(async (path, init) => {
     if (path.endsWith('/plan/move')) {
       const move = init!.json as { step: number; before: number | null };
       moves.push(move);
+      await gate;
       if (refuses) throw new Error('refused');
       const rest = steps.filter((step) => step !== move.step);
       rest.splice(move.before === null ? rest.length : rest.indexOf(move.before), 0, move.step);
@@ -42,18 +44,24 @@ function show({ source, refuses = false }: { source?: 'off'; refuses?: boolean }
       };
     return plan(steps);
   });
+  const client = new QueryClient();
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <BuildOrder gameId="game-a" creatorId="owner" presentation="activity" />
     </QueryClientProvider>,
   );
-  return moves;
+  const hold = () => {
+    let open = () => {};
+    gate = new Promise((resolve) => (open = resolve));
+    return () => open();
+  };
+  return { client, moves, hold };
 }
 
 it.each(['', '1'])('moves a step with its handle and keeps it there (ranked view "%s")', async (ranked) => {
   vi.stubEnv('VITE_RANKED_BUILD_ORDER', ranked);
   noteServerTime(new Headers({ date: new Date(OBSERVED).toUTCString() }));
-  const moves = show({ source: 'off' });
+  const { moves } = show({ source: 'off' });
   const pencil = await screen.findByRole('button', { name: 'Change the order' });
   if (ranked) await waitFor(() => expect(document.querySelector('.activity-build-noted')).not.toBeNull());
   expect(screen.queryByRole('button', { name: /^Move / })).toBeNull();
@@ -79,13 +87,29 @@ it.each(['', '1'])('moves a step with its handle and keeps it there (ranked view
 });
 
 it('puts a step last, and back when the server refuses it', async () => {
-  const moves = show({ source: 'off', refuses: true });
+  const { moves } = show({ source: 'off', refuses: true });
   fireEvent.click(await screen.findByRole('button', { name: 'Change the order' }));
   const handle = () => screen.getByRole('button', { name: 'Move Step 11' });
   fireEvent.click(handle());
   fireEvent.keyDown(handle(), { key: 'ArrowDown' });
   await waitFor(() => expect(moves).toEqual([{ step: 11, before: null }]));
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Change could not be saved. Try again.'));
   await waitFor(() => expect(titles()).toEqual(['Step 10', 'Step 11', 'Step 12']));
+});
+
+it('keeps a step in its new place when the plan is read before the move has arrived', async () => {
+  const { client, hold } = show({ source: 'off' });
+  const arrived = hold();
+  fireEvent.click(await screen.findByRole('button', { name: 'Change the order' }));
+  const handle = () => screen.getByRole('button', { name: 'Move Step 12' });
+  fireEvent.click(handle());
+  fireEvent.keyDown(handle(), { key: 'ArrowUp' });
+  await waitFor(() => expect(titles()).toEqual(['Step 10', 'Step 12', 'Step 11']));
+  await act(() => client.refetchQueries({ queryKey: ['build-order'] }));
+  expect(titles()).toEqual(['Step 10', 'Step 12', 'Step 11']);
+  await act(async () => arrived());
+  await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
+  expect(titles()).toEqual(['Step 10', 'Step 12', 'Step 11']);
 });
 
 it('offers no handles for an order that is not OGM’s own', async () => {

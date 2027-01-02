@@ -40,7 +40,7 @@ export function BuildOrder({
   const live = presentation === 'activity';
   const build = useBuildOrder(gameId, creatorId, selected, { plan: true, live });
   const { available, feature, document: parsedOrder, loading } = build;
-  const move = useMoveStep(gameId, creatorId, feature);
+  const steps = useMoveStep(gameId, creatorId, feature);
   const ranked = rankedOrder(useOrderPackage(live), build.answer, gameId, build.grant);
   const error = build.error && !(ranked && build.unreadable);
   const [conversation, setConversation] = useState<ConversationTarget>();
@@ -115,6 +115,7 @@ export function BuildOrder({
       )}
       {loading && <p>Loading…</p>}
       {error && <p role="alert">Build order unavailable.</p>}
+      {steps.failed && <p role="alert">Change could not be saved. Try again.</p>}
       {!loading && !error && available.length === 0 && (
         <GlassEmptyState message="No build order yet" icon={<Icon name="activityBuildOrder" />} />
       )}
@@ -133,7 +134,7 @@ export function BuildOrder({
           gameId={gameId}
           media={activityMedia}
           desktop={activityDesktop}
-          onMove={build.isOwnPlan && move}
+          onMove={build.isOwnPlan ? steps.move : undefined}
           onOpen={openActivityTicket}
         />
       )}
@@ -143,7 +144,7 @@ export function BuildOrder({
           order={parsedOrder}
           media={activityMedia}
           desktop={activityDesktop}
-          onMove={build.isOwnPlan && move}
+          onMove={build.isOwnPlan ? steps.move : undefined}
           onOpen={openActivityTicket}
         />
       )}
