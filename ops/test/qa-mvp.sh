@@ -19,9 +19,10 @@ git -C "$checkout" add .
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm first
 sha=$(git -C "$checkout" rev-parse HEAD)
 export OGM_QA_ROOT=$scratch/state OGM_ENV_DIR=$scratch/env OGM_QA_MVP_BIN=$scratch/bin OGM_TEST_CALLS=$scratch/calls OGM_PREVIEW_ONLY=1
-export OGM_TEST_SERVED=$sha OGM_QA_ATTENTION=$scratch/inbox
+export OGM_TEST_SERVED=$sha OGM_RAILWAY_STATE=$scratch/railway OGM_QA_ATTENTION=$scratch/inbox
 mkdir -p "$OGM_QA_MVP_BIN" "$OGM_ENV_DIR" "$scratch/path"
 printf 'OGM_QA_GAME_ID=g_qa\nOGM_QA_SESSION_COOKIE=secret\n' > "$OGM_ENV_DIR/qa.env"
+printf 'OGM_PUBLIC_APP_ORIGIN=https://players.example.test\n' > "$OGM_ENV_DIR/web.env"
 
 fake() {
   printf '#!/usr/bin/env bash\n%s\n' "$2" > "$1"
@@ -79,6 +80,11 @@ printf "gh %s\n" "$*" >> "$OGM_TEST_CALLS"
 [[ "$1 $2" == "issue list" && -n ${OGM_TEST_GH_DOWN:-} ]] && exit 1
 exit 0'
 fake "$scratch/path/curl" '
+if [[ ${!#} == https://players.example.test/* ]]; then
+  [[ -n ${OGM_TEST_LIVE:-} ]] || exit 22
+  printf "{\"sha\":\"%s\"}\n" "$OGM_TEST_LIVE"
+  exit 0
+fi
 served=$OGM_TEST_SERVED
 [[ -z ${OGM_TEST_SERVED_FILE:-} || ! -f $OGM_TEST_SERVED_FILE ]] || IFS= read -r served < "$OGM_TEST_SERVED_FILE"
 printf "{\"sha\":\"%s\"}\n" "$served"'
@@ -115,6 +121,8 @@ assert_grep 'health-sessions ' "$OGM_TEST_CALLS"
 assert_eq 'online ' "$(grep '^online' "$OGM_TEST_CALLS")" 'the online match runs once, never with --public'
 assert_grep '- pass session: renewed <account>' "$report"
 assert_grep 'health --repo '"$checkout"' --game goblin-cellar' "$OGM_TEST_CALLS"
+# Nobody can read which version players have: cover all paths and say so.
+assert_grep 'post-deploy: deployment hook exit 1 (all paths, the live version is unreadable)' "$report"
 assert_grep "hook $(git hash-object -t tree /dev/null) $sha --preview --repo $checkout" "$OGM_TEST_CALLS"
 assert_eq 1 "$(wc -l < "$OGM_QA_ATTENTION" | tr -d ' ')" 'one inbox line per deploy'
 assert_grep "MVP preview ${sha:0:12}: session pass, catalogue unchecked, blobs unchecked, goblin-cellar fail" "$OGM_QA_ATTENTION"
@@ -135,28 +143,44 @@ calls=$(wc -l < "$OGM_TEST_CALLS")
 assert_grep 'already reported' "$scratch/again.out"
 assert_eq "$calls" "$(wc -l < "$OGM_TEST_CALLS")" 'one report per SHA'
 
-# A consecutive preview uses the completed hook's SHA. Every-deploy checks are repeated; unchanged paths are skipped.
+# Every-deploy checks are repeated; paths that did not change since the version players have are skipped, by name.
+export OGM_TEST_LIVE=$sha
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm second --allow-empty
 second=$(git -C "$checkout" rev-parse HEAD)
 OGM_TEST_SERVED=$second "$mvp" "$second" --repo "$checkout" --have "$sha" > /dev/null || :
 assert_grep "hook $sha $second --preview --repo $checkout" "$OGM_TEST_CALLS"
 second_report=$OGM_QA_ROOT/mvp/${second:0:12}/report.md
 for line in 'exit=0 qa-phone-performance' 'exit=1 qa-paid-apis' 'exit=0 qa-app-routes' 'exit=0 qa-test-games' \
-  'skip qa-review-creator-e2e'; do
+  'skip qa-review-creator-e2e' '* qa-review-creator-e2e: no matching changes' "(changes since the live ${sha:0:12})"; do
   assert_grep "$line" "$second_report"
 done
+assert_not_grep '- skip' "$second_report"
+assert_grep '; 1 checks skipped, listed in the report; report ' "$OGM_QA_ATTENTION"
 
-# A skipped deploy's path changes are checked on the next served SHA, even if that deployment did not change them.
+# Players have A. Preview B changes a path and its hook completes; preview C changes nothing more. C still gets B's checks.
 printf 'changed\n' >> "$checkout/services/api/src/review-rounds/route.ts"
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qam third
-skipped=$(git -C "$checkout" rev-parse HEAD)
+changed=$(git -C "$checkout" rev-parse HEAD)
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm fourth --allow-empty
 fourth=$(git -C "$checkout" rev-parse HEAD)
-OGM_TEST_SERVED=$fourth "$mvp" "$skipped" --repo "$checkout" --have "$second" > /dev/null
-assert_grep 'superseded' "$OGM_QA_ROOT/mvp/${skipped:0:12}/skipped.log"
-OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" --have "$skipped" > /dev/null || :
-assert_grep "hook $second $fourth --preview --repo $checkout" "$OGM_TEST_CALLS"
-assert_grep 'exit=0 qa-review-creator-e2e' "$OGM_QA_ROOT/mvp/${fourth:0:12}/report.md"
+OGM_TEST_SERVED=$changed "$mvp" "$changed" --repo "$checkout" --have "$second" > /dev/null || :
+assert_grep 'complete qa-preview-hook' "$OGM_QA_ROOT/mvp/${changed:0:12}/report.md"
+OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" --have "$changed" > /dev/null || :
+assert_grep "hook $sha $fourth --preview --repo $checkout" "$OGM_TEST_CALLS"
+fourth_report=$OGM_QA_ROOT/mvp/${fourth:0:12}/report.md
+assert_grep 'exit=0 qa-review-creator-e2e' "$fourth_report"
+
+# The app went out with B while the API players use is still A: the older one counts.
+mkdir -p "$OGM_RAILWAY_STATE"
+printf '%s\n' "$sha" > "$OGM_RAILWAY_STATE/deployed"
+rm -- "$fourth_report"
+: > "$OGM_TEST_CALLS"
+OGM_TEST_LIVE=$changed OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" > /dev/null || :
+assert_grep "hook $sha $fourth --preview" "$OGM_TEST_CALLS"
+# A live version that this checkout does not know covers all paths.
+rm -- "$fourth_report" "$OGM_RAILWAY_STATE/deployed"
+OGM_TEST_LIVE=$(printf 'a%.0s' {1..40}) OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" > /dev/null || :
+assert_grep "hook $(git hash-object -t tree /dev/null) $fourth --preview" "$OGM_TEST_CALLS"
 
 # A replacement during the hook invalidates the receipt. The existing MVP checks have already run.
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm fifth --allow-empty
@@ -167,7 +191,6 @@ OGM_TEST_SERVED=$fifth OGM_TEST_SERVED_FILE=$scratch/served OGM_TEST_CHANGE_DURI
   "$mvp" "$fifth" --repo "$checkout" --have "$fourth" > /dev/null || :
 assert_grep '- unchecked post-deploy: preview changed during the deployment hook' "$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md"
 assert_grep '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' "$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md"
-assert_eq "$fourth" "$(cat "$OGM_QA_ROOT/mvp/last-hook-sha")" 'a replacement cannot advance the checked range'
 
 # A replacement before the hook still records named skips, even when an earlier receipt exists on disk.
 fifth_report=$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md
@@ -177,12 +200,11 @@ OGM_TEST_SERVED=$fifth OGM_TEST_SERVED_FILE=$scratch/served OGM_TEST_CHANGE_DURI
 assert_grep 'skip qa-test-games: preview changed before the deployment hook' "$fifth_report"
 assert_not_grep 'complete qa-preview-hook' "$fifth_report"
 
-# A zero exit without the completion receipt must not advance the checked range.
+# A zero exit without the completion receipt is a failure, never a pass.
 OGM_TEST_SERVED=$sixth OGM_TEST_OMIT_RECEIPT=1 "$mvp" "$sixth" --repo "$checkout" --have "$fifth" > /dev/null || :
 sixth_report=$OGM_QA_ROOT/mvp/${sixth:0:12}/report.md
 assert_grep '- fail post-deploy: deployment hook exit 0' "$sixth_report"
 assert_grep 'skip qa-rooms-e2e: deployment hook did not report a result' "$sixth_report"
-assert_eq "$fourth" "$(cat "$OGM_QA_ROOT/mvp/last-hook-sha")" 'missing completion receipt cannot advance the range'
 
 # With normal service deployments enabled, the service hook is the owner and the preview reports the deliberate skip.
 # Manual replay of a previously checked SHA must not display its previous hook receipt.
@@ -193,7 +215,6 @@ assert_eq "$hook_calls" "$(grep -c '^hook ' "$OGM_TEST_CALLS")" 'normal deploys 
 assert_grep '- skipped post-deploy: service deployment hook owns these checks' "$OGM_QA_ROOT/mvp/${sixth:0:12}/report.md"
 assert_grep 'skip qa-phone-performance: service deployment hook owns these checks' "$sixth_report"
 assert_not_grep 'exit=0 qa-phone-performance' "$sixth_report"
-[[ ! -e $OGM_QA_ROOT/mvp/last-hook-sha ]] || fail 'normal mode must clear the preview-only hook baseline'
 # A preview that serves nothing is a failed deploy, reported and filed, not a superseded one.
 other=$(printf 'c%.0s' {1..40})
 : > "$OGM_TEST_CALLS"

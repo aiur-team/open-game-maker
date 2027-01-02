@@ -935,7 +935,7 @@ never covers a failed item. When a version goes out without one of these checks,
 not checked". No other item can be waived.
 
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
-`ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
+`ogm-qa-review-hook <live> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
 visibility every deploy. Changes to matching paths additionally check creator review, creator ticket-chat delivery,
 rooms, games cache and boot, Executor notifications, catalogue playback and published game play. Blobs and Goblin Cellar
 get their device and role play matrix from the MVP checks. The hook reports checks delegated to MVP and paths that did
@@ -946,9 +946,10 @@ It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs
 `assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing MVP item
 comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`.
 Supplemental hook failures use the existing hook attention messages and are included in the report. Runs
-take turns; a run whose SHA the preview has already replaced records a skip. The next preview-only run checks the
-changes since the last completed preview hook, including ranges missed by superseded runs. The hook's per-check exits
-and skips are retained with the MVP report. Rerun by hand with `OGM_PREVIEW_ONLY=1 ops/bin/ogm-qa-mvp <sha>` after
+take turns; a run whose SHA the preview has already replaced records a skip. A preview-only run checks everything that
+changed since the version players have: the older of the public app's `/ogm-build.json` and the last Railway deploy. When
+that can't be read, or is not in the checkout, it covers all paths. The report lists every skipped check with its reason
+below the items, and keeps the hook's per-check exits. Rerun by hand with `OGM_PREVIEW_ONLY=1 ops/bin/ogm-qa-mvp <sha>` after
 deleting that SHA's report. Follow a run with
 `journalctl --user -u 'ogm-qa-mvp-*' -n 50`.
 
