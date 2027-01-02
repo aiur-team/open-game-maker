@@ -131,6 +131,29 @@ describe('each control in rounds of 4 to 5 s (#4813)', () => {
   }, 30_000);
 });
 
+describe('a machine that is busy as a round ends (#5418)', () => {
+  inVirtualClock();
+  const dead: Pad = { ...alive, a: 'nothing', b: 'nothing' };
+  /* The slow look comes in each round in turn: it does harm only in the last one before the check has its answer. */
+  const each = async (game: Game) => {
+    const results: string[] = [];
+    for (let seed = 1; seed <= 3; seed += 1)
+      for (let slowEnd = 0; slowEnd < 20; slowEnd += 1)
+        results.push(await padVerdict(seed, { ...game, slowEnd, burst: 0, restartMs: 3_000 }, dead));
+    return results;
+  };
+
+  it.each([8_000, 12_000])('blames no game for a control without an answer in rounds of %s ms', async (roundMs) => {
+    const results = await each({ ...brief, roundMs });
+    expect(results.filter((result) => !/^inconclusive.*rounds are too short to tell/u.test(result))).toEqual([]);
+  });
+
+  it('still fails dead controls where rounds are long', async () => {
+    const results = await each({ ...brief, roundMs: 25_000 });
+    expect(results.filter((result) => !result.startsWith('fail'))).toEqual([]);
+  });
+});
+
 describe('a control that is declared to do nothing at a moment', () => {
   inVirtualClock();
   const door: Pad = { ...alive, b: 'after', opens: 'answers' };

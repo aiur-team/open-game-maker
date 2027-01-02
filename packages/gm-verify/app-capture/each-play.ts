@@ -38,6 +38,8 @@ export type EachGame = {
   /** Whether a press opened a screen over the game, which is closed again. */
   opened(control: Try, idle: Grid[], first: Grid[]): Promise<boolean>;
   brief(): boolean;
+  /** Whether the last round may have been brief, its end noticed late. */
+  maybeBrief(): boolean;
   over(): boolean;
   /** The proof that play moves at all, by any control: for what the proofs of single ones leave open. */
   plays(): Promise<string>;
@@ -191,7 +193,7 @@ class EachPlay {
     if (this.#slow * 2 > this.#looks && this.proof.busy) return 'the host is too slow to tell';
     /* The state shows what happens in play; where there is none, only a picture that stands still does. */
     if (this.#lives) return undefined;
-    if (this.game.brief()) return 'its rounds are too short to tell';
+    if (this.game.maybeBrief()) return 'its rounds are too short to tell';
     return this.proof.stirs ? 'its picture moves too much by itself to tell' : undefined;
   }
 

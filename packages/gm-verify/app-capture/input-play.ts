@@ -30,7 +30,6 @@ import {
   SETTLE_MS,
   SLOWEST_ANSWER_MS,
   CLOSE_MS,
-  ROUND_OVER_MS,
   ENDING_ROUNDS,
   SCREENS,
   CUT_ROUNDS,
@@ -48,6 +47,7 @@ import {
   noAnswer,
   PlayClock,
 } from './play-terms';
+import { RoundLength } from './round-length';
 import { stickMovesHero } from './stick-play';
 
 export class InputPlay {
@@ -63,9 +63,7 @@ export class InputPlay {
   /** How often a press that the state judged opened no screen. */
   readonly #clear = new Map<string, number>();
   readonly #tally = new Tally();
-  #roundAt = Date.now();
-  /** The last round that ended without a press being the cause, once one did. */
-  #life?: number;
+  readonly #round: RoundLength;
   /** The most that waiting changed in brief rounds, and how many waits that was. */
   #quiet = 0;
   #looks = 0;
@@ -83,6 +81,7 @@ export class InputPlay {
     readonly player: Started,
     readonly longestMs = LONGEST_PLAY_MS,
   ) {
+    this.#round = new RoundLength(player);
     this.#state = new GameState(player.page, player.item.id);
     this.#clock = new PlayClock((ms) => player.away(ms));
   }
@@ -95,7 +94,7 @@ export class InputPlay {
   }
 
   get #brief(): boolean {
-    return this.#life !== undefined && this.#life < BRIEF.roundMs;
+    return this.#round.brief;
   }
 
   /** Goes on in play. It may come back by itself, as after a scene; otherwise the round is over and the next one starts. */
@@ -103,15 +102,15 @@ export class InputPlay {
     const { page } = this.player;
     if (await this.player.inPlay()) return;
     const from = Date.now();
-    const lasted = from - this.#roundAt;
+    const lasted = this.#round.soFar;
     /* The app's text box, as for a name, ends a round (see #roundEnded): play does not come back from it by itself. */
-    const patience = (await this.player.hand.textBox()) ? 0 : this.#life === undefined ? ROUND_OVER_MS : CLOSE_MS;
+    const patience = (await this.player.hand.textBox()) ? 0 : this.#round.patienceMs;
     for (const end = Date.now() + patience; Date.now() < end; await page.waitForTimeout(250)) {
       if (await this.player.titleBack()) break;
       if (await this.player.inPlay()) return void this.#clock.away(from);
     }
     /* The last round, not the shortest: one that ended as nobody pressed says little about the rounds of a player. */
-    this.#life = lasted;
+    this.#round.end(lasted);
     this.#clock.away(from);
     await this.#again();
   }
@@ -120,18 +119,18 @@ export class InputPlay {
     const from = Date.now();
     await this.player.again();
     /* The scene that opens a round is no waiting in play: measured as such, it would outweigh every press after. */
-    const settleMs = settles ? Math.min(SETTLE_MS, (this.#life ?? SETTLE_MS * 3) / 3) : 0;
+    const settleMs = settles ? Math.min(SETTLE_MS, (this.#round.lasted ?? SETTLE_MS * 3) / 3) : 0;
     await settled(this.player, this.#brief ? BRIEF.stayMs : STAY_MS, Date.now() + settleMs);
     this.#clock.away(from);
-    this.#roundAt = Date.now();
+    this.#round.start();
   }
 
   /** Whether a round without a press ends too, about as soon as the one before did. */
   async #endsByItself(lasted: number): Promise<boolean> {
     await this.#again();
-    while (Date.now() - this.#roundAt < Math.min(lasted * 1.5, PLAY_MS) + 2_000) {
+    while (this.#round.soFar < Math.min(lasted * 1.5, PLAY_MS) + 2_000) {
       if (!(await this.player.inPlay())) {
-        this.#life = Date.now() - this.#roundAt;
+        this.#round.end();
         return true;
       }
       await this.player.page.waitForTimeout(250);
@@ -152,7 +151,7 @@ export class InputPlay {
     }
     if (await hand.textBox()) return this.#roundEnded(name);
     if (this.#brief) return true;
-    const lasted = Date.now() - this.#roundAt;
+    const lasted = this.#round.soFar;
     if (!(await this.player.titleBack()) && (await backWithin(this.player, NEXT_ROUND_MS))) return true;
     const set = await controlSet(page);
     console.error(`${item.id}: "${name}" opened the "${set}" screen`);
@@ -164,7 +163,7 @@ export class InputPlay {
       this.#closed.add(name);
       return true;
     }
-    if (this.#life !== undefined) return true;
+    if (this.#round.lasted !== undefined) return true;
     if (await this.#endsByItself(lasted)) return true;
     this.#left.add(name);
     /* A way out to the title is no dead end: the game was just started from there again. */
@@ -256,7 +255,7 @@ export class InputPlay {
   async #roundEnded(name: string): Promise<true> {
     const ends = (this.#ended.get(name) ?? 0) + 1;
     this.#ended.set(name, ends);
-    const lasted = Date.now() - this.#roundAt;
+    const lasted = this.#round.soFar;
     await this.player.hand.uncover();
     if (ends < ENDING_ROUNDS) return true;
     /* Where every round is over after seconds, the same button is the last one every time. */
@@ -405,7 +404,8 @@ export class InputPlay {
     this.#clock.start();
     return provesEach({
       ...{ plays: () => this.play(), inRound: () => this.#inRound() },
-      ...{ player: this.player, state: this.#state, brief: () => this.#brief, again: () => this.#again() },
+      ...{ player: this.player, state: this.#state, again: () => this.#again() },
+      ...{ brief: () => this.#brief, maybeBrief: () => this.#round.maybeBrief },
       opened: (control, idle, first) => this.#openedScreen(control, idle, first),
       over: () => this.#clock.playedMs >= this.longestMs,
     });
@@ -428,10 +428,10 @@ export class InputPlay {
       ...{ page, over, state: this.#state, hand: this.player.hand, inPlay: () => this.player.inPlay() },
       /* Without a fresh start of the game, which takes most of the time of a brief round. */
       nextLife: async (alive) => {
-        const from = Date.now();
-        if (!(await this.player.inPlay())) this.#life = from - this.#roundAt;
+        const [from, lasted] = [Date.now(), this.#round.soFar];
+        if (!(await this.player.inPlay())) this.#round.end(lasted);
         const lives = await this.player.goOn(alive);
-        this.#roundAt = this.#clock.away(from);
+        this.#round.start(this.#clock.away(from));
         return lives;
       },
       ...{ brief: () => this.#brief, fresh: () => this.#again() },
@@ -488,10 +488,10 @@ export class InputPlay {
     }
     throw noAnswer({
       ...{ presses: this.#tally.presses, mostly: this.#tally.mostly },
-      tried: this.#tally.tried || this.#state.answered || this.#life !== undefined || !!this.#left.size,
+      tried: this.#tally.tried || this.#state.answered || this.#round.lasted !== undefined || !!this.#left.size,
       ahead: ahead || !!search.ahead,
-      lost: this.#life === undefined && !(await this.player.inPlay()),
-      brief: this.#brief,
+      lost: this.#round.lasted === undefined && !(await this.player.inPlay()),
+      brief: this.#round.maybeBrief,
       stirs: !this.#lives && this.#together.stirs(),
       screens: [...this.#screens.keys()],
       notProven: unproven(this.player.hand.tries()),
