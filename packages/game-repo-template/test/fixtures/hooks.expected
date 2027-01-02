@@ -142,8 +142,7 @@ before_run: |
     case "$at_start" in public | private | internal) git config --local ogm.visibilityAtStart "$at_start" ;; esac
   }
   [ ! -e .git ] || guard_pushes || { echo "the push guard is unavailable" >&2; exit 1; }
-  ticket="${AIUR_HOOK_TICKET_IDENTIFIER:-}"
-  recovered_bundle=no
+  ticket="${AIUR_HOOK_TICKET_IDENTIFIER:-}" recovered_bundle=no
   secret="$(cat "${OGM_HOOK_SECRET_FILE:-/nonexistent}" 2>/dev/null || true)"
   for dir in .gm .gm/context; do
     [ ! -L "$dir" ] || { echo "unsafe workspace context" >&2; exit 1; }
