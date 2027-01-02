@@ -29,6 +29,16 @@ afterEach(() => {
 const names = (name: string) => [...region(name).querySelectorAll('.ab-tname')].map((track) => track.textContent);
 const press = (where: ReturnType<typeof within>, name: string | RegExp) =>
   fireEvent.click(where.getByRole(cornerRole(name), { name }));
+const checked = (browser: ReturnType<typeof within>, name: string) =>
+  browser.getByRole('checkbox', { name: new RegExp(`^Select ${name}`, 'u') }).getAttribute('aria-checked');
+/** The artists the browser opened at. */
+const packs = () => {
+  const [, init] = vi
+    .mocked(fetch)
+    .mock.calls.filter(([url]) => String(url).endsWith('/browser'))
+    .at(-1)!;
+  return (JSON.parse(String(init!.body)) as { packs?: string[] }).packs;
+};
 /** Opens the asset browser on a slot, and waits for what the game approved. */
 async function browse(slot: string, label: string) {
   const add = card(slot).getByRole('button', { name: 'Add from the catalogue' });
@@ -281,20 +291,31 @@ describe('changing what plays', () => {
     expect(card('Floors').getByRole('button', { name: 'Add from the catalogue' })).toHaveFocus();
   });
 
-  it('adds only what a pool does not have yet, and says so when that is nothing', async () => {
+  it('opens at the approved tracks a pool plays, selected, and makes unticking and ticking one step', async () => {
     const { gamePlays, postTransaction } = open('Goblin Cellar');
     press(await browse('Floors', 'Add to Floors'), /^Select Three Red Hearts/u);
     press(card('Add to Floors'), 'Add to Floors');
     await waitFor(() => expect(postTransaction).toHaveBeenCalledTimes(1));
-    const browser = await browse('Floors', 'Add to Floors');
-    press(browser, /^Select Three Red Hearts/u);
-    press(browser, 'Add to Floors');
-    expect(await browser.findByText('Already in Floors')).toBeVisible();
-    press(browser, /^Select Crypt Of Echoes/u);
-    press(browser, 'Add to Floors');
+    const one = await browse('Floors', 'Add to Floors');
+    expect(checked(one, 'Three Red Hearts')).toBe('true');
+    expect(packs()).toEqual(['battle']);
+    press(one, 'Add to Floors');
+    expect(await one.findByText('Already in Floors')).toBeVisible();
+    press(one, /^Select Crypt Of Echoes/u);
+    press(one, 'Add to Floors');
     await waitFor(() => expect(postTransaction).toHaveBeenCalledTimes(2));
     expect(gamePlays('music.floors')).toEqual(
       ['dark-whispers', 'cave-of-the-dwarf', 'three-red-hearts', 'crypt-of-echoes'].map(pick),
+    );
+    const two = await browse('Floors', 'Add to Floors');
+    expect(checked(two, 'Crypt Of Echoes')).toBe('true');
+    expect(packs()).toBeUndefined();
+    press(two, /^Select Three Red Hearts/u);
+    press(two, /^Select Twilight Sanctuary/u);
+    press(two, 'Add to Floors');
+    await waitFor(() => expect(postTransaction).toHaveBeenCalledTimes(3));
+    expect(gamePlays('music.floors')).toEqual(
+      ['dark-whispers', 'cave-of-the-dwarf', 'crypt-of-echoes', 'twilight-sanctuary'].map(pick),
     );
   });
 
