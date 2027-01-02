@@ -31,6 +31,8 @@ const buildManifest = {
 };
 
 export default defineConfig(({ mode }) => ({
+  /* A game is served from a folder of its own, so the page loads its files from beside itself. */
+  base: './',
   define: {
     __GM_BUILD__: JSON.stringify(mode === 'published' ? 'published' : mode === 'test' ? 'test' : 'draft'),
     __GM_SCENERY_ITEMS__: JSON.stringify(sceneryItems),

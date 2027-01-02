@@ -24,6 +24,16 @@ export function operatorGame(path: string, checkout: string, publishedSha: strin
   };
 }
 
+/** The game's manifest. It says how the game starts and is played, or every publish would name what is missing. */
+export const builtManifest = {
+  id: 'blobs',
+  sdk: '1.0.0',
+  uiLibrary: 'ui-library/index.html',
+  playArea: { directToPlay: true },
+  inputs: { actions: { move: 'stick' }, controls: { gameplay: { layout: 'stick', stick: 'move', buttons: [] } } },
+  controlBindings: { KeyA: 'move.left', KeyD: 'move.right' },
+};
+
 export const restrictedAsset = 't3:blobs/fixture-audio';
 
 export function git(cwd: string, ...args: string[]): string {
@@ -103,7 +113,7 @@ export function writeGame(repo: string, marker: string): void {
       'mkdir -p dist/design dist/assets dist/ui-library',
       `printf '<!doctype html><script type="module" src="./assets/main.js"></script><!-- ${marker} -->\\n' > dist/index.html`,
       'printf "console.log(1)\\n" > dist/assets/main.js',
-      `printf '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/index.html"}\\n' > dist/manifest.json`,
+      `printf '${JSON.stringify(builtManifest)}\\n' > dist/manifest.json`,
       `printf '<!doctype html><title>Game UI gallery</title>\\n' > dist/ui-library/index.html`,
       `printf '{"schemaVersion":1,"globals":{},"entities":{}}\\n' > dist/design/design.json`,
       `printf '{"version":1,"packs":[]}\\n' > dist/credits.json`,
@@ -115,7 +125,8 @@ export function writeGame(repo: string, marker: string): void {
     '{"name":"blobs","private":true,"scripts":{"build":"sh build.sh","test":"test -f dist/index.html"}}\n',
   );
   writeFileSync(join(game, 'gm.manifest.json'), '{"id":"blobs","capabilities":[]}\n');
-  writeFileSync(join(game, 'manifest.json'), '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/stale.html"}\n');
+  const own = { ...builtManifest, uiLibrary: 'ui-library/stale.html' };
+  writeFileSync(join(game, 'manifest.json'), `${JSON.stringify(own)}\n`);
   writeFileSync(join(game, 'design', 'design.json'), '{"schemaVersion":1,"globals":{},"entities":{}}\n');
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\ndist/\n');
 }

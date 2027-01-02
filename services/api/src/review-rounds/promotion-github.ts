@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { reviewRepoPath } from './github.js';
 import { landing, mergeHead, readPull, type PullDetail } from './landing.js';
+import type { PlayCheck } from './nobody-plays.js';
 import type { Promotion } from './promotion-store.js';
 
 // The GitHub side of a creator-edit promotion (#3326): mark its PR ready, merge it once it is green, file repairs.
@@ -15,6 +16,7 @@ export type PromotionContext = {
   deps: AppDeps;
   github: GitHubRequest;
   gm: GmRun;
+  plays: PlayCheck;
   now: () => number;
   runs: Map<string, { code?: number }>;
 };
@@ -48,16 +50,20 @@ export async function findPull(ctx: PromotionContext, repo: string, owner: strin
   return pull ? readPull(ctx, repo, pull.number) : null;
 }
 
-/** Whether the PR head carries the commit the creator approved. */
-export async function contains(ctx: PromotionContext, repo: string, sha: string, head: string): Promise<boolean> {
-  if (!/^[a-f0-9]{40}$/u.test(sha) || sha === head) return true;
+/** Where `head` stands from `sha`: `ahead` holds it, `behind` is older, `diverged` is neither; undefined for an unknown commit. */
+export async function compare(ctx: PromotionContext, repo: string, sha: string, head: string) {
+  if (!/^[a-f0-9]{40}$/u.test(sha) || sha === head) return 'identical';
   // GitHub answers 404 for a commit the branch never received.
   const value = (await ctx.github('GET', `${reviewRepoPath(repo)}/compare/${sha}...${head}`).catch((error: Error) => {
     if (error.message === 'github_review_http_404') return {};
     throw error;
   })) as { status?: string };
-  return value.status === 'ahead' || value.status === 'identical';
+  return value.status;
 }
+
+/** Whether the PR head carries the commit the creator approved. */
+export const contains = async (...look: Parameters<typeof compare>): Promise<boolean> =>
+  ['ahead', 'identical'].includes((await compare(...look)) ?? '');
 
 /** Finds the PR that carries the approved commit and marks it ready; `awaitMerge` merges it on green. */
 export async function requestMerge(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
@@ -89,7 +95,11 @@ export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: Ga
   }
   if (pull.merged_at && pull.merge_commit_sha) {
     recordStage(ctx, game, row.ticket, 'merged', pull.merged_at, pull.merge_commit_sha);
-    return { step: 'publishing', mergeSha: pull.merge_commit_sha } satisfies Partial<Promotion>;
+    return {
+      step: 'publishing',
+      mergeSha: pull.merge_commit_sha,
+      mergedAt: pull.merged_at,
+    } satisfies Partial<Promotion>;
   }
   if (pull.state === 'closed') throw new StepFailure('pr_closed');
   if (ctx.now() - Date.parse(row.stepAt) > MERGE_WAIT_MS) throw new StepFailure('merge_timeout');

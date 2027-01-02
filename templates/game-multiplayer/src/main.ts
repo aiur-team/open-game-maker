@@ -50,7 +50,7 @@ async function main(): Promise<void> {
   wrapper.game.canvas.setAttribute('data-gm-play-area-aspect', String(640 / 480));
   runtime.attachInput({
     canvas: wrapper.game.canvas,
-    mapping: defaultInputMapping(game.manifest.view),
+    mapping: defaultInputMapping(game.manifest.view, { keyboard: game.manifest.controlBindings }),
   });
   connectPhaserLifecycle(bindLifecycle(runtime, wrapper.game, 'level'));
   runtime.setRenderInfoProvider(wrapper.info);

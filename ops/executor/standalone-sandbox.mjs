@@ -252,7 +252,7 @@ export async function rootGates(tree, state, target, registration, verifySource,
       ],
       ['typecheck', ['run', 'typecheck']],
       ['lint', ['run', 'lint']],
-      ['build', publishBuildArgs(pkg.scripts.build, true, manager === 'npm')],
+      ['build', publishBuildArgs(pkg.scripts.build, manager === 'npm')],
       [
         'test',
         [

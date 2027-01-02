@@ -28,6 +28,7 @@ import { goOn } from './go-on';
 import { cutOff, endWithParent, OutOfTime, type Health } from './case-end';
 import { CaseFacts, countFrames } from './case-facts';
 import { sampleGrid } from './game-grid';
+import { GameState } from './game-state';
 import { bridgeReady, waitForGameShown } from './game-shown';
 import { controlSet, controlSets, InputHand, MOVES, pointer, watchControlSet } from './input-hands';
 import { openBrowser } from './elsewhere';
@@ -36,6 +37,7 @@ import { IDLE_MS, LOAD_MS, SLOW_START_MS, STARTED_MS, STAY_MS, TITLE_MS } from '
 import { openShell } from './open-shell';
 import { markFinal, playAgain } from './play-again';
 import { GameFault, LONGEST_PLAY_MS, NothingMoved } from './play-terms';
+import { stickMovesState } from './stick-play';
 
 /** Held presses in one direction, some four seconds of walking. */
 const PUSHES = 8;
@@ -255,7 +257,7 @@ class Player {
 
   /**
    * A game without a title has to be in play at once: its controls take the hero somewhere, which changes far more of
-   * the picture than a highlight that moves in a menu, and nothing on the screen asks to be started.
+   * the picture than a highlight that moves in a menu, or a place in its state. Nothing on the screen asks to be started.
    */
   async #opensInPlay(first: Grid[]): Promise<void> {
     /* A browser shows a controller to a page only from its first button on, and the app gives it a player then. */
@@ -274,8 +276,10 @@ class Player {
       share = Math.max(share, leftTitle(first, await this.watch(STAY_MS)));
       if (share >= MOVED_SHARE) return void (await this.still('started'));
     }
+    if (await stickMovesState(this.page, this.hand, new GameState(this.page, this.item.id)))
+      return void (await this.still('started'));
     throw new GameFault(
-      `it does not open in play: moving changed ${Math.round(share * 100)}% of the picture; declare start.tap if it has a title`,
+      `it does not open in play: moving changed ${Math.round(share * 100)}% of the picture and no place of a hero or player in its state went with the stick; declare start.tap if it has a title`,
     );
   }
 
