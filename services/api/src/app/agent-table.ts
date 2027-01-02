@@ -117,6 +117,8 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/access': 'GET',
   '/api/v1/games/:gameId/access/:email': 'PUT',
   '/api/v1/games/:gameId/invited/:email': 'DELETE',
+  '/api/v1/games/:gameId/owners': 'GET',
+  '/api/v1/games/:gameId/owners/:userId': 'PUT DELETE',
   '/api/v1/games/:gameId/achievements': 'GET',
   '/api/v1/games/:gameId/achievements/award': 'POST',
   '/api/v1/games/:gameId/achievements/awards/:userId/:key': 'DELETE',

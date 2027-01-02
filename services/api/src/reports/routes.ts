@@ -21,7 +21,7 @@ import { and, eq } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
-import { findGame, findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { findGame, findVisibleGame, getGameAccess, hasGameGrant, ownerFor } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { latestRoundForTicket } from '../review-rounds/store.js';
 import { HttpError } from '../app/errors.js';
@@ -193,7 +193,7 @@ const routes = new Hono<ApiBindings>()
       if (liveReview && game.delistedAt !== null) throw new HttpError(404, 'game_not_found');
       const resource = {
         gameId: game.id,
-        ownerId: game.ownerId,
+        ownerId: ownerFor(deps.db, game, actor.userId),
         visibility: game.visibility,
         releaseState: game.releaseState,
         granted: hasGameGrant(deps.db, game.id, actor.userId),
@@ -275,7 +275,7 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const { gameId } = parseQuery(c, z.strictObject({ gameId: GameId }));
     const actor = actorFromPrincipal(principal);
-    requireViewer(actor, findGame(deps.db, gameId));
+    requireViewer(deps.db, actor, findGame(deps.db, gameId));
     return c.json({ reports: listReports(deps.db, gameId, actor.platformRole === 'admin' ? undefined : actor.userId) });
   })
   .get('/platform-queue', (c) => {

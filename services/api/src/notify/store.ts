@@ -112,11 +112,13 @@ export function insertNotification(
   return toNotification(row);
 }
 
-/** A notice about an imported game's original may quote a private commit, so it stays with the game's owner of today. */
+/** A notice about an imported game's original may quote a private commit, so it stays with the game's owners of today. */
 const STILL_THEIRS = `(kind <> 'upstream.update' OR EXISTS (
   SELECT 1 FROM games
   WHERE games.id = json_extract(notifications.data_json, '$.gameId')
-    AND games.owner_id = notifications.user_id AND games.delisted_at IS NULL))`;
+    AND (games.owner_id = notifications.user_id OR EXISTS (
+      SELECT 1 FROM game_owners o WHERE o.game_id = games.id AND o.user_id = notifications.user_id))
+    AND games.delisted_at IS NULL))`;
 
 export function listNotifications(
   sqlite: Sqlite,

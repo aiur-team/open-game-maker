@@ -21,13 +21,15 @@ import {
   findGame,
   findVisibleGame,
   gameResponse,
-  gameCreatorName,
   gameCreatorNames,
   hasGameGrant,
   getGameAccess,
   isGameProvisioning,
   listGames,
   mayReachTestGame,
+  ownerCheck,
+  ownerFor,
+  ownerNames,
 } from './games.js';
 import { creationLook } from './creation-look.js';
 import { gameMedia, gameMediaBuilds } from './media.js';
@@ -171,7 +173,7 @@ const routes = new Hono<ApiBindings>()
           ownerId: principal.userId,
           title: body.title,
           ...(body.logo
-            ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
+            ? { newGameLogo: chooseGameLogo(deps, [principal.userId], body.title, body.logo) ?? undefined }
             : {}),
           repoVisibility: body.repoVisibility,
         });
@@ -237,11 +239,12 @@ const routes = new Hono<ApiBindings>()
             .all()
             .map((row) => row.gameId),
     );
+    const owns = ownerCheck(db, principal.userId);
     const canPlayByGame = new Map(
       games.map((game) => [
         game.id,
         authorize(actorFromPrincipal(principal), 'game.play', {
-          ownerId: game.ownerId,
+          ownerId: ownerFor(db, game, principal.userId, owns),
           visibility: game.visibility,
           releaseState: game.releaseState,
           granted: granted.has(game.id),
@@ -268,6 +271,7 @@ const routes = new Hono<ApiBindings>()
     const responseGames = await Promise.all(
       games.map(async (game) => {
         const canPlay = canPlayByGame.get(game.id) === true;
+        const ownerId = ownerFor(db, game, principal.userId, owns);
         const viewerMedia = media.get(game.id);
         const card = cardMedia.get(game.id);
         const trailerUrl = trailers.get(game.id);
@@ -279,18 +283,16 @@ const routes = new Hono<ApiBindings>()
           ...listedGameResponse(db, game),
           creatorName: creatorNames.get(game.id),
           ...(canPlay ? {} : { repo: null, ownerId: '' }),
-          canManageAccess: principal.capability === 'creator' && hasOwnerRights(c.get('deps'), game, principal),
+          canManageAccess: principal.capability === 'creator' && hasOwnerRights(c.get('deps'), game, principal, owns),
           canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
-            ownerId: game.ownerId,
+            ownerId,
             gameAccess: access.get(game.id),
           }).ok,
           canManageRelease:
             principal.capability === 'creator' &&
             ((game.releaseState === 'coming_soon' &&
               (principal.platformRole === 'admin' || principal.platformRole === 'maintainer')) ||
-              authorize(actorFromPrincipal(principal), 'game.delist', {
-                ownerId: game.ownerId,
-              }).ok),
+              authorize(actorFromPrincipal(principal), 'game.delist', { ownerId }).ok),
           canPlay,
           ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game, logoRequests)),
           ...(trailerUrl ? { trailerUrl: apiOrigin + trailerUrl } : {}),
@@ -307,9 +309,10 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     const game = findVisibleGame(c.get('deps').db, c.req.param('id'), actorFromPrincipal(principal));
     const gameAccess = getGameAccess(c.get('deps').db, game.id, principal.userId);
+    const ownerId = ownerFor(c.get('deps').db, game, principal.userId);
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
-        ownerId: game.ownerId,
+        ownerId,
         visibility: game.visibility,
         releaseState: game.releaseState,
         granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),
@@ -336,14 +339,12 @@ const routes = new Hono<ApiBindings>()
         : viewerMedia;
     return directCardJson(c, cardBuilds[0]?.buildId, {
       ...gameResponse(game, c.get('deps').db),
-      creatorName: gameCreatorName(c.get('deps').db, game),
-      canEdit: authorize(actorFromPrincipal(principal), 'game.edit', { ownerId: game.ownerId, gameAccess }).ok,
+      ...ownerNames(c.get('deps').db, game),
+      canEdit: authorize(actorFromPrincipal(principal), 'game.edit', { ownerId, gameAccess }).ok,
       canManageAccess: principal.capability === 'creator' && hasOwnerRights(c.get('deps'), game, principal),
       canManageRelease:
         principal.capability === 'creator' &&
-        (principal.platformRole === 'admin' ||
-          principal.platformRole === 'maintainer' ||
-          game.ownerId === principal.userId),
+        (principal.platformRole === 'admin' || principal.platformRole === 'maintainer' || ownerId === principal.userId),
       ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game)),
       ...(trailerUrl ? { trailerUrl: apiOrigin + trailerUrl } : {}),
       ...creationLook(c.get('deps').db, game),
@@ -362,7 +363,7 @@ const routes = new Hono<ApiBindings>()
     if (!mayReachTestGame(db, game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
-        ownerId: game.ownerId,
+        ownerId: ownerFor(db, game, principal.userId),
         visibility: game.visibility,
         releaseState: game.releaseState,
         granted: hasGameGrant(db, game.id, principal.userId),
@@ -417,18 +418,16 @@ const routes = new Hono<ApiBindings>()
       body.releaseState !== undefined &&
       Object.keys(body).every((key) => key === 'releaseState' || key === 'preserveVisibility');
     const demoOnly = body.demo !== undefined && Object.keys(body).length === 1;
+    const actor = actorFromPrincipal(principal);
     const globalAdmin = principal.platformRole === 'admin' || principal.platformRole === 'maintainer';
     const game = demoOnly
       ? authorizedGameById(c, 'game.edit', c.req.param('id'))
       : stateOnly && globalAdmin
         ? findGame(c.get('deps').db, c.req.param('id'))
-        : findVisibleGame(c.get('deps').db, c.req.param('id'), actorFromPrincipal(principal));
+        : findVisibleGame(c.get('deps').db, c.req.param('id'), actor);
+    const ownerId = ownerFor(c.get('deps').db, game, principal.userId);
     if (!demoOnly && !(stateOnly && globalAdmin))
-      requireAuthorization(
-        authorize(actorFromPrincipal(principal), stateOnly ? 'game.delist' : 'game.edit', {
-          ownerId: game.ownerId,
-        }),
-      );
+      requireAuthorization(authorize(actor, stateOnly ? 'game.delist' : 'game.edit', { ownerId }));
     const deps = c.get('deps');
     const { preserveSlug, preserveVisibility, logo, ...requestedChanges } = body;
     const changes =
@@ -442,10 +441,9 @@ const routes = new Hono<ApiBindings>()
         ? assignSlug(deps.db, title, { gameId: game.id, slug: game.slug })
         : game.slug;
     deps.db.transaction((tx) => {
-      const logoChange =
-        logo === undefined ? {} : { newGameLogo: chooseGameLogo(deps, game.ownerId, title ?? game.title, logo) };
+      const newGameLogo = logo && chooseGameLogo(deps, [principal.userId, game.ownerId], title ?? game.title, logo);
       tx.update(schema.games)
-        .set({ ...changes, slug, ...logoChange })
+        .set({ ...changes, slug, newGameLogo })
         .where(eq(schema.games.id, game.id))
         .run();
       if (
@@ -462,12 +460,13 @@ const routes = new Hono<ApiBindings>()
           .run();
     });
     const updated = findGame(deps.db, game.id);
-    return c.json({ ...gameResponse(updated, deps.db), creatorName: gameCreatorName(deps.db, updated) });
+    return c.json({ ...gameResponse(updated, deps.db), ...ownerNames(deps.db, updated) });
   })
   .post('/games/:id/provision', async (c) => {
     const principal = requirePrincipal(c, ['user']);
     const game = findVisibleGame(c.get('deps').db, c.req.param('id'), actorFromPrincipal(principal));
-    requireAuthorization(authorize(actorFromPrincipal(principal), 'game.edit', { ownerId: game.ownerId }));
+    const ownerId = ownerFor(c.get('deps').db, game, principal.userId);
+    requireAuthorization(authorize(actorFromPrincipal(principal), 'game.edit', { ownerId }));
     return c.json(gameResponse(await provisionWithRetry(c.get('deps'), game), c.get('deps').db));
   })
   .get('/internal/admin/games/prune-failed-candidates', async (c) => {

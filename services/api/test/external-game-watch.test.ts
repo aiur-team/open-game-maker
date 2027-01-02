@@ -7,7 +7,7 @@ import { createGameRow } from '../src/games/games.js';
 import { getNotifyRuntime } from '../src/notify/routes.js';
 import { listNotifications, replayNotifications } from '../src/notify/store.js';
 import { importGame } from './external-game-fixture.js';
-import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
+import { addFurtherOwner, asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const user = (digit: number, admin: boolean, capability: 'creator' | 'player' = 'creator'): TestUser => ({
   kind: 'user',
@@ -111,6 +111,23 @@ it.each(['public', 'private'])('tells only the owner, once, what is new in a %s 
   says(game, { status: 'upToDate', visibility });
   await look(72);
   expect(told(maker, true)).toEqual([]);
+});
+
+it('tells a further owner what is new in a public original, never in a private one (#5063)', async () => {
+  const { deps, connect, look, says, told } = await studio();
+  connect(maker);
+  const game = importGame(deps, { ownerId: maker.userId });
+  const further = user(5, false);
+  addFurtherOwner(deps, game.id, further);
+  says(game, news(first, 'private'));
+  await look();
+  expect([told(maker).length, told(further).length]).toEqual([1, 0]);
+  says(game, news(second));
+  await look(24);
+  expect(told(further).map(({ data }) => data!.revision)).toEqual([second]);
+  says(game, { status: 'upToDate', visibility: 'public' });
+  await look(48);
+  expect([told(maker, true), told(further, true)]).toEqual([[], []]);
 });
 
 it('takes the games in turn, each once a day, and goes on after one that fails', async () => {

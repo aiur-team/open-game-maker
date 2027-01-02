@@ -342,10 +342,20 @@ no new version of the game. The new owner must be a maker or admin who has signe
 an operator publish or its release is open. Links to the game's files that the studio gave out stop working. Players'
 access, saves and versions stay, and administrators keep the owner's rights. It uses the studio's `OGM_PROMOTION_TOKEN`.
 
-The command prints the owner before as the command that goes back, and then where production stands:
+```text
+gm games owner <slug> --add <account id> [--api <url>]
+gm games owner <slug> --remove <account id> [--api <url>]
+```
+
+`--add` makes an account a further owner: it may do everything the main owner may, except adding or removing owners.
+Whoever starts work pays for it. The account must be a maker or admin who has signed up, and loses these rights while it
+is not. `--remove` takes them away; the main owner can't be removed, only replaced with `--to`, which also ends the new
+owner's entry as a further owner.
+
+With `--to`, the command prints the owner before as the command that goes back, and always where production stands:
 
 - `production has it`.
-- `production does not have this game`: no version of it went there yet. Its first one brings the owner along.
+- `production does not have this game`: no version of it went there yet. Its first one brings the owners along.
 - `this studio has no production server`.
 
 Production goes first, because the studio copies owners from there every five minutes. When production says no

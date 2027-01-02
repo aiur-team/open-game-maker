@@ -9,7 +9,7 @@ import { resourceOrigin } from '../app/browser-origins.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { accessGeneration } from '../games/access-generation.js';
-import type { GameRow } from '../games/games.js';
+import { isOwner, type GameRow } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { roundDecisions } from '../review-rounds/answer-guard.js';
 import { listTicketReviews } from '../reviews/store.js';
@@ -33,7 +33,8 @@ const hashId = (prefix: string, ...parts: (string | undefined)[]) =>
 function seesRunHistory(c: Context<ApiBindings>, game: GameRow): boolean {
   const principal = requirePrincipal(c, ['user']);
   return (
-    principal.capability === 'creator' && (game.ownerId === principal.userId || isReviewAdmin(c.get('deps'), principal))
+    principal.capability === 'creator' &&
+    (isOwner(c.get('deps').db, game, principal.userId) || isReviewAdmin(c.get('deps'), principal))
   );
 }
 

@@ -7,7 +7,7 @@ import { GameCommand, type CreatorCommandsPage, type GameCommandsPage, type Prin
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { getChatRow, parseCommand, type MediaSigner } from '../build-chat/store.js';
-import { getGameAccess, hasGameGrant, listGames, listsGame, undelistedGames, type GameRow } from '../games/games.js';
+import { getGameAccess, listGames, listsGame, ownerFor, undelistedGames, type GameRow } from '../games/games.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { gameCommandsFromAiur } from './aiur.js';
 import { withPhases } from './advance.js';
@@ -288,19 +288,14 @@ export async function listCreatorCommands(
   const games =
     includeQuestions && !ownOnly && isReviewAdmin(deps, principal)
       ? undelistedGames(deps.db).filter(listsGame(deps.db, actor))
-      : listGames(deps.db, actor).filter(
-          (game) =>
-            (!ownOnly ||
-              game.ownerId === principal.userId ||
-              getGameAccess(deps.db, game.id, principal.userId) === 'edit') &&
-            authorize(actor, 'game.edit', {
-              ownerId: game.ownerId,
-              visibility: game.visibility,
-              releaseState: game.releaseState,
-              granted: hasGameGrant(deps.db, game.id, principal.userId),
-              gameAccess: getGameAccess(deps.db, game.id, principal.userId),
-            }).ok,
-        );
+      : listGames(deps.db, actor).filter((game) => {
+          const ownerId = ownerFor(deps.db, game, principal.userId);
+          const gameAccess = getGameAccess(deps.db, game.id, principal.userId);
+          return (
+            (!ownOnly || ownerId === principal.userId || gameAccess === 'edit') &&
+            authorize(actor, 'game.edit', { ownerId, releaseState: game.releaseState, gameAccess }).ok
+          );
+        });
   // One game that fails to list is left out of this read, so it never hides the other games' decisions.
   const perGame = await Promise.all(
     games.map(async (game) => {

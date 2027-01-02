@@ -46,10 +46,6 @@ export type ForkOffer = {
 
 const BRANCH_NAME_MAX = 60;
 
-function isOwner(game: GameRow, actor: Actor): boolean {
-  return canManageForks(game, actor);
-}
-
 function privateOfferNotes(
   deps: AppDeps,
   source: GameRow,
@@ -315,7 +311,7 @@ export async function offerChange(
 /** The changes offered back to this game and not yet decided: its owner's only. */
 export function pendingOffers(deps: AppDeps, gameId: string, actor: Actor): ForkOffer[] {
   const game = findForksGame(deps, gameId, actor);
-  if (!isOwner(game, actor)) return [];
+  if (!canManageForks(deps.db, game, actor)) return [];
   const rows = deps.db
     .select()
     .from(schema.forkOffers)
@@ -327,7 +323,7 @@ export function pendingOffers(deps: AppDeps, gameId: string, actor: Actor): Fork
 
 function pendingOffer(deps: AppDeps, gameId: string, offerId: string, actor: Actor) {
   const game = findVisibleGame(deps.db, gameId, actor);
-  if (!isOwner(game, actor)) throw new ForkError('not_owner', 403);
+  if (!canManageForks(deps.db, game, actor)) throw new ForkError('not_owner', 403);
   const offer = deps.db
     .select()
     .from(schema.forkOffers)

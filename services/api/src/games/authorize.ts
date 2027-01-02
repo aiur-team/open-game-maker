@@ -13,8 +13,10 @@ import {
   findVisibleGame,
   getGameAccess,
   hasGameGrant,
+  isOwner,
   listGames,
   mayReachTestGame,
+  ownerFor,
   type GameRow,
 } from './games.js';
 import { isReviewAdmin } from './review-admin.js';
@@ -29,7 +31,7 @@ export function isCurrentGameEditor(
 ): boolean {
   if (principal.capability !== 'creator' || !mayReachTestGame(deps.db, game, actorFromPrincipal(principal)))
     return false;
-  if (principal.userId === game.ownerId || principal.platformRole === 'admin') return true;
+  if (isOwner(deps.db, game, principal.userId) || principal.platformRole === 'admin') return true;
   return (access ? access.get(game.id) : getGameAccess(deps.db, game.id, principal.userId)) === 'edit';
 }
 
@@ -72,7 +74,7 @@ export function authorizedActivityGame(c: Context<ApiBindings>): GameRow {
   const principal = requirePrincipal(c, ['user']);
   if (
     principal.capability !== 'creator' ||
-    (game.ownerId !== principal.userId && !isReviewAdmin(c.get('deps'), principal))
+    (!isOwner(c.get('deps').db, game, principal.userId) && !isReviewAdmin(c.get('deps'), principal))
   )
     throw new HttpError(403, 'forbidden');
   return game;
@@ -112,7 +114,7 @@ export function authorizedGameById(c: Context<ApiBindings>, action: Action, game
   const game = findVisibleGame(c.get('deps').db, gameId, actorFromPrincipal(principal));
   requireAuthorization(
     authorize(actorFromPrincipal(principal), action, {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(c.get('deps').db, game, principal.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),

@@ -25,29 +25,34 @@ export function isDeferred(sqlite: Sqlite, userId: string, gameId: string, revis
 }
 
 /** Notices about other revisions of this game are over: a newer one replaces them, or the game has caught up. */
-export function endOlderNotices(sqlite: Sqlite, game: GameRow, revision = ''): void {
+export function endOlderNotices(sqlite: Sqlite, userId: string, game: GameRow, revision = ''): void {
   sqlite
     .prepare(
       `UPDATE notifications SET read_at = ?
        WHERE user_id = ? AND kind = ? AND read_at IS NULL
          AND json_extract(data_json, '$.gameId') = ? AND json_extract(data_json, '$.revision') <> ?`,
     )
-    .run(new Date().toISOString(), game.ownerId, KIND, game.id, revision);
+    .run(new Date().toISOString(), userId, KIND, game.id, revision);
 }
 
 const screenOf = (gameId: string) => `/all/game/${encodeURIComponent(gameId)}/source`;
 
-/** Tells the game's owner about a revision, unless they were told or have answered already. */
-export function tellOwner(sqlite: Sqlite, game: GameRow, update: NewRevision): Notification | undefined {
+/** Tells an owner of the game about a revision, unless they were told or have answered already. */
+export function tellOwner(
+  sqlite: Sqlite,
+  userId: string,
+  game: GameRow,
+  update: NewRevision,
+): Notification | undefined {
   const { currentRevision, upstreamRevision: revision, commits, latest } = update;
-  const id = noticeId(game.ownerId, game.id, revision);
+  const id = noticeId(userId, game.id, revision);
   if (answerOf(sqlite, id)) return undefined;
   const start = 'Original updated: ';
   const count = commits === 1 ? '1 new commit' : `${commits || 'Some'} new commits`;
   return insertNotification(
     sqlite,
     {
-      userId: game.ownerId,
+      userId,
       kind: KIND,
       title: `${start}${game.title.slice(0, TITLE - start.length)}`,
       body: `${count}, ${currentRevision.slice(0, 7)} → ${revision.slice(0, 7)}.${latest ? ` Latest: ${latest}` : ''}`,

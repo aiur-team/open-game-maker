@@ -4,7 +4,7 @@ import { authorize } from '@ogm/policy';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { gameAccesses, playGrants } from '../games/access-batch.js';
-import { gameCreatorNames } from '../games/games.js';
+import { gameCreatorNames, ownerFor } from '../games/games.js';
 import { gameMedia } from '../games/media.js';
 import { cardBuilds, publicCardMedia } from '../games/public-card.js';
 import { listForkableGames } from './forkable.js';
@@ -24,7 +24,7 @@ export async function forkableCards(
   const games = listForkableGames(deps, actor).filter(
     (game) =>
       !authorize(actor, 'game.play', {
-        ownerId: game.ownerId,
+        ownerId: ownerFor(deps.db, game, actor.userId),
         visibility: game.visibility,
         releaseState: game.releaseState,
         granted: granted.has(game.id),

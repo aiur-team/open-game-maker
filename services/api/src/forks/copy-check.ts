@@ -4,11 +4,12 @@ import { join } from 'node:path';
 
 import { PROVENANCE_GRANTS_DIR } from '@ogm/asset-cards';
 import { ROOT_GAME_PATH } from '@ogm/contracts';
+import type { Db } from '@ogm/db';
 import type { Actor } from '@ogm/policy';
 
 import type { AppDeps } from '../app/types.js';
 import { readCopyPlace } from '../game-source/commit-reads.js';
-import type { GameRow } from '../games/games.js';
+import { isOwner, type GameRow } from '../games/games.js';
 import type { RightsReason } from '../releases/rights.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { requireRelease } from './fork-source.js';
@@ -110,8 +111,8 @@ async function hasPlace(deps: AppDeps, runtime: ReleaseRuntime, game: GameRow, s
 }
 
 /** Who may see which files of the game stand in the way of a copy. */
-export const seesFiles = (game: GameRow, actor: Actor) =>
-  game.ownerId === actor.userId || actor.platformRole === 'admin';
+export const seesFiles = (db: Db, game: GameRow, actor: Actor) =>
+  isOwner(db, game, actor.userId) || actor.platformRole === 'admin';
 
 /** Answers at once: while the rights of the release are still read, it says so and the caller asks again. */
 export async function copyCheck(
@@ -141,7 +142,7 @@ export async function copyCheck(
   return {
     state: 'ready',
     refusal: files.length ? 'rights' : null,
-    ...(files.length && seesFiles(game, actor) ? { files } : {}),
+    ...(files.length && seesFiles(deps.db, game, actor) ? { files } : {}),
     ...(running ? { again: true as const } : {}),
   };
 }

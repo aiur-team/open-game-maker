@@ -19,6 +19,7 @@ const tables = {
   },
   allowed_users: { keys: ['email'], cols: ['email', 'role', 'added_by', 'added_at'] },
   games: { keys: ['id'], cols: ['id', 'owner_id'] },
+  game_owners: { keys: ['game_id', 'user_id'], cols: ['game_id', 'user_id', 'added_by', 'added_at'] },
   game_access: { keys: ['game_id', 'email'], cols: ['game_id', 'email', 'access', 'updated_by', 'updated_at'] },
   game_early_access: { keys: ['game_id', 'user_id'], cols: ['game_id', 'user_id'] },
   invitations: {
@@ -41,7 +42,8 @@ const tables = {
 } as const;
 
 type Table = keyof typeof tables;
-export type IdentitySnapshot = Record<Table, Row[]>;
+/** A prod from before further owners (#5063) says nothing about them; the studio then keeps its own. */
+export type IdentitySnapshot = Record<Exclude<Table, 'game_owners'>, Row[]> & { game_owners?: Row[] };
 const tableNames = Object.keys(tables) as Table[];
 
 function selectAll(sqlite: Sqlite, table: Table, where = ''): Row[] {
@@ -57,6 +59,7 @@ export function readIdentitySnapshot(sqlite: Sqlite): IdentitySnapshot {
     // QA accounts are per host (their address names the app origin), so each side keeps its own.
     allowed_users: selectAll(sqlite, 'allowed_users').filter((row) => !isQaAddedBy(String(row.added_by))),
     games: selectAll(sqlite, 'games'),
+    game_owners: selectAll(sqlite, 'game_owners'),
     game_access: selectAll(sqlite, 'game_access'),
     game_early_access: selectAll(sqlite, 'game_early_access'),
     // Only the invitations a grant names: game_grants.source_invite_id is a foreign key.
@@ -76,6 +79,7 @@ export function parseSnapshot(input: unknown): IdentitySnapshot {
   const snapshot = input as Record<string, unknown>;
   for (const table of tableNames) {
     const rows = snapshot[table];
+    if (table === 'game_owners' && rows === undefined) continue;
     if (!Array.isArray(rows)) throw bad(`${table} is not a list`);
     for (const row of rows as unknown[]) {
       if (typeof row !== 'object' || row === null) throw bad(`${table} row is not an object`);
@@ -140,10 +144,11 @@ export function applyIdentitySnapshot(sqlite: Sqlite, snapshot: IdentitySnapshot
     // A synced invitation can never be redeemed here: its token hash is replaced by a marker.
     for (const row of snapshot.invitations)
       if (localGames.has(String(row.game_id))) upsert(sqlite, 'invitations', row, { token_hash: `synced:${row.id}` });
+    if (snapshot.game_owners) mirrorGameRows(sqlite, 'game_owners', snapshot.game_owners, prodGames, localGames);
     mirrorGameRows(sqlite, 'game_access', snapshot.game_access, prodGames, localGames);
     mirrorGameRows(sqlite, 'game_early_access', snapshot.game_early_access, prodGames, localGames);
     mirrorGameRows(sqlite, 'game_grants', snapshot.game_grants, prodGames, localGames);
 
-    return Object.fromEntries(tableNames.map((table) => [table, snapshot[table].length])) as ApplyResult;
+    return Object.fromEntries(tableNames.map((table) => [table, snapshot[table]?.length ?? 0])) as ApplyResult;
   })();
 }

@@ -8,7 +8,7 @@ import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
-import { getGameAccess, listGames as listVisibleGames, listsGame } from '../games/games.js';
+import { getGameAccess, listGames as listVisibleGames, listsGame, ownerFor } from '../games/games.js';
 import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { HttpError } from '../app/errors.js';
@@ -136,7 +136,7 @@ const routes = new Hono<ApiBindings>()
         (game) =>
           admin ||
           (authorize(actorFromPrincipal(principal), 'game.edit', {
-            ownerId: game.ownerId,
+            ownerId: ownerFor(deps.db, game, principal.userId),
             visibility: game.visibility,
             releaseState: game.releaseState,
             gameAccess: getGameAccess(deps.db, game.id, principal.userId),

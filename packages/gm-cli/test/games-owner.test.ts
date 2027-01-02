@@ -50,3 +50,24 @@ it('passes a refusal on, and needs an account', async () => {
   expect(refused.err.join('\n')).toContain('production_refused: 409 owner_not_maker');
   expect((await gm(['games', 'owner', 'blobs'], { env })).code).toBe(2);
 });
+
+it.each([
+  ['--add', true, true, 'blobs: u-new is an owner now'],
+  ['--add', true, false, 'blobs: u-new is an owner already'],
+  ['--remove', false, true, 'blobs: u-new is no further owner any more'],
+  ['--remove', false, false, 'blobs: u-new is no further owner'],
+])('%s asks for the change of a further owner and says what came of it (%s, %s)', async (flag, owns, changed, line) => {
+  const mock = studio({ gameId: 'g-1', userId: 'u-new', owns, changed, production: 'has_it' });
+  const { code, out } = await gm(['games', 'owner', 'blobs', flag, 'u-new'], { env });
+  expect(code).toBe(0);
+  const [url, init] = mock.mock.calls[0]!;
+  expect(String(url)).toBe('http://127.0.0.1:8000/internal/operator/games/blobs/further-owners');
+  expect(init).toMatchObject({ method: 'POST', body: JSON.stringify({ userId: 'u-new', owns }) });
+  expect(out).toEqual([line, 'production has it']);
+});
+
+it('takes one change at a time', async () => {
+  const mock = studio(answer('has_it'));
+  expect((await give('--add', 'u-other')).code).toBe(2);
+  expect(mock).not.toHaveBeenCalled();
+});

@@ -11,7 +11,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { withArtifactMutation } from '../builds/artifact-lock.js';
 import type { ApiBindings } from '../app/types.js';
-import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { findVisibleGame, getGameAccess, hasGameGrant, ownerFor } from '../games/games.js';
 import { capturePlayableBuild } from './capture-build.js';
 import { capturedSnapshotDesign, isPlayableSnapshotBuild } from './playable-build.js';
 import { verifySnapshotPermit } from './permit.js';
@@ -29,7 +29,7 @@ function playableGame(c: Context) {
   const game = findVisibleGame(db, c.req.param('gameId') ?? '', actorFromPrincipal(principal));
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(db, game, principal.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(db, game.id, principal.userId),

@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
+import { dropOwnRow } from '../games/further-owners.js';
 import { refuseWhilePublishing } from './publish.js';
 import { requireUnreleasedNamed } from './unreleased-work.js';
 
@@ -59,6 +60,7 @@ export function updateOperatorRegistration(
         })
         .where(eq(schema.games.id, existing.id))
         .run();
+      dropOwnRow(tx, existing.id, ownerId);
       if (existing.ownerId !== ownerId || (body.visibility !== undefined && body.visibility !== existing.visibility))
         invalidateArtifactGrants(tx, 'game', existing.id);
     },
