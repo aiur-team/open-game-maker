@@ -6,6 +6,7 @@ import { AssetBrowserAudioArt } from './AssetBrowserAudioArt';
 import { categoryTitle } from './category-title';
 import { TrackWaveform } from './track-player';
 import type {
+  AssetBrowserCarry,
   AssetBrowserCategory,
   AssetBrowserImage,
   AssetBrowserItem,
@@ -343,6 +344,7 @@ export function BrowserAssetCard({
   onOpen,
   review,
   onReview,
+  carry,
 }: {
   item: AssetBrowserItem;
   bulk?: boolean;
@@ -351,6 +353,7 @@ export function BrowserAssetCard({
   onOpen?: () => void;
   review: AssetBrowserReview;
   onReview: AssetBrowserOpenReview;
+  carry?: AssetBrowserCarry;
 }) {
   const details = { ...review, onDetails: onOpen ?? review.onDetails };
   return (
@@ -363,7 +366,9 @@ export function BrowserAssetCard({
         className="asset-browser-asset"
         data-asset-state={item.state}
         data-selected={selected || undefined}
-        onClick={(event) => onReview(details, event.currentTarget)}
+        onPointerDown={carry && ((event) => carry.press(item, event))}
+        onDragStart={carry && ((event) => event.preventDefault())}
+        onClick={(event) => (carry?.tapped(event) ?? true) && onReview(details, event.currentTarget)}
         media={
           <>
             <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />

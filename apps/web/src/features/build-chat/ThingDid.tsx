@@ -13,6 +13,7 @@ export function thingLine({ label }: OfferedThingStep, { did, ids, field, to, ke
     ? `, ${kept.length} kept (${did === 'remove' ? 'locked' : `no ${field ?? 'such value'}`})`
     : '';
   if (did === 'remove') return { words: `Removed ${ids.length === 1 ? label : `${ids.length}: ${label}`}${stayed}` };
+  if (did === 'place') return { words: `${ids.length} ${ids.length === 1 ? 'piece' : 'pieces'} added` };
   if (did === 'copy') return { words: `Copied ${label}` };
   if (did === 'look') return { words: `${label}: `, colour: typeof to === 'string' ? to : undefined, stayed };
   return { words: `${label} ${field}${to === undefined ? ' changed' : ` → ${String(to)}`}${stayed}` };

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, PointerEvent, ReactNode } from 'react';
 import type { AssetSound } from '../../../lib/sound/level';
 import type { LicenceKind } from '../Catalogue';
 
@@ -181,6 +181,12 @@ export type AssetBrowserWaveformLoader = (
   signal: AbortSignal,
 ) => Promise<{ peaks?: readonly number[]; pending?: boolean; retryAfterMs?: number }>;
 
+export type AssetBrowserCarry = {
+  press(item: AssetBrowserItem, event: PointerEvent): void;
+  /** False for the click that ends a drag. */
+  tapped(event: MouseEvent): boolean;
+};
+
 export type GlassAssetBrowserProps = {
   surface?: AssetBrowserSurface;
   /** What is listed still answers the words before the ones just typed. */
@@ -218,6 +224,8 @@ export type GlassAssetBrowserProps = {
   done?: AssetBrowserDone;
   onOpenAsset?: (item: AssetBrowserItem) => void;
   loadWaveform?: AssetBrowserWaveformLoader;
+  /** Carries an asset's picture out of the browser, such as into a room of the game. */
+  carry?: AssetBrowserCarry;
   status?: ReactNode;
   notice?: string;
   footer?: ReactNode;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useRef, type ComponentProps, type ReactNode, type Ref } from 'react';
 
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { GlassSheet } from '../../components/glass';
@@ -34,6 +34,9 @@ export function EditorAssetBrowser({
   opener,
   host = document.body,
   onClose,
+  beside,
+  cards,
+  tools,
   ...browser
 }: Omit<ComponentProps<typeof AssetBrowser>, 'surface' | 'use' | 'game'> & {
   /** What the assets are for. */
@@ -43,19 +46,34 @@ export function EditorAssetBrowser({
   opener?: HTMLButtonElement;
   host?: HTMLElement;
   onClose(): void;
+  /** In the right panel's place instead of on a sheet. */
+  beside?: boolean;
+  /** The element the cards are in. */
+  cards?: Ref<HTMLDivElement>;
+  /** Before the button that closes it. */
+  tools?: ReactNode;
 }) {
   useOnlySheet(onClose);
   const height = usePanelHeight({ onFold: onClose });
   return (
-    <EditorAssetOverlay opener={opener} host={host} onClose={onClose}>
-      <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label={label} {...height}>
-        <div className="editor-asset-browser-grab" aria-hidden="true" />
-        <AssetBrowser
-          {...browser}
-          surface="picks"
-          use="in-game"
-          game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}
-        />
+    <EditorAssetOverlay opener={opener} host={host} beside={beside} onClose={onClose}>
+      <GlassSheet
+        placement="bottom"
+        className={beside ? 'editor-asset-browser beside' : 'editor-asset-browser'}
+        role="region"
+        aria-label={label}
+        {...(beside ? {} : height)}
+      >
+        {beside ? null : <div className="editor-asset-browser-grab" aria-hidden="true" />}
+        {tools}
+        <div ref={cards} className="editor-asset-browser-cards">
+          <AssetBrowser
+            {...browser}
+            surface="picks"
+            use="in-game"
+            game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}
+          />
+        </div>
       </GlassSheet>
     </EditorAssetOverlay>
   );

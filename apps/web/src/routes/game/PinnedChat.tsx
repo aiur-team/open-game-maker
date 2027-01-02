@@ -29,7 +29,9 @@ export function usePinnedChat(pinned: boolean, openChat: () => void) {
     onClick: pinned
       ? (event: MouseEvent) => {
           /* The field is in the composer's own shadow tree. */
-          if (event.nativeEvent.composedPath()[0] instanceof HTMLTextAreaElement) openChat();
+          /* A dialog over the page, such as a tag's review, bubbles here too. */
+          const own = event.currentTarget.contains(event.target as Node);
+          if (own && event.nativeEvent.composedPath()[0] instanceof HTMLTextAreaElement) openChat();
         }
       : undefined,
   };

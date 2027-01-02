@@ -52,6 +52,7 @@ export function GlassAssetBrowser({
   done,
   onOpenAsset,
   loadWaveform,
+  carry,
   status,
   notice,
   footer,
@@ -90,6 +91,7 @@ export function GlassAssetBrowser({
       onOpen={onOpenAsset && hasOwnPage(item, surface, !!game) ? () => onOpenAsset(item) : undefined}
       review={itemReview(item)}
       onReview={openReview}
+      carry={carry}
     />
   );
 

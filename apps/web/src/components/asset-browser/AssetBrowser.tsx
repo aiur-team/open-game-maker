@@ -11,6 +11,7 @@ import { assetTotal } from '../glass/asset-browser/AssetBrowserSelection';
 import { categoryTitle } from '../glass/asset-browser/category-title';
 import type {
   AssetBrowserAlbum,
+  AssetBrowserCarry,
   AssetBrowserCategory,
   AssetBrowserDone,
   AssetBrowserFacet,
@@ -77,6 +78,8 @@ type Props = {
   draft?: RatingsDraft;
   /** Keeps unsent thumbs and notes across mounts, such as a drawer closing and reopening. */
   reviewDraftKey?: string;
+  /** Carries an asset out of the browser. */
+  carry?: AssetBrowserCarry;
 };
 
 const views = [
@@ -128,6 +131,7 @@ export function AssetBrowser({
   audioLayout,
   draft,
   reviewDraftKey,
+  carry,
 }: Props) {
   const session = useSession();
   const user = session.data?.user.id;
@@ -579,6 +583,7 @@ export function AssetBrowser({
       done={done}
       onOpenAsset={openAsset}
       loadWaveform={catalogueWaveform}
+      carry={carry}
       status={status}
       notice={notice}
       footer={

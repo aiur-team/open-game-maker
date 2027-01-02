@@ -8,7 +8,6 @@ import { EditorIcon, PanelChips, PanelTools, useEditorShell, type EditorPanelPro
 import { useApprovedAssets, useItemPictures } from './approved-assets';
 import { useAttach } from './attach';
 import { usePlaceCards, type PlaceCard } from './cards';
-import { MoreAssets } from './MoreAssets';
 import { usePlacing } from './placing';
 import { usePlaceTarget } from './target';
 import { useCardDrag } from './use-card-drag';
@@ -89,9 +88,6 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
           />
         ))}
         {approved.loading ? <LoadingCards count={size === 'desktop' ? 3 : 4} /> : null}
-        {subcategory.catalogue ? (
-          <MoreAssets path={subcategory.catalogue.path} packs={approved.packs} onAttach={attach} />
-        ) : null}
       </div>
       <NextPage load={approved.more} />
       {approved.error ? (

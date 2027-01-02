@@ -84,6 +84,8 @@ export type Held<Change> = {
   cancel(): void;
 };
 
+export type NewThing = { item: string; asset?: string; position: Position; rotationY?: number };
+
 /** How many copies, and the thing they go beside when not beside themselves. */
 export type CopyHow = { times?: number; near?: string };
 
@@ -98,6 +100,8 @@ export type PlacedThings = {
   thing(id: string | undefined): PlacedThing | undefined;
   /** Every thing, of any kind, that the creator gave something like this. */
   marked(is: (thing: Thing) => boolean): readonly string[];
+  /** Puts new things in at once, as one step for Undo. */
+  add?(items: readonly NewThing[]): string[];
   remove(ids: readonly string[]): void;
   /** Take things in hand at a page point, the first of them by the finger. They move by page pixels. */
   move(ids: readonly string[], at: PagePoint): Held<PagePoint>;

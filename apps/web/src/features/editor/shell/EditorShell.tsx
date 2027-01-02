@@ -37,6 +37,7 @@ import { EditorHostsContext } from './panel-parts';
 import { defaultTrail, PanelContent } from './PanelContent';
 import { PanelNav } from './PanelNav';
 import { useKeyboardRoom } from '../words/keyboard-room';
+import { useCatalogueOpen } from '../place/catalogue-open';
 import { useEditorSize } from './size';
 import { editorSlots, panelSlot, type EditorSlots } from './slots';
 import { standIns } from './stand-ins';
@@ -104,6 +105,7 @@ export function EditorShell({
 }: GameEditorProps & { slots?: Partial<EditorSlots> & { layers?: readonly ComponentType[] } }) {
   const { gameId, manifest, session, sessionStore, bar, arena } = editor;
   const size = useEditorSize();
+  const catalogueOpen = useCatalogueOpen(({ open }) => open);
   const nav = useNavState(gameId, size);
   usePlayMark(sessionStore, bar.playing);
   const controls = useMemo(() => manifestControls(manifest), [manifest]);
@@ -145,6 +147,7 @@ export function EditorShell({
     scene,
     ...place,
     folded: nav.collapsed.panel ?? false,
+    fold: (folded) => nav.setCollapsed('panel', folded),
     tool: session.tool,
     setTool,
     snap,
@@ -179,6 +182,7 @@ export function EditorShell({
   const toolsFolded =
     size === 'portrait' &&
     (dragging ||
+      catalogueOpen ||
       (nav.collapsed.tools ??
         (hasChips ||
           finds ||
@@ -207,6 +211,7 @@ export function EditorShell({
         <div
           className="ogm-board cat ev"
           data-size={size}
+          data-catalogue={catalogueOpen || undefined}
           data-tools={toolsCollapsed ? undefined : 'open'}
           data-dragging={dragging || undefined}
           data-shows={shows}

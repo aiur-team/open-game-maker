@@ -6,11 +6,11 @@ import {
   type Thing,
 } from '@ogm/contracts/browser';
 
-import type { CanvasThings } from '../tools/placed-things';
+import type { CanvasThings, NewThing } from '../tools/placed-things';
 
 /** The editor's tools for placed things, whichever canvas is open: the chat never asks which one it is (#4482). */
 export type ThingsTools = Pick<CanvasThings, 'all' | 'thing' | 'marked' | 'remove' | 'set' | 'copy'> &
-  Partial<Pick<CanvasThings, 'selection'>>;
+  Partial<Pick<CanvasThings, 'selection' | 'add'>>;
 
 /**
  * The things a step is for. None when it waits for a tap, or when one of its marked things is gone: a part of "these"
@@ -35,6 +35,8 @@ const valueOf = (things: ThingsTools, id: string, field: string): unknown => {
  * when it cannot be sure which things are meant, or when it is a step this editor does not make yet.
  */
 export function applyThings(things: ThingsTools, step: OfferedThingStep): ChangedThings | undefined {
+  const items = (step.place as unknown as { items?: NewThing[] } | undefined)?.items;
+  if (items && things.add) return { did: 'place', ids: things.add(items) };
   const ids = whoOf(things, step);
   if (!ids) return undefined;
   const did = thingAction(step);

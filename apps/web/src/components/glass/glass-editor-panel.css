@@ -33,7 +33,7 @@
 }
 /* An open tool nav is never under the drawer, and there is none while the game runs: the drawer scrolls instead. The same for a dragged card. */
 .ev[data-size='portrait']:not([data-playing]):is([data-tools='open'], [data-dragging]) .drawer {
-  max-height: calc(100cqh - var(--safe-t) - 374px - var(--safe-b) - 24px - var(--edit-chat-height, 52px));
+  max-height: calc(100cqh - var(--safe-t) - 424px - var(--safe-b) - 24px - var(--edit-chat-height, 52px));
 }
 /* A swipe up or down on these folds the drawer; sideways still scrolls the chips. */
 .ev .drawer :is(.grab, .ab-navrow, .chiprow) {

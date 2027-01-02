@@ -33,6 +33,7 @@ export type EditorShell = {
   settings?: 'scene' | 'category';
   /** The panel is folded away. */
   folded: boolean;
+  fold(folded: boolean): void;
   /** Open settings, or without an argument go back to the chip's cards. */
   openSettings(settings?: 'scene' | 'category'): void;
   /** The thing whose properties are open. */
