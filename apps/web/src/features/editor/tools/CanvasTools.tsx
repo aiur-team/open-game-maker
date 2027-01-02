@@ -103,7 +103,7 @@ export function CanvasTools() {
             </Ring>
           ))}
       {/* Every thing of a later wave says which (prototypes/ui/editor-select-many, "wave"). */}
-      {things.ids.map((id) => {
+      {(editor.manifest.editor?.waves ? things.ids : []).map((id) => {
         const wave = things.selection.includes(id) ? undefined : things.thing(id)?.wave;
         return wave && wave > 1 ? <WaveMark key={id} id={id} wave={wave} /> : null;
       })}

@@ -57,7 +57,11 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
           <GlassDevControl label="Wave">
             <Stepper
               {...{ name: 'Wave', label: 'Wave', step: 1, disabled, value: thing.wave }}
-              onChange={(change) => things.set([id], { wave: waveOf(change(thing.wave ?? 1)) })}
+              onChange={(change) => {
+                const wave = waveOf(change(thing.wave ?? 1));
+                /* Past either end nothing changes, and Undo gets no empty step. */
+                if (wave !== thing.wave) things.set([id], { wave });
+              }}
             />
           </GlassDevControl>
         )}
