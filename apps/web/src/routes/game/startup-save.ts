@@ -1,7 +1,18 @@
 import type { GameManifest, SaveData } from '@ogm/contracts/browser';
 import { readAway, type AwaySnapshot } from './away-pause';
-import { comeBackOf, comeBackSave, holdsRun } from './come-back';
-import { clearAway, leaveAgain, rememberStored, scopedAway, storageKey, wentOnFrom, writeAway } from './away-storage';
+import { comeBackOf, comeBackSave, comeBackWindowMs, holdsRun } from './come-back';
+import {
+  clearAway,
+  leaveAgain,
+  rememberOver,
+  rememberStored,
+  runIsOver,
+  runLeftAt,
+  scopedAway,
+  storageKey,
+  wentOnFrom,
+  writeAway,
+} from './away-storage';
 
 import { UnreadableSave } from '../../features/editor/save-api';
 import { askToast, pushToast } from '../../lib/notify/slice';
@@ -144,13 +155,24 @@ export function unavailableSaveOptions(onRestoreError?: (error: unknown) => void
   };
 }
 
+/** A save on this device without its run once that is over, also when an earlier start here found so. */
+function recentSave(key: string, manifest: GameManifest, save: SaveData<unknown>, savedAt?: number) {
+  const recent = comeBackSave(manifest, save, runIsOver(key, save) ? undefined : savedAt);
+  if (recent !== save) rememberOver(key, save);
+  return recent;
+}
+
+/** The same for the save of the away note. `save` is the stored one where both are the same. */
+const awaySave = (key: string, manifest: GameManifest, away: AwaySnapshot, save = away.save) =>
+  save && recentSave(key, manifest, save, runLeftAt(away, comeBackWindowMs(manifest)));
+
 /** Whether the note holds a save whose run is still recent: one that is over must not come back with a later reload. */
-const runIsRecent = (manifest: GameManifest, { save, at }: AwaySnapshot): boolean =>
+const runIsRecent = (key: string, manifest: GameManifest, away: AwaySnapshot): boolean =>
   manifest.saves === true &&
   !manifest.importedSave &&
-  !!save &&
-  at !== undefined &&
-  comeBackSave(manifest, save, at) === save;
+  !!away.save &&
+  away.at !== undefined &&
+  awaySave(key, manifest, away) === away.save;
 
 /**
  * OGM's coming-back rule (core 3985): a game that names its run gets it back only while that is recent. With the run it
@@ -177,7 +199,7 @@ export function saveOptions(
   const dropAway = () => {
     if (!away || !named) return;
     if (document.visibilityState === 'hidden') document.addEventListener('visibilitychange', dropAway, { once: true });
-    else releaseAway?.(room.current === undefined && !startOver && runIsRecent(named, away));
+    else releaseAway?.(room.current === undefined && !startOver && runIsRecent(key, named, away));
   };
   const startSave = async (manifest: GameManifest): Promise<SaveData<unknown> | undefined> => {
     if (!manifest.saves || room.current !== undefined) return undefined;
@@ -185,10 +207,10 @@ export function saveOptions(
     if (startOver) return undefined;
     const local = await playerSaves?.local('auto');
     if (away?.save && !manifest.importedSave) {
-      const save = comeBackSave(manifest, away.save, away.at ?? Date.now());
+      const save = awaySave(key, manifest, away);
       if (local && JSON.stringify(local.save) === JSON.stringify(away.save)) {
         goesOnFrom = local.save;
-        return room.current === undefined ? comeBackSave(manifest, local.save, away.at ?? Date.now()) : undefined;
+        return room.current === undefined ? awaySave(key, manifest, away, local.save) : undefined;
       }
       // The run that went on from the stored save is newer than it, not another one the player must choose between.
       if (local && local.state !== 'conflict' && wentOnFrom(away, local.save)) {
@@ -205,7 +227,7 @@ export function saveOptions(
       await assertImportedSaveCompatible(local.save, manifest);
       if (local.state === 'conflict') pushToast(SAVE_CONFLICT);
       goesOnFrom = local.save;
-      return room.current === undefined ? comeBackSave(manifest, local.save, away?.at) : undefined;
+      return room.current === undefined ? recentSave(key, manifest, local.save, away?.at) : undefined;
     };
     if (local && local.state !== 'cached') return useLocal();
     let stored;

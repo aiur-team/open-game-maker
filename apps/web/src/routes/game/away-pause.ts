@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
-import { clearAway, leavesAgain, readAway, rememberStored, storageKey, type AwayScope } from './away-storage';
+import { clearAway, leavesAgain, readAway, rememberPersisted, storageKey, type AwayScope } from './away-storage';
 import { useActiveFrame } from './use-active-frame';
 import { useAwayEvents } from './use-away-events';
 import { useAwayNote } from './use-away-note';
@@ -148,7 +148,7 @@ export function useAwayPause({
   const onSavePersisted = useCallback(
     (save: SaveData<unknown>, restored = false) => {
       if (!isActiveFrame()) return;
-      rememberStored(key, save);
+      rememberPersisted(key, save);
       if (followsLate(save) && away.current) note.keep(latestSave.current);
       if (!awaitingPersistence.current && !restored) return;
       const current = { saveSchemaVersion: save.saveSchemaVersion, data: save.data };
@@ -175,7 +175,7 @@ export function useAwayPause({
       latestSave.current = undefined;
       awaitingPersistence.current = false;
       clearAway(key);
-      if (stored) rememberStored(key, stored);
+      if (stored) rememberPersisted(key, stored);
     },
     [key, note],
   );
