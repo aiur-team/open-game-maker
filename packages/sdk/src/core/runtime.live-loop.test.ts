@@ -91,6 +91,22 @@ it('keeps the exact order of steps and drawing', () => {
   expect(order).toEqual(['render', 'step:1', 'render', 'step:2', 'render']);
 });
 
+it.each([30, 60, 120])('draws as much time as passes, at %i frames a second', (fps) => {
+  const driver = createFrameDriver();
+  const { runtime } = createRuntime();
+  let steps = 0;
+  let drawn = 0;
+  runtime.onStep(() => (steps += 1));
+  runtime.startLiveLoop();
+  driver.run(0);
+  runtime.onFrame((dt) => (drawn += dt));
+  for (let frame = 1; frame <= 2 * fps; frame += 1) driver.run((frame * 1000) / fps);
+  runtime.dispose();
+
+  expect(drawn).toBeCloseTo(2);
+  expect(steps).toBe(120);
+});
+
 /* A test in slow motion shows the rules and the figures at one speed: a figure that ran on would hide the wind-up. */
 it('slows and stops the drawing with the rules', () => {
   const driver = createFrameDriver();

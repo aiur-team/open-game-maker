@@ -271,6 +271,11 @@ const controlSetShape = {
   pointer: pointerControlsSchema.optional(),
   /** Forward real touch contacts: a pointer set's instead of its trackpad, any other set's from behind its controls. */
   touchEvents: z.boolean().optional(),
+  /**
+   * The set the host draws instead while the screen is wider than tall. The game goes on asking for this one, and a
+   * controller keeps this one's buttons.
+   */
+  landscape: controlsLayoutSchema.optional(),
   /** Button actions with no on-screen button in this set; a controller gives them its free buttons, in this order. */
   padButtons: z.array(z.string().min(1).max(32)).max(8).optional(),
   /** Desktop pointer sets can use named walk and relative look actions. */
@@ -410,6 +415,26 @@ export function unknownControlKeys(controls: Record<string, unknown> | undefined
     });
   }
   return unknown;
+}
+
+/** Every set as a screen of this shape draws it: one wider than tall gets the set that `landscape` names. */
+export function controlsFor<Set extends { landscape?: string }>(
+  controls: Record<string, Set>,
+  landscape: boolean,
+): Record<string, Set> {
+  if (!landscape) return controls;
+  const drawn = (set: Set) =>
+    set.landscape && Object.hasOwn(controls, set.landscape) ? controls[set.landscape]! : set;
+  return Object.fromEntries(Object.entries(controls).map(([name, set]) => [name, drawn(set)]));
+}
+
+/** The sets a game asks for, as `controlsFor` gives them: without those that only stand in for another sideways. */
+export function askedControls<Set extends { landscape?: string }>(
+  controls: Record<string, Set>,
+  landscape = false,
+): Record<string, Set> {
+  const standIns = new Set(Object.values(controls).map((set) => set.landscape));
+  return Object.fromEntries(Object.entries(controlsFor(controls, landscape)).filter(([name]) => !standIns.has(name)));
 }
 
 /** One instance per local player; implemented by OGM-025. */

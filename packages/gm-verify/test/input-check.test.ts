@@ -4,10 +4,12 @@ import {
   blindSteps,
   hostTooBusy,
   INPUT_CASE_IDS,
+  INPUT_CASES,
   inputVerdict,
   isPlay,
   leftTitle,
   planInputCheck,
+  planOn,
   pressCounts,
   type InputResult,
 } from '../src/qa/input-check.js';
@@ -44,6 +46,29 @@ describe('the verdict', () => {
   });
 });
 
+describe('a set for a sideways screen', () => {
+  it('tries the controls that each way of playing has on its screen', () => {
+    const gameplay = { ...good.inputs.controls.gameplay, landscape: 'low' };
+    const low = { layout: 'tap', buttons: [button('confirm')] };
+    const plan = planInputCheck({ ...good, inputs: { ...good.inputs, controls: { gameplay, low } } });
+    expect(plan.problems).toEqual([]);
+    const drawn = INPUT_CASES.map((item) => [item.id, planOn(plan, item).sets] as const);
+    for (const [id, sets] of drawn) {
+      expect(Object.keys(sets), id).toEqual(['gameplay']);
+      const sideways = /tablet|mouse/u.test(id);
+      expect(sets.gameplay!.layout, id).toBe(sideways ? 'tap' : 'stick');
+    }
+  });
+
+  it('fails an action that only a sideways screen shows', () => {
+    const gameplay = { ...good.inputs.controls.gameplay, landscape: 'low' };
+    const low = { layout: 'tap', buttons: [button('run')] };
+    const actions = { ...good.inputs.actions, run: 'button' };
+    const { problems } = planInputCheck({ ...good, inputs: { actions, controls: { gameplay, low } } });
+    expect(problems.join()).toContain('no on-screen control for run');
+  });
+});
+
 describe('what a manifest has to say', () => {
   it('takes only a control for one that does nothing at a moment, and only controls for the way to another', () => {
     const says = (doesNothing: object) =>
@@ -55,6 +80,15 @@ describe('what a manifest has to say', () => {
     /* Without the moment in words nobody can judge it. */
     expect(says({ confirm: { then: 'host:move.right' } })).toContain('inputs: not valid');
     expect(says({ confirm: { when: 'nobody is near', then: 'New Game' } })).toContain('inputs: not valid');
+  });
+
+  it('fails a declaration of what a control may change that names no control, or nothing', () => {
+    const says = (changes: object) =>
+      planInputCheck({ ...good, inputs: { ...good.inputs, changes } }).problems.join('; ');
+    expect(says({ 'move.down': ['piece.row'], confirm: ['piece.turn', 'score'] })).toBe('');
+    expect(says({ jump: ['hero.y'] })).toBe('inputs.changes names no control: jump');
+    expect(says({ move: ['piece'] })).toBe('inputs.changes names no control: move');
+    expect(says({ confirm: [] })).toContain('inputs: not valid');
   });
 
   it('accepts a start, controls for every action and keys', () => {

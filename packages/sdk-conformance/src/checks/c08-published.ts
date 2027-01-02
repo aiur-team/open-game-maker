@@ -1,5 +1,5 @@
 import type { Check } from '../types.js';
-import { fail, pass, withSession } from './util.js';
+import { fail, pass, unchecked, withSession } from './util.js';
 
 /** The debug adapter's fingerprints (OGM-022 `installGlobals`); a published bundle must contain none. */
 export const DEBUG_PATTERNS = [/render_game_to_text/, /\b__gm\b/];
@@ -9,8 +9,10 @@ export const c08Published: Check = {
   id: 'C8',
   name: 'published-no-debug',
   async run(ctx) {
-    if (ctx.publishedBundle.length === 0) return fail('the published build has no JavaScript files');
-    for (const file of ctx.publishedBundle) {
+    const bundle = ctx.publishedBundle;
+    if (!bundle) return unchecked('a finished folder holds one build: pass the published one with --published <dir>');
+    if (bundle.length === 0) return fail('the published build has no JavaScript files');
+    for (const file of bundle) {
       const pattern = DEBUG_PATTERNS.find((candidate) => candidate.test(file.text));
       if (pattern) return fail(`${file.path} contains ${pattern.source}`);
     }
@@ -22,7 +24,7 @@ export const c08Published: Check = {
         () => true,
       );
       if (!refused) return fail('published build answered test.renderGameToText');
-      return pass(`${ctx.publishedBundle.length} bundle files clean; no globals; test requests refused`);
+      return pass(`${bundle.length} bundle files clean; no globals; test requests refused`);
     });
   },
 };

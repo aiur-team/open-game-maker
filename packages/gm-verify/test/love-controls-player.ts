@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url';
 
 import { loadEnv } from '@ogm/config';
 import type { GameManifest } from '@ogm/contracts';
-import type { Browser, CDPSession, Frame, Page } from 'playwright';
+import type { Browser, Frame, Page } from 'playwright';
 import { afterAll, beforeAll, expect } from 'vitest';
 
 import { FRAME_OBSERVER, FRAME_OBSERVER_FILE } from '../../../services/games-host/src/frame-observer.js';
 import type { LoveConfigV1 } from '../../sdk/src/shim-emscripten/love/config.js';
 import { stageLove } from '../../sdk/src/shim-emscripten/love/stage.js';
+import { webkitTouch, type Touch } from '../app-capture/webkit-touch.js';
 import { launch } from '../src/browser.js';
 import { serveStatic } from '../src/server.js';
 import { bundleFixture } from './shim-frame-fixture.js';
@@ -169,6 +170,30 @@ const games = {
       },
     },
   },
+  /** Walks with the stick upright and the D-pad sideways, where Jump has no room. Its menu is the same either way. */
+  turns: {
+    keys: {
+      move: {
+        up: key('ArrowUp', 38),
+        down: key('ArrowDown', 40),
+        left: key('ArrowLeft', 37),
+        right: key('ArrowRight', 39),
+      },
+      jump: key(' ', 32, 'Space'),
+      back: key('Escape', 27),
+    },
+    manifest: {
+      presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'fixed' },
+      inputs: {
+        actions: {},
+        controls: {
+          gameplay: { layout: 'stick', stick: 'move', buttons: [jump, back], landscape: 'gameplay-low' },
+          'gameplay-low': { layout: 'dpad', stick: 'move', buttons: [back] },
+          menu: { layout: 'tap', buttons: [jump, back] },
+        },
+      },
+    },
+  },
   /** Declares what its one text field holds. */
   field: {
     keys: { jump: key(' ', 32, 'Space') },
@@ -214,8 +239,13 @@ let hostServer: Awaited<ReturnType<typeof serveStatic>> | undefined;
 let gameServer: Awaited<ReturnType<typeof serveStatic>> | undefined;
 let work: string;
 
-/** Serve the host and the games for one test file. */
-export function serveLoveGames(): void {
+const startChromium = () => {
+  const env = loadEnv('gm', { GM_VERIFY_SOFTWARE_GL: { kind: 'bool', required: false } });
+  return launch(env.GM_VERIFY_SOFTWARE_GL === true, false, true);
+};
+
+/** Serve the host and the games for one test file, or for one browser of it. */
+export function serveLoveGames(start: () => Promise<Browser> = startChromium): void {
   beforeAll(async () => {
     work = await mkdtemp(join(tmpdir(), 'ogm-love-controls-'));
     const [source, host, assets] = ['game', 'host', 'assets'].map((name) => join(work, name)) as [
@@ -242,8 +272,7 @@ export function serveLoveGames(): void {
       bundleFixture(join(fixture, 'controls-host.mjs'), join(host, 'host.js')),
     ]);
     [hostServer, gameServer] = await Promise.all([serveStatic(host), serveStatic(assets, { game: true })]);
-    const env = loadEnv('gm', { GM_VERIFY_SOFTWARE_GL: { kind: 'bool', required: false } });
-    browser = await launch(env.GM_VERIFY_SOFTWARE_GL === true, false, true);
+    browser = await start();
   });
   afterAll(async () => {
     await Promise.all([browser?.close(), hostServer?.close(), gameServer?.close()]);
@@ -288,7 +317,7 @@ export class Player {
   private constructor(
     readonly page: Page,
     readonly game: Frame,
-    private readonly cdp: CDPSession,
+    private readonly touch: Touch,
   ) {}
 
   static async open(
@@ -301,11 +330,12 @@ export class Player {
       viewport: { width: 844, height: 390 },
       ...(touch ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
     });
-    const cdp = await page.context().newCDPSession(page);
-    if (insets) await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    const webkit = browser!.browserType().name() === 'webkit';
+    const cdp = webkit ? undefined : await page.context().newCDPSession(page);
+    if (insets) await cdp!.send('Emulation.setSafeAreaInsetsOverride', { insets });
     await page.goto(`${hostServer!.url}?${new URLSearchParams({ games: gameServer!.url, fixture: name })}`);
     await expect.poll(() => page.frames().length, { timeout: 20_000 }).toBe(2);
-    const player = new Player(page, page.frames()[1]!, cdp);
+    const player = new Player(page, page.frames()[1]!, cdp ?? webkitTouch(page));
     await player.sees('ready');
     await expect.poll(async () => (await player.host()).drawn, { timeout: 30_000 }).toBe(true);
     return player;
@@ -322,7 +352,7 @@ export class Player {
   sees = (line: string) => expect.poll(this.log, { timeout: 30_000 }).toContain(line);
 
   touches = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: Point[]) =>
-    this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    this.touch.send('Input.dispatchTouchEvent', { type, touchPoints });
 
   async center(selector: string, id: number): Promise<Point> {
     const box = (await this.page.locator(selector).boundingBox())!;
@@ -337,6 +367,36 @@ export class Player {
     });
     return { id, x: rect.left + (x / 320) * rect.width, y: rect.top + (y / 180) * rect.height };
   }
+}
+
+/** Gives the host page a controller, the one device this player has. */
+export async function plug(player: Player) {
+  await player.page.evaluate(() => {
+    const button = { pressed: false, touched: false, value: 0 };
+    const buttons = Array.from({ length: 17 }, () => ({ ...button }));
+    const axes = [0, 0, 0, 0];
+    const pad = { id: 'Pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes, buttons };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+    dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: pad }));
+    Object.assign(window, {
+      padButton(index: number, down: boolean) {
+        buttons[index] = { pressed: down, touched: down, value: Number(down) };
+        pad.timestamp++;
+      },
+    });
+  });
+  /* Held long enough for the host's next poll of the controller, and let go for the one after. */
+  return async (index: number) => {
+    for (const down of [true, false]) {
+      await player.page.evaluate(
+        ([at, held]) => (window as unknown as { padButton(at: number, held: boolean): void }).padButton(at!, !!held),
+        [index, Number(down)],
+      );
+      await player.page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 60)))),
+      );
+    }
+  };
 }
 
 /** A page of the shared browser, for a test that opens the game without a player. */
