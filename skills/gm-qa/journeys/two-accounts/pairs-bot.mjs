@@ -149,3 +149,20 @@ export function pairsTarget(board, goal = 4) {
   }
   return best;
 }
+
+/**
+ * Choose where to drop the falling pair without ever answering an attack: a clear of two links or more would cancel what
+ * is on its way. A single clear earns next to nothing and keeps the board low.
+ */
+export function harmlessTarget(board) {
+  const { pair } = board?.engine ?? {};
+  if (!pair || typeof board.cells !== 'string' || board.cells.length !== board.cols * board.rows) return null;
+  const found = drops(stacksOf(board), pair.colours, board.rows);
+  const harmless = found.filter(({ chain }) => chain < 2);
+  let best = null;
+  for (const { orientation, column, stacks, chain } of harmless.length ? harmless : found) {
+    const score = shape(stacks, board.rows) + chain * 4;
+    if (!best || score > best.score) best = { orientation, column, score };
+  }
+  return best;
+}

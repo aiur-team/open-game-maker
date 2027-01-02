@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 
 type Board = { cols: number; rows: number; cells: string; engine: unknown };
 type Bot = {
+  harmlessTarget(board: Board): { orientation: number; column: number } | null;
   pairsTarget(board: Board, goal?: number): { orientation: number; column: number } | null;
   settle(stacks: number[][]): { stacks: number[][]; chain: number };
   stacksOf(board: Board): number[][];
@@ -18,8 +19,7 @@ function board(rows: string[], pair: [number, number], next: [number, number], i
 }
 
 /** The chain that playing the bot's choice sets off. */
-function chainOf(view: Board, colours: [number, number], goal?: number): number {
-  const target = bot.pairsTarget(view, goal)!;
+function chainOf(view: Board, colours: [number, number], goal?: number, target = bot.pairsTarget(view, goal)!): number {
   const child = target.column + [0, 1, 0, -1][target.orientation]!;
   const stacks = bot.stacksOf(view);
   const [pivot, other] = colours;
@@ -48,6 +48,14 @@ it('fires what it has when garbage is on its way or the board is nearly full', (
   expect(chainOf(board(loaded, [1, 3], [4, 4], attack), [1, 3], 4)).toBe(2);
   const tall = ['010000', '020000', '030000', '040000', '010000', '020000', '030000', '140000', '110000'];
   expect(chainOf(board(tall, [1, 3], [2, 4]), [1, 3])).toBeGreaterThan(0);
+});
+
+/* An answer cancels the attack, and then the online check waits for a landing that never comes. */
+it('never answers an attack when the check needs it to land, even on a board where it would otherwise fire', () => {
+  const tall = ['200000', '100000', '100000', '122200', '344556', '455663', '566334', '633445', '344556'];
+  const view = board(tall, [1, 3], [4, 4], [{ from: 1, strength: 12 }]);
+  expect(chainOf(view, [1, 3], 9)).toBeGreaterThan(1);
+  expect(chainOf(view, [1, 3], undefined, bot.harmlessTarget(view)!)).toBeLessThan(2);
 });
 
 it('ignores a board that is not Blobs', () => {
