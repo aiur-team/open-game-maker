@@ -1,4 +1,5 @@
-import { act, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { Link } from 'react-router';
 import { expect, it } from 'vitest';
 
 import { editorApi, host, readyPlayFrame, renderGame } from './GameScreen.test.fixture';
@@ -41,4 +42,16 @@ it('goes on while somebody publishes the build that runs', async () => {
   expect(editorApi.getOptionalPublished.mock.calls.length).toBeGreaterThan(asked);
   await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
   expect(starts()).toEqual(['draft']);
+});
+
+it('goes on as the released build from Play into the editor', async () => {
+  editorApi.getOptionalPublished.mockResolvedValue(released);
+  editorApi.getBuildDesign.mockImplementation(async () => editorApi.getDesignSnapshot());
+  renderGame('/g/game?mode=play', undefined, { routeProbe: <Link to="/g/game?mode=edit">Into the editor</Link> });
+  await waitFor(() => expect(starts().at(-1)).toBe('published'));
+  const drafts = editorApi.getDesignSnapshot.mock.calls.length;
+  fireEvent.click(screen.getByRole('link', { name: 'Into the editor' }));
+  await waitFor(() => expect(editorApi.getDesignSnapshot.mock.calls.length).toBeGreaterThan(drafts));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+  expect(new Set(starts())).toEqual(new Set(['published']));
 });

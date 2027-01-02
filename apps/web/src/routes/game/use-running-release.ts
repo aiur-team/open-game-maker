@@ -17,18 +17,19 @@ export function useRunningRelease(asked: {
   const { gameId, buildId, run, launched } = asked;
   const [polled, setPublishedRelease] = useState<PublishedRelease>();
   const [last, setLast] = useState<PublishedRelease>();
-  const publishedRelease = polled ?? launched?.live;
-  const runningRelease = publishedRelease?.buildId === buildId ? publishedRelease : undefined;
+  const runningRelease = [polled, launched?.live].find(
+    (release) => release?.gameId === gameId && release.buildId === buildId,
+  );
   useEffect(() => {
     if (runningRelease) setLast(runningRelease);
   }, [runningRelease]);
   const started = useRef<{ run: string; isReleased: boolean }>(undefined);
   const startedReleased = started.current?.run === run ? started.current.isReleased : runningRelease !== undefined;
-  const releaseIdNow = getRunningReleaseId(gameId, buildId, launched?.release, publishedRelease);
-  const onFrameStart = useEffectEvent(() => {
-    started.current = { run, isReleased: startedReleased };
+  const releaseIdNow = getRunningReleaseId(gameId, buildId, launched?.release, runningRelease);
+  const onFrameStart = useEffectEvent((isReleased: boolean) => {
+    started.current = { run, isReleased };
     return releaseIdNow;
   });
   const version = (runningRelease ?? (last?.buildId === buildId ? last : undefined))?.version;
-  return { publishedRelease, setPublishedRelease, startedReleased, releaseIdNow, onFrameStart, version };
+  return { runningRelease, setPublishedRelease, startedReleased, releaseIdNow, onFrameStart, version };
 }

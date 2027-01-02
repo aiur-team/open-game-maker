@@ -494,7 +494,7 @@ export function GameScreen({
   const release = useRunningRelease({
     gameId,
     buildId: runningBuildId,
-    run: JSON.stringify([launchScope, branch, runningBuildId, snapshotId, frameAttempt]),
+    run: JSON.stringify([launchScope, branch, runningBuildId, snapshotId, frameAttempt, scenario, seed, freshStart]),
     launched: design.data,
   });
   /* Linked builds use their server-reported branch for saves, even when the URL names a different branch. */
@@ -690,7 +690,7 @@ export function GameScreen({
   }, [release.releaseIdNow, runningBuildId, linkedSnapshot, activePreview, playerSaves]);
   const recordAchievement = useEffectEvent((buildId: string, kind: GameEventKind, payload: unknown) => {
     if (kind !== 'achievement' || mode !== 'play' || !verified || isSlice || snapshotId) return;
-    const releaseId = getRunningReleaseId(gameId, buildId, design.data?.release, release.publishedRelease);
+    const releaseId = getRunningReleaseId(gameId, buildId, design.data?.release, release.runningRelease);
     if (!releaseId) return;
     const update = parseAchievementUpdate(payload);
     if (update) void persistAchievement(gameId, releaseId, update).catch(() => undefined);
@@ -1191,7 +1191,7 @@ export function GameScreen({
       controller.setEditorMusicMuted?.(true, loadGameSettings(gameId));
     }
     frameRef.current = controller;
-    const startedRelease = release.onFrameStart();
+    const startedRelease = release.onFrameStart(published);
     frameReleaseId.current = framePreview || linkedSnapshot ? undefined : startedRelease;
     playerSaves?.setReleaseId(frameReleaseId.current);
     frameBuildId.current = snapshot.buildId;
