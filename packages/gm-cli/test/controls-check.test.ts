@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -213,11 +213,12 @@ describe('a manifest that builds its inputs while it runs (#5097)', () => {
       },
     },
   };
-  const report = (source: string, built?: unknown) => {
-    const root = game(undefined);
+  const report = (source: string, built?: unknown, declared?: unknown, stale = false) => {
+    const root = game(declared);
     writeFileSync(join(root, 'src', 'manifest.ts'), source);
     mkdirSync(join(root, 'dist'));
     if (built) writeFileSync(join(root, 'dist', 'manifest.json'), JSON.stringify({ inputs: built }));
+    if (stale) utimesSync(join(root, 'dist', 'manifest.json'), 1, 1);
     return reportControls({ json: true, err: () => undefined }, root);
   };
   const spread = `const base = {};\nexport const manifest = {\n  ...base,\n  inputs: ${JSON.stringify(inputs)},\n};`;
@@ -230,12 +231,34 @@ describe('a manifest that builds its inputs while it runs (#5097)', () => {
       'src/manifest.ts:1 spreads another object',
     ],
     ['a computed key', 'export const manifest = { inputs: { [name]: 1 } };', 'src/manifest.ts:1 has a computed'],
+    ['a variable', 'export const manifest = { inputs };', 'src/manifest.ts:1 takes `inputs` from a variable'],
     ['a call', 'export const manifest = { inputs: makeInputs() };', 'src/manifest.ts:1 uses makeInputs()'],
   ])('fails for %s, and says where and what to change', (_what, source, where) => {
     const { errors } = report(source);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain(`control sets not checked: ${where}`);
-    expect(errors[0]).toContain('declare them as a literal there or in gm.manifest.json');
+    expect(errors[0]).toContain('write them as a literal there');
+  });
+
+  it('does not take an old built copy, or one that differs from gm.manifest.json, for the source', () => {
+    expect(report(spread, inputs, undefined, true).errors.join()).toContain(
+      'dist/manifest.json is older than src/manifest.ts',
+    );
+    expect(report(spread, shared, inputs).errors.join()).toContain(
+      'inputs in gm.manifest.json and in dist/manifest.json differ',
+    );
+  });
+
+  it('accepts what it advises: inputs imported whole from gm.manifest.json', () => {
+    const source =
+      "import declared from '../gm.manifest.json';\nexport const manifest = { name: 'x', inputs: declared.inputs };";
+    expect(report(source, undefined, inputs).errors).toEqual([]);
+  });
+
+  it('names a manifest that is not JSON', () => {
+    const root = game(inputs);
+    writeFileSync(join(root, 'gm.manifest.json'), '{ nope');
+    expect(checkControls(root).join()).toContain('gm.manifest.json is not valid JSON');
   });
 
   it('checks the sets of the built copy, and says so', () => {

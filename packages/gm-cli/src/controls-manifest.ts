@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
@@ -38,37 +38,56 @@ export function checkedInputs(game: string): { inputs: unknown; note?: string } 
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
     const built = error instanceof NotStatic ? builtInputs(game) : undefined;
-    if (built !== undefined)
+    if (built && 'inputs' in built)
       return {
-        inputs: built,
+        inputs: built.inputs,
         note: `control sets checked in the built copy, dist/manifest.json: ${why}. Build again after a change`,
       };
-    const fix =
-      'declare them as a literal there or in gm.manifest.json, or build the game so that its dist/manifest.json can be checked';
-    throw new Error(`control sets not checked: ${why}${error instanceof NotStatic ? `; ${fix}` : ''}`, {
-      cause: error,
-    });
+    const fix = `; write them as a literal there, with no spread or computed key beside them, or import them whole from gm.manifest.json. Or build the game: then ${BUILT} is checked`;
+    throw new Error(
+      `control sets not checked: ${why}${built ? `, and ${built.unfit}` : ''}${error instanceof NotStatic ? fix : ''}`,
+      { cause: error },
+    );
   }
 }
 
-function builtInputs(game: string): unknown {
-  const path = join(game, 'dist', 'manifest.json');
+const BUILT = 'dist/manifest.json';
+
+/** What the built copy declares, or why it cannot stand for the source. */
+function builtInputs(game: string): { inputs: unknown } | { unfit: string } | undefined {
+  const path = join(game, BUILT);
   if (!existsSync(path)) return undefined;
+  const builtAt = statSync(path).mtimeMs;
+  const newer = ['src/manifest.ts', 'src/game.ts', 'gm.manifest.json'].find(
+    (name) => existsSync(join(game, name)) && statSync(join(game, name)).mtimeMs > builtAt,
+  );
+  if (newer) return { unfit: `${BUILT} is older than ${newer}` };
+  const inputs = jsonInputsOf(game, BUILT);
+  if (inputs === undefined) return { unfit: `${BUILT} has no inputs` };
+  const declared = jsonInputsOf(game, 'gm.manifest.json');
+  if (declared !== undefined && !isDeepStrictEqual(declared, inputs))
+    return { unfit: `inputs in gm.manifest.json and in ${BUILT} differ` };
+  return { inputs };
+}
+
+function jsonInputsOf(game: string, name: string): unknown {
+  const path = join(game, name);
+  if (!existsSync(path)) return undefined;
+  let manifest: unknown;
   try {
-    return (JSON.parse(readFileSync(path, 'utf8')) as { inputs?: unknown } | null)?.inputs;
-  } catch {
-    return undefined;
+    manifest = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    throw new Error(`${name} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error,
+    });
   }
+  return manifest && typeof manifest === 'object' && 'inputs' in manifest ? manifest.inputs : undefined;
 }
 
 /** Read control inputs without executing a game's manifest module. Dynamic expressions fail closed. */
 export function readControlInputs(game: string): unknown {
   const json = join(game, 'gm.manifest.json');
-  let jsonInputs: unknown;
-  if (existsSync(json)) {
-    const manifest: unknown = JSON.parse(readFileSync(json, 'utf8'));
-    if (manifest && typeof manifest === 'object' && 'inputs' in manifest) jsonInputs = manifest.inputs;
-  }
+  const jsonInputs = jsonInputsOf(game, 'gm.manifest.json');
   for (const name of ['src/manifest.ts', 'src/game.ts']) {
     const path = join(game, name);
     if (!existsSync(path)) continue;
@@ -138,6 +157,8 @@ function property(node: ts.ObjectLiteralExpression, name: string): ts.Expression
   for (const item of node.properties) {
     // A spread or computed key could override the inputs after the literal we inspected.
     if (ts.isSpreadAssignment(item)) throw notStatic(item, 'spreads another object');
+    if (ts.isShorthandPropertyAssignment(item) && item.name.text === name)
+      throw notStatic(item, `takes \`${name}\` from a variable`);
     if (item.name && ts.isComputedPropertyName(item.name)) throw notStatic(item, 'has a computed key');
     if (
       ts.isPropertyAssignment(item) &&
