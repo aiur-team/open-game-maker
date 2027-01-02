@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { arenaGame, card, cell, creator, middle, openArena } from './support/editor-arena';
 
-/* The creator, 2027-01-02 (#5150), of the phone: "dragging the handle left should rotate left". */
+/* The creator, 2027-01-02 (#5150), of a finger: "dragging the handle left should rotate left". */
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 // Each test loads the shell and an SDK game.
 test.describe.configure({ timeout: 60_000 });
@@ -10,12 +10,14 @@ test.describe.configure({ timeout: 60_000 });
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 844, height: 390 },
+  /* A tablet held sideways gets the computer's editor, and its finger is the same. */
+  { width: 1180, height: 820 },
 ]) {
   const at = `${viewport.width}x${viewport.height}`;
   test(`the handle turns a piece the way the finger goes, at ${at}`, async ({ page }, info) => {
     test.skip(
       info.project.name !== 'phone',
-      'a finger on a phone; the mouse goes around the ring (editor-scene-tools)',
+      'a finger on a phone or a tablet; the mouse goes around the ring (editor-scene-tools)',
     );
     await page.setViewportSize(viewport);
     await openArena(page, { dimension: '3d', gizmos: { scout: ['rotateYaw'] } });

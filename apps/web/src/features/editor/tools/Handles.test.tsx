@@ -64,11 +64,13 @@ it('turns an arena thing with the finger, where the game says it can be turned',
 });
 
 it.each([
-  ['portrait', 30],
-  ['landscape', 30],
+  ['portrait', 'touch', 30],
+  ['landscape', 'touch', 30],
+  /* A tablet held sideways is as wide as a computer. */
+  ['desktop', 'touch', 30],
   /* Around the ring, over its back: the other way. */
-  ['desktop', 330],
-] as const)('turns left as the handle goes left, also from just over the middle of the ring (%s)', async (size, at) => {
+  ['desktop', 'mouse', 330],
+] as const)('turns as the handle goes left from just over the middle of the ring (%s, %s)', async (size, kind, at) => {
   const editor = await openTools({
     size,
     placed: { one: [0.5, 0.5] },
@@ -77,11 +79,11 @@ it.each([
   act(() => editor.session().setSelection(['one']));
   const orbit = document.querySelector<HTMLElement>('.orbit')!;
   orbit.getBoundingClientRect = () => new DOMRect(155, 369, 90, 30);
-  const finger = pointer(editor.button('Rotate'));
+  const finger = pointer(editor.button('Rotate'), kind);
   finger.down(200, 374);
   for (let x = 199; x >= 185; x -= 1) finger.move(x, 374);
   const turn = Number.parseFloat(orbit.style.getPropertyValue('--turn')) - 30;
-  if (size === 'desktop') expect(turn).toBeLessThan(0);
+  if (kind === 'mouse') expect(turn).toBeLessThan(0);
   else expect(turn).toBeCloseTo(at);
   /* The running game shows it before it is let go; only then is there one step to undo. */
   const shown = editor.game.editorArena.mock.lastCall![0].layout[0]!.rotationY!;
