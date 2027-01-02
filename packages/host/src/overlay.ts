@@ -567,15 +567,14 @@ export class TouchOverlay {
       take: (hold) => {
         const target = elements.at(-1)!;
         start(originOf(hold), target);
-        /* Its press came before this set, so lifting it is no tap. */
+        /* Its press came before this set, so it makes no new one: neither a tap when it lifts nor a hold. */
         downAt = -Infinity;
+        clearTimeout(holdTimer);
+        holdTimer = undefined;
+        if (tap && hold.pressing === tap) this.actions[tap] = holding = true;
         if (hold.value.x || hold.value.y) {
           travel = Infinity;
           move(hold.finger);
-        } else if (tap && hold.pressing === tap) {
-          clearTimeout(holdTimer);
-          holdTimer = undefined;
-          this.actions[tap] = holding = true;
         }
         return target;
       },

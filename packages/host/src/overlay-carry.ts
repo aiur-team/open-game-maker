@@ -51,11 +51,11 @@ export const originOf = ({ finger, value }: Hold): Finger => ({
 const placesOf = ({ elements }: Holdable) =>
   elements.map((element) => element.getBoundingClientRect()).filter(({ width, height }) => width > 0 && height > 0);
 
-/** A button belongs to a spot, so its new one must lie under the old one's centre. A stick's area only has to meet. */
+/** A button belongs to a spot, so its new one must lie under the old one's centre. A stick's area only has to overlap. */
 function samePlace(kind: Holdable['kind'], before: DOMRect[], after: DOMRect[]): boolean {
   return before.some((a) =>
     after.some((b) => {
-      if (kind === 'stick') return a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
+      if (kind === 'stick') return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       const [x, y] = [(a.left + a.right) / 2, (a.top + a.bottom) / 2];
       return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
     }),

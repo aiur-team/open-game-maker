@@ -169,7 +169,9 @@ export class ControlAreas {
       element.tabIndex = -1;
       element.style.setProperty('transition', 'none', 'important');
       element.style.setProperty('opacity', '0', 'important');
-      element.style.setProperty('pointer-events', 'none', 'important');
+      /* Its parts take touches of their own, like the arms of the directional pad. */
+      for (const part of [element, ...element.querySelectorAll<HTMLElement>('button')])
+        part.style.setProperty('pointer-events', 'none', 'important');
     }
     this.areas = this.areas.filter((area) => !kept.includes(area));
   }

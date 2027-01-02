@@ -17,7 +17,7 @@ const stick = (buttons: Button[], more = {}) =>
 const PAD = { x: 24, y: 400, size: 144 };
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    if (this.dataset.ogmStickZone) return new DOMRect(0, 300, 200, 300);
+    if (this.dataset.ogmStickZone) return new DOMRect(this.style.left === 'auto' ? 400 : 0, 300, 400, 300);
     if (this.dataset.dpad !== undefined) return new DOMRect(PAD.x, PAD.y, PAD.size, PAD.size);
     if (this.dataset.stick) return new DOMRect(this.style.left === 'auto' ? 600 : 24, 444, 100, 100);
     if (this.dataset.action) {
@@ -128,19 +128,11 @@ it('releases a button that the new set has somewhere else', () => {
   expect(change('menu')).toMatchObject([{ cancelPending: true, actions: { jump: false } }]);
 });
 
-it('releases a stick that the new set has at the other side', () => {
-  const { on, finger, change } = mount({
-    menu: {
-      ...stick([]),
-      layout: 'two-stick',
-      stick: 'aim',
-      secondStick: 'move',
-      stickMode: 'fixed',
-    } as Controls[string],
-    gameplay: stick([]),
-  });
+it.each(['fixed', 'floating'])('releases a stick that the new set has %s at the other side', (secondStickMode) => {
+  const other = { layout: 'two-stick', stick: 'aim', secondStick: 'move', secondStickMode, buttons: [] };
+  const { on, finger, change } = mount({ other: other as unknown as Controls[string], gameplay: stick([]) });
   finger(on('[data-ogm-stick-zone]'), 1, 60, 420).move(110, 420);
-  expect(change('menu')).toMatchObject([{ cancelPending: true, actions: { move: { x: 0, y: 0 } } }]);
+  expect(change('other')).toMatchObject([{ cancelPending: true, actions: { move: { x: 0, y: 0 } } }]);
 });
 
 it('keeps the stick that a held button steers', () => {
@@ -155,18 +147,50 @@ it('keeps the stick that a held button steers', () => {
   expect(actions()).toMatchObject({ jump: false, aim: { x: 0, y: 0 } });
 });
 
+const tapStick = {
+  layout: 'two-stick',
+  stick: 'aim',
+  secondStick: 'move',
+  secondStickMode: 'floating',
+  secondStickTap: 'use',
+  buttons: [],
+} as unknown as Controls[string];
+
 it('takes the lift of a kept finger for no tap', () => {
-  const tap = {
-    layout: 'two-stick',
-    stick: 'aim',
-    secondStick: 'move',
-    secondStickMode: 'floating',
-    secondStickTap: 'use',
-  };
-  const set = { ...tap, buttons: [] } as unknown as Controls[string];
-  const { on, finger, change, frames } = mount({ menu: set, gameplay: set });
-  const thumb = finger(on('[data-ogm-stick-zone="move"]'), 1, 60, 420);
-  change('menu');
+  const { on, finger, change, frames } = mount({ gameplay: tapStick, wide: tapStick });
+  finger(on('[data-ogm-stick-zone="move"]'), 1, 60, 420).lift();
+  expect(frames.some(({ actions }) => actions.use === true)).toBe(true);
+  overlay!.setEnabled(false);
+  overlay!.setEnabled(true);
+  frames.length = 0;
+  const thumb = finger(on('[data-ogm-stick-zone="move"]'), 2, 60, 420);
+  change('wide');
   thumb.lift();
   expect(frames.some(({ actions }) => actions.use === true)).toBe(false);
+});
+
+it('keeps the press of a thumb that rested on a stick and then aimed', () => {
+  vi.useFakeTimers();
+  try {
+    const { on, finger, change, actions } = mount({ gameplay: tapStick, wide: tapStick });
+    const thumb = finger(on('[data-ogm-stick-zone="move"]'), 1, 60, 420);
+    vi.advanceTimersByTime(300);
+    thumb.move(85, 420);
+    expect(actions()).toMatchObject({ use: true, move: { x: 0.5, y: 0 } });
+    expect(change('wide')).toMatchObject([{ actions: { use: true, move: { x: 0.5, y: 0 } } }]);
+    thumb.lift();
+    expect(actions()).toMatchObject({ use: false, move: { x: 0, y: 0 } });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('leaves no part of the old pad under another finger', () => {
+  const { layer, on, finger, change } = mount({ menu: dpad([]), gameplay: stick([]) });
+  change('menu');
+  finger(on('[data-dpad]'), 1, centre.x + 55, centre.y);
+  change('gameplay');
+  const old = layer.querySelector<HTMLElement>('[data-ogm-touched]')!;
+  const parts = [old, ...old.querySelectorAll<HTMLElement>('*')].filter(({ style }) => style.pointerEvents === 'auto');
+  expect(parts).toEqual([]);
 });
