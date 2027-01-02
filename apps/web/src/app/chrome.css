@@ -173,10 +173,6 @@ body:has(> .studio-activity-banner) .games-screen {
   color: var(--night);
   font: 800 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
 }
-/* Nothing waits for the creator: it counts the tasks the chat started, in the colour of work. */
-.studio-menu-badge[data-tasks] {
-  --studio-menu-badge-fill: var(--ogm-role-working);
-}
 
 .studio-menu-tray {
   position: absolute;

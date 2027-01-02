@@ -90,3 +90,8 @@
 .ogm-handoff-card-menu .ogm-handoff-card {
   background: rgba(242, 234, 214, 0.06);
 }
+
+/* The menu button, when nothing waits for the creator: it counts the tasks the chat started, in the colour of work. */
+.studio-menu-badge[data-tasks] {
+  --studio-menu-badge-fill: var(--ogm-role-working);
+}
