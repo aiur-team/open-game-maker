@@ -4,6 +4,8 @@
   "code": [
     "prototype.html",
     "page-desktop.html",
+    "google-phone.html",
+    "google-desktop.html",
     "refused-phone.html",
     "refused-desktop.html",
     "invite-phone.html",
@@ -23,6 +25,23 @@
       "name": "page-desktop",
       "shows": "The sign-in page with GitHub as another way",
       "code": "page-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "google-phone",
+      "shows": "The same page where Google is the first way",
+      "code": "google-phone.html",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "google-desktop",
+      "shows": "The same page where Google is the first way",
+      "code": "google-desktop.html",
       "sizes": [
         "1440x900"
       ]
@@ -68,5 +87,5 @@
     "url": "https://github.com/its-everdred/open-game-maker/issues/4916"
   },
   "date": "2027-01-02",
-  "version": "421aecd630da"
+  "version": "d9109cfbafde"
 }
