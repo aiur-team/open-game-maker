@@ -6,7 +6,7 @@
   max-height: calc(100cqh - var(--safe-t) - var(--drawer-top) - var(--safe-b) - 24px - var(--edit-chat-height, 52px));
 }
 .ev[data-size='portrait']:is([data-tools='open'], [data-dragging]) .drawer[data-height] {
-  --drawer-top: 374px;
+  --drawer-top: var(--tools-end);
 }
 .ev[data-size='portrait']:is([data-playing], [data-framed='wide']) .drawer[data-height] {
   --drawer-top: 134px;
@@ -22,4 +22,24 @@
 }
 .ev .drawer .hd {
   touch-action: pan-x;
+}
+/* The drawer of an upright phone begins under the open tools. */
+.ev {
+  --tools-end: 424px;
+}
+/* On a short phone five buttons take the room of four, so that the drawer's cards stay in sight (issue 5151). */
+@container (max-width: 699px) and (max-height: 760px) {
+  .ev[data-size='portrait'] {
+    --tools-end: 374px;
+  }
+  .ev[data-size='portrait'] .tools:has(.catalogue) :is(.icons, .picks) {
+    gap: 0;
+  }
+  .ev[data-size='portrait'] .tools .catalogue,
+  .ev[data-size='portrait'] .tools .pick:has(~ .catalogue) {
+    height: 40px;
+  }
+  .ev[data-size='portrait'] .tools:has(.catalogue) .navx {
+    height: 28px;
+  }
 }

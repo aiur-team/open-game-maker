@@ -1,0 +1,73 @@
+{
+  "title": "Editor: bring pieces into the room",
+  "ticket": 5151,
+  "route": "/g/:id?mode=edit",
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/5150",
+    "note": "Round 3 with the changes that came with its approval. The pictures are from the running code, over the test game and its free pictures (apps/web/e2e/editor-catalogue.spec.ts)."
+  },
+  "date": "2027-01-02",
+  "version": "722bc37bd1af",
+  "code": [
+    "stills/catalogue-carried-1440x900.png",
+    "stills/catalogue-carried-390x844.png",
+    "stills/catalogue-carried-844x390.png",
+    "stills/catalogue-closed-1440x900.png",
+    "stills/catalogue-closed-390x844.png",
+    "stills/catalogue-closed-844x390.png",
+    "stills/catalogue-open-1440x900.png",
+    "stills/catalogue-open-390x844.png",
+    "stills/catalogue-open-844x390.png",
+    "stills/catalogue-placed-1440x900.png",
+    "stills/catalogue-placed-390x844.png",
+    "stills/catalogue-placed-844x390.png"
+  ],
+  "pages": [
+    {
+      "name": "catalogue-open",
+      "shows": "The catalogue, opened from the button in the left bar",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "catalogue-carried",
+      "shows": "A piece on its way from the catalogue into the room",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "catalogue-placed",
+      "shows": "The piece in the room, where an upright phone closes the catalogue",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "catalogue-closed",
+      "shows": "Everything closed: no bar is left, the left bar opens the catalogue and the category its cards",
+      "picture": true,
+      "sizes": [
+        "390x844",
+        "844x390",
+        "1440x900"
+      ]
+    }
+  ],
+  "approval": {
+    "version": "722bc37bd1af",
+    "date": "2027-01-02",
+    "words": "Round 3 is approved, with these changes.",
+    "url": "https://github.com/its-everdred/open-game-maker/issues/5150#issuecomment-8298036191"
+  }
+}

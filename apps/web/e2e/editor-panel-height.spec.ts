@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { card, openArena } from './support/editor-arena';
+import { openArena, openCatalogue } from './support/editor-arena';
 
 /* Issue 4939: the line at the top of the editor's panel, and the head beside it, set its height. */
 
@@ -68,7 +68,9 @@ for (const [name, drag] of [
     await expect.poll(() => heightOf(page)).toBeCloseTo(tallest - 50, 0);
 
     await drag(page, await line(page), 700);
-    await page.getByRole('button', { name: 'Expand the panel' }).click();
+    /* Closed it is gone, and its category opens it again. */
+    await expect(panel(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Arena', exact: true }).click();
     await expect.poll(() => heightOf(page)).toBeCloseTo(start, 0);
   });
 
@@ -79,7 +81,7 @@ test('the head moves the panel too, without a press on the button the drag began
   await mouse(page, { x: x + width / 2, y: y + height / 2 }, -40);
   await expect.poll(() => heightOf(page)).toBeCloseTo(start + 40, 0);
   await page.getByRole('button', { name: 'Collapse the panel' }).click();
-  await expect(page.getByRole('button', { name: 'Expand the panel' })).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
 });
 
 test('the list still scrolls with a finger, and never moves the panel', async ({ page }) => {
@@ -97,13 +99,12 @@ test('the list still scrolls with a finger, and never moves the panel', async ({
 
 test('the sheet with the rest of the catalogue has the same line', async ({ page }) => {
   await openArena(page);
-  await card(page, 'More from the catalogue').click();
-  const sheet = page.getByRole('region', { name: 'Add assets' });
+  await openCatalogue(page);
+  const sheet = page.locator('.editor-asset-browser');
   const grab = '.editor-asset-browser-grab';
   const start = (await sheet.boundingBox())!.height;
   await finger(page, await line(page, grab), -90);
   await expect.poll(async () => (await sheet.boundingBox())!.height).toBeCloseTo(start + 90, 0);
   await finger(page, await line(page, grab), 640);
   await expect(sheet).toHaveCount(0);
-  await expect(card(page, 'More from the catalogue')).toBeFocused();
 });

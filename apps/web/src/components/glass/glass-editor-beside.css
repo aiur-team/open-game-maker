@@ -13,9 +13,6 @@
   .edit-workspace:has(> .edit-workspace-chat.ticket-chat:not([hidden])):has([data-editor-nav='right']) {
     --edit-beside-chat: calc(max(14px, var(--safe-r)) + 432px);
   }
-  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has(.strip[data-editor-nav='right']) {
-    --edit-panel-width: 56px;
-  }
   .edit-workspace > .edit-workspace-chat:not(.library-composer, [hidden]) ~ .ogm-board.ev [data-editor-nav='right'] {
     visibility: visible;
     right: var(--edit-beside-chat);
