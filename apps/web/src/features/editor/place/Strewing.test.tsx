@@ -83,7 +83,9 @@ it('keeps what the creator moved, turned or copied when it is reshuffled', async
   slide(100);
   await letGo();
   const { pack } = useOpenMap.getState().map!;
-  const [[moved], [turned]] = strewn() as unknown as [[string], [string]];
+  /* The seed is a new one each time, so a crate can already stand where the first one goes. */
+  const elsewhere = strewn().filter(([, { pose }]) => pose.x !== 4 || pose.y !== 3);
+  const [[moved], [turned]] = elsewhere as unknown as [[string], [string]];
   const ref = (id: string) => {
     const { x, y } = present().objects[id]!.pose;
     return { layer: 'objects', cell: `${x},${y}`, objectId: id };
