@@ -159,7 +159,7 @@
 .editor-change .rl-row .sp {
   flex: 1;
 }
-/* glass.css .btn, .btn.sm and .btn.info. */
+/* glass.css .btn, .btn.sm and .btn.info, with the card's own font (chat.css .cwrap). */
 .editor-change .rl .btn {
   position: relative;
   display: inline-flex;
@@ -172,8 +172,16 @@
   border-radius: var(--r-pill);
   background: var(--blue);
   box-shadow: 0 12px 30px -10px var(--blue);
-  font: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--display);
+  font: 600 calc(16px * var(--ogm-text-scale, 1))/1.35 var(--body);
   color: var(--dark);
+}
+.editor-change .rl .btn::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: var(--ogm-component-rim);
+  pointer-events: none;
 }
 .editor-change .rl .btn:disabled {
   opacity: 0.45;

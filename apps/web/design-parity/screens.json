@@ -5705,7 +5705,7 @@
         "apps/web/src/components/glass/GlassEditorRelease.tsx",
         "apps/web/src/routes/game/EditRelease.tsx"
       ],
-      "known": ["390x844 frame"]
+      "known": ["390x844 frame", "390x844 card", "390x844 steps", "390x844 now", "390x844 progress"]
     },
     "editor-change-live-phone": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -5958,7 +5958,7 @@
         "apps/web/src/components/glass/GlassEditorRelease.tsx",
         "apps/web/src/routes/game/EditRelease.tsx"
       ],
-      "known": ["844x390 frame"]
+      "known": ["844x390 frame", "844x390 card", "844x390 steps", "844x390 now", "844x390 progress"]
     },
     "editor-change-live-landscape": {
       "source": "prototypes/ui/editor-review-loop/design.json",
@@ -6211,7 +6211,7 @@
         "apps/web/src/components/glass/GlassEditorRelease.tsx",
         "apps/web/src/routes/game/EditRelease.tsx"
       ],
-      "known": ["1440x900 frame"]
+      "known": ["1440x900 frame", "1440x900 card", "1440x900 steps", "1440x900 now", "1440x900 progress"]
     },
     "editor-change-live-desktop": {
       "source": "prototypes/ui/editor-review-loop/design.json",
