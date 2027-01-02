@@ -11,7 +11,7 @@ import { hasOwnerRights, userHasOwnerRights } from '../games/review-admin.js';
 import { isAppDecision } from '../job-commands/app-owned.js';
 
 /** Nobody's id, so an instance without an owner still has its administrators. */
-const instance = (ownerId: string | undefined) => ({ ownerId: ownerId ?? '' });
+const instance = (ownerId: string | undefined) => ({ id: '', ownerId: ownerId ?? '' });
 
 /**
  * Who reads and answers Commands, the inbox and the task list: the instance owner and every administrator alike (#4915).

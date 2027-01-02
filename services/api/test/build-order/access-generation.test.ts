@@ -127,3 +127,19 @@ it('stays the same when only the plan or the game changes', async () => {
   deps.db.update(schema.games).set({ title: 'New name' }).where(eq(schema.games.id, games[0])).run();
   expect((await read(owner)).access).toBe(before.access);
 });
+
+it('is new when a further owner was removed and added again (#5063)', async () => {
+  const { deps, read } = await setup();
+  const add = (addedAt: string) =>
+    deps.db
+      .insert(schema.gameOwners)
+      .values({ gameId: games[0], userId: other.userId, addedBy: owner.userId, addedAt })
+      .run();
+  add(AT);
+  const before = await read(other);
+  expect(before.status).toBe(200);
+  // As a studio copies it from prod: rows only.
+  deps.db.delete(schema.gameOwners).run();
+  add('2026-12-29T01:00:00.000Z');
+  expect((await read(other)).access).not.toBe(before.access);
+});

@@ -30,6 +30,7 @@ export type Actor = {
 
 export type Resource = {
   gameId?: string;
+  /** An owner of the game: the account that asks when it is one, see `ownerFor` in services/api. */
   ownerId?: string;
   visibility?: 'listed' | 'private';
   releaseState?: 'released' | 'coming_soon';

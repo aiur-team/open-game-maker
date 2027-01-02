@@ -38,7 +38,8 @@ export async function forkGame(
   const sourceGame = requireForkSource(deps, input.sourceGameId, input.actor);
   const source = requireRelease(deps, sourceGame.id, input.releaseId);
   const rights = await checkCopyRights(deps, runtime, sourceGame, source, input.visibility);
-  if (rights.length) throw new ForkError('rights', 422, seesFiles(sourceGame, input.actor) ? { rights } : undefined);
+  if (rights.length)
+    throw new ForkError('rights', 422, seesFiles(deps.db, sourceGame, input.actor) ? { rights } : undefined);
   const design = await releasedDesign(deps, source.release);
   const createdAt = runtime.now().toISOString();
   const gameId = stableId('g', runtime.now());
@@ -142,10 +143,8 @@ export type ForksResult = {
  */
 export function listForks(deps: AppDeps, gameId: string, actor: Actor): ForksResult {
   const game = findForksGame(deps, gameId, actor);
-  const admin = actor.platformRole === 'admin';
   const forks = listGames(deps.db, actor).filter(
-    (row) =>
-      row.forkedFromGameId === game.id && (row.publishedReleaseId !== null || row.ownerId === actor.userId || admin),
+    (row) => row.forkedFromGameId === game.id && (row.publishedReleaseId !== null || seesFiles(deps.db, row, actor)),
   );
   const names = gameCreatorNames(deps.db, forks);
   let forkedFrom: ForksResult['forkedFrom'] = null;

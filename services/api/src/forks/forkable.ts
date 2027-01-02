@@ -1,18 +1,27 @@
-import { schema } from '@ogm/db';
+import { schema, type Db } from '@ogm/db';
 import { authorize, type Actor } from '@ogm/policy';
 import { isNull } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { gameAccesses } from '../games/access-batch.js';
-import { findGame, findVisibleGame, getGameAccess, listsGame, mayReachTestGame, type GameRow } from '../games/games.js';
+import {
+  findGame,
+  findVisibleGame,
+  getGameAccess,
+  isOwner,
+  listsGame,
+  mayReachTestGame,
+  ownerFor,
+  type GameRow,
+} from '../games/games.js';
 import { ForkError, requireCopyTerms, requireRelease } from './fork-source.js';
 
 type Access = ReturnType<typeof getGameAccess>;
 
-function forkRule(game: GameRow, actor: Actor, gameAccess: Access) {
+function forkRule(db: Db, game: GameRow, actor: Actor, gameAccess: Access) {
   return authorize(actor, 'game.fork', {
-    ownerId: game.ownerId,
+    ownerId: ownerFor(db, game, actor.userId),
     visibility: game.visibility,
     releaseState: game.releaseState,
     gameAccess,
@@ -24,7 +33,7 @@ export function mayFork(deps: Pick<AppDeps, 'db'>, game: GameRow, actor: Actor):
   return (
     game.delistedAt === null &&
     mayReachTestGame(deps.db, game, actor) &&
-    forkRule(game, actor, getGameAccess(deps.db, game.id, actor.userId)).ok
+    forkRule(deps.db, game, actor, getGameAccess(deps.db, game.id, actor.userId)).ok
   );
 }
 
@@ -34,10 +43,10 @@ export function requireForkSource(deps: AppDeps, gameId: string, actor: Actor): 
   if (!mayReachTestGame(deps.db, game, actor)) throw new ForkError('game_not_found', 404);
   // A delisted game is its owner's and admin's only, and nobody forks it.
   if (game.delistedAt !== null)
-    throw game.ownerId === actor.userId || actor.platformRole === 'admin'
+    throw isOwner(deps.db, game, actor.userId) || actor.platformRole === 'admin'
       ? new ForkError('game_delisted', 409)
       : new ForkError('game_not_found', 404);
-  const rule = forkRule(game, actor, getGameAccess(deps.db, game.id, actor.userId));
+  const rule = forkRule(deps.db, game, actor, getGameAccess(deps.db, game.id, actor.userId));
   if (!rule.ok) throw new ForkError(rule.reason, 403);
   if (!game.forkable) throw new ForkError('not_forkable', 403);
   requireCopyTerms(deps, game);
@@ -78,5 +87,5 @@ export function listForkableGames(deps: AppDeps, actor: Actor): GameRow[] {
     .where(isNull(schema.games.delistedAt))
     .all()
     .filter(listsGame(deps.db, actor))
-    .filter((game) => forkRule(game, actor, access.get(game.id)).ok);
+    .filter((game) => forkRule(deps.db, game, actor, access.get(game.id)).ok);
 }

@@ -42,18 +42,31 @@ async function connected(onProduction = true) {
     net.before();
     return w.app.request(url.pathname + url.search, init);
   });
-  const give = async (ownerId: string) => {
-    const answer = await w.studioApp.request('/internal/operator/games/castle-game/owner', {
+  const operate = async (path: string, body: object) => {
+    const answer = await w.studioApp.request(`/internal/${path}`, {
       method: 'POST',
       headers: { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' },
-      body: JSON.stringify({ ownerId }),
+      body: JSON.stringify(body),
     });
     return { status: answer.status, body: (await answer.json()) as Record<string, unknown> };
   };
+  const give = (ownerId: string) => operate('operator/games/castle-game/owner', { ownerId });
+  const further = (userId: string, owns: boolean) =>
+    operate('operator/games/castle-game/further-owners', { userId, owns });
+  const pull = () => operate('sync/identities/pull', {});
+  const furtherOwners = () =>
+    [w.studio, w.prod].map((deps) =>
+      deps.db
+        .select()
+        .from(schema.gameOwners)
+        .orderBy(schema.gameOwners.userId)
+        .all()
+        .map(({ userId }) => userId),
+    );
   const rowOf = (deps: typeof w.studio) =>
     deps.db.select().from(schema.games).where(eq(schema.games.id, ids.game)).get()!;
   const owners = () => [rowOf(w.studio).ownerId, rowOf(w.prod).ownerId];
-  return { ...w, net, give, rowOf, owners };
+  return { ...w, net, give, further, pull, rowOf, owners, furtherOwners };
 }
 let w: Awaited<ReturnType<typeof connected>>;
 beforeEach(async () => {
@@ -196,4 +209,110 @@ it('takes the change only with the promotion token', async () => {
     body: JSON.stringify({ ownerId: 'u-new' }),
   });
   expect(stranger.status).toBe(401);
+});
+
+it('adds and removes a further owner here and for players, and a copy of the accounts changes nothing (#5063)', async () => {
+  expect(await w.further('u-new', true)).toEqual({
+    status: 200,
+    body: { gameId: ids.game, userId: 'u-new', owns: true, changed: true, production: 'has_it' },
+  });
+  expect(w.furtherOwners()).toEqual([['u-new'], ['u-new']]);
+  expect(w.owners()).toEqual([ids.user, ids.user]);
+  const seen = await w.app.request(`/api/v1/games/${ids.game}`, { headers: asUser('u-new') });
+  expect(await seen.json()).toMatchObject({ canManageAccess: true });
+  expect((await w.further('u-new', true)).body).toMatchObject({ changed: false, production: 'has_it' });
+  await w.pull();
+  expect(w.furtherOwners()).toEqual([['u-new'], ['u-new']]);
+
+  expect((await w.further('u-new', false)).body).toMatchObject({ owns: false, changed: true, production: 'has_it' });
+  await w.pull();
+  expect(w.furtherOwners()).toEqual([[], []]);
+});
+
+it('copies to the studio who was added or removed in the app on production', async () => {
+  const change = (method: string) =>
+    w.app.request(`/api/v1/games/${ids.game}/owners/u-new`, { method, headers: asUser(ids.user) });
+  expect((await change('PUT')).status).toBe(200);
+  await w.pull();
+  expect(w.furtherOwners()).toEqual([['u-new'], ['u-new']]);
+  expect((await change('DELETE')).status).toBe(204);
+  await w.pull();
+  expect(w.furtherOwners()).toEqual([[], []]);
+});
+
+it('copies what production says when it is back at what the last copy held', async () => {
+  const onProduction = (method: string) =>
+    w.app.request(`/api/v1/games/${ids.game}/owners/u-new`, { method, headers: asUser(ids.user) });
+  await w.pull();
+  await w.further('u-new', true);
+  expect((await onProduction('DELETE')).status).toBe(204);
+  await w.pull();
+  expect(w.furtherOwners()).toEqual([[], []]);
+  const seen = await w.studioApp.request(`/api/v1/games/${ids.game}/access`, { headers: asUser('u-new') });
+  expect(seen.status).toBe(403);
+
+  // The other way round, within the same millisecond.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+  expect((await onProduction('PUT')).status).toBe(200);
+  await w.pull();
+  await w.further('u-new', false);
+  expect((await onProduction('PUT')).status).toBe(200);
+  await w.pull();
+  expect(w.furtherOwners()).toEqual([['u-new'], ['u-new']]);
+});
+
+it('changes no further owner when production refuses or is away, and says when it lacks the game', async () => {
+  expect((await w.further(ids.user, false)).body).toEqual({ error: 'owner_immutable' });
+  expect((await w.further('u-player', true)).body).toEqual({ error: 'owner_not_maker' });
+  w.prod.sqlite.exec("UPDATE allowed_users SET role = 'player' WHERE email = 'u-new@example.test'");
+  expect(await w.further('u-new', true)).toMatchObject({ status: 409, body: { error: 'production_refused' } });
+  w.net.down = true;
+  expect(await w.further('u-new', true)).toMatchObject({ status: 502, body: { error: 'production_unreachable' } });
+  expect(w.furtherOwners()).toEqual([[], []]);
+
+  delete w.studio.config.prodApiUrl;
+  expect((await w.further('u-new', true)).body).toMatchObject({ changed: true, production: 'none' });
+});
+
+it('takes a further owner change only with the promotion token', async () => {
+  const put = (token: string) =>
+    w.app.request('/internal/promotions/further-owner', {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ gameId: ids.game, userId: 'u-new', owns: true }),
+    });
+  expect((await put(INTERNAL_TOKEN)).status).toBe(401);
+  expect(w.furtherOwners()).toEqual([[], []]);
+  expect((await put(TOKEN)).status).toBe(200);
+});
+
+it('ends the further-owner row of whoever the game is given to, on both sides', async () => {
+  await w.further('u-new', true);
+  await w.further('u-admin', true);
+  await w.give('u-new');
+  expect(w.owners()).toEqual(['u-new', 'u-new']);
+  expect(w.furtherOwners()).toEqual([['u-admin'], ['u-admin']]);
+});
+
+it('brings further owners along with a game that is new to production, and never again after that', async () => {
+  w = await connected(false);
+  expect((await w.further('u-new', true)).body).toMatchObject({ changed: true, production: 'no_game' });
+  await w.further('u-admin', true);
+  // Production does not take somebody it has as a player.
+  w.prod.sqlite.exec("UPDATE allowed_users SET role = 'player' WHERE email = 'u-admin@example.test'");
+  const bundle = await w.bundleOf(w.v1);
+  expect((await w.send(w.v1, bundle)).status).toBe(201);
+  expect(w.furtherOwners()).toEqual([['u-admin', 'u-new'], ['u-new']]);
+  await w.further('u-new', false);
+  expect((await w.promote(w.v2)).status).toBe(201);
+  expect((await w.send(w.v1, bundle)).status).toBe(201);
+  expect(w.furtherOwners()[1]).toEqual([]);
+});
+
+it('brings them along with a coming soon card as well', async () => {
+  w = await connected(false);
+  w.studio.sqlite.exec("UPDATE games SET release_state = 'coming_soon'");
+  await w.further('u-new', true);
+  startGameListing(w.studio).stop();
+  await vi.waitFor(() => expect(w.furtherOwners()).toEqual([['u-new'], ['u-new']]));
 });

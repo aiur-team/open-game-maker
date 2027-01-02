@@ -5,6 +5,7 @@ import { assignRoundCommand, releaseRoundCommand } from '../review-rounds/comman
 import { verdictOf } from '../review-rounds/command-verdicts.js';
 import type { ReviewRound } from '../review-rounds/store.js';
 import type { AppDeps } from '../app/types.js';
+import type { Owned } from '../games/games.js';
 import { userHasOwnerRights } from '../games/review-admin.js';
 import { discardAdvance } from './advance.js';
 import { discardReviewDelivery } from './review-delivery.js';
@@ -41,7 +42,7 @@ export function assignCommandAnswer(
   db: Db,
   round: ReviewRound | null | undefined,
   decision: Decision,
-  game: { ownerId: string },
+  game: Owned,
   principal: string,
   option: string | undefined,
   response: string | undefined,

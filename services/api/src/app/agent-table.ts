@@ -61,6 +61,8 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/admin/games/:id/flag-abuse': 'POST',
   '/api/v1/admin/games/:id/relist': 'POST',
   '/api/v1/admin/games/import': 'POST',
+  '/api/v1/admin/games/import/repository': 'POST',
+  '/api/v1/admin/games/import/search': 'GET',
   '/api/v1/admin/intake': 'GET',
   '/api/v1/admin/invites': 'GET',
   '/api/v1/admin/invites/:id': 'DELETE',
@@ -116,6 +118,8 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/access/:email': 'PUT',
   '/api/v1/games/:gameId/change-release': 'GET',
   '/api/v1/games/:gameId/invited/:email': 'DELETE',
+  '/api/v1/games/:gameId/owners': 'GET',
+  '/api/v1/games/:gameId/owners/:userId': 'PUT DELETE',
   '/api/v1/games/:gameId/achievements': 'GET',
   '/api/v1/games/:gameId/achievements/award': 'POST',
   '/api/v1/games/:gameId/achievements/awards/:userId/:key': 'DELETE',
@@ -345,4 +349,5 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/blobs/sha256/:hex': 'GET',
   '/healthz': 'GET',
   '/api/v1/me/agent': 'GET DELETE',
+  '/api/v1/mcp': 'POST GET DELETE',
 };

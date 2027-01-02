@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { Db } from '@ogm/db';
 import { schema } from '@ogm/db';
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 
 import { prepared } from '../app/prepared.js';
 import type { AppDeps } from '../app/types.js';
@@ -11,6 +11,8 @@ import { HttpError } from '../app/errors.js';
 import { gameFolder } from '@ogm/contracts';
 import { assignSlug } from './slug.js';
 import { GameProvisioningOutcomeUnknown, provisioningFailure } from './provision-failure.js';
+import { giveAgentAccess } from '../game-imports/agent-access.js';
+import { importedFrom } from '../game-imports/origin.js';
 import { installStarterBuild } from './starter-build.js';
 import { isMarkedCreating, pendingCreationStep, wizardStillFinishing } from '../game-creation/steps.js';
 import type { Actor } from '@ogm/policy';
@@ -106,14 +108,76 @@ export function gameSlugFor(db: Db, gameId: string): string | null {
   return row?.slug ?? null;
 }
 
+export type Owned = Pick<GameRow, 'id' | 'ownerId'>;
+
+/** Further owners (#5063), each only while the allow list has them as a maker or an administrator. */
+const furtherOwners = (db: Db) => {
+  const { allowedUsers, gameOwners, user } = schema;
+  const allowed = and(eq(allowedUsers.email, sql`lower(${user.email})`), ne(allowedUsers.role, 'player'));
+  return db
+    .select({ gameId: gameOwners.gameId, userId: user.id, name: user.name, email: user.email })
+    .from(gameOwners)
+    .innerJoin(user, eq(user.id, gameOwners.userId))
+    .innerJoin(allowedUsers, allowed)
+    .orderBy(gameOwners.addedAt, gameOwners.userId)
+    .$dynamic();
+};
+const furtherOfUser = prepared((db: Db) =>
+  furtherOwners(db)
+    .where(eq(schema.gameOwners.userId, sql.placeholder('userId')))
+    .prepare(),
+);
+const furtherOfGame = prepared((db: Db) =>
+  furtherOwners(db)
+    .where(eq(schema.gameOwners.gameId, sql.placeholder('gameId')))
+    .prepare(),
+);
+const furtherGames = (db: Db, userId: string): string[] =>
+  furtherOfUser(db)
+    .all({ userId })
+    .map(({ gameId }) => gameId);
+
+/** The accounts that own the game, its main owner first. */
+export const ownerIds = (db: Db, game: Owned): string[] => [
+  ...new Set([
+    game.ownerId,
+    ...furtherOfGame(db)
+      .all({ gameId: game.id })
+      .map(({ userId }) => userId),
+  ]),
+];
+
+/** Who a game's page names: its creator, and everyone who owns it with the main owner first. */
+export function ownerNames(db: Db, game: GameRow) {
+  const creatorName = gameCreatorName(db, game);
+  const further = furtherOfGame(db)
+    .all({ gameId: game.id })
+    .filter(({ userId }) => userId !== game.ownerId)
+    .map(({ userId, name, email }) => ({ userId, name: sessionDisplayName(name, email) }));
+  return { creatorName, owners: [{ userId: game.ownerId, name: creatorName }, ...further] };
+}
+
+/** Whether this account is an owner of the game. Every question of what an owner may do is asked here. */
+export const isOwner = (db: Db, game: Owned, userId: string): boolean => ownerCheck(db, userId)(game);
+
+/** The same for many games in one request: reads the account's further games once, when it has to. */
+export function ownerCheck(db: Db, userId: string): (game: Owned) => boolean {
+  let further: string[] | undefined;
+  return (game) => game.ownerId === userId || (further ??= furtherGames(db, userId)).includes(game.id);
+}
+
+/** The owner to ask the policy about: the account itself when it is one. */
+export const ownerFor = (db: Db, game: Owned, userId: string, owns = ownerCheck(db, userId)): string =>
+  owns(game) ? userId : game.ownerId;
+
 export const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
 
 // A test game (one a QA account made, flagged by the `games_test_flag` trigger) exists for its owner, administrators and
 // other test accounts only. This opens nothing by itself: the game's access list and visibility still decide (#5222).
-export function mayReachTestGame(db: Db, game: Pick<GameRow, 'test' | 'ownerId'>, actor: Actor): boolean {
+export function mayReachTestGame(db: Db, game: Pick<GameRow, 'id' | 'test' | 'ownerId'>, actor: Actor): boolean {
   return (
     !game.test ||
-    game.ownerId === actor.userId ||
+    isOwner(db, game, actor.userId) ||
     isAdmin(actor) ||
     actor.platformRole === 'qa' ||
     isQaUser(db, actor.userId)
@@ -127,7 +191,7 @@ export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
   const game = findGame(db, id);
   if (!mayReachTestGame(db, game, actor)) throw new HttpError(404, 'game_not_found');
   if (actor.platformRole === 'qa' && game.delistedAt === null) return game;
-  if (game.ownerId === actor.userId || isAdmin(actor)) return game;
+  if (isOwner(db, game, actor.userId) || isAdmin(actor)) return game;
   const access = getGameAccess(db, id, actor.userId);
   if (access === 'hide') throw new HttpError(403, 'game_hidden');
   if (game.delistedAt !== null) throw new HttpError(404, 'game_not_found');
@@ -137,7 +201,7 @@ export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
 }
 
 export function requireGameVisibility(db: Db, game: GameRow, actor: Actor): void {
-  const delisted = game.delistedAt !== null && game.ownerId !== actor.userId && !isAdmin(actor);
+  const delisted = game.delistedAt !== null && !isOwner(db, game, actor.userId) && !isAdmin(actor);
   if (!mayReachTestGame(db, game, actor) || delisted) throw new HttpError(404, 'game_not_found');
 }
 
@@ -146,9 +210,9 @@ export function requireGameVisibility(db: Db, game: GameRow, actor: Actor): void
 // post-deploy check reads that account's lists as the creator's.
 export function listsGame(db: Db, actor: Actor) {
   let tester: boolean | undefined;
-  return (game: { test: boolean; ownerId: string }): boolean =>
+  return (game: Owned & { test: boolean }): boolean =>
     !game.test ||
-    game.ownerId === actor.userId ||
+    isOwner(db, game, actor.userId) ||
     (!isAdmin(actor) && (tester ??= actor.platformRole === 'qa' || isQaUser(db, actor.userId)));
 }
 
@@ -171,6 +235,7 @@ export const undelistedGames = (db: Db): GameRow[] =>
 // were given access to; an admin sees every game. Delisted games, games hidden from the caller and other accounts'
 // test games are left out.
 export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.userId)): GameRow[] {
+  const owns = ownerCheck(db, actor.userId);
   const visibleIds = [...access].filter(([, value]) => value !== 'hide').map(([id]) => id);
   return db
     .select()
@@ -183,6 +248,7 @@ export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.
           : or(
               eq(schema.games.visibility, 'listed'),
               eq(schema.games.ownerId, actor.userId),
+              inArray(schema.games.id, furtherGames(db, actor.userId)),
               inArray(schema.games.id, visibleIds),
               inArray(
                 schema.games.id,
@@ -204,7 +270,7 @@ export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.
     )
     .all()
     .filter(listsGame(db, actor))
-    .filter((game) => game.ownerId === actor.userId || isAdmin(actor) || access.get(game.id) !== 'hide');
+    .filter((game) => owns(game) || isAdmin(actor) || access.get(game.id) !== 'hide');
 }
 
 export function hasGameGrant(db: Db, gameId: string, userId: string): boolean {
@@ -292,7 +358,8 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
   if (slug === null) throw new HttpError(409, 'game_slug_missing');
 
   // QA cleans up test games by their folder, and no repository can be deleted, so those stay in the shared one.
-  const ownRepository = deps.config.newGameOwnRepository === true && !game.test;
+  const importFrom = importedFrom(deps.db, game.id);
+  const ownRepository = importFrom !== undefined || (deps.config.newGameOwnRepository === true && !game.test);
   provisioningGames.set(game.id, (provisioningGames.get(game.id) ?? 0) + 1);
   try {
     const repo = await provisioner.provision({
@@ -301,6 +368,7 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
       slug,
       visibility: game.repoVisibility,
       ...(ownRepository ? { ownRepository } : {}),
+      ...(importFrom ? { importFrom } : {}),
     });
     try {
       deps.db
@@ -317,6 +385,11 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
     } catch (error) {
       deps.log({ event: 'repo-provision-record-failed', gameId: game.id, error: (error as Error).name });
       throw new GameProvisioningOutcomeUnknown(game.id);
+    }
+    // An imported game is no template game: nobody can play it before its first build.
+    if (importFrom) {
+      await giveAgentAccess(deps, repo);
+      return findGame(deps.db, game.id);
     }
     // The starter only makes the game playable sooner; the first agent build replaces it, so a failure never fails create.
     try {

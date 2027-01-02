@@ -1,6 +1,12 @@
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
-import { GitHubRateLimitError, ProvisioningOutcomeUnknownError, ProvisioningRefusedError } from './repo-provisioner.js';
+import {
+  CopyRunningError,
+  CopyStoppedError,
+  GitHubRateLimitError,
+  ProvisioningOutcomeUnknownError,
+  ProvisioningRefusedError,
+} from './repo-provisioner.js';
 
 /** What only an operator can clear: a sign-in, a quota, a repository permission, a refusal or missing setup. */
 export type OperatorReason = 'login' | 'quota' | 'permission' | 'refused' | 'config';
@@ -14,6 +20,18 @@ export type ProvisioningFailureDetails = { gameId: string; retryable: boolean; o
 export class GameProvisioningOutcomeUnknown extends HttpError {
   constructor(gameId: string) {
     super(502, 'repo_provisioning_failed', undefined, { gameId, retryable: true } satisfies ProvisioningFailureDetails);
+  }
+}
+
+export const COPY_RUNNING = 'This game is still being copied. Ask again in a minute.';
+
+const COPY_STOPPED = 'The copy stopped before it was done. Import the game again to continue.';
+
+/** An import whose copy goes on without this request; whoever asks again later gets the finished game. */
+export class GameCopyRunning extends HttpError {
+  constructor(gameId: string) {
+    const details: ProvisioningFailureDetails = { gameId, retryable: false };
+    super(409, 'copy_in_progress', COPY_RUNNING, details);
   }
 }
 
@@ -37,10 +55,17 @@ export function provisioningFailure(deps: AppDeps, gameId: string, error: unknow
     deps.log({ event: 'repo-provision-outcome-unknown', gameId });
     return new GameProvisioningOutcomeUnknown(gameId);
   }
+  if (error instanceof CopyRunningError) return new GameCopyRunning(gameId);
   deps.log({ event: 'repo-provision-failed', gameId, error: (error as Error).message });
+  if (error instanceof CopyStoppedError) return failed(gameId, false, undefined, COPY_STOPPED);
+  if (error instanceof ProvisioningRefusedError && error.original)
+    return new HttpError(422, 'repository_not_importable', error.reason, {
+      gameId,
+      retryable: false,
+    } satisfies ProvisioningFailureDetails);
   if (error instanceof ProvisioningRefusedError) {
     const reason = refusedReason(error);
-    return reason === null ? failed(gameId, true) : failed(gameId, false, reason);
+    return reason === null ? failed(gameId, true) : failed(gameId, false, reason, error.reason);
   }
   return failed(gameId, true);
 }

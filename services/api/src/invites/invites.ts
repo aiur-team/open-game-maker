@@ -8,7 +8,7 @@ import { requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { refuseQaActor } from '../auth/qa-accounts.js';
-import { getGameAccess } from '../games/games.js';
+import { getGameAccess, isOwner } from '../games/games.js';
 import { hashOf, mint } from './tokens.js';
 
 const INVITE_TTL_MS = 72 * 60 * 60 * 1000;
@@ -65,7 +65,7 @@ export async function createInvitation(
   if (
     input.kind === 'play' &&
     actor.platformRole !== 'admin' &&
-    game.ownerId !== actor.userId &&
+    !isOwner(deps.db, game, actor.userId) &&
     getGameAccess(deps.db, game.id, actor.userId) !== 'edit'
   ) {
     throw new HttpError(403, 'not_owner');

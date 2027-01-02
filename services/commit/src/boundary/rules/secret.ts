@@ -52,13 +52,16 @@ function entropy(value: string): number {
 /** A credential in a known format, without the entropy rule's guesses. */
 export const explicitSecret = (text: string): boolean => TOKEN_PATTERNS.some((pattern) => pattern.test(text));
 
+/** The folder of a vendored pin is named after a commit, which for some commits reads as a random string. */
+const PIN_FOLDER = /\bvendor\/(?:core|instance)\/[0-9a-f]{12}(?=\/)/gu;
+
 /** Diagnostics need stricter redaction than source scanning's asset and data-URL exemptions. */
 export function diagnosticHasSecret(text: string): boolean {
   ENTROPY_TOKEN.lastIndex = 0;
   return (
     DIAGNOSTIC_ASSIGNMENT.test(text) ||
     TOKEN_PATTERNS.some((pattern) => pattern.test(text)) ||
-    [...text.matchAll(ENTROPY_TOKEN)].some(({ 0: token }) => entropy(token) > 4.5)
+    [...text.replace(PIN_FOLDER, ' ').matchAll(ENTROPY_TOKEN)].some(({ 0: token }) => entropy(token) > 4.5)
   );
 }
 

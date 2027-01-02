@@ -3,8 +3,17 @@ import { expect, it, vi } from 'vitest';
 
 import { createFirstPlayableNotifier } from '../../src/builds/first-playable-notifications.js';
 import { listNotifications } from '../../src/notify/store.js';
+import { addFurtherOwner } from '../helpers.js';
 import { ids, now } from '../release-fixtures.js';
 import { world } from './fixtures.js';
+
+const further = {
+  kind: 'user',
+  userId: 'u_00000000-0000-4000-8000-000000000071',
+  platformRole: 'none',
+  capability: 'creator',
+  email: 'further@example.test',
+} as const;
 
 it('notifies the owner once after a planner child produces a tested build, retrying failed delivery', async () => {
   const { deps } = world();
@@ -62,6 +71,38 @@ it('notifies the owner once after a planner child produces a tested build, retry
   expect(listNotifications(deps.sqlite, owner, {})).toEqual([
     expect.objectContaining({ title: 'Your game is playable', url: `/play/${ids.game}` }),
   ]);
+});
+
+it('tells every owner once (#5063)', async () => {
+  const { deps } = world();
+  addFurtherOwner(deps, ids.game, further);
+  const owner = 'u_00000000-0000-4000-8000-000000000001';
+  deps.sqlite.prepare('UPDATE games SET owner_id = ? WHERE id = ?').run(owner, ids.game);
+  deps.sqlite
+    .prepare(
+      `INSERT INTO jobs (id, game_id, branch_id, creator_id, kind, complexity, state, start, slot, plan, reservation,
+         hard_cap_micro_usd, created_at, updated_at)
+       SELECT 'j_parent', game_id, branch_id, creator_id, 'new_game', complexity, 'done', start, slot, plan, reservation,
+         hard_cap_micro_usd, created_at, updated_at FROM jobs WHERE id = ?`,
+    )
+    .run(ids.job);
+  deps.sqlite
+    .prepare(
+      `UPDATE jobs SET idempotency_key = 'planner:j_parent:build', state = 'done',
+         plan = json_set(plan, '$._firstPlayable', json('true')) WHERE id = ?`,
+    )
+    .run(ids.job);
+  const build = { id: ids.build, gameId: ids.game, branchId: ids.main, jobId: ids.job, gitSha: 'a'.repeat(40) };
+  const made = { sdkVersion: '1', saveSchemaVersion: 0, achievementCatalogHash: 'b'.repeat(64), createdAt: now };
+  deps.db
+    .insert(schema.builds)
+    .values({ ...build, ...made, status: 'tested', artifact: 'present', artifactPath: '/fixture' })
+    .run();
+  const deliver = vi.fn().mockResolvedValue(undefined);
+  const notify = createFirstPlayableNotifier(deps, deliver);
+  await notify();
+  await notify();
+  expect(deliver.mock.calls.map(([{ userId }]) => userId as string).sort()).toEqual([owner, further.userId]);
 });
 
 it("counts the plan's next tested build once the first-playable child failed (#5138)", async () => {

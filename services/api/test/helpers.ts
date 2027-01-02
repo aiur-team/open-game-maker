@@ -151,6 +151,13 @@ export function seedAccounts(deps: AppDeps, users: readonly TestUser[]): void {
   }
 }
 
+/** Makes a maker a further owner of a game (#5063). */
+export function addFurtherOwner(deps: AppDeps, gameId: string, maker: TestUser): void {
+  seedAccounts(deps, [maker]);
+  const row = { gameId, userId: maker.userId, addedBy: 'test', addedAt: '2027-01-01T00:00:00.000Z' };
+  deps.db.insert(schema.gameOwners).values(row).run();
+}
+
 /** One ticket's own read, answering from the same tickets the tracker's closed list holds. */
 export const lookupIn =
   (list: NonNullable<AppDeps['registry']['trackerTickets']>): NonNullable<AppDeps['registry']['trackerTicket']> =>

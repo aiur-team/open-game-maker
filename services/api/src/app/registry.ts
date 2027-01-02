@@ -27,6 +27,8 @@ export type RepoProvisioner = {
     slug: string;
     visibility: 'public' | 'private';
     ownRepository?: boolean;
+    // The public GitHub repository, `owner/name`, that the game's own one starts as a copy of (#4030).
+    importFrom?: string;
   }): Promise<{ owner: string; repo: string; url: string; path: string; sha: string }>;
 };
 // A pre-#3435 draft's worker ticket on the shared aiur daemon; new drafts have none.
@@ -163,6 +165,8 @@ export interface Registry {
   reviewRepoReadable: ((repo: string) => Promise<boolean>) | null;
   /** Whether the builder bot account may push to the repository. */
   botCanWrite: ((repo: string) => Promise<boolean>) | null;
+  /** The bot account accepts its invitation to a repository; false when it has none. */
+  acceptBotInvitation: ((repo: string) => Promise<boolean>) | null;
   reviewHold: ((repo: string, ticket: string) => Promise<boolean>) | null;
   reviewLabels: ((repo: string, ticket: string) => Promise<string[]>) | null;
   reviewProofRequired: ((repo: string, ticket: string) => Promise<boolean>) | null;
@@ -207,6 +211,7 @@ export function createRegistry(): Registry {
     ticketModelWriter: null,
     reviewRepoReadable: null,
     botCanWrite: null,
+    acceptBotInvitation: null,
     reviewHold: null,
     reviewLabels: null,
     reviewProofRequired: null,

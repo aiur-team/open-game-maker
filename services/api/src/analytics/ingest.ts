@@ -12,7 +12,7 @@ import { actorFromPrincipal } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { resolveGame, type Registry } from '../app/registry.js';
 import type { LogLine } from '../app/types.js';
-import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { findVisibleGame, getGameAccess, hasGameGrant, ownerFor } from '../games/games.js';
 import { storeActivity } from './store.js';
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -49,7 +49,7 @@ function canPlayGame(db: Db, gameId: string, principal: Extract<Principal, { kin
   try {
     const game = findVisibleGame(db, gameId, actor);
     return authorize(actor, 'game.play', {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(db, game, principal.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(db, game.id, principal.userId),

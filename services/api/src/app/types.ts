@@ -150,6 +150,9 @@ export type ApiBindings = {
     deps: AppDeps;
     principal: Principal;
     requestId: string;
+    /** A request in this process, a GET unless it says how it changes something, with the caller's own credential and
+     * the request's id, nothing else of it (#4787). */
+    ask: (path: string, change?: { method: 'POST' | 'PATCH'; body?: object }) => Promise<Response>;
     agentAuthenticated: boolean;
     /** Studio: prod's statement of who asks, which stands in for a session (#4734). */
     statement?: import('./studio-statement.js').StudioStatement;

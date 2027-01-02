@@ -127,10 +127,10 @@ export function findRequest(deps: AppDeps, id: string): LogoRequest | undefined 
   return deps.db.select().from(table).where(eq(table.id, id)).get();
 }
 
-export function ownedLogoRequest(deps: AppDeps, ownerId: string, id: string): LogoRequest {
+export function ownedLogoRequest(deps: AppDeps, ownerIds: readonly string[], id: string): LogoRequest {
   if (!requestId.safeParse(id).success) throw new HttpError(404, 'logo_request_not_found');
   const request = findRequest(deps, id);
-  if (!request || request.ownerId !== ownerId) throw new HttpError(404, 'logo_request_not_found');
+  if (!request || !ownerIds.includes(request.ownerId)) throw new HttpError(404, 'logo_request_not_found');
   return request;
 }
 
@@ -208,7 +208,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
   const { newGameLogoWorkspace } = deps.config;
   const kind = input.kind ?? 'logo';
   const imageHash = (choice: z.infer<typeof imageChoice> | undefined, of: LogoRequest['kind']) => {
-    const row = choice && ownedLogoRequest(deps, ownerId, choice.requestId);
+    const row = choice && ownedLogoRequest(deps, [ownerId], choice.requestId);
     const hash = row?.kind === of ? row.generated?.hashes[choice!.index] : undefined;
     if (choice && !hash) throw new HttpError(409, 'logo_base_unavailable');
     return hash;
@@ -301,7 +301,11 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
   }
 }
 
-export function chooseGameLogo(deps: AppDeps, ownerId: string, choice: z.infer<typeof logoChoice>): LogoSelection {
+export function chooseGameLogo(
+  deps: AppDeps,
+  ownerIds: readonly string[],
+  choice: z.infer<typeof logoChoice>,
+): LogoSelection {
   const awaiting = { expiresAt: Date.now() + reservationGraceMs };
   const primaryId = 'requestId' in choice ? choice.requestId : choice.requestKey;
   const fallbackIds = choice.fallbackRequestIds ?? (choice.fallbackRequestId ? [choice.fallbackRequestId] : []);
@@ -310,14 +314,14 @@ export function chooseGameLogo(deps: AppDeps, ownerId: string, choice: z.infer<t
     if (requestId === primaryId) continue;
     const fallback = findRequest(deps, requestId);
     if (!fallback) fallbacks.push({ requestId, awaiting });
-    else if (fallback.ownerId === ownerId) fallbacks.push({ requestId });
+    else if (ownerIds.includes(fallback.ownerId)) fallbacks.push({ requestId });
   }
   const fallbackSelection = {
     ...(fallbacks.length ? { fallbacks } : {}),
-    ...(choice.background ? { background: chosenBackground(deps, ownerId, choice.background) } : {}),
+    ...(choice.background ? { background: chosenBackground(deps, ownerIds, choice.background) } : {}),
   };
   if ('requestId' in choice) {
-    const logo = ownedLogoRequest(deps, ownerId, choice.requestId);
+    const logo = ownedLogoRequest(deps, ownerIds, choice.requestId);
     if (choice.index !== undefined && !logo.generated?.hashes[choice.index])
       throw new HttpError(409, 'logo_options_pending');
     return { requestId: logo.id, index: choice.index ?? null, ...fallbackSelection };
@@ -328,12 +332,12 @@ export function chooseGameLogo(deps: AppDeps, ownerId: string, choice: z.infer<t
     requestId: choice.requestKey,
     index: null,
     ...fallbackSelection,
-    ...(request?.ownerId === ownerId ? {} : { awaitingRequest: awaiting }),
+    ...(request && ownerIds.includes(request.ownerId) ? {} : { awaitingRequest: awaiting }),
   };
 }
 
-function chosenBackground(deps: AppDeps, ownerId: string, id: string): string {
-  const background = ownedLogoRequest(deps, ownerId, id);
+function chosenBackground(deps: AppDeps, ownerIds: readonly string[], id: string): string {
+  const background = ownedLogoRequest(deps, ownerIds, id);
   if (background.kind !== 'background' || !background.generated?.hashes[0])
     throw new HttpError(409, 'background_unavailable');
   return id;

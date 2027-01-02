@@ -10,7 +10,7 @@ import { canStartBuild } from '../artifacts/grants.js';
 import { hasPlayableBuild } from '../artifacts/published.js';
 import { createInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
-import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
+import { getGameAccess, hasGameGrant, mayReachTestGame, ownerFor } from '../games/games.js';
 import { isHiddenFrom } from '../games/review-admin.js';
 import { requireDeviceMatch, type RoomPrincipal } from './device.js';
 import { grantResponse, type RoomGrantResponse } from './grant.js';
@@ -298,7 +298,7 @@ export async function freshRoomGrant(
   if (principal.capability === 'player' || principal.deviceId) {
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
-        ownerId: game.ownerId,
+        ownerId: ownerFor(deps.db, game, principal.userId),
         visibility: game.visibility,
         releaseState: game.releaseState,
         granted: hasGameGrant(deps.db, game.id, principal.userId),

@@ -25,7 +25,7 @@ import {
 } from '../budget/settings.js';
 import { HttpError } from '../app/errors.js';
 import { insertChatRow } from '../build-chat/store.js';
-import { findGame, getGameAccess, requireGameVisibility } from '../games/games.js';
+import { findGame, getGameAccess, ownerFor, requireGameVisibility } from '../games/games.js';
 import { energySource } from '../energy/source.js';
 import { energyBlock } from '../energy/view.js';
 import { guardExternalIntegration } from '../external-games/admission.js';
@@ -104,13 +104,13 @@ function refusal(
 export function requireJobAdmissionGame(db: Db, request: Pick<CreateJobRequest, 'gameId' | 'kind'>, actor: Actor) {
   const game = findGame(db, request.gameId);
   requireGameVisibility(db, game, actor);
-  const ownJob = authorize(actor, 'job.create', { gameId: game.id, ownerId: game.ownerId });
+  const ownJob = authorize(actor, 'job.create', { gameId: game.id, ownerId: ownerFor(db, game, actor.userId) });
   if (!ownJob.ok) {
     if (request.kind !== 'feature' && request.kind !== 'repair') requireAuthorization(ownJob);
     requireAuthorization(
       authorize(actor, 'game.edit', {
         gameId: game.id,
-        ownerId: game.ownerId,
+        ownerId: ownerFor(db, game, actor.userId),
         gameAccess: getGameAccess(db, game.id, actor.userId),
       }),
     );

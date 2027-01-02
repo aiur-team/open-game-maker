@@ -6,7 +6,7 @@ import { and, eq } from 'drizzle-orm';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import type { MediaFile } from '../catalog/byte-range.js';
-import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
+import { getGameAccess, hasGameGrant, mayReachTestGame, ownerFor } from '../games/games.js';
 import { gameMediaBuilds } from '../games/media.js';
 import { buildTrailerFile, mainTrailer } from '../games/main-trailer.js';
 
@@ -27,7 +27,7 @@ export async function authorizedCardTrailer(
   )
     return null;
   const canPlay = authorize(actorFromPrincipal(principal), 'game.play', {
-    ownerId: game.ownerId,
+    ownerId: ownerFor(deps.db, game, principal.userId),
     visibility: game.visibility,
     releaseState: game.releaseState,
     granted: hasGameGrant(deps.db, gameId, principal.userId),

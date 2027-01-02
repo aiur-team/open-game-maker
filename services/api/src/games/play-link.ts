@@ -5,7 +5,7 @@ import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
-import { getGameAccess, hasGameGrant, mayReachTestGame, type GameRow } from './games.js';
+import { getGameAccess, hasGameGrant, mayReachTestGame, ownerFor, type GameRow } from './games.js';
 import { findGameBySlugOrId } from './slug.js';
 
 /** The game that a short link names, for somebody who may play it. */
@@ -21,7 +21,7 @@ export function requirePlayLink(c: Context<ApiBindings>, ref: string): { game: G
   if (!mayReachTestGame(db, game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {
-      ownerId: game.ownerId,
+      ownerId: ownerFor(db, game, principal.userId),
       visibility: game.visibility,
       releaseState: game.releaseState,
       granted: hasGameGrant(db, game.id, principal.userId),

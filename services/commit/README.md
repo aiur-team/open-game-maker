@@ -68,7 +68,8 @@ Before turning it on:
    account, so that it reaches a repository made a moment ago.
 3. An organization needs nothing else: the App's installation creates the repository. GitHub lets no installation create
    one on a personal account, so there set `OGM_REPOSITORY_CREATE_TOKEN` to a token of that account's owner that may
-   create repositories. Only `GET /user` and `POST /user/repos` use it.
+   create repositories. Only `GET /user`, `POST /user/repos` and, for an import, the agent account's invitation
+   `PUT /repos/{owner}/{repo}/collaborators/{username}` use it.
 4. Let New Games that stopped halfway finish first. A retry after the switch starts in the other place.
 
 It also runs the `ogm/boundary` check on pull requests in the instance repository (path, size, secret, PII, rights and
@@ -113,13 +114,13 @@ Repository permissions, each with the calls that need it:
 
 | Permission | Access | Calls |
 | --- | --- | --- |
-| Contents | Read and write | git blobs, trees, commits (`src/ops/git-data.ts`); refs `POST /repos/{owner}/{repo}/git/refs` (`src/ops/create-game.ts`, `src/ops/create-branch.ts`, `src/ops/release.ts`, `src/ops/submit-change.ts`); move `main` or a game's branch `PATCH .../git/refs/{ref}` (`src/ops/create-game.ts`, `src/ops/fold-design.ts`, `src/ops/restore-game.ts`); tags `POST .../git/tags` (`src/ops/release.ts`); a retried release reads its existing tag `GET .../git/ref/{ref}`, `GET .../git/tags/{tag_sha}` (`src/ops/release.ts`); reads for the boundary check (`src/boundary/inputs.ts`) and a game's source, with `GET .../tarball/{ref}` for a large one (`src/source/game-source.ts`) |
+| Contents | Read and write | git blobs, trees, commits (`src/ops/git-data.ts`); refs `POST /repos/{owner}/{repo}/git/refs` (`src/ops/create-game.ts`, `src/ops/create-branch.ts`, `src/ops/release.ts`, `src/ops/submit-change.ts`); move `main` or a game's branch `PATCH .../git/refs/{ref}` (`src/ops/create-game.ts`, `src/ops/fold-design.ts`, `src/ops/restore-game.ts`); tags `POST .../git/tags` (`src/ops/release.ts`); a retried release reads its existing tag `GET .../git/ref/{ref}`, `GET .../git/tags/{tag_sha}` (`src/ops/release.ts`); reads for the boundary check (`src/boundary/inputs.ts`) and a game's source, with `GET .../tarball/{ref}` for a large one (`src/source/game-source.ts`); push an import's history with git (`src/copy-history.ts`) |
 | Pull requests | Read and write | open a game's pull request and merge it `POST .../pulls`, `PUT .../pulls/{pull_number}/merge` (`src/ops/create-game.ts`, `src/ops/merge.ts`); list open pulls, including the head-scoped list a retried create reuses (`src/ops/create-game.ts`, `src/boundary/poller.ts`); one pull (`src/ops/merge.ts`, `src/boundary/inputs.ts`); its files (`src/boundary/inputs.ts`); open, read and update a change from outside (`src/ops/submit-change.ts`) |
 | Checks | Read and write | read `ogm/boundary` runs (`src/boundary/check-run.ts:54`); create them (`src/boundary/check-run.ts:91`); every check of a change from outside (`src/source/change-state.ts`) |
 | Issues | Read and write | platform bug reports and per-game reports `POST /repos/{owner}/{repo}/issues` (`src/ops/file-issue.ts`); a game's label `POST /repos/{owner}/{repo}/labels` (`src/ops/create-game.ts`); the ticket of a change `GET .../issues/{issue_number}` (`src/ops/submit-change.ts`) |
-| Administration | Read and write | only for [a repository for each new game](#a-repository-for-each-new-game) and forks that get one: `GET` and `PUT /repos/{owner}/{repo}/actions/permissions`, `POST /orgs/{org}/repos`, `POST /repos/{owner}/{repo}/branches/{branch}/rename` (`src/ops/create-game-repository.ts`), `PATCH /repos/{owner}/{repo}` (`src/ops/archive-game-repository.ts`) |
-| Workflows | Read and write | only for the same repositories: the first commit or the copied history can hold `.github/workflows/` |
-| Metadata | Read | mandatory; GitHub requires it for every other permission. |
+| Administration | Read and write | only for [a repository for each new game](#a-repository-for-each-new-game) and forks and [imports by name](../../docs/reference/external-game-import.md#import-by-name) that get one: `GET` and `PUT /repos/{owner}/{repo}/actions/permissions`, `POST /orgs/{org}/repos`, `POST /repos/{owner}/{repo}/branches/{branch}/rename` (`src/ops/create-game-repository.ts`), `PUT /repos/{owner}/{repo}/collaborators/{username}` in an organization (`src/ops/import-game-repository.ts`), `PATCH /repos/{owner}/{repo}` (`src/ops/archive-game-repository.ts`) |
+| Workflows | Read and write | only for the same repositories: the first commit or the copied history, an import's too, can hold `.github/workflows/` |
+| Metadata | Read | mandatory; GitHub requires it for every other permission. Finding public repositories to import, `GET /search/repositories` and `GET /repos/{owner}/{repo}` (`src/public-repositories.ts`), needs no other. |
 
 No other organization or account permissions: the service never changes a repository's visibility, because that of the
 instance repository belongs to the operator. `GET /app/installations`,

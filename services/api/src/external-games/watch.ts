@@ -3,7 +3,7 @@ import { eq, isNull } from 'drizzle-orm';
 
 import { commitService } from '../app/commit-service.js';
 import type { AppDeps } from '../app/types.js';
-import type { GameRow } from '../games/games.js';
+import { ownerIds, type GameRow } from '../games/games.js';
 import { getNotifyRuntime } from '../notify/routes.js';
 import { remoteUpdate } from './commit-client.js';
 import { endOlderNotices, tellOwner } from './notices.js';
@@ -55,7 +55,7 @@ function takeTurn(deps: AppDeps, now: number): GameRow | undefined {
   return next;
 }
 
-/** Compares one imported game with its original and tells its owner about a new revision (#3647). */
+/** Compares one imported game with its original and tells its owners about a new revision (#3647). */
 export async function checkNextOriginal(deps: AppDeps, now = Date.now()): Promise<void> {
   if (!commitService(deps)) return;
   const { db, sqlite } = deps;
@@ -68,9 +68,13 @@ export async function checkNextOriginal(deps: AppDeps, now = Date.now()): Promis
   /* The answer took a while: the game may have another owner by now, who is told at its next turn. */
   const current = db.select().from(games).where(eq(games.id, game.id)).get();
   if (!current || current.delistedAt || current.ownerId !== game.ownerId) return;
-  endOlderNotices(sqlite, current, update.status === 'available' ? update.upstreamRevision : undefined);
-  const notice = update.status === 'available' && tellOwner(sqlite, current, update);
-  if (notice) await getNotifyRuntime(deps).deliverStored(notice);
+  for (const userId of ownerIds(db, current)) {
+    endOlderNotices(sqlite, userId, current, update.status === 'available' ? update.upstreamRevision : undefined);
+    /* A private original was read with the main owner's GitHub account, so its news is theirs alone. */
+    const mayRead = ('isPublic' in update && update.isPublic) || userId === current.ownerId;
+    const notice = mayRead && update.status === 'available' && tellOwner(sqlite, userId, current, update);
+    if (notice) await getNotifyRuntime(deps).deliverStored(notice);
+  }
 }
 
 export function startOriginalWatch(deps: AppDeps) {

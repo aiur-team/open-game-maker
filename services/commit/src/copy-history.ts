@@ -1,8 +1,9 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { PastLeft } from '@ogm/contracts';
 
@@ -22,6 +23,9 @@ export type CopyHistory = (
 /** Outside refs/heads and refs/tags, so the push starts no workflow of the copy. */
 const FORKED_FROM = 'refs/ogm/forked-from';
 const TIMEOUT_MS = 5 * 60_000;
+/** What an import copies at most, in kilobytes, by what GitHub says of it and by what arrives here. */
+export const MAX_COPY_KB = 1_000_000;
+const SIZE_CHECK_MS = 500;
 
 /** Git's own environment, which also carries the credential: a command line would show it to every process. */
 function gitEnvironment(token: string): Record<string, string> {
@@ -48,9 +52,51 @@ export function git(directory: string, token: string, args: string[]): Promise<s
     execFile('git', args, options, (error, stdout, stderr) => {
       if (error === null) return resolve(stdout.trim());
       const verb = args.find((arg, at) => !arg.startsWith('-') && args[at - 1] !== '-c');
-      reject(new Error(`git ${verb} failed: ${stderr.trim().split(/\r?\n/u).slice(-3).join(' ').slice(0, 400)}`));
+      reject(new Error(`git ${verb} failed: ${lastWords(stderr)}`));
     });
   });
+}
+
+const lastWords = (stderr: string) => stderr.trim().split(/\r?\n/u).slice(-3).join(' ').slice(0, 400);
+
+/** Sends a signal to a whole process group, and says whether any of it was still there. */
+function signalGroup(leader: number, signal: NodeJS.Signals | 0): boolean {
+  try {
+    return process.kill(-leader, signal);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Fetches without a credential until `signal` or the time ends it. The helpers that git starts can outlive it and go on
+ * writing, so a stop ends its whole group, and this settles only once they are gone.
+ */
+async function fetchUntil(directory: string, args: string[], signal: AbortSignal, timeoutMs: number): Promise<void> {
+  const child = spawn('git', ['fetch', '--quiet', '--no-tags', ...args], {
+    ...{ cwd: directory, env: gitEnvironment(''), detached: true },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr = `${stderr}${chunk}`.slice(-10_000)));
+  const ends = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
+  /* Nothing in the folder is used again, so there is nothing to end gently. */
+  const stop = () => child.pid !== undefined && signalGroup(child.pid, 'SIGKILL');
+  ends.addEventListener('abort', stop, { once: true });
+  try {
+    const code = await new Promise<number | null>((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', resolve);
+    });
+    if (ends.aborted) {
+      /* The last of a killed group can take a moment to go after git's output has closed. */
+      for (let wait = 0; wait < 100 && signalGroup(child.pid!, 0); wait += 1) await sleep(20);
+      throw new Error('git fetch failed: it took too long');
+    }
+    if (code !== 0) throw new Error(`git fetch failed: ${lastWords(stderr)}`);
+  } finally {
+    ends.removeEventListener('abort', stop);
+  }
 }
 
 export type GitAccess = {
@@ -117,5 +163,80 @@ export function historyCopier(options: GitAccess & Lists): CopyHistory {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  };
+}
+
+export type CopyUpstream = (from: Place & { sha: string }, to: Place) => Promise<void>;
+
+/** GitHub does not let the App write this copy. */
+export class CopyRefusedError extends Error {}
+/** More arrived than an import may hold. */
+export class CopyTooLargeError extends Error {}
+
+/** Whether a failed push says that the App may not add workflow files, or may not write there at all. */
+export const refusesTheApp = (message: string): boolean =>
+  /without `?workflows?`? permission|returned error: 403/iu.test(message);
+
+type CopyLimits = { maxBytes: number; timeoutMs: number };
+
+async function bytesIn(directory: string): Promise<number> {
+  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+  const sizes = entries.map(async (entry) => {
+    if (!entry.isFile()) return 0;
+    /* Git renames and removes its temporary files meanwhile. */
+    const found = await stat(join(entry.parentPath, entry.name)).catch(() => undefined);
+    return found?.size ?? 0;
+  });
+  return (await Promise.all(sizes)).reduce((sum, size) => sum + size, 0);
+}
+
+/** Fetches, and stops once the folder holds more than `maxBytes`: GitHub's own number can be old. */
+async function fetchWithin(directory: string, args: string[], { maxBytes, timeoutMs }: CopyLimits): Promise<void> {
+  const stop = new AbortController();
+  const check = async () => {
+    if ((await bytesIn(directory)) > maxBytes) stop.abort();
+  };
+  const timer = setInterval(() => void check().catch(() => undefined), SIZE_CHECK_MS);
+  try {
+    await fetchUntil(directory, args, stop.signal, timeoutMs);
+  } catch (error) {
+    throw stop.signal.aborted ? new CopyTooLargeError() : error;
+  } finally {
+    clearInterval(timer);
+  }
+  await check();
+  if (stop.signal.aborted) throw new CopyTooLargeError();
+}
+
+/**
+ * Brings one commit of a public repository, with its history, into an import's repository. It is read without any
+ * credential, so nothing that only the App can see is ever copied. One at a time, so that at most one fills the disk.
+ */
+export function upstreamCopier(
+  options: GitAccess & Partial<CopyLimits> & { log?: (entry: Record<string, unknown>) => void },
+): CopyUpstream {
+  const { url = repositoryUrl, maxBytes = MAX_COPY_KB * 1024, timeoutMs = TIMEOUT_MS } = options;
+  const copy: CopyUpstream = async (from, to) => {
+    const directory = options.temporary?.() ?? mkdtempSync(join(tmpdir(), 'ogm-import-'));
+    try {
+      await git(directory, '', ['init', '--quiet', '--bare']);
+      await fetchWithin(directory, [url(from), from.sha], { maxBytes, timeoutMs });
+      const push = ['push', '--quiet', url(to), `+${from.sha}:${FORKED_FROM}`];
+      await git(directory, await options.token(to.owner), push).catch((error: unknown) => {
+        const { message } = error as Error;
+        throw refusesTheApp(message) ? new CopyRefusedError(message) : error;
+      });
+    } finally {
+      /* What the copy came to matters more than a folder that stays behind. */
+      await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((error: unknown) =>
+        options.log?.({ event: 'import-folder-left', directory, error: (error as Error).message }),
+      );
+    }
+  };
+  let last: Promise<unknown> = Promise.resolve();
+  return (from, to) => {
+    const next = last.then(() => copy(from, to));
+    last = next.catch(() => undefined);
+    return next;
   };
 }

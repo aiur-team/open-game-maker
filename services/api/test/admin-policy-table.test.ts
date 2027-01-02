@@ -50,6 +50,8 @@ const ROUTES: Row[] = [
     },
     expect: ok(201, 201),
   },
+  { method: 'GET', path: '/games/import/search?q=x', expect: ok(422, 422) },
+  { method: 'POST', path: '/games/import/repository', body: { repository: 'x' }, expect: ok(400, 400) },
   { method: 'POST', path: '/game-imports', expect: ok(422, 422) },
   { method: 'GET', path: `/game-imports/${missingImport}`, expect: ok(404, 404) },
   { method: 'POST', path: `/game-imports/${missingImport}/cancel`, expect: ok(404, 404) },
