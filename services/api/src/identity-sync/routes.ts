@@ -10,15 +10,13 @@ import { parseBody } from '../app/validate.js';
 import { prodReportKey, recordProdReport, reportForStudio } from '../reports/from-prod.js';
 import { IntakeItem, PAGE, storeFromProd, takenByStudio, waitingForStudio } from '../prod-intake/store.js';
 import { findReport } from '../reports/store.js';
-import { notePull } from './age.js';
+import { CURSOR_KEY, notePull } from './age.js';
 import { applyIdentitySnapshot, parseSnapshot, readIdentitySnapshot, snapshotCursor } from './snapshot.js';
 
 // Prod answers the pulls with OGM_PROMOTION_TOKEN; the studio's host timer (ops/bin/ogm-sync-identities) asks its own
 // API to pull, so the NUC only ever dials out (#3322). After the accounts come the bug reports: prod has no page that
 // shows one (#3723), and the play statistics and app errors prod kept (#3738).
 export const prefix = '/internal/sync';
-
-const CURSOR_KEY = 'identity_sync:cursor';
 
 function requireStudio(c: Context<ApiBindings>): void {
   const token = c.get('deps').config.promotionToken;

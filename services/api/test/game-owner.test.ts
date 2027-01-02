@@ -240,6 +240,27 @@ it('copies to the studio who was added or removed in the app on production', asy
   expect(w.furtherOwners()).toEqual([[], []]);
 });
 
+it('copies what production says when it is back at what the last copy held', async () => {
+  const onProduction = (method: string) =>
+    w.app.request(`/api/v1/games/${ids.game}/owners/u-new`, { method, headers: asUser(ids.user) });
+  await w.pull();
+  await w.further('u-new', true);
+  expect((await onProduction('DELETE')).status).toBe(204);
+  await w.pull();
+  expect(w.furtherOwners()).toEqual([[], []]);
+  const seen = await w.studioApp.request(`/api/v1/games/${ids.game}/access`, { headers: asUser('u-new') });
+  expect(seen.status).toBe(403);
+
+  // The other way round, within the same millisecond.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+  expect((await onProduction('PUT')).status).toBe(200);
+  await w.pull();
+  await w.further('u-new', false);
+  expect((await onProduction('PUT')).status).toBe(200);
+  await w.pull();
+  expect(w.furtherOwners()).toEqual([['u-new'], ['u-new']]);
+});
+
 it('changes no further owner when production refuses or is away, and says when it lacks the game', async () => {
   expect((await w.further(ids.user, false)).body).toEqual({ error: 'owner_immutable' });
   expect((await w.further('u-player', true)).body).toEqual({ error: 'owner_not_maker' });
