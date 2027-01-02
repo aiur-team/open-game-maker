@@ -1,7 +1,5 @@
 /* The UI library catalogue page (/settings/tools/ui, core 2422). Page layout only; every control is a library component. */
 .ui-library {
-  position: relative;
-  z-index: 1;
   max-width: 1100px;
   margin: 0 auto;
   padding: 4px max(16px, var(--safe-r)) 96px max(16px, var(--safe-l));
@@ -19,7 +17,8 @@
   position: sticky;
   /* Under the page's header, which stays too. */
   top: calc(var(--studio-orb-top) + 52px);
-  z-index: 2;
+  /* Over the header (5), whose blur reaches further down once the page is scrolled. */
+  z-index: 6;
   display: flex;
   gap: 6px;
   overflow-x: auto;
@@ -42,6 +41,8 @@
   background: var(--ogm-component-row-fill);
 }
 .ui-collection {
+  position: relative;
+  z-index: 1;
   scroll-margin-top: calc(var(--studio-orb-top) + 108px);
   padding-top: 20px;
 }

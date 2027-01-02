@@ -46,10 +46,10 @@
   }
 }
 
-.app-chrome:has(.ogm-board.ev) > .notify-stack:has(.notify-stays) {
+.app-chrome:has(.ogm-board.ev:not(.ui-specimen *)) > .notify-stack:has(.notify-stays) {
   top: calc(var(--safe-t) + 76px);
 }
 
-.app-chrome:has(.ogm-board.ev[data-size='portrait']) > .notify-stack:has(.notify-stays) {
+.app-chrome:has(.ogm-board.ev[data-size='portrait']:not(.ui-specimen *)) > .notify-stack:has(.notify-stays) {
   top: calc(var(--safe-t) + 134px);
 }
