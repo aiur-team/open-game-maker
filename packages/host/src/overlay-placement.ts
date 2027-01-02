@@ -1,5 +1,6 @@
 import type { ControllerLayout, ControlKey, ControlPlace, ScreenArea } from '@ogm/contracts/controller';
 import type { GameManifest } from '@ogm/contracts/game';
+import { controlsFor } from '@ogm/contracts/input';
 import { TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
 import { addStickIcon } from './overlay-style.js';
@@ -34,12 +35,15 @@ export function withLayoutSet(inputs: Inputs, layout: ControllerLayout | undefin
   return { ...inputs, controls: { ...inputs.controls, gameplay } };
 }
 
+/** The host's one rule for a phone held sideways: the layer of the controls is wider than tall. */
+const isLandscape = (layer: HTMLElement) => layer.clientWidth > layer.clientHeight;
+
 /**
  * Pin every placed control at its centre (fractions of the layer) and size, over the host's own placement and its
  * landscape rules; the layer's current shape picks the portrait or landscape places. Unplaced controls keep theirs.
  */
 export function placeControls(layer: HTMLElement, layout: ControllerLayout | undefined, ink: string): void {
-  const places = (layer.clientWidth > layer.clientHeight ? layout?.landscape : layout?.portrait) ?? {};
+  const places = (isLandscape(layer) ? layout?.landscape : layout?.portrait) ?? {};
   for (const element of layer.children) {
     const key = element instanceof HTMLElement ? controlKey(element) : undefined;
     const place = key && places[key];
@@ -109,43 +113,49 @@ export function needsRedraw(previous: ControllerLayout | undefined, next: Contro
   );
 }
 
-/** Calls back when the layer turns between portrait and landscape, so the other shape's places apply. */
-export function watchShape(layer: HTMLElement, onTurn: () => void): () => void {
-  if (typeof ResizeObserver === 'undefined') return () => undefined;
-  let landscape: boolean | undefined;
-  const observer = new ResizeObserver(() => {
-    if (!layer.clientWidth) return;
-    const now = layer.clientWidth > layer.clientHeight;
-    if (landscape !== undefined && now !== landscape) onTurn();
-    landscape = now;
-  });
-  observer.observe(layer);
-  return () => observer.disconnect();
-}
-
 /** The overlay's controller layout: which inputs it draws, and the places it pins after every draw. */
 export class ControllerPlacement {
   private layout: ControllerLayout | undefined;
-  private stopShape: () => void;
+  /** The shape the controls were last drawn for; a hidden layer has none of its own. */
+  private landscape: boolean | undefined;
+  private readonly observer: ResizeObserver | undefined;
+  /** What to draw for the game's own inputs, as `take` last made them. */
+  current: Inputs;
 
   constructor(
     private readonly layer: HTMLElement,
     private game: Inputs,
-    /** Draws `game` again, releasing held input first; the overlay passes its own `setInputs`. */
-    redraw: (game: Inputs) => void,
+    /** Its `setInputs` draws the game's inputs again, releasing held input first. */
+    private readonly overlay: { readonly layout: string; setInputs(game: Inputs): void },
     /** The overlay's dark ink, for an icon drawn on a stick's light nub. */
     private readonly ink: string,
   ) {
-    this.stopShape = watchShape(layer, () => this.layout && redraw(this.game));
+    this.current = this.take(game);
+    if (typeof ResizeObserver === 'undefined') return;
+    this.observer = new ResizeObserver(() => this.resized());
+    this.observer.observe(layer);
   }
 
-  /** The inputs to draw for the game's own: its gameplay set swapped for the layout's. */
-  inputs(game: Inputs): Inputs {
+  /** The game's gameplay set swapped for the layout's, and each set for the one that the screen's shape asks for. */
+  take(game: Inputs): Inputs {
     this.game = game;
-    return withLayoutSet(game, this.layout);
+    if (this.layer.clientWidth) this.landscape = isLandscape(this.layer);
+    const inputs = withLayoutSet(game, this.layout);
+    const controls = inputs.controls && controlsFor(inputs.controls, this.landscape === true);
+    return (this.current = controls ? { ...inputs, controls } : inputs);
   }
 
-  /** Take a new layout; true when the overlay must draw again from `inputs(game)`, else it is re-pinned now. */
+  /** Draws again after a turn, if that changes the set on screen or a layout places its controls by shape. */
+  private resized(): void {
+    const { landscape, current } = this;
+    this.take(this.game);
+    if (this.landscape === landscape) return;
+    const set = ({ controls }: Inputs) => JSON.stringify(controls?.[this.overlay.layout]);
+    if ((this.layout && landscape !== undefined) || set(current) !== set(this.current))
+      this.overlay.setInputs(this.game);
+  }
+
+  /** Take a new layout; true when the overlay must draw again from `take(game)`, else it is re-pinned now. */
   set(layout: ControllerLayout | undefined): boolean {
     const redraw = needsRedraw(this.layout, layout);
     this.layout = layout;
@@ -162,6 +172,6 @@ export class ControllerPlacement {
   }
 
   dispose(): void {
-    this.stopShape();
+    this.observer?.disconnect();
   }
 }

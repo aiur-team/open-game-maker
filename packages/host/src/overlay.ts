@@ -60,13 +60,12 @@ export class TouchOverlay {
   readonly modality: OverlayModality;
   private readonly stopTouch: () => void;
   private readonly actions: Record<string, ActionValue> = {};
-  private inputs: GameManifest['inputs'];
   private readonly placement: ControllerPlacement;
   private touch: TouchMode;
   private enabled = true;
   private touchSide: 'left' | 'right' = 'right';
   private onScreenControls: 'auto' | 'show' | 'hide' = 'auto';
-  private layout: ControlsLayout = 'gameplay';
+  layout: ControlsLayout = 'gameplay';
   private loading = false;
   private pointerPaused = false;
   private outsideMenu: HTMLElement[] = [];
@@ -83,13 +82,15 @@ export class TouchOverlay {
   private readonly touches: TouchSurface;
   private readonly areas: ControlAreas;
 
+  private get inputs(): GameManifest['inputs'] {
+    return this.placement.current;
+  }
+
   constructor(private readonly options: TouchOverlayOptions) {
-    this.inputs = options.inputs;
     /* Which touches the game gets from the host; a pointer set has a touch surface of its own. */
     const hostTouches = () => this.inputs.controls?.[this.layout]?.touchEvents === true;
     this.areas = new ControlAreas(options.layer, () => !this.pointer && !style.underBar(options.layer), hostTouches);
-    const redraw = (game: GameManifest['inputs']) => this.setInputs(game, this.touch);
-    this.placement = new ControllerPlacement(options.layer, options.inputs, redraw, INK);
+    this.placement = new ControllerPlacement(options.layer, options.inputs, this, INK);
     this.touch = options.touch;
     this.now = options.now ?? (() => performance.now());
     this.hostWindow = options.window ?? window;
@@ -112,10 +113,9 @@ export class TouchOverlay {
     this.render();
   }
 
-  setInputs(inputs: GameManifest['inputs'], touch: TouchMode): void {
+  setInputs(inputs: GameManifest['inputs'], touch = this.touch): void {
     this.deactivate(true);
-    this.inputs = this.placement.inputs(inputs);
-    if (takesMouse(this.inputs)) this.modality.forgetMouse();
+    if (takesMouse(this.placement.take(inputs))) this.modality.forgetMouse();
     this.touch = touch;
     for (const action of Object.keys(this.actions)) delete this.actions[action];
     this.render();
@@ -123,7 +123,7 @@ export class TouchOverlay {
 
   /** A controller layout from the editor: its set replaces the gameplay set and its places pin controls anywhere. */
   setControllerLayout(layout: ControllerLayout | undefined): void {
-    if (this.placement.set(layout)) this.setInputs(this.placement.gameInputs, this.touch);
+    if (this.placement.set(layout)) this.setInputs(this.placement.gameInputs);
   }
 
   /** The player's control settings, applied here; the rest go on to the game, which never sees the layout. */

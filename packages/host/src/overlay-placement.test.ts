@@ -27,7 +27,7 @@ const inputs: GameManifest['inputs'] = {
   },
 };
 
-function mount(shape: 'portrait' | 'landscape' = 'portrait') {
+function mount(shape: 'portrait' | 'landscape' = 'portrait', game = inputs) {
   const layer = document.createElement('div');
   const [width, height] = shape === 'portrait' ? [390, 844] : [844, 390];
   Object.defineProperty(layer, 'clientWidth', { value: width });
@@ -35,7 +35,7 @@ function mount(shape: 'portrait' | 'landscape' = 'portrait') {
   document.body.append(layer);
   const overlay = new TouchOverlay({
     layer,
-    inputs,
+    inputs: game,
     touch: 'stick',
     playerIndex: 0,
     onFrame: vi.fn(),
@@ -106,6 +106,23 @@ describe('controller layout placement', () => {
     const set = { layout: 'stick' as const, stick: 'move', buttons: [] };
     expect(withLayoutSet(game, { version: 1, set }).controls!.gameplay).toEqual({ ...set, ...own });
     expect(withLayoutSet(inputs, { version: 1, set }).controls!.gameplay).toEqual(set);
+  });
+
+  it('draws the set for a sideways screen there alone, and a layout’s own set in both shapes', () => {
+    const low = { layout: 'tap' as const, buttons: [inputs.controls!.gameplay!.buttons[1]!] };
+    const game = { ...inputs, controls: { gameplay: { ...inputs.controls!.gameplay!, landscape: 'low' }, low } };
+    const portrait = mount('portrait', game);
+    expect(portrait.control('[data-stick="move"]')).not.toBeNull();
+    const landscape = mount('landscape', game);
+    expect(landscape.control('[data-stick="move"]')).toBeNull();
+    expect(landscape.control('[data-action="block"]')).not.toBeNull();
+    const place = { 'button:block': { x: 0.5, y: 0.5 } } as const;
+    landscape.overlay.setControllerLayout({ version: 1, landscape: place });
+    expect(landscape.control('[data-stick="move"]')).toBeNull();
+    expect(pinned(landscape.control('[data-action="block"]')).left).toBe('50%');
+    const set = { layout: 'dpad' as const, stick: 'move', buttons: [] };
+    landscape.overlay.setControllerLayout({ version: 1, set });
+    expect(landscape.control('[data-ogm-dpad]')).not.toBeNull();
   });
 
   it('ignores a set naming an action the game no longer declares, so the game’s own controls show', () => {
