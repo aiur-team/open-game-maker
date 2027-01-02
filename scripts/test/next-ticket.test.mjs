@@ -34,6 +34,14 @@ test('the most urgent ticket comes first, then the one that frees most others', 
   assert.deepEqual(numbers([ticket(1), ticket(2, { unblocks: 3 }), urgent]), [9, 2, 1]);
 });
 
+test("the creator's order of epics comes before urgency", () => {
+  const of = (number, epic, priority) => ticket(number, { labels: ['agent:queued', `priority:${priority}`, `epic:${epic}`] });
+  assert.deepEqual(
+    numbers([of(1, 'games', 1), of(2, 'make', 1), of(3, 'catalog', 1), of(4, 'settings', 1), of(5, 'editor', 3), of(6, 'editor', 2)]),
+    [6, 5, 4, 3, 2, 1],
+  );
+});
+
 const now = Date.parse('2027-01-02T12:00:00Z');
 const said = (...bodies) => bodies.map((body) => ({ body, at: '2027-01-02T11:59:00Z' }));
 
