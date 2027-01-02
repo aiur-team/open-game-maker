@@ -60,7 +60,7 @@ export function sceneryArtifact(gameRoot: string, lockFile: string): string | un
  * Files in `design/` that are no design docs: feedback (#567), decisions (#595), the evidence of the visual scope, the
  * spawn points a multiplayer game's code imports, and the UI library pointer (#1476). The build folds every other JSON.
  */
-export const DESIGN_DIR_NON_DOCS = ['feedback', 'decisions', 'look-scope', 'spawns', 'ui-library'].map(
+export const DESIGN_DIR_NON_DOCS = ['feedback', 'decisions', 'editor-check', 'look-scope', 'spawns', 'ui-library'].map(
   (name) => `${name}.json`,
 );
 
