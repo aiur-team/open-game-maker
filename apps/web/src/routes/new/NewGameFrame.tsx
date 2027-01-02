@@ -92,8 +92,8 @@ export function NewGameFrame({
   title: string;
   back(): void;
   finishing: boolean;
-  /** The Assets board (ABNewGame.dc.html) has Next in its header and no footer. */
-  assetAdvance?: { label: 'Next' | 'Skip'; onClick(): void; disabled: boolean };
+  /** The Assets board (ABNewGame.dc.html) has Next in its header and no footer; starting picks count only when ticked. */
+  assetAdvance?: { onClick(): void; disabled: boolean };
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -144,7 +144,7 @@ export function NewGameFrame({
               <div className="new-head-next">
                 <GlassBoardButton
                   className="gb round acc"
-                  aria-label={assetAdvance.label}
+                  aria-label="Next"
                   onClick={assetAdvance.onClick}
                   disabled={assetAdvance.disabled}
                 >

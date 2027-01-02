@@ -157,10 +157,9 @@ describe('the people a game was offered to by email, in its access list (#3967)'
     await world.invite();
     await world.invite({ email: stranger.email });
     const { app } = await makeApp(world.deps);
-    const withdraw = async (by: TestUser) => {
-      const request = { method: 'DELETE', headers: asUser(by.userId) };
-      return (await app.request(`/api/v1/games/g-1/invited/${encodeURIComponent(friend.email)}`, request)).status;
-    };
+    const path = `/api/v1/games/g-1/invited/${encodeURIComponent(friend.email)}`;
+    const withdraw = async (by: TestUser) =>
+      (await app.request(path, { method: 'DELETE', headers: asUser(by.userId) })).status;
     expect(await withdraw(stranger)).toBe(404);
     expect(await access(world)).toMatchObject({ invited: [friend.email, stranger.email] });
     expect(await withdraw(host)).toBe(204);

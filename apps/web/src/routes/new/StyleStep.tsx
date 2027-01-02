@@ -179,6 +179,7 @@ export function StyleStep({
               <SetTile
                 key={choice.id}
                 choice={choice}
+                selected={selected.includes(choice.id)}
                 suggestedBy={suggestedBy && isSuggested(suggestedTags)(choice) ? suggestedBy : undefined}
                 onOpen={() => {
                   openedCard.current = choice.id;
@@ -223,13 +224,24 @@ function cardPreview(choice: StyleChoice) {
   return { preview: pack?.thumbnailUrl, pack };
 }
 
-function SetTile({ choice, suggestedBy, onOpen }: { choice: StyleChoice; suggestedBy?: Option; onOpen(): void }) {
+function SetTile({
+  choice,
+  selected,
+  suggestedBy,
+  onOpen,
+}: {
+  choice: StyleChoice;
+  selected: boolean;
+  suggestedBy?: Option;
+  onOpen(): void;
+}) {
   const { preview } = cardPreview(choice);
   return (
     <button
       className="new-style-set tap-primary"
       type="button"
       aria-label={choice.label}
+      aria-pressed={selected}
       data-style-set={choice.id}
       onClick={onOpen}
     >
