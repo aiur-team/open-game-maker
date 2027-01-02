@@ -40,6 +40,9 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `resumes`: the round ends after `ROUND_MS` on a screen with another button, and it saves while it is played, so a
  *   reload brings it back in play. `resumes-over` saves at the end, so a reload brings it back on that screen.
  * - `trap`: in play, Confirm opens a screen without the app's buttons, which only its own drawing would close.
+ * - `idle-confirm`: Confirm is on the screen and does nothing in play, beside a stick that works. `idle-said` is the same
+ *   game, and its manifest says so without another moment in which Confirm works.
+ * - `sideways`: Confirm lights the lamp and moves the hero too; its manifest lets it change only the lamp.
  * - `lost` drops the app's copy of a controller press when its own frame reads no controller (the SDK did, until #4193).
  */
 type Fault =
@@ -63,6 +66,9 @@ type Fault =
   | 'lost'
   | 'resumes'
   | 'resumes-over'
+  | 'idle-confirm'
+  | 'idle-said'
+  | 'sideways'
   | undefined;
 /**
  * How long a round of `mortal` and `resumes` lasts: under the 15 s of a brief round, as short as the shortest real one
@@ -70,7 +76,9 @@ type Fault =
  */
 const ROUND_MS = 8_000;
 /** In play these ignore every control but the one their name tells of. */
-const DEAF: Fault[] = ['trap', 'letters', 'paused', 'paused-play', 'prompt', 'prompt-deaf', 'list', 'mortal-deaf'];
+const DEAF: Fault[] = ['letters', 'paused', 'paused-play', 'prompt', 'prompt-deaf', 'list', 'mortal-deaf'];
+/** Confirm has a lamp to light in play where nothing else is said of it. */
+const LIT = (fault: Fault) => !DEAF.includes(fault) && !fault?.startsWith('idle');
 /** The pages Confirm goes through, one a press, before play goes on. */
 const PAGES: Partial<Record<NonNullable<Fault>, string[]>> = {
   prompt: ['A WOLF BLOCKS THE WAY', 'IT HAS NOT SEEN YOU'].map((line) => `${line}|A: NEXT  B: SKIP`),
@@ -94,6 +102,15 @@ const drawPage = () => {
   pages[shown].split('|').forEach((line, row) =>
     context.fillText(line, innerWidth * 0.15, innerHeight * 0.1 + 40 * (row + 1), innerWidth * 0.7));
 };`;
+/** What New Game does, and how the round ends. */
+const startScript = (fault: Fault) => `
+const start = () => { playing = true; controls('${fault === 'menu' ? 'menu' : 'gameplay'}'); draw();
+  if (${fault?.startsWith('mortal') ?? false}) setTimeout(() => { playing = false; controls('none'); draw(); }, ROUND_MS);
+  if (!${fault?.startsWith('resumes') ?? false}) return;
+  over = false;
+  save();
+  setTimeout(() => { playing = false; over = true; if (${fault === 'resumes-over'}) save(); controls('none'); draw(); }, ROUND_MS);
+};`;
 const script = (fault: Fault) => `
 const ROUND_MS = ${ROUND_MS};
 const root = document.getElementById('canvas');
@@ -109,6 +126,7 @@ addEventListener('pointerdown', ({ pointerType }) => {
   if (${fault === 'own'} && playing) walk();
 });
 let hero = 0;
+let lamp = false;
 let over = false;
 const save = () => send('save.write', { saveSchemaVersion: 1, data: { over } });
 /* A DOMRect, as getBoundingClientRect and canvas engines give it. */
@@ -120,6 +138,7 @@ const draw = () => {
   context.fillRect(0, 0, innerWidth, innerHeight);
   context.fillStyle = '#fff';
   const { x, y, width, height } = area();
+  if (playing && lamp) context.fillRect(innerWidth * 0.6, innerHeight * 0.15, 90, 90);
   if (playing) context.fillRect(innerWidth * 0.2 + hero, innerHeight * 0.4, 60, 60);
   else if (over) context.fillRect(innerWidth * 0.6, 0, innerWidth * 0.3, 60);
   else context.fillRect(x, y, width, height);
@@ -127,14 +146,10 @@ const draw = () => {
   if (${fault === 'own-deaf'}) context.fillRect(mouse.x - 40, mouse.y - 40, 80, 80);
 };
 const controls = (layout) => send('host.controls', { layout });
-const start = () => { playing = true; controls('${fault === 'menu' ? 'menu' : 'gameplay'}'); draw();
-  if (${fault?.startsWith('mortal') ?? false}) setTimeout(() => { playing = false; controls('none'); draw(); }, ROUND_MS);
-  if (!${fault?.startsWith('resumes') ?? false}) return;
-  over = false;
-  save();
-  setTimeout(() => { playing = false; over = true; if (${fault === 'resumes-over'}) save(); controls('none'); draw(); }, ROUND_MS);
-};
+${startScript(fault)}
 const walk = () => { hero = (hero + 90) % 180; draw(); };
+/* What Confirm does in play. */
+const light = () => { if (${LIT(fault)}) { lamp = !lamp; if (${fault === 'sideways'}) walk(); draw(); } };
 let asked = 0;
 window.__gmHitAreas = {
   start: () => {
@@ -151,6 +166,7 @@ const opened = setInterval(() => {
 }, 50);
 addEventListener('keydown', ({ code }) => {
   if (!playing && !over && code === 'Enter') start();
+  else if (playing && code === 'Enter') light();
   else if (${fault?.startsWith('paused') ?? false} && playing && code === 'KeyP') { paused = !paused; controls(paused && ${fault === 'paused'} ? 'menu' : 'gameplay'); draw(); }
   else if (playing && code === 'ArrowRight' && (paused || ${!DEAF.includes(fault)})) walk();
 });
@@ -170,7 +186,9 @@ setInterval(() => {
   for (const { t, payload, id } of fixture.messages.slice(read)) {
     /* The check asks for the game's state first. A published game refuses at once; an imported engine never answers and
        is waited for, some 45 s a way. The phone stands for the second. */
-    if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
+    if (t === 'test.renderGameToText' && ${fault === 'sideways'})
+      send('test.result', { ok: true, value: { tick: Math.round(performance.now() / 16), state: { hero, lamp } } }, id);
+    else if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
     if (t === 'save.restore') {
       send('save.restored', {}, id);
       over = payload.data.over;
@@ -187,6 +205,7 @@ setInterval(() => {
     else if (${fault === 'letters'} && playing && actions.confirm === true && !confirmed)
       send('host.textEntry.open', { kind: 'name', maxLength: 8 });
     else if (pages.length && playing && actions.confirm === true && !confirmed) turn();
+    else if (playing && actions.confirm === true && !confirmed) light();
     else if (${!DEAF.includes(fault)} && playing && pushed && !held && !(${fault === 'thumbs'} && clicked)) walk();
     if ('move' in actions) held = pushed;
     if ('confirm' in actions) confirmed = actions.confirm === true;
@@ -217,6 +236,17 @@ function makeGame(name: string, fault: Fault): string {
       inputs: {
         ...(fault?.startsWith('own') ? { mouse: 'game' } : {}),
         actions: { move: 'stick', confirm: 'button' },
+        /* The hero walks to and fro: up and down are nothing here, nor is the stick in a game of pages. */
+        doesNothing: {
+          ...Object.fromEntries(
+            [...(fault === 'prompt' ? ['left', 'right'] : []), 'up', 'down'].map((way) => [
+              `move.${way}`,
+              { when: 'the hero walks to and fro' },
+            ]),
+          ),
+          ...(fault === 'idle-said' ? { confirm: { when: 'nobody is near' } } : {}),
+        },
+        ...(fault === 'sideways' ? { changes: { confirm: ['lamp'], 'move.right': ['hero'] } } : {}),
         controls: { gameplay: { layout: 'stick', stick: 'move', buttons: [confirm] } },
       },
     }),
@@ -266,7 +296,7 @@ it('fails a game whose New Game button takes no tap and no click', async () => {
 
 /* Whoever has a mouse can hold the on-screen stick with it, and one that starts the game may still do nothing there. */
 it.each<[Fault, InputResult['verdict'], string]>([
-  ['thumbs', 'fail', 'presses changed nothing'],
+  ['thumbs', 'fail', '"move.right", "move.left" did nothing'],
   ['own', 'pass', 'of the picture changed the game'],
   ['own-deaf', 'fail', 'presses changed nothing'],
 ])(
@@ -282,14 +312,21 @@ it.each<[Fault, InputResult['verdict'], string]>([
 it.each<[Fault, string, InputResult['verdict'], string]>([
   ['faint', 'touch-tablet-chromium', 'pass', 'changed the game'],
   ['faint', 'touch-phone-chromium', 'pass', 'changed the game'],
-  ['letters', 'controller', 'fail', 'presses changed nothing'],
-  ['paused', 'keyboard', 'fail', 'presses changed nothing'],
-  ['paused-play', 'keyboard', 'fail', '"look (KeyP)" only opened a screen'],
-  ['prompt', 'touch-phone-chromium', 'pass', 'confirm changed the game'],
-  ['prompt', 'mouse', 'pass', 'confirm changed the game'],
-  ['prompt', 'controller-top', 'pass', 'south changed the game'],
-  ['prompt-deaf', 'mouse', 'fail', '"confirm" only opened a screen'],
-  ['list', 'mouse', 'fail', '"confirm" only opened a screen'],
+  ['letters', 'controller', 'fail', '"move.right (leftStick)", "move.left (leftStick)" did nothing'],
+  ['paused', 'keyboard', 'fail', '"confirm (Enter)", "move.right (ArrowRight)" did nothing'],
+  ['paused-play', 'keyboard', 'fail', '"confirm (Enter)", "move.right (ArrowRight)" did nothing'],
+  ['prompt', 'touch-phone-chromium', 'pass', 'changed the game: confirm'],
+  ['prompt', 'mouse', 'pass', 'changed the game: confirm'],
+  ['prompt', 'controller-top', 'pass', 'changed the game: confirm (south)'],
+  ['prompt-deaf', 'mouse', 'fail', '"move.right", "move.left" did nothing'],
+  ['list', 'mouse', 'fail', '"move.right", "move.left" did nothing'],
+  /* One dead button beside controls that work once passed (#4896). */
+  ['idle-confirm', 'touch-phone-chromium', 'fail', '"confirm" did nothing'],
+  ['idle-confirm', 'controller', 'fail', '"confirm (south)" did nothing'],
+  ['idle-said', 'mouse', 'fail', 'no other moment proves it'],
+  /* Enter started the game: that is the other moment. */
+  ['idle-said', 'keyboard', 'pass', '"confirm (Enter)" does nothing when nobody is near'],
+  ['sideways', 'keyboard', 'fail', '"confirm (Enter)" also changed hero from '],
   ['mortal', 'touch-tablet-chromium', 'pass', 'changed the game'],
   /* It reports no hero, and good games with rounds this short end the same way: held back, but not blamed. */
   ['mortal-deaf', 'keyboard', 'inconclusive', 'a person has to look: its rounds are too short to tell'],
@@ -300,7 +337,8 @@ it.each<[Fault, string, InputResult['verdict'], string]>([
     const results = await check(`${fault}-${way}`, fault, [way]);
     expect(results.at(-1)).toMatchObject({ verdict, reason: expect.stringContaining(reason) });
   },
-  900_000,
+  /* A case may take 300 s, and 600 s more when that leaves it open. */
+  1_200_000,
 );
 
 /* The app opens a reloaded game where it was, so the start button never came for the next round. */
@@ -310,7 +348,7 @@ it.each<[Fault]>([['resumes'], ['resumes-over']])(
     const results = await check(fault!, fault, ['touch-tablet-chromium']);
     expect(results.at(-1)).toMatchObject({ verdict: 'pass', reason: expect.stringContaining('changed the game') });
   },
-  900_000,
+  1_200_000,
 );
 
 /* One case ran for ten minutes, and said nothing of what it had been doing. */
@@ -319,7 +357,7 @@ it('ends a case that takes too long, plays it once more with twice the time and 
   const results = await check('late', 'mortal-deaf', ['touch-tablet-chromium'], 45_000);
   expect(results.at(-1)).toMatchObject({
     verdict: 'inconclusive',
-    reason: expect.stringMatching(/not done after 90 s, while (?:trying|starting|watching|looking)/u),
+    reason: expect.stringMatching(/not done after 90 s, while (?:trying|proving|starting|watching|looking)/u),
   });
   /* 45 s of play and at most as much out of it, then 90 s of each. */
   expect(Date.now() - started).toBeLessThan(280_000);
@@ -347,15 +385,13 @@ it('says when the on-screen controls lie over the start button', async () => {
   expect(results.at(-1)).toMatchObject({ verdict: 'fail', reason: expect.stringContaining('controls lie over it') });
 }, 600_000);
 
-/* A bag the game draws a close for: the hand cannot find that close, so the case proves nothing, and ends soon. */
-it('leaves a screen that a tap opened and no app button closes open, without blaming the game', async () => {
-  const started = Date.now();
+/* A bag the game draws a close for: the hand cannot find that close, so a new round goes on, and no one is blamed. */
+it('goes on after a screen that a tap opened and no app button closes', async () => {
   const results = await check('trap', 'trap', ['touch-tablet-chromium']);
   expect(results.at(-1)).toMatchObject({
-    verdict: 'inconclusive',
-    reason: expect.stringContaining('a tap on "confirm" opened the "none" screen'),
+    verdict: 'pass',
+    reason: expect.stringMatching(/changed the game: confirm, move\.right, move\.left/u),
   });
-  expect(Date.now() - started).toBeLessThan(300_000);
 }, 600_000);
 
 /*

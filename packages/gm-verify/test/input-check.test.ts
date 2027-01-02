@@ -45,6 +45,27 @@ describe('the verdict', () => {
 });
 
 describe('what a manifest has to say', () => {
+  it('takes only a control for one that does nothing at a moment, and only controls for the way to another', () => {
+    const says = (doesNothing: object) =>
+      planInputCheck({ ...good, inputs: { ...good.inputs, doesNothing } }).problems.join('; ');
+    expect(says({ confirm: { when: 'nobody is near', then: 'host:move.right > host:confirm' } })).toBe('');
+    expect(says({ 'move.up': { when: 'ever' } })).toBe('');
+    expect(says({ jump: { when: 'in water' } })).toBe('inputs.doesNothing names no control: jump');
+    expect(says({ confirm: { when: 'nobody is near', then: 'host:walk' } })).toContain('names no control: walk');
+    /* Without the moment in words nobody can judge it. */
+    expect(says({ confirm: { then: 'host:move.right' } })).toContain('inputs: not valid');
+    expect(says({ confirm: { when: 'nobody is near', then: 'New Game' } })).toContain('inputs: not valid');
+  });
+
+  it('fails a declaration of what a control may change that names no control, or nothing', () => {
+    const says = (changes: object) =>
+      planInputCheck({ ...good, inputs: { ...good.inputs, changes } }).problems.join('; ');
+    expect(says({ 'move.down': ['piece.row'], confirm: ['piece.turn', 'score'] })).toBe('');
+    expect(says({ jump: ['hero.y'] })).toBe('inputs.changes names no control: jump');
+    expect(says({ move: ['piece'] })).toBe('inputs.changes names no control: move');
+    expect(says({ confirm: [] })).toContain('inputs: not valid');
+  });
+
   it('accepts a start, controls for every action and keys', () => {
     expect(planInputCheck(good).problems).toEqual([]);
   });

@@ -7,7 +7,9 @@ import { keyboardInputs, touchInputs, type ReachInput } from '../src/qa/reach';
 import { exposeStandardPad } from '../src/qa/standard-pad';
 import { FRAME } from './game-grid';
 import { mouseAim, mouseTouch, PICTURE_PLACES } from './mouse-play';
+import { offeredControls, type Offered } from './offered-controls';
 import { touchControl } from './playtest-controls';
+import { webkitTouch } from './webkit-touch';
 
 export type Touch = Pick<CDPSession, 'send'>;
 type Point = { x: number; y: number };
@@ -20,35 +22,6 @@ const TEXT_BOX = 'dialog[data-gm-text-entry][open]';
 /** How long a game may take to show its title again once the text box that ended a round is closed. */
 const TITLE_BACK_MS = 3_000;
 const PAUSED = '.platform-pause-dialog:is([aria-label="Paused"], [aria-label="Game menu"])';
-
-/** WebKit has no touch protocol: what lies under the thumb gets the pointer events a finger makes. */
-export function webkitTouch(page: Page): Touch {
-  const send = (type: string, points: Point[]) =>
-    page.evaluate(
-      ({ type, point }) => {
-        const held = window as unknown as { __qaThumb?: { target: Element; at: { x: number; y: number } } };
-        if (type === 'touchStart') {
-          const target = document.elementFromPoint(point!.x, point!.y);
-          if (!target) return;
-          held.__qaThumb = { target, at: point! };
-        }
-        const thumb = held.__qaThumb;
-        if (!thumb) return;
-        if (point) thumb.at = point;
-        const name = { touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup' }[type]!;
-        const at = { clientX: thumb.at.x, clientY: thumb.at.y, pointerId: 1, pointerType: 'touch', isPrimary: true };
-        thumb.target.dispatchEvent(
-          new PointerEvent(name, { ...at, bubbles: true, cancelable: true, composed: true, buttons: point ? 1 : 0 }),
-        );
-        if (type === 'touchEnd') delete held.__qaThumb;
-      },
-      { type, point: points[0] },
-    );
-  return {
-    send: ((_method: string, params: { type: string; touchPoints: Point[] }) =>
-      send(params.type, params.touchPoints)) as Touch['send'],
-  };
-}
 
 /** What presses the on-screen controls in this case: a finger, or the mouse. */
 export async function pointer({ way, browser }: InputCase, page: Page): Promise<Touch | undefined> {
@@ -145,6 +118,9 @@ const LEAVES_PLAY = /^(back|cancel|menu|pause|quit|exit|bag|inventory|items|map)
 /** The ways to walk by name: keys and buttons of an action, and every direction of any stick. */
 export const MOVES = /^(?:move|stick)\b|(?:^|\.)(?:up|down|left|right)\b/iu;
 
+/** Sticks that turn the hero or the camera, by name: they move no one. */
+export const AIMS = /^(?:aim|look|camera|view|turn)\b/iu;
+
 /**
  * A control to try. `press` says whether it was there to press, and holds it at least as long as it is given. `before` runs
  * the moment before it goes down: a slow machine takes seconds to find a button, and the game plays on meanwhile.
@@ -153,6 +129,8 @@ export type Try = {
   name: string;
   /** A place in the picture of a game that takes the mouse itself: a second press there may well do nothing. */
   place?: true;
+  /** It aims or looks around: it moves the hero nowhere. */
+  aims?: boolean;
   /** What has to happen before the picture is watched: a mouse that only moves may change it too. */
   ready?: () => Promise<void>;
   press: (atLeast?: number, before?: () => Promise<void>) => Promise<boolean>;
@@ -314,8 +292,7 @@ export class InputHand {
     await this.page.waitForTimeout(PRESS_MS);
   }
 
-  /** Takes one step of the declared start, or of the way from there into play. */
-  /** `patience`: how long an on-screen button may take to show. */
+  /** One step of the declared start, or from there into play. `patience`: how long an on-screen button may take to show. */
   async step(step: string, patience = STEP_MS): Promise<void> {
     if (step.startsWith('type:')) return this.#type(step.slice(5));
     if (this.way === 'keyboard') return this.page.keyboard.press(step, { delay: PRESS_MS });
@@ -342,16 +319,6 @@ export class InputHand {
       if (await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)) return;
       if (Date.now() >= end) throw new Error('its on-screen button is covered or off');
     }
-  }
-
-  /** The controls of play the hand leaves alone, by name: none of them was tried, so none of their screens was. */
-  skipped(): string[] {
-    if (this.way === 'controller' || (this.way === 'mouse' && this.plan.ownMouse)) return [];
-    const names =
-      this.way !== 'keyboard'
-        ? touchInputs(Object.values(this.plan.sets)).map(({ name }) => name)
-        : this.#keys().map(({ name }) => name);
-    return [...new Set(names.filter((name) => LEAVES_PLAY.test(name)))];
   }
 
   /** Whether the app's own text box is open: a game asks with it at the end of a round, as for a name. */
@@ -392,7 +359,7 @@ export class InputHand {
     const app = () => this.uncover();
     if (this.way === 'keyboard') {
       const inputs = this.#keys();
-      const same = inputs.filter(({ name }) => name === opened);
+      const same = inputs.filter(({ name, move }) => name === opened || (move.kind === 'key' && move.key === opened));
       const keys = [...inputs.filter(({ name }) => /^(?:back|cancel|close)\b/iu.test(name)), ...same]
         .concat(inputs.filter(({ name }) => /^confirm\b/iu.test(name)))
         .map(({ move }) => (move.kind === 'key' ? move.key : ''));
@@ -474,27 +441,37 @@ export class InputHand {
       this.way !== 'keyboard'
         ? touchInputs(Object.values(this.plan.sets)).filter(({ move }) => move.kind !== 'tap')
         : this.#keys();
-    return inputs
-      .filter(({ name }) => !LEAVES_PLAY.test(name))
-      .map(({ name, move }) => ({
-        name,
-        ready: async () => {
-          if (this.way !== 'mouse' || move.kind === 'key' || move.kind === 'tap') return;
-          await this.showControls();
-          await touchControl(this.page, mouseAim(this.page), move, 0, 0);
-        },
-        press: async (atLeast, before) => {
-          if (move.kind === 'key') {
-            await before?.();
-            await this.page.keyboard.press(move.key, { delay: hold(atLeast) });
-          } else if (move.kind !== 'tap') {
-            const buttonMs = this.way === 'mouse' ? hold(atLeast) : undefined;
-            return (
-              (await touchControl(this.page, justBefore(this.touch!, before), move, hold(atLeast), buttonMs)) !== null
-            );
-          }
-          return true;
-        },
-      }));
+    return this.holds(
+      inputs.filter(({ name }) => !LEAVES_PLAY.test(name)),
+      hold,
+    );
+  }
+
+  /** Every control the game declares for its screens of play, as this way of playing offers it. */
+  controls(title: string): Offered[] {
+    return offeredControls(this, title);
+  }
+
+  holds(inputs: readonly ReachInput[], hold = (atLeast = 0) => Math.max(HOLD_MS, atLeast)): Try[] {
+    return inputs.map(({ name, move }) => ({
+      name,
+      ready: async () => {
+        if (this.way !== 'mouse' || move.kind === 'key' || move.kind === 'tap') return;
+        await this.showControls();
+        await touchControl(this.page, mouseAim(this.page), move, 0, 0);
+      },
+      press: async (atLeast, before) => {
+        if (move.kind === 'key') {
+          await before?.();
+          await this.page.keyboard.press(move.key, { delay: hold(atLeast) });
+        } else if (move.kind !== 'tap') {
+          const buttonMs = this.way === 'mouse' ? hold(atLeast) : undefined;
+          return (
+            (await touchControl(this.page, justBefore(this.touch!, before), move, hold(atLeast), buttonMs)) !== null
+          );
+        }
+        return true;
+      },
+    }));
   }
 }

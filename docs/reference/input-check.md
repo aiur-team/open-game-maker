@@ -7,26 +7,103 @@ the game's own page:
 | Case                                                                          | What has to happen                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `declared`                                                                    | The manifest says how the game starts, binds keys, and has an on-screen control for every action.                                                                                                                                                                                                                                                                                                   |
-| `touch-tablet-*`, `touch-phone-*` (1180x820 and 390x844, WebKit and Chromium) | A tap on the game's own start button starts it. A declared control set is on the screen in full. One of its controls changes the game. Where the game asks for text, a tap opens the keyboard.                                                                                                                                                                                                      |
-| `mouse`                                                                       | A click on the game's own start button starts it. The on-screen controls, which the app shows to a mouse after a press in the picture, are there in full, and one of them, held with the mouse, changes the game. A game that plays with the mouse itself (`"inputs": { "mouse": "game" }` or a pointer set) shows none to it: there the mouse, held in the game's picture, has to change the game. |
-| `keyboard`                                                                    | Keys alone start it and change the game.                                                                                                                                                                                                                                                                                                                                                            |
-| `controller`                                                                  | A controller, read by the app and by the game's frame as Chrome shows it to both, starts it and changes the game.                                                                                                                                                                                                                                                                                   |
+| `touch-tablet-*`, `touch-phone-*` (1180x820 and 390x844, WebKit and Chromium) | A tap on the game's own start button starts it. A declared control set is on the screen in full. Each of its controls changes the game (in Chromium; in WebKit one of them). Where the game asks for text, a tap opens the keyboard.                                                                                                                                                                                                      |
+| `mouse`                                                                       | A click on the game's own start button starts it. The on-screen controls, which the app shows to a mouse after a press in the picture, are there in full, and each of them, held with the mouse, changes the game. A game that plays with the mouse itself (`"inputs": { "mouse": "game" }` or a pointer set) shows none to it: there the mouse, held in the game's picture, has to change the game. |
+| `keyboard`                                                                    | Keys alone start it, and the key of each action changes the game.                                                                                                                                                                                                                                                                                                                                                            |
+| `controller`                                                                  | A controller, read by the app and by the game's frame as Chrome shows it to both, starts it, and each control changes the game where the app puts it on a controller.                                                                                                                                                                                                                                                                                   |
 | `controller-top`                                                              | The same, with the controller shown to the app only, as a browser that hides it from frames does. A game must not lose the app's copy of a press.                                                                                                                                                                                                                                                   |
 
 ```bash
-gm qa inputs <built game dir>                      # all of them, 5 to 15 minutes
+gm qa inputs <built game dir>                      # all of them, 10 to 30 minutes
 gm qa inputs <built game dir> --only mouse,keyboard   # while fixing; never a pass
 ```
 
 Only play counts: a press in the app's own text box or menu, on the title, or on a screen that is not play (a pause menu,
 a bag, a result) proves nothing. When a round is over, the check starts the game again: from its title or, when the start
 button is not on the screen, as for a player who never opened the game, since the app would bring the last round back. A
-round may be as short as four seconds; while the last round was that short, one control has to answer four times in a
-row, each time more than the most that eight waits of the same length changed.
+round may be as short as four seconds.
+
+## Every control by itself
+
+Every control that the game declares for play has to change it by itself: each way of a stick, each button of the control
+sets, each action with a key (#4896). The check presses all of them in turn, in an order left to chance, and puts looks of
+the same length without a press among them. A control is proven once something (a field of the game's state, more of the
+picture than any wait changed, or play left for another screen) follows its presses so much more often than the waits that
+chance explains it less than once in 5,000 times. That takes five presses or more. One that did nothing in eight fails the
+build, and the reason names it: `"b" did nothing`.
+
+- **Many controls:** they share the same waits, so nine take about two minutes and sixteen fit into one play of four. When
+  the time is over, the case is inconclusive, names the controls without a result and is played again with twice the time.
+  Sixty do not fit: declare only what the game uses.
+- **Where nobody can tell** (short rounds or a picture that moves a lot, in a game without a state; a slow host where much
+  happens by itself) a control
+  without an answer leaves the case open and does not fail the build. A state that changes in play makes every control
+  provable: report it in `serialize()`.
+- **A control of another set**, such as the oar of a `boat` set, is not there when play begins. It fails the build until a
+  declaration says how to get to it (below). Sets of menus, titles and results are no play, and their controls are not
+  tried. A button that takes no press while it cools down is tried again later.
+- **Not tried, and named in the reason:** a stick that only a drag from a button steers (`dragStick`), a button that finds
+  no place on a controller, and a control whose other moment only such a one leads to.
+- **One proven control is enough** for a way of playing without a declared control, such as the mouse in a game that takes
+  it, and for WebKit, where one picture takes seconds: Chromium proves the same controls at the same sizes.
+
+A button that does nothing at a certain moment is declared with that moment, in words, and with the way to another moment
+when it works. The check goes that way from the start of a round and proves the button there:
+
+```json
+"inputs": {
+  "doesNothing": {
+    "use": { "when": "no door is near", "then": "host:move.right>host:move.right" },
+    "move.up": { "when": "the piece falls, always" }
+  }
+}
+```
+
+The steps of `then` are controls of play, each pressed once: a stick or a key for about half a second, a button of the
+screen for a tap. Repeat a step to go further. Without a proof there the build fails. `then` may be left out
+in two cases: for one way of a stick, since the app draws a stick whole, and for a control that the declared start
+presses, since there it has worked. A button that never does anything belongs off the screen.
+
+### A control that does more than it says
+
+In a puzzle game, down lowered the piece and moved it one column to the side as well. It changed the game, so it passed.
+A game can say what each control may change, in fields of the state that it reports:
+
+```json
+"inputs": {
+  "changes": {
+    "move.down": ["piece.row"],
+    "move.left": ["piece.column"],
+    "drop": ["piece", "board", "next", "score"]
+  }
+}
+```
+
+The controls have the names they have in `doesNothing`. A field covers all below it (`piece` covers `piece.row`), and the
+numbers of lists are left out (`board` covers `board.3.7`). A control whose presses also change another field fails the
+build, with both values of one press: `"move.down" also changed piece.column from 3 to 4: make it change only piece.row, or
+add piece.column to inputs.changes`. That takes the same certainty as the proof of a control, in two presses of five or
+more. A control without an entry is checked as before.
+
+- **What a press leads to counts as well:** where down lands nearly every piece, name what a landing changes (`piece.id`,
+  `board`), but not the column: that it starts anew with the next piece is no fault, once the check saw a piece land by
+  itself. For that, report something that only changes with a new piece, such as its number or the board.
+- **What changes by itself all the time** cannot be told from the press: a falling piece's row says nothing of left, nor does
+  a clock. Where the game did the same by itself only now and then, the build passes and the reason says so:
+  `"move.down" may also change piece.column: it changed with 8 of 8 presses, but perhaps by itself`.
+  One that changed with too few of the presses is named in the same way.
+- **Not checked, and named in the reason:** every control in a game that reports no state, and one whose presses end play,
+  such as pause. A name that the state never had a value for is named too; the control is checked all the same. WebKit
+  proves no single control, so it does not check this either.
+
+## Whether the game plays at all
+
+The rest of this chapter is about the ways of playing without a declared control, about WebKit, and about a game in which
+every control only leads to another screen: there one control, or several in turn, has to show that the game plays.
 
 A game may show the controls of play on its own pause menu too. So a button that changes much of the picture (3% or more)
 is pressed again: when that brings the old picture back, does nothing more, or the game stands still behind it, the
-button opened a screen and proves nothing, and the reason names it (`"look (KeyP)" only opened a screen`). The game's own
+button opened a screen: it works, but it does not show that the game plays. The game's own
 prompt for that button ("A: NEXT") is play: the next press turns its page or lets the game go on, and one more does not
 just bring it back. A button named for help never counts that way, however many pages its screen has.
 In rounds of a few seconds the last proof has to come from a round in which nothing else was pressed. A menu smaller than
@@ -35,14 +112,15 @@ In rounds of a few seconds the last proof has to come from a round in which noth
 A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing. Time
 in which nothing can be pressed, while a round ends and the next one starts, comes on top, up to five minutes more. When
 all cases are done, one without a result is played once more by itself, with twice the time. "No press changed the game"
-fails a build only when the same case, played again, says so too; when it does not, the case is inconclusive.
+fails a build only when the same case, played again, says so too; when it does not, the case is inconclusive. The same
+goes for a single control that did nothing.
 
 A game that reports a state which changes during play (what its `serialize()` gives) is judged by that state alone: some field has to change
 with presses much more often than without them. Only where there is none, or it stands still like a save, the picture
 decides, and there the check often cannot tell a good game from a dead one: when its rounds last less than 15 seconds or its
 picture moves a lot by itself, it says "no result, a person has to look" instead of failing the build. Such a build does not go out.
 Whoever is the instance's owner plays it and lets it go out with the override below, and writes down there what they
-pressed. The reason names the controls that are not proven; a pass names those too, as one proven control is enough for it.
+pressed. The reason names the controls that are not proven.
 
 A game that also reports where its hero stands (`x`, `y` or `z` below a `hero` or `player` in that state) has its stick
 judged first: pushed right and left in turn, the hero has to go with it ten times in a row. A hero who dies meanwhile

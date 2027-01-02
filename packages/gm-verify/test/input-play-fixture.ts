@@ -51,6 +51,12 @@ export type Game = {
   browser?: 'webkit';
   /** A piece falls instead, and a new one starts in the middle every few seconds: "a" holds it to the wall, "b" turns it. */
   pieces?: boolean;
+  /** The first piece of every round lands then. */
+  landsAt?: number;
+  /** So many more fields of the state (a pad's game), each of which changes by itself in this share of 1.5 s. */
+  noise?: { fields: number; share: number };
+  /** How often a control of a pad can be pressed, by its name. */
+  uses?: Record<string, number>;
   /** The stick moves the piece one column, but for the last part of its fall. */
   steers?: boolean;
   /** A turn-based game: only "move.left" and "move.right" answer, one square each, so many to a side. */
@@ -60,9 +66,12 @@ export type Game = {
   /** How long the app takes to give the game's state, and how much longer its whole recording takes per second of play. */
   stateMs?: number;
   recordingMs?: number;
+  /** So many random numbers more per new round: another stream of the same game. */
+  shift?: number;
 };
 
 export let clock = 0;
+export const startClock = (): void => void (clock = 0);
 
 /** A game in a virtual clock: its picture moves by itself in bursts, and its rounds end. */
 function fakeWorld(seed: number, game: Game) {
@@ -105,7 +114,11 @@ function fakeWorld(seed: number, game: Game) {
       scramble(game.endFade);
     }
   };
-  return { w, rand, grid, state, hero, piece, scramble, advance };
+  const firstPiece = (landsAt: number) => {
+    Object.assign(piece, { id: 0, column: 2, turn: 0, row: 0 });
+    w.lands = landsAt;
+  };
+  return { w, rand, grid, state, hero, piece, scramble, advance, firstPiece };
 }
 
 type Press = (atLeast?: number, before?: () => Promise<void>) => Promise<boolean>;
@@ -165,7 +178,7 @@ function gridMoves({ w, piece, scramble }: ReturnType<typeof fakeWorld>, game: G
 /** Somebody who plays it: its controls answer or not. */
 export function fakePlayer(seed: number, game: Game) {
   const world = fakeWorld(seed, game);
-  const { w, rand, grid, state, piece, scramble, advance } = world;
+  const { w, rand, grid, state, piece, scramble, advance, firstPiece } = world;
   const wait = async (ms: number) => advance(clock + ms);
   const inPlay = async () => clock < w.roundEnd;
   const hold = async (atLeast = 0, before?: () => Promise<void>) => {
@@ -219,6 +232,8 @@ export function fakePlayer(seed: number, game: Game) {
     }).map(([name, press]) => ({ name, press }));
   const textBox = async () => Boolean(game.textBox) && clock >= w.roundEnd && !box;
   return {
+    world,
+    hold,
     item: { id: 'touch-phone-chromium', way: 'touch', browser: game.browser ?? 'chromium', width: 390, height: 844 },
     plan: { then: ['host:b'], keys: [], pad: [] },
     page: {
@@ -248,8 +263,10 @@ export function fakePlayer(seed: number, game: Game) {
     async again() {
       await wait(game.restartMs);
       box = false;
+      for (let draw = 0; draw < (game.shift ?? 0); draw += 1) rand();
       [w.rounds, w.pushes] = [w.rounds + 1, 0];
       w.roundEnd = clock + (game.laterRoundMs ?? game.roundMs);
+      if (game.landsAt) firstPiece(game.landsAt);
       [w.cards, w.faded, state.hp] = [game.cards && rand() < 0.2 ? game.cards : 0, false, 100];
     },
     async goOn(there: () => Promise<boolean>) {

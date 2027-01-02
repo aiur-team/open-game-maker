@@ -5,6 +5,8 @@ import { heardCount, MOVES, type Try } from './input-hands';
 
 /** An empty answer that took this long was a timeout, not a game that has no state yet. */
 const SILENT_MS = 5_000;
+/** So often a silent game is asked again once it speaks. One that speaks at every press would cost each look a timeout. */
+const ASKED_AGAIN = 2;
 
 /** The game's own state as the app has it, asked in play, with how long the game takes to answer. */
 export class GameState {
@@ -21,15 +23,16 @@ export class GameState {
   #placed = false;
   /**
    * Each question a game lets time out costs the whole timeout. Two in a row (asked only in play, after the game is ready,
-   * so not while it loads) mark it silent: it is not asked until it sends the app anything again.
+   * so not while it loads) mark it silent: it is not asked until it sends the app anything again, and that a few times.
    */
   #timeouts = 0;
   #silentAt?: number;
+  #silences = 0;
 
   /** Undefined when the game reports none. */
   async ask(): Promise<StateSample | undefined> {
     if (this.#silentAt !== undefined) {
-      if ((await heardCount(this.page)) === this.#silentAt) return undefined;
+      if (this.#silences > ASKED_AGAIN || (await heardCount(this.page)) === this.#silentAt) return undefined;
       this.#silentAt = undefined;
       this.#timeouts = 0;
     }
@@ -39,19 +42,19 @@ export class GameState {
     this.#timeouts = !now && took >= SILENT_MS ? this.#timeouts + 1 : 0;
     if (this.#timeouts >= 2) {
       this.#silentAt = await heardCount(this.page);
-      console.error(
-        `${this.id}: the game gave no state twice in ${Math.round(took / 1000)} s; asked again once it speaks`,
-      );
+      this.#silences += 1;
+      const next = this.#silences > ASKED_AGAIN ? 'not asked any more' : 'asked again once it speaks';
+      console.error(`${this.id}: the game gave no state twice in ${Math.round(took / 1000)} s; ${next}`);
     }
     this.lag = took;
-    if (now) this.answered = true;
+    if (now) [this.answered, this.#silences] = [true, 0];
     if (now && !this.#placed) this.#placed = [...numbersIn(now.state).keys()].some(heroPlace);
     return now;
   }
 
   /** Whether this control moves the hero and the game says where he stands. */
   placesMove(control?: Try): boolean {
-    return this.#placed && !!control && MOVES.test(control.name);
+    return this.#placed && !!control && !control.aims && MOVES.test(control.name);
   }
 
   /** What a press did, of which only his place counts for a control that moves him: he may turn and stay where he is. */
