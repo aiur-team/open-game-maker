@@ -141,3 +141,29 @@ it('opens a layout saved elsewhere, and its own saves never reopen the canvas', 
   expect(hook.result.current.source).toBe(CUSTOM);
   expect(hook.result.current.seed.controls).toHaveLength(4);
 });
+
+it('opens on the maker’s layout for a player without one, saves only the player’s own, and goes back to it', async () => {
+  let made = addPreset(EMPTY_DESIGN, 'single', 0.2, 0.3, frame);
+  made = editControl(made, made.controls[0]!.id, { action: 'block' });
+  const base = layoutFromDesign(made, CUSTOM, inputs, 'portrait');
+  base.landscape = { 'button:block': { x: 0.8, y: 0.3 } };
+  const onChange = vi.fn();
+  const hook = renderHook(
+    ({ value }) => useControllerDesign({ inputs, gameId: 'g-here', value, base, onChange, frame }),
+    { initialProps: { value: undefined as ControllerLayout | undefined } },
+  );
+  const block = () => hook.result.current.seed.controls.find(({ action }) => action === 'block')!;
+  expect(hook.result.current.source).toBe('g-here');
+  expect(block().x).toBeCloseTo(0.2);
+
+  act(() => hook.result.current.save(editControl(hook.result.current.seed, block().id, { x: 0.6 })));
+  const own = onChange.mock.lastCall![0] as ControllerLayout;
+  expect(own.portrait!['button:block']!.x).toBe(0.6);
+  /* Sideways stays the maker's, also when they change it later. */
+  expect(own.landscape).toEqual({});
+
+  hook.rerender({ value: own });
+  await act(() => hook.result.current.choose('g-here'));
+  expect(onChange).toHaveBeenLastCalledWith(undefined);
+  expect(block().x).toBeCloseTo(0.2);
+});

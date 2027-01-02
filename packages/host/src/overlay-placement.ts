@@ -1,4 +1,5 @@
 import type { ControllerLayout, ControlKey, ControlPlace, ScreenArea } from '@ogm/contracts/controller';
+import { layerControllerLayouts } from '@ogm/contracts/controller-default';
 import type { GameManifest } from '@ogm/contracts/game';
 import { TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
@@ -123,9 +124,13 @@ export function watchShape(layer: HTMLElement, onTurn: () => void): () => void {
   return () => observer.disconnect();
 }
 
+/** The player's own layout, the one the maker of the game gives every player, and the side the player has the buttons on. */
+type Layers = { own?: ControllerLayout | undefined; maker?: ControllerLayout | undefined; side: 'left' | 'right' };
+
 /** The overlay's controller layout: which inputs it draws, and the places it pins after every draw. */
 export class ControllerPlacement {
   private layout: ControllerLayout | undefined;
+  private layers: Layers = { side: 'right' };
   private stopShape: () => void;
 
   constructor(
@@ -145,12 +150,20 @@ export class ControllerPlacement {
     return withLayoutSet(game, this.layout);
   }
 
-  /** Take a new layout; true when the overlay must draw again from `inputs(game)`, else it is re-pinned now. */
-  set(layout: ControllerLayout | undefined): boolean {
+  /** Take a new layout or side; true when the overlay must draw again from `inputs(game)`, else it is re-pinned now. */
+  set(change: Partial<Layers>): boolean {
+    this.layers = { ...this.layers, ...change };
+    const { own, maker, side } = this.layers;
+    const layout = layerControllerLayouts(own, maker, side);
     const redraw = needsRedraw(this.layout, layout);
     this.layout = layout;
     if (!redraw) this.place();
     return redraw;
+  }
+
+  /** What the maker of the game gives every player, as made for the right hand. */
+  get makerLayout(): ControllerLayout | undefined {
+    return this.layers.maker;
   }
 
   get gameInputs(): Inputs {

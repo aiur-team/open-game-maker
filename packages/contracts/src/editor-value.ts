@@ -1,4 +1,5 @@
 import { lockAssetIdSchema } from './assets.js';
+import { readControllerLayout } from './controller.js';
 import type { ValueDecl, Widget } from './game-editor.js';
 import { looksSchema } from './looks.js';
 
@@ -157,6 +158,8 @@ export function validateValue(decl: Pick<ValueDecl, 'widget' | 'default'>, value
       return looksSchema.safeParse(value).success ? { ok: true } : { ok: false, reason: 'type' };
     case 'hd2d':
       return answer(lightsProblem(value));
+    case 'controller':
+      return answer(value === null || readControllerLayout(value) ? undefined : 'type');
     default:
       return { ok: true };
   }

@@ -1,4 +1,4 @@
-import type { GameToHost, SceneDoc } from '@ogm/contracts/browser';
+import type { ControllerLayout, GameToHost, SceneDoc } from '@ogm/contracts/browser';
 import type { GameFrame } from '@gm/host';
 
 type SceneStanding = Extract<GameToHost, { t: 'editor.scene.standing' }>['payload'];
@@ -7,7 +7,8 @@ type Modality = GameFrame['overlay']['modality'];
 
 export type FrameControlSource = {
   iframe?: HTMLIFrameElement;
-  overlay?: Pick<GameFrame['overlay'], 'focusPointer'> & Partial<Pick<GameFrame['overlay'], 'modality' | 'setLayout'>>;
+  overlay?: Pick<GameFrame['overlay'], 'focusPointer'> &
+    Partial<Pick<GameFrame['overlay'], 'makerLayout' | 'modality' | 'setLayout'>>;
   inputProfile?: GameFrame['inputProfile'];
   track?: GameFrame['track'];
   drawsHeld?: GameFrame['drawsHeld'];
@@ -66,6 +67,8 @@ export type FrameControls = {
   rollPool?: GameFrame['rollPool'];
   /** The way through the scene that was tried last. */
   sceneTrail?: GameFrame['sceneTrail'];
+  /** The layout of the on-screen controls that the maker of the running game gives every player. */
+  makerLayout?(): ControllerLayout | undefined;
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -100,6 +103,7 @@ export function frameControls(frame: FrameControlSource, switched = () => Promis
     checkScene: frame.checkScene,
     rollPool: frame.rollPool,
     sceneTrail: frame.sceneTrail,
+    makerLayout: () => frame.overlay?.makerLayout,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

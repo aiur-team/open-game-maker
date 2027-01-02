@@ -11,6 +11,7 @@ import {
   EntityOverrideSchema,
   StableIdSchema,
   TransactionSchema,
+  withHostControls,
   type ControlDecl,
   type DesignDoc,
   type Principal,
@@ -331,8 +332,9 @@ async function validateTransaction(
   const manifest = await runtime.source.manifest(branch.gameId, branch.latestBuildId);
   const controlsResult = z.array(controlDeclSchema).safeParse((manifest as Record<string, unknown>).controls ?? []);
   if (!controlsResult.success) throw new HttpError(422, 'invalid_transaction', undefined, controlsResult.error.issues);
-  checkTransaction(controlsResult.data, doc, body);
-  return { controls: controlsResult.data, doc };
+  const controls = withHostControls(controlsResult.data);
+  checkTransaction(controls, doc, body);
+  return { controls, doc };
 }
 
 function effectiveAfter(c: Parameters<typeof parseQuery>[0], queryAfter: number): number {

@@ -10,13 +10,15 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
+import { withHostControls, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
 
 // First: the styles of the editor's own parts, which come with the imports below, go on top of the board's.
 import '../../../components/glass/glass-editor-board.css';
 
 import { useHasChips } from '../../build-chat/context-draft';
 import { focusFirstControl, FocusZone } from '../../../lib/input';
+import { designerFits } from '../../controller-editor/designer/design-layout';
+import { NO_BUILD_ID } from '../api';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { FindThings } from '../find/FindThings';
 import { useFinds } from '../find/use-finds';
@@ -56,6 +58,14 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
   if (entry.kind !== 'group') return { chip: entry };
   return { group: entry, chip: entry.subcategories.find(({ id }) => id === child) ?? entry.subcategories[0]! };
 }
+
+/** Whether the maker can set every player's on-screen controls here: kept with the game, and never work for an agent. */
+const canSetControls = ({ manifest, session }: GameEditorProps) =>
+  manifest.inputs !== undefined &&
+  designerFits(manifest.inputs) &&
+  !session.readOnly &&
+  !session.ephemeral &&
+  session.buildId !== NO_BUILD_ID;
 
 /** Which category, chip, gear and thing are open. Each category keeps its last chip. `scene` is the address's. */
 function useEditorPlace(categories: readonly EditorCategory[], scene: string | undefined) {
@@ -109,14 +119,17 @@ export function EditorShell({
   const size = useEditorSize();
   const nav = useNavState(gameId, size);
   usePlayMark(sessionStore, bar.playing);
-  const controls = useMemo(() => manifestControls(manifest), [manifest]);
+  const controls = useMemo(() => withHostControls(manifestControls(manifest)), [manifest]);
   const categories = (manifest.editorCategories ?? []).filter(({ id }) => editor.panelState?.[id]?.visible !== false);
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
   const { group, chip, ...place } = useEditorPlace(categories, scene);
   const { category, settings, thing, openProperties } = place;
   const sceneOpen = showsScenes(category) && scene !== undefined && slots.sceneSettings !== undefined;
-  const hasSettings = category?.settings || category?.canvas || showsTests(category, arena?.tests);
-  const gear = sceneOpen ? 'scene' : hasSettings ? 'category' : undefined;
+  const hasSettings = (of: EditorCategory | undefined) =>
+    Boolean(of?.settings || of?.canvas || showsTests(of, arena?.tests));
+  const controlsHome = canSetControls(editor) ? (categories.find(hasSettings) ?? categories[0]) : undefined;
+  const hasDefaultControls = category !== undefined && category === controlsHome;
+  const gear = sceneOpen ? 'scene' : hasSettings(category) || hasDefaultControls ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);
   const [slotTrail, setTrail] = useState<readonly EditorCrumb[]>();
   const [toolsHost, setToolsHost] = useState<HTMLElement | null>(null);
@@ -147,6 +160,7 @@ export function EditorShell({
     subcategory: chip,
     scene,
     ...place,
+    hasDefaultControls,
     folded: nav.collapsed.panel ?? false,
     tool: session.tool,
     setTool,

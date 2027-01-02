@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   controlDeclSchema,
   StableIdSchema,
+  withHostControls,
   type EditorCommand,
   type Entity,
   type Patch,
@@ -120,7 +121,7 @@ const routes = new Hono<ApiBindings>()
     if (head.rev !== body.baseRev || head.buildId !== branch.latestBuildId) return c.json({ headRev: head.rev }, 409);
     const parsedControls = z.array(controlDeclSchema).safeParse((manifest as Record<string, unknown>).controls ?? []);
     if (!parsedControls.success) throw new HttpError(422, 'build_manifest_invalid');
-    const controls = parsedControls.data;
+    const controls = withHostControls(parsedControls.data);
     const allIds = new Set<string>();
     for (const group of body.groups) {
       const count = controls.find((control) => control.id === group.controlId);

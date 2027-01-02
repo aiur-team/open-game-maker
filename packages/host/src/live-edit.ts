@@ -116,6 +116,7 @@ export function liveEditFrameControls(
   bridge: HostBridge,
   changed: () => void,
   setMode: (mode: 'play' | 'edit') => void,
+  forGame = (design: DesignUpdate): DesignUpdate => design,
 ): LiveEditFrame & Pick<HostBridge, 'loadScene'> {
   const tools = editorTools(bridge, changed);
   return {
@@ -148,7 +149,7 @@ export function liveEditFrameControls(
     },
     applyLiveDesign: (payload) => {
       changed();
-      return bridge.liveEdit.applyDesign(payload);
+      return bridge.liveEdit.applyDesign(forGame(payload));
     },
   };
 }

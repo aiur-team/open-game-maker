@@ -1,5 +1,7 @@
 import { readControllerLayout, type ControllerLayout } from '@ogm/contracts/controller';
+import { makerLayoutOf } from '@ogm/contracts/controller-default';
 import type { GameManifest, PlayerSettings } from '@ogm/contracts/game';
+import { withoutHostValues } from '@ogm/contracts/host-controls';
 import type {
   ActionFrame,
   ActionValue,
@@ -123,7 +125,22 @@ export class TouchOverlay {
 
   /** A controller layout from the editor: its set replaces the gameplay set and its places pin controls anywhere. */
   setControllerLayout(layout: ControllerLayout | undefined): void {
-    if (this.placement.set(layout)) this.setInputs(this.placement.gameInputs, this.touch);
+    this.layOut({ own: layout });
+  }
+
+  private layOut(change: Parameters<ControllerPlacement['set']>[0]): void {
+    if (this.placement.set(change)) this.setInputs(this.placement.gameInputs, this.touch);
+  }
+
+  /** The layout the maker of the game gives every player. A player's own goes on top of it. */
+  get makerLayout(): ControllerLayout | undefined {
+    return this.placement.makerLayout;
+  }
+
+  /** The game's design, without the layout that its maker saved in it: that one is applied here. */
+  applyDesign<T extends Parameters<typeof withoutHostValues>[0]>(design: T): T {
+    this.layOut({ maker: makerLayoutOf(design.doc) });
+    return withoutHostValues(design);
   }
 
   /** The player's control settings, applied here; the rest go on to the game, which never sees the layout. */
@@ -138,6 +155,7 @@ export class TouchOverlay {
     if (this.touchSide === side) return;
     this.deactivate(true);
     this.touchSide = side;
+    this.layOut({ side });
     this.render();
   }
 
