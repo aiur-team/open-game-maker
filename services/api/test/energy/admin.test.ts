@@ -111,16 +111,14 @@ describe('Energy admin resources', () => {
     expect(JSON.stringify(view())).not.toMatch(/billed/i);
   });
 
-  it('counts Netlify production deploys at 15 credits each against the entered allotment', () => {
+  it('counts Netlify production deploys at 15 credits each, with no limit of its own', () => {
     const deps = worked();
     const log = join(mkdtempSync(join(tmpdir(), 'ogm-netlify-')), 'deploys.log');
     // Two deploys this month (October, Los Angeles) and one in September, which no longer counts.
     writeFileSync(log, '2026-09-30T20:00:00Z\n2026-10-02T20:00:00Z\n2026-10-30T20:00:00Z\n');
-    deps.db.insert(schema.energyCaps).values({ id: 'netlify/credits', limit: 300, updatedAt: NOW.toISOString() }).run();
     expect(byId(view(deps, log), 'netlify/credits')).toMatchObject({
       used: 30,
-      limit: 300,
-      left: 270,
+      limit: null,
       basis: 'estimate',
       editable: true,
     });
@@ -229,20 +227,25 @@ describe('Energy admin routes', () => {
         body: JSON.stringify(body),
       });
     expect((await app.request('/api/v1/energy/admin', { headers: asUser(ids.creator) })).status).toBe(403);
-    expect((await put(ids.creator, { 'netlify/credits': 300 })).status).toBe(403);
-    const saved = await put(ids.admin, { 'netlify/credits': 300, 'claude/plan': 200 });
+    expect((await put(ids.creator, { 'claude/plan': 200 })).status).toBe(403);
+    const saved = await put(ids.admin, { 'claude/plan': 200 });
     expect(saved.status).toBe(200);
     const admin = EnergyAdminView.parse(await saved.json());
-    expect(admin.caps.find(({ id }) => id === 'netlify/credits')).toMatchObject({ limit: 300, editable: true });
+    expect(admin.caps.find(({ id }) => id === 'claude/plan')).toMatchObject({ limit: 200, editable: true });
     expect(admin.subscriptions.map(({ id }) => id)).toEqual(['claude/plan']);
   });
 
-  // aiur owns its windows and caps: the dashboard shows them read-only and the API refuses to set them.
-  it('does not let an admin edit an aiur cap or provider window', async () => {
+  // aiur owns its windows and caps, and what a provider may cost is set at /admin/costs alone (#5123).
+  it('takes plan prices only: no aiur cap, provider window or second provider limit', async () => {
     const deps = worked();
     deps.registry.energyReadings = { read: async () => readings() };
     const { app } = await makeApp(deps);
-    for (const body of [{ 'claude/seven_day': 50 }, { 'openrouter/balance': 10 }, { 'fal/stop': 20 }]) {
+    for (const body of [
+      { 'claude/seven_day': 50 },
+      { 'openrouter/balance': 10 },
+      { 'fal/stop': 20 },
+      { 'netlify/credits': 300 },
+    ]) {
       const refused = await app.request('/api/v1/energy/admin/caps', {
         method: 'PUT',
         headers: { ...asUser(ids.admin), 'content-type': 'application/json' },
@@ -257,10 +260,6 @@ describe('Energy admin routes', () => {
     for (const resource of admin.resources.filter(({ origin }) => origin.startsWith('aiur'))) {
       expect(resource.editable, resource.id).toBe(false);
     }
-    expect(admin.caps.filter(({ editable }) => editable).map(({ id }) => id)).toEqual([
-      'netlify/credits',
-      'claude/plan',
-      'codex/plan',
-    ]);
+    expect(admin.caps.filter(({ editable }) => editable).map(({ id }) => id)).toEqual(['claude/plan', 'codex/plan']);
   });
 });

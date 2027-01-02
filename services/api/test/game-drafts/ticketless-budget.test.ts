@@ -311,7 +311,7 @@ describe('ticketless draft abandonment and spending caps', () => {
     await vi.waitFor(() => expect(agentTexts(jobId)).toEqual(['Tell me more.', DRAFT_ALLOWANCE_TEXT]));
     expect(answer).toHaveBeenCalledTimes(1);
     deps.db.update(schema.budgetSettings).set({ platformCapMicroUsd: 5_000_000 }).run();
-    writeLimits(deps.db, { day: null, week: 100_000, month: null, voice: null, images: null }, new Date());
+    writeLimits(deps.db, { day: null, week: 100_000, month: null }, new Date());
     await say(jobId, 'Energy check.');
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(3));
     expect(agentTexts(jobId)[2]).toBe(DRAFT_ALLOWANCE_TEXT);
