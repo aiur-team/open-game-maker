@@ -15,6 +15,7 @@ export class SilentSeats {
   private readonly away = new Set<string>();
   private readonly heardAt = new Map<string, number>();
   private readonly late = new Set<string>();
+  private ran = false;
 
   /** The time a page gets to load before its first message. */
   private readonly firstMs: number;
@@ -43,7 +44,8 @@ export class SilentSeats {
 
   /** A join: the new page has to load the game again. */
   joined(userId: string): void {
-    this.forget(userId);
+    this.aliveUntil.delete(userId);
+    this.heardAt.delete(userId);
     this.late.delete(userId);
   }
 
@@ -52,35 +54,43 @@ export class SilentSeats {
     return this.away.has(userId);
   }
 
-  /** A new match expects nothing from before it. */
-  restart(): void {
-    this.aliveUntil.clear();
-    this.away.clear();
-    this.heardAt.clear();
-    this.late.clear();
+  /** A match is over, and the next one expects nothing from before it. Returns whom it had stopped for. */
+  restart(): string[] {
+    const late = [...this.late];
+    for (const map of [this.aliveUntil, this.away, this.heardAt, this.late]) map.clear();
+    return late;
   }
 
-  /** The users a running match stops for now. Somebody never heard yet may still be loading. */
-  overdueForPause(userIds: readonly string[], now: number): string[] {
-    const quiet = userIds.filter((userId) => now - (this.heardAt.get(userId) ?? now) > this.lateMs);
-    for (const userId of quiet) this.late.add(userId);
-    return quiet;
-  }
-
-  /** The users to send away now. A match that is not running expects nothing, and starts over when it runs again. */
-  overdue(userIds: readonly string[], running: boolean, now: number): string[] {
-    if (!running) for (const userId of [...this.aliveUntil.keys()]) if (!this.late.has(userId)) this.forget(userId);
+  /**
+   * `gone`: the users to send away now. `late`: those the match has to stop for. In a pause only the pages that still
+   * have to reach the common stop (`awaited`) owe the room a word, and for all others the time starts anew with the match.
+   */
+  check(userIds: readonly string[], running: boolean, awaited: readonly string[], now: number) {
+    if (!running)
+      for (const userId of [...this.aliveUntil.keys()]) if (!this.late.has(userId)) this.aliveUntil.delete(userId);
     const gone = userIds.filter((userId) => {
       const until = this.aliveUntil.get(userId);
       if (until === undefined) this.aliveUntil.set(userId, now + this.firstMs);
       return until !== undefined && now > until;
     });
-    for (const userId of gone) this.away.add(userId);
-    return gone;
+    for (const userId of gone) {
+      this.away.add(userId);
+      this.late.delete(userId);
+    }
+    const owing = running ? userIds : awaited;
+    const begins = running && !this.ran;
+    this.ran = running;
+    for (const userId of this.heardAt.keys()) if (begins || !owing.includes(userId)) this.heardAt.set(userId, now);
+    // Somebody never heard yet may still be loading.
+    const late = owing.filter(
+      (userId) =>
+        !this.late.has(userId) && !gone.includes(userId) && now - (this.heardAt.get(userId) ?? now) > this.lateMs,
+    );
+    return { gone, late };
   }
 
-  private forget(userId: string): void {
-    this.aliveUntil.delete(userId);
-    this.heardAt.delete(userId);
+  /** The match stops for this user, until `backInTime`. */
+  markLate(userId: string): void {
+    this.late.add(userId);
   }
 }

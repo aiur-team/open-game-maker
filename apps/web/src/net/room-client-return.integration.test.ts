@@ -27,7 +27,6 @@ beforeEach(async () => {
       playerReconnectSec: 0.2,
       seatReconnectSec: 0.2,
       seatSilentSec: 30,
-      seatLateSec: 30,
       idleDisposeSec: 30,
       lobbyIdleSec: 30,
       callbackTimeoutMs: 50,
