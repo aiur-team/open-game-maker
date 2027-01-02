@@ -44,6 +44,7 @@ import {
 } from '../../publish-sandbox.js';
 import { publishBuildHash } from '../../publish-build-hash.js';
 import { publishBuildArgs } from '../../publish-build-args.js';
+import { tellUndeclaredPlay } from '../../undeclared-play.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { publishWork } from '../../publish-work.js';
 import { publishGrants } from '../../file-grants.js';
@@ -560,7 +561,7 @@ export const command: GmCommand = {
       checks.push({ name: 'dependency install', result: 'passed' });
       if (overlay) assertForkBuildOutput(sourceDirectory, game);
       if (standalone) rmSync(join(game, 'dist'), { recursive: true, force: true });
-      const build = exec(manager, publishBuildArgs(script, standalone, !!recipe), game, buildEnv, buildTimeout);
+      const build = exec(manager, publishBuildArgs(script, !!recipe), game, buildEnv, buildTimeout);
       if (!build.ok) await failCheck(`${manager} run build`);
       if (build.timedOut)
         throw new CommandError(
@@ -714,6 +715,7 @@ export const command: GmCommand = {
       }
       const appCheck = { env: ctx.env, home, fallbackOrigin: env.OGM_APP_ORIGIN, checks, failCheck };
       await assertPublishAppAbilities(join(productionSnapshot, 'manifest.json'), appCheck);
+      await tellUndeclaredPlay(join(productionSnapshot, 'manifest.json'), ctx.err);
 
       await stageMiniForPublish({
         snapshot: productionSnapshot,

@@ -57,6 +57,21 @@ export const manifest: GameManifest = {
         buttons: [{ action: 'jump', icon: 'jump', label: 'Jump', behavior: 'tap', slot: 'bottom' }],
       },
     },
+    /* The stick is drawn whole. Take a line out as soon as that way does something. */
+    doesNothing: {
+      'move.up': { when: 'playing: the player only walks left and right, and jumps with the button' },
+      'move.down': { when: 'playing: the player only walks left and right' },
+    },
+  },
+  /* It opens in play. With a title, say how the game starts instead: start: { tap, keys, pad } (docs: input check). */
+  playArea: { directToPlay: true },
+  /* Every key and what it does. The game, the app's controls menu and the release check read this one list. */
+  controlBindings: {
+    KeyA: 'move.left',
+    ArrowLeft: 'move.left',
+    KeyD: 'move.right',
+    ArrowRight: 'move.right',
+    Space: 'jump',
   },
   presentation: { orientation: 'landscape', minLogical: { w: 640, h: 480 }, fit: 'fixed' },
   view: 'side',

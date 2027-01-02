@@ -57,6 +57,35 @@ function stick(tries: readonly Try[]): [Try, Try] | undefined {
   return undefined;
 }
 
+/** So many pushes show whether anything goes with the stick: the first ones may end at a wall. */
+const OPENING_PUSHES = 2 * FOLLOWED + 4;
+
+/**
+ * For a game without a title: whether some number of its state goes right and left with the stick, as a hero's place
+ * does. A small hero on a plain map changes too little of the picture to tell his game from a menu, whose highlight
+ * only jumps between two places.
+ */
+export async function stickMovesState(
+  page: Pick<Page, 'waitForTimeout'>,
+  hand: Pick<InputHand, 'tries'>,
+  state: Pick<GameState, 'ask'>,
+): Promise<boolean> {
+  const pair = stick(hand.tries(PUSH_MS));
+  let now = pair && (await state.ask());
+  if (!pair || !now) return false;
+  const follow = new StickFollow(FOLLOWED);
+  follow.from(now.state);
+  for (let push = 0; push < OPENING_PUSHES && !follow.followed; push += 1) {
+    await page.waitForTimeout(PAUSES_MS[push % PAUSES_MS.length]!);
+    const way = follow.next;
+    const control = pair[way > 0 ? 0 : 1];
+    await control.ready?.();
+    if (!(await control.press()) || !(now = await state.ask())) return false;
+    follow.push(way, now.state);
+  }
+  return follow.followed !== undefined;
+}
+
 /** Whether one push of any other move takes him from his spot, as in a passage that only leads up. */
 async function movesOtherwise(play: StickPlay, pair: readonly Try[], follow: StickFollow, from: unknown) {
   const spot = JSON.stringify([...follow.placesIn(from)]);
