@@ -87,6 +87,9 @@ it('answers a picture by its id, one of a build, a saved draft and the town, and
   expect(await ask('GET', '/frame-bootstrap/docs/scene.jpg', 'editor-arena')).toEqual({
     response: 'http://127.0.0.1/docs/scene.jpg',
   });
+  expect(await ask('GET', '/api/v1/games/cellar/branches/main/reapply/b_1', 'editor-arena')).toMatchObject({
+    json: { needsChoice: [], conflicts: [] },
+  });
   expect(errors.size).toBe(0);
   expect(await ask('DELETE', '/api/v1/draft', 'review', { 'POST /api/v1/draft': {} })).toMatchObject({ status: 404 });
   expect([...errors]).toEqual(['unmocked app request: /api/v1/draft']);

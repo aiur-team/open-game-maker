@@ -5,6 +5,8 @@ type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 type Route = Parameters<Parameters<Page['route']>[1]>[0];
 
+const NOTHING_TO_ASK = { carried: [], renamed: [], needsChoice: [], conflicts: [], dropped: [] };
+
 /** Answers the app's own API requests, and the game frame's on any origin; false for everything else. */
 export async function answerFixture(
   route: Route,
@@ -61,6 +63,9 @@ export async function answerFixture(
     else await route.fulfill({ status: 200, json, headers });
   } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request), headers });
+  } else if (method === 'GET' && /\/branches\/[^/]+\/reapply\/[^/]+$/u.test(pathname)) {
+    /* The editor asks this of every build it opens. A fixture's build leaves nothing to ask its maker. */
+    await route.fulfill({ status: 200, json: NOTHING_TO_ASK, headers });
   } else {
     errors.add(`unmocked app request: ${pathname}`);
     await route.fulfill({ status: 404, json: { error: 'unmocked' } });
