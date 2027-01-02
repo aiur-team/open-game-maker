@@ -13,6 +13,10 @@ export interface ConfApi {
   saves: SaveData<unknown>[];
   applied: { rev: number; result: string }[];
   placements: { ok: boolean; reason?: string }[];
+  /** `ready.editor` */
+  support?: string[];
+  /** Sends a message and gives what the game answered it with: all of type `answer`, and its errors. */
+  ask(type: string, payload: unknown, answer: string): Promise<{ answers: unknown[]; errors: string[] }>;
   request(type: string, payload: unknown): Promise<unknown>;
   send(type: string, payload: unknown): void;
   suspend(): Promise<SuspendObservation>;
@@ -21,6 +25,8 @@ export interface ConfApi {
   scan(n: number): Promise<TargetHit[]>;
   /** Distinct colours in a sample of a base64 PNG. */
   colours(png: string): Promise<number>;
+  /** Pixels of two base64 PNGs of one size that clearly differ. */
+  changedPixels(before: string, after: string): Promise<number>;
 }
 
 export const HOST_HTML =

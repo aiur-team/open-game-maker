@@ -63,7 +63,7 @@ async function setup() {
       .all();
     for (const { id } of jobs) await vi.waitFor(() => queued(id), { timeout: 10_000 });
   };
-  return { deps, get, post, gm, finish, queued };
+  return { deps, app, get, post, gm, finish, queued };
 }
 
 const noise = (width: number, height: number) =>
@@ -167,6 +167,64 @@ it('renders a busy background once more as a calm-middle edit, then saves it as 
   expect(cover.status).toBe(200);
   expect(await sharp(Buffer.from(await cover.arrayBuffer())).metadata()).toMatchObject({ width: 1536, height: 1024 });
   expect((await get(detail.coverUrl, 'stranger')).status).toBe(404);
+});
+
+it('tells only the owner of a renamed game which logo it still has, until it takes another', async () => {
+  const { deps, app, get, post, finish } = await setup();
+  const make = async (input: object, image: Buffer) => {
+    const { id } = await (await post(wizard, input)).json();
+    await finish(id, image);
+    await get(`${wizard}/${id}`);
+    return id as string;
+  };
+  const old = await make({ title: 'Goblin Cellar', vibe: 'Spooky' }, await logoPng());
+  const background = await make({ title: 'Goblin Cellar', kind: 'background' }, await plate('calm'));
+  const logo = { requestId: old, index: 0, background };
+  const { id } = await (
+    await post('/api/v1/games', { title: 'Goblin Cellar', repoVisibility: 'private', logo })
+  ).json();
+  const game = `/api/v1/games/${id}`;
+  const change = (json: object) =>
+    app.request(game, {
+      method: 'PATCH',
+      headers: { ...asUser('owner'), 'Content-Type': 'application/json' },
+      body: JSON.stringify(json),
+    });
+  const detail = async (user = 'owner') => (await get(game, user)).json();
+  expect(await detail()).not.toHaveProperty('renamedLogo');
+
+  expect((await change({ title: 'Goblin Feast' })).status).toBe(200);
+  const renamedLogo = {
+    ...{ requestId: old, index: 0, background, url: `${wizard}/${old}/0.png` },
+    ...{ title: 'Goblin Cellar', look: { vibe: 'Spooky' } },
+  };
+  const media = `${game}/new-game-logo`;
+  expect(await detail()).toMatchObject({ title: 'Goblin Feast', logoUrl: `${media}/${old}-0.png`, renamedLogo });
+  expect((await (await get('/api/v1/games')).json()).games[0]).toMatchObject({ renamedLogo });
+  deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, id)).run();
+  const seen = await get(game, 'stranger');
+  expect(await seen.json()).not.toHaveProperty('renamedLogo');
+  /* The game went to somebody else, and its maker stayed on as a further owner. */
+  const mainOwner = (ownerId: string) =>
+    deps.db.update(schema.games).set({ ownerId }).where(eq(schema.games.id, id)).run();
+  const added = { addedBy: 'owner', addedAt: new Date().toISOString() };
+  deps.db
+    .insert(schema.gameOwners)
+    .values({ gameId: id, userId: 'owner', ...added })
+    .run();
+  mainOwner('stranger');
+  expect(await detail()).toMatchObject({ renamedLogo });
+  expect(await detail('stranger')).not.toHaveProperty('renamedLogo');
+  mainOwner('owner');
+
+  const fresh = await make({ title: 'Goblin Feast', base: { requestId: old, index: 0 } }, await logoPng());
+  expect((await change({ logo: { requestId: fresh, index: 0, background } })).status).toBe(200);
+  const changed = await detail();
+  expect(changed).toMatchObject({
+    logoUrl: `${media}/${fresh}-0.png`,
+    coverUrl: `${media}/${background}-background.png`,
+  });
+  expect(changed).not.toHaveProperty('renamedLogo');
 });
 
 it('passes a calm background straight away and refuses one that is not ready as the game cover', async () => {

@@ -304,10 +304,9 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
 export function chooseGameLogo(
   deps: AppDeps,
   ownerIds: readonly string[],
-  title: string,
   choice: z.infer<typeof logoChoice>,
 ): LogoSelection {
-  const awaiting = { title, expiresAt: Date.now() + reservationGraceMs };
+  const awaiting = { expiresAt: Date.now() + reservationGraceMs };
   const primaryId = 'requestId' in choice ? choice.requestId : choice.requestKey;
   const fallbackIds = choice.fallbackRequestIds ?? (choice.fallbackRequestId ? [choice.fallbackRequestId] : []);
   const fallbacks: NonNullable<LogoSelection['fallbacks']> = [];
@@ -315,7 +314,7 @@ export function chooseGameLogo(
     if (requestId === primaryId) continue;
     const fallback = findRequest(deps, requestId);
     if (!fallback) fallbacks.push({ requestId, awaiting });
-    else if (ownerIds.includes(fallback.ownerId) && fallback.title === title) fallbacks.push({ requestId });
+    else if (ownerIds.includes(fallback.ownerId)) fallbacks.push({ requestId });
   }
   const fallbackSelection = {
     ...(fallbacks.length ? { fallbacks } : {}),
@@ -323,7 +322,6 @@ export function chooseGameLogo(
   };
   if ('requestId' in choice) {
     const logo = ownedLogoRequest(deps, ownerIds, choice.requestId);
-    if (logo.title !== title) throw new HttpError(409, 'logo_title_changed');
     if (choice.index !== undefined && !logo.generated?.hashes[choice.index])
       throw new HttpError(409, 'logo_options_pending');
     return { requestId: logo.id, index: choice.index ?? null, ...fallbackSelection };
@@ -334,7 +332,7 @@ export function chooseGameLogo(
     requestId: choice.requestKey,
     index: null,
     ...fallbackSelection,
-    ...(request && ownerIds.includes(request.ownerId) && request.title === title ? {} : { awaitingRequest: awaiting }),
+    ...(request && ownerIds.includes(request.ownerId) ? {} : { awaitingRequest: awaiting }),
   };
 }
 
@@ -440,7 +438,7 @@ async function retryBusyBackground(deps: AppDeps, workspace: string, request: Lo
 
 export const logoMeta = (source: string) => ({ aiGenerated: true, source });
 
-const previewPath = (id: string, index: number) => `/api/v1/new-game/logos/${id}/${index}.png`;
+export const previewPath = (id: string, index: number) => `/api/v1/new-game/logos/${id}/${index}.png`;
 
 export function logoOptionsView(request: LogoResult) {
   const generated = request.generated;

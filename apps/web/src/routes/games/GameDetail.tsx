@@ -12,6 +12,7 @@ import { Ambient } from './Ambient';
 import { CogGlyph } from './CogGlyph';
 import { CogTools } from '../../features/game-menu/family/GameTools';
 import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
+import { GameNameField } from './GameNameField';
 import { GameModerationActions } from './GameModerationActions';
 import type { ModerationScope } from './useModerationDirectory';
 import { ForkGameButton } from './ForkGameButton';
@@ -162,9 +163,14 @@ export function GameDetail({
   const canDownload = Boolean(allowDownload && onPlay && game.canPlay !== false);
   const settings = manageGame || Boolean(moderateGame) || showForks || canDownload;
   const cog = useRef<HTMLButtonElement>(null);
+  const [media, setMedia] = useState<HTMLElement | null>(null);
   const [cogOpen, setCogOpen] = useState(initialCogOpen);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const downloadTrigger = useRef<HTMLElement>(null);
+  const closeCog = () => {
+    setCogOpen(false);
+    cog.current?.focus();
+  };
   useLayoutEffect(() => {
     if (!downloadOpen && downloadTrigger.current?.isConnected) {
       downloadTrigger.current.focus();
@@ -203,7 +209,7 @@ export function GameDetail({
       }}
     >
       <Ambient game={game} />
-      <div className="games-spotlight-media">
+      <div ref={setMedia} className="games-spotlight-media">
         <span className="game-cover" data-coming-soon={game.releaseState === 'coming_soon' || undefined}>
           {sharedCover ? (
             <span data-cover-slot />
@@ -234,7 +240,9 @@ export function GameDetail({
       </GlassOrb>
       <div className="games-spotlight-copy">
         <div className="games-title-row">
-          {(game.trailerUrl || game.logoInArt) && game.logoMeta && game.logoUrl ? (
+          {cogOpen && manageGame && game.canManageAccess ? (
+            <GameNameField key={game.id} game={game} media={media} onEscape={closeCog} />
+          ) : (game.trailerUrl || game.logoInArt) && game.logoMeta && game.logoUrl ? (
             <h1 aria-label={game.title}>
               <img className="games-detail-logo" {...apiMediaProps(game.logoUrl)} alt="" />
             </h1>
@@ -338,10 +346,7 @@ export function GameDetail({
                 />
               ) : undefined
             }
-            onEscape={() => {
-              setCogOpen(false);
-              cog.current?.focus();
-            }}
+            onEscape={closeCog}
           />
         ) : null}
         {downloadOpen &&

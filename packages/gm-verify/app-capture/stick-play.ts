@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { heroPlace, reportsHero, StickFollow } from '../src/qa/stick-follow';
+import { heroPlace, playerPlace, reportsHero, StickFollow } from '../src/qa/stick-follow';
 import { StickSteers } from '../src/qa/stick-steers';
 import type { GameState } from './game-state';
 import { MOVES, type InputHand, type Try } from './input-hands';
@@ -55,6 +55,35 @@ function stick(tries: readonly Try[]): [Try, Try] | undefined {
     if (left) return [right, left];
   }
   return undefined;
+}
+
+/** So many pushes show whether anything goes with the stick: the first ones may end at a wall. */
+const OPENING_PUSHES = 2 * FOLLOWED + 4;
+
+/**
+ * For a game without a title: whether the place of its hero or player in its state goes right and left with the stick.
+ * A small hero on a plain map changes too little of the picture to tell his game from a menu. No other number counts:
+ * a menu's cursor may glide with the stick too.
+ */
+export async function stickMovesState(
+  page: Pick<Page, 'waitForTimeout'>,
+  hand: Pick<InputHand, 'tries'>,
+  state: Pick<GameState, 'ask'>,
+): Promise<boolean> {
+  const pair = stick(hand.tries(PUSH_MS));
+  let now = pair && (await state.ask());
+  if (!pair || !now) return false;
+  const follow = new StickFollow(FOLLOWED, playerPlace);
+  follow.from(now.state);
+  for (let push = 0; push < OPENING_PUSHES && !follow.followed; push += 1) {
+    await page.waitForTimeout(PAUSES_MS[push % PAUSES_MS.length]!);
+    const way = follow.next;
+    const control = pair[way > 0 ? 0 : 1];
+    await control.ready?.();
+    if (!(await control.press()) || !(now = await state.ask())) return false;
+    follow.push(way, now.state);
+  }
+  return follow.followed !== undefined;
 }
 
 /** Whether one push of any other move takes him from his spot, as in a passage that only leads up. */

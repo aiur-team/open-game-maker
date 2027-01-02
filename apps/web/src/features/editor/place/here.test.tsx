@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { use } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { pointOf, type EditorCategory, type SceneDoc, type SceneHere, type Vec3 } from '@ogm/contracts/browser';
 
 import { notifyState } from '../../../lib/notify/slice';
+import { AssetBrowserCarryContext } from '../../../components/glass/asset-browser/carry';
 import { useCanvasView } from '../canvas-view';
 import { packFor } from '../map/pack';
 import { Canvas } from '../tools/Canvas';
@@ -11,6 +13,7 @@ import { usePlacedThings, type CanvasThings } from '../tools/placed-things';
 import { Tools } from '../tools/Tools';
 import { pointer, settle } from '../tools/tools.testing';
 import { AssetCards } from './AssetCards';
+import { Catalogue } from './Catalogue';
 import { PlaceLayer } from './PlaceLayer';
 import { openEditor, stubAssets } from './place.testing';
 import { mapCategory } from './scene.testing';
@@ -18,6 +21,18 @@ import { mapCategory } from './scene.testing';
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 vi.mock('../../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'creator' } }, isPending: false }),
+}));
+/* The catalogue with one piece in it, of the kind that the card Rug is. */
+vi.mock('../../../components/asset-browser/AssetBrowser', () => ({
+  AssetBrowser: function Browser() {
+    const carry = use(AssetBrowserCarryContext);
+    const piece = { id: 't1:dungeon/carpet@1', name: 'Carpet' };
+    return (
+      <button type="button" onPointerDown={(event) => carry?.press(piece as never, event)}>
+        Carpet
+      </button>
+    );
+  },
 }));
 vi.mock('../SceneryThumbnail', () => ({ SceneryThumbnail: () => null }));
 
@@ -108,7 +123,7 @@ async function openRoom(given: Pick<SceneHere, 'doc' | 'ground'>, key: string, c
     categories: [category],
     project,
     running: game as never,
-    slots: { assets: AssetCards, layers: [PlaceLayer, Things], tools: Tools, canvas: Canvas },
+    slots: { assets: AssetCards, layers: [PlaceLayer, Things, Catalogue], tools: Tools, canvas: Canvas },
   });
   await settle();
   const surface = () => screen.getByRole('application', { name: /on the canvas$/ });
@@ -237,6 +252,32 @@ it('Play waits for the pieces placed while the first save was out (issue 5230)',
   answer();
   await waitFor(() => expect(room.onPlay).toHaveBeenCalledOnce());
   expect(objectsOf(sent.filter(({ path }) => path.endsWith('/revisions')).at(-1))).toHaveLength(3);
+});
+
+it('Play waits for the pieces carried in from the catalogue too (issue 5151)', async () => {
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  const serve = fetch;
+  serveSaves((path, init) => (path.endsWith('/editor/scenes') ? held.then(() => serve(path, init)) : undefined));
+  const chips = mapCategory.subcategories!.map((chip) => ({ ...chip, catalogue: { path: ['visual', 'props'] } }));
+  const room = await openRoom(ROOMS[0]![1], 'carried', { ...mapCategory, subcategories: chips } as EditorCategory);
+  for (const x of [1, 2, 3]) {
+    if (!screen.queryByRole('button', { name: 'Carpet' }))
+      fireEvent.click(document.querySelector('.ev .tools .catalogue')!);
+    const mouse = pointer(await screen.findByRole('button', { name: 'Carpet' }), 'mouse');
+    mouse.down(60, 700);
+    mouse.move(...onPage(x, 2));
+    mouse.up(...onPage(x, 2));
+    await settle();
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await settle();
+  expect(room.onPlay).not.toHaveBeenCalled();
+  answer();
+  await waitFor(() => expect(room.onPlay).toHaveBeenCalledOnce());
+  const saved = sent.filter(({ path }) => path.endsWith('/revisions')).at(-1)!.body.doc as SceneDoc;
+  expect(Object.values(saved.objects)).toHaveLength(3);
+  expect(JSON.stringify(saved.objects)).toContain('t1:dungeon/carpet@1');
 });
 
 it('says Not saved at Play, and a reload brings the pieces back (issue 5230)', async () => {

@@ -192,13 +192,13 @@ describe('games routes', () => {
     const patch = await app.request(`/api/v1/games/${game.id}`, {
       method: 'PATCH',
       headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ creatorName: 'Finn' }),
+      body: JSON.stringify({ creatorName: 'Pip' }),
     });
     expect(patch.status).toBe(200);
-    expect(await patch.json()).toMatchObject({ creatorName: 'Finn' });
-    expect((await list()).games[0]?.creatorName).toBe('Finn');
+    expect(await patch.json()).toMatchObject({ creatorName: 'Pip' });
+    expect((await list()).games[0]?.creatorName).toBe('Pip');
     expect(await (await app.request(`/api/v1/games/${game.id}`, { headers })).json()).toMatchObject({
-      creatorName: 'Finn',
+      creatorName: 'Pip',
     });
     const clear = await app.request(`/api/v1/games/${game.id}`, {
       method: 'PATCH',

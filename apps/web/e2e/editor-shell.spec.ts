@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { gamesResources } from './fixtures/energy';
-import { openShell } from './support/editor-shell';
+import { openConversation, openShell } from './support/editor-shell';
 import { gameFrame } from './support/visibility';
 
 // Editor v2's frame (#3013) over a running game, at the three sizes of its boards.
@@ -72,7 +72,7 @@ for (const size of [portrait, landscape, desktop]) {
   }
 
   for (const { close, ...job } of [
-    { close: 'Minimise', aiurIssueNumber: null },
+    { close: size === desktop ? 'Close the chat' : 'Minimise', aiurIssueNumber: null },
     { close: 'Back', aiurIssueNumber: 57 },
   ]) {
     test(`the open chat holds its ${close}, clear of the messages, at ${size.width}x${size.height} (#3659, #3662)`, async ({
@@ -82,7 +82,7 @@ for (const size of [portrait, landscape, desktop]) {
       await openShell(page, 'Goblin Cellar', { routes: () => converse(page, job) });
       const chat = page.locator('#edit-chat');
       const log = chat.getByRole('log');
-      await chat.locator('aiur-composer textarea').click();
+      await openConversation(page);
       await expect(log.getByText('Message 23')).toBeVisible();
       await expectClear(page, size);
 

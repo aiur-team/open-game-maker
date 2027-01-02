@@ -257,6 +257,7 @@ it('builds every tool from the UI library', async () => {
 
 it('groups game access by owner, users and invites while keeping the access controls', async () => {
   const { fetcher } = renderCog();
+  expect(await screen.findByText('2 people')).toBeVisible(); // Not who it is hidden from (#5261).
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
   const members = await screen.findByRole('list', { name: 'Users' });
   const maker = within(members).getByRole('group', { name: 'Ari access' });

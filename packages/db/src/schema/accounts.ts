@@ -4,7 +4,7 @@ import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } fro
 import { user } from './auth.js';
 
 const createdAt = () => text('created_at').notNull();
-type LogoReservation = { title: string; expiresAt: number };
+type LogoReservation = { expiresAt: number };
 
 export const games = sqliteTable(
   'games',

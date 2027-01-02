@@ -114,10 +114,14 @@ test('thumbs, a note and picks survive the drawer and reach the agent in one mes
 
   const tags = chat.getByLabel('Tagged assets');
   await expect(tags.locator('.ogm-glass-asset-chip')).toHaveCount(5);
-  await expect(tags.getByRole('img', { name: 'Thumbs up' })).toHaveCount(1);
-  await expect(tags.getByRole('img', { name: 'Thumbs down' })).toHaveCount(1);
-  await expect(tags.getByText('Too dark for a town')).toBeVisible();
   await shot('message chips');
+  // Five are one stack, which opens the list of all with what was said about each.
+  await chat.getByRole('button', { name: 'Review City of Oldport + 4 more' }).click();
+  const all = page.getByRole('dialog', { name: 'Ratings' });
+  await expect(all.getByRole('button', { name: /^Thumbs up/u, pressed: true })).toHaveCount(1);
+  await expect(all.getByRole('button', { name: /^Thumbs down/u, pressed: true })).toHaveCount(1);
+  await expect(all.getByRole('textbox', { name: 'Note on Globe example' })).toHaveValue('Too dark for a town');
+  await all.getByRole('button', { name: 'Close ratings' }).click();
 
   await chat.getByRole('button', { name: 'Send tagged assets' }).click();
   await expect.poll(() => sent.length).toBe(1);

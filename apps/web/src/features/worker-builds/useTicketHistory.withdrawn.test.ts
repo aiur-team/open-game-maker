@@ -121,3 +121,22 @@ it('reaches the older lines after a first answer without the worker’s part', (
   expect(shown()).toEqual([1, 4, 5, 6]);
   expect(result.current.hasOlder).toBe(true);
 });
+
+it('shows a valid line that comes after a taken-back one and a gap, also when the task is opened again', async () => {
+  let latest = page([3, 4, 5], 'page-1');
+  /* Line 5 is taken back, and more lines arrive than one page holds: 6 and 7 are in neither poll. */
+  vi.stubGlobal('fetch', async (url: string) =>
+    Response.json(url.includes('limit=') ? page([3, 4, 6, 7, 8, 9, 10]) : page([4, 6, 7], 'page-2')),
+  );
+  const { shown, rerender, unmount } = open(latest);
+  latest = page([8, 9, 10], 'page-3');
+  rerender({ latest });
+  await pass(10);
+  expect(shown()).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
+  await pass(45_000);
+  expect(shown()).toEqual([3, 4, 6, 7, 8, 9, 10]);
+  unmount();
+  const again = open(latest);
+  await act(() => again.result.current.loadOlder());
+  expect(again.shown()).toEqual([4, 6, 7, 8, 9, 10]);
+});

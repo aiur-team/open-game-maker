@@ -34,7 +34,6 @@ import {
   NO_BUILD_ID,
   submitReapply,
   type DesignSnapshot,
-  type PublishedRelease,
 } from '../../features/editor/api';
 import { manifestControls } from '../../features/editor/manifest-controls';
 import { GameEditor, usesEditorShell, type EditorBar, type GameEditorProps } from '../../features/editor/GameEditor';
@@ -122,6 +121,7 @@ import { gameLoadActivity } from './load-analytics';
 import { useGameHandoff } from './use-game-handoff';
 import { loadGameDesign } from './load-design';
 import { useLoadingMenu } from './use-loading-menu';
+import { usePauseRequest } from './use-pause-request';
 import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
@@ -144,6 +144,7 @@ import { useSnapshotShareAction } from './use-snapshot-share-action';
 import { usePlayTelemetry } from './play-telemetry';
 import { restartSnapshot, useStableLaunchSnapshot } from './launch-snapshot';
 import { getRunningReleaseId } from './published-release';
+import { useRunningRelease } from './use-running-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
 import { PublishDialog } from './releases/PublishDialog';
@@ -441,11 +442,6 @@ export function GameScreen({
   const fallbackInFlight = useRef(false);
   const [adopted, setAdopted] = useState<{ gameId: string; branch: string; snapshot: DesignSnapshot }>();
   const [pendingBuild, setPendingBuild] = useState<{ snapshot: DesignSnapshot; report: ReapplyReport }>();
-  const [publishedRelease, setPublishedRelease] = useState<PublishedRelease>();
-  const [lastRunningRelease, setLastRunningRelease] = useState<PublishedRelease>();
-  const releaseIdAtLaunch = useEffectEvent((buildId: string) =>
-    getRunningReleaseId(gameId, buildId, design.data?.release, publishedRelease),
-  );
   const [lastSaveAt, setLastSaveAt] = useState<string>();
   /* Outlives the watcher overlay (unmounted while playing); a new frame starts its game on the default follow camera. */
   const [watcherCamera, setWatcherCamera] = useState<'follow' | 'free'>('follow');
@@ -497,10 +493,12 @@ export function GameScreen({
   const frameSnapshot = pageAlone ? undefined : pinnedSnapshot ? linkedSnapshot : activeSnapshot;
   /* The build the frame runs: saves, away state, extras and thumbnails belong to it, not to the branch head. */
   const runningBuildId = linkedSnapshot?.buildId ?? frameSnapshot?.buildId;
-  const runningRelease = publishedRelease?.buildId === runningBuildId ? publishedRelease : undefined;
-  useEffect(() => {
-    if (runningRelease) setLastRunningRelease(runningRelease);
-  }, [runningRelease]);
+  const release = useRunningRelease({
+    gameId,
+    buildId: runningBuildId,
+    run: JSON.stringify([launchScope, branch, runningBuildId, snapshotId, frameAttempt, scenario, seed, freshStart]),
+    launched: design.data,
+  });
   /* Linked builds use their server-reported branch for saves, even when the URL names a different branch. */
   const {
     branch: saveBranch,
@@ -685,11 +683,16 @@ export function GameScreen({
     : ((!canInspect || publishedBuild) &&
         !('legacy' in (design.data?.snapshot ?? {})) &&
         design.data?.snapshot.buildId === runningBuildId) ||
-      runningRelease !== undefined;
+      release.startedReleased;
   const build = published ? 'published' : 'draft';
+  /* The answer came after the game started (#5067): its saves name their release from now on. */
+  useEffect(() => {
+    if (frameReleaseId.current || !release.releaseIdNow || frameBuildId.current !== runningBuildId) return;
+    if (!linkedSnapshot && !activePreview) playerSaves?.setReleaseId((frameReleaseId.current = release.releaseIdNow));
+  }, [release.releaseIdNow, runningBuildId, linkedSnapshot, activePreview, playerSaves]);
   const recordAchievement = useEffectEvent((buildId: string, kind: GameEventKind, payload: unknown) => {
     if (kind !== 'achievement' || mode !== 'play' || !verified || isSlice || snapshotId) return;
-    const releaseId = getRunningReleaseId(gameId, buildId, design.data?.release, publishedRelease);
+    const releaseId = getRunningReleaseId(gameId, buildId, design.data?.release, release.runningRelease);
     if (!releaseId) return;
     const update = parseAchievementUpdate(payload);
     if (update) void persistAchievement(gameId, releaseId, update).catch(() => undefined);
@@ -949,6 +952,8 @@ export function GameScreen({
   }, [setSearchParams]);
   const roomPausedRef = useRef(false);
   roomPausedRef.current = room.snapshot?.matchPause !== undefined;
+  const plays = mode === 'play' || previewPlaying;
+  const openPause = usePauseRequest(plays, editMenuOpenRef, roomPausedRef, setMenuOpen, frameRef);
   /* Leaving a room for the title remounts only once the URL has dropped the room, so the new game is a solo one. */
   const {
     checkpoint: persistNativeBeforeClose,
@@ -1166,11 +1171,7 @@ export function GameScreen({
             },
             canHandleGamepadStart: () => modeRef.current === 'play',
             isHostMenuOpen: () => editMenuOpenRef.current,
-            onPauseRequest: (page) => {
-              if (editMenuOpenRef.current || roomPausedRef.current) return;
-              editMenuOpenRef.current = true;
-              setMenuOpen(true, page);
-            },
+            onPauseRequest: openPause,
             allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
             onRootRequest: () => void returnToRootRef.current(),
             roomRequests: !isolatedFrame && !framePreview && roomBuildId === snapshot.buildId,
@@ -1190,7 +1191,8 @@ export function GameScreen({
       controller.setEditorMusicMuted?.(true, loadGameSettings(gameId));
     }
     frameRef.current = controller;
-    frameReleaseId.current = framePreview || linkedSnapshot ? undefined : releaseIdAtLaunch(snapshot.buildId);
+    const startedRelease = release.onFrameStart(published);
+    frameReleaseId.current = framePreview || linkedSnapshot ? undefined : startedRelease;
     playerSaves?.setReleaseId(frameReleaseId.current);
     frameBuildId.current = snapshot.buildId;
     frameCapture.current = {
@@ -1539,9 +1541,6 @@ export function GameScreen({
   const filesBugAsOwner = (ownsGame || canEdit) && room.snapshot?.role !== 'peer' && jobBranch === 'main';
   const creatorId = canCreate && verified && me.data?.platformRole !== 'qa' ? session?.user.id : undefined;
   const bugDictationOwner = useMemo(() => (creatorId ? { gameId, creatorId } : undefined), [gameId, creatorId]);
-  const bugVersion =
-    runningRelease?.version ??
-    (lastRunningRelease?.buildId === runningBuildId ? lastRunningRelease?.version : undefined);
   const canCaptureSnapshot = !snapshotsUnavailable && !frameState.manifest?.importedSave;
   const keepMoment = useCallback(
     async (name: string, options?: { omitThumbnail?: boolean; signal?: AbortSignal }): Promise<string> => {
@@ -1718,7 +1717,7 @@ export function GameScreen({
     captureReplay: captureBugReplay,
     unsentScope: bugScope,
     gameTitle: game.data?.title,
-    version: bugVersion && `v${bugVersion}`,
+    version: release.version && `v${release.version}`,
     privateIssue: !filesBugAsOwner || game.data?.repoVisibility === 'private',
     errorCount: () => frameFaults.current.count + Number(Boolean(frameState.error)),
     dictationOwner: bugDictationOwner,
@@ -1885,10 +1884,7 @@ export function GameScreen({
         : undefined,
     gameId,
     branchId: (linkedSnapshot ?? activeSnapshot)?.branchId,
-    releaseId:
-      build === 'published'
-        ? getRunningReleaseId(gameId, runningBuildId, design.data?.release, publishedRelease)
-        : undefined,
+    releaseId: build === 'published' ? release.releaseIdNow : undefined,
     build,
     buildId: runningBuildId,
     principalScope: verified ? JSON.stringify([session?.user?.id, session?.session?.id]) : undefined,
@@ -2221,7 +2217,7 @@ export function GameScreen({
             initialResult={design.data?.release}
             currentBuildId={activeSnapshot.buildId}
             gameId={gameId}
-            onPublishedRelease={setPublishedRelease}
+            onPublishedRelease={release.setPublishedRelease}
             onError={reportUpdateFailure}
             onUpdate={roomId === undefined ? () => window.location.reload() : undefined}
           />

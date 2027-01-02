@@ -17,10 +17,10 @@ const newSeed = () => Math.floor(Math.random() * 0x7fffffff);
 
 /** How much of a chip's own items is strewn over the open scene, where the game declares it (the boards "dress"). */
 export function Strewing({ category, chip }: { category: EditorCategory; chip: AssetsChip }) {
-  const { gameId, scene, playing } = useEditorShell();
+  const { gameId, scene, playing, categories } = useEditorShell();
   const isOpen = useOpenMap((open) => open.map !== undefined);
   return chip.scatter && scene !== undefined && isOpen && !playing ? (
-    <Amount key={`${gameId}/${scene}`} {...{ gameId, scene, category, chip, scatter: chip.scatter }} />
+    <Amount key={`${gameId}/${scene}`} {...{ gameId, scene, category, categories, chip, scatter: chip.scatter }} />
   ) : null;
 }
 
@@ -28,12 +28,14 @@ function Amount({
   gameId,
   scene,
   category,
+  categories,
   chip,
   scatter: { label, on },
 }: {
   gameId: string;
   scene: string;
   category: EditorCategory;
+  categories: readonly EditorCategory[];
   chip: AssetsChip;
   scatter: NonNullable<AssetsChip['scatter']>;
 }) {
@@ -50,6 +52,7 @@ function Amount({
     items: (chip.items ?? []).filter(({ id }) => !on.includes(id)),
     on: editorItems(category).filter(({ id }) => on.includes(id)),
     openings: found?.openings,
+    all: categories.flatMap(editorItems),
   };
   const make = (now: SceneDoc, strewn: Strewn) => {
     const before = strewnOf(now);

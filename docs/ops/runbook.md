@@ -244,6 +244,20 @@ players, and a game that is already listed is left alone. An approved edit is me
   the API's own slice. It is called with gm's path and arguments and keeps stdout for gm. Exit 75 says that another publish
   of the game ran while it waited: the API looks again. Empty: the API runs `gm` itself.
 
+A change that the owner or an administrator asked for in the editor's chat is an approved edit too (#4981): the thumbs up on the last step of its
+review track (`review/tracks/<track>.json` in the approved commit) merges, publishes and releases it. A thumbs up on an
+earlier step approves a picture or a trial and sends nothing; the log says `chat_edit_not_sent`. In a private game the
+change ends in the game its maker opens. A publish that ends with exit 75 is looked at again five minutes later.
+
+An approved edit of a listed game goes out only while nobody plays it (#5324): the API asks before it publishes the edit,
+and, where production is another server, once more after the build, before production gets it. `OGM_PLAY_CHECK_COMMAND` in `api.env`
+names the host program that knows: **the same one the host's own release script asks**, so the two never disagree. It is
+called with the game's id and short name. Exit 0 says nobody plays, 75 that somebody does, and anything else, or no answer
+within a minute, that it can't tell. On everything but 0 the edit waits, the card says so, and the API asks again every
+minute. After two hours the log says `promotion_still_waits` and `OGM_ASSET_CDN_ATTENTION` gets one line; the edit goes on
+waiting. Empty counts as "can't tell", so set it before you release this, or no approved edit of a listed game goes out.
+First builds of new games don't ask.
+
 ## Status
 
 ```
@@ -1326,6 +1340,8 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    one in WebKit and one in Chromium: room and Copy link, join, start, attacks both ways, 10 seconds without a
    connection, one winner, rematch, leave and return. It takes at most about six minutes and spends one of an account's
    ten room invitations a day. Exit 75 is inconclusive (a slow machine, no session or no invitation left), never a pass.
+   An attack passes when it landed, or when the other player's clear cancelled it and both pages name the same attack and
+   state; `report.json` says which, and an attack that one page earned and the other never got fails as lost (#5079).
    Pictures and traces of a step that did not pass are in `~/.local/state/ogm/qa/blobs-online/`; the traces hold
    session cookies, so they stay on the host. `--public` runs it once against the public app, and `--chromium --minutes 28`
    looks into a fault on a machine too slow for the real run; no hook passes either.
@@ -2002,9 +2018,14 @@ Each cause is said at most once a day. Set `OGM_DISK_SAY` to the command that de
 `~/.config/ogm/env/disk-watch.env`, run `ops/bin/ogm-host-setup.sh`, then `systemctl --user enable --now
 ogm-disk-watch.timer`. Test: `ops/test/disk-watch.sh`.
 
-### Set the initial creator names
+### Set creator names
 
-After deploying the display-name migration, an operator can set the requested initial names. Stop the API first, take a database backup, and identify the target owner account ID and game IDs for RestoreBound and House of Loki from the production database. With `OGM_DATA_DIR` set to the API data directory, run `node services/api/dist/operator/set-creators.js <owner-user-id> <restorebound-game-id> <house-of-loki-game-id>` and retain its JSON output in the operator log. The command checks both game titles and applies all three updates in one transaction. Restart the API afterward. Other games owned by that account use its current display name unless they have an explicit override.
+`set-creators` writes the display names in `OGM_CREATOR_NAMES` to the database. Put the setting in `api.env`, never in the
+repository: `OGM_CREATOR_NAMES={"accounts":{"<account id>":"<name>"},"games":{"<game id>":"<name>"}}`. A game without a name of
+its own shows its owner's. Stop the API, back up the database, run
+`node --env-file=$HOME/.config/ogm/env/api.env services/api/dist/operator/set-creators.js`, and start the API again. Don't
+source the file in a shell, which takes the quotes out of the JSON. The command writes all names or, when an ID is unknown,
+none. Without the setting it changes nothing. Names written before stay as they are.
 
 ### Coordinate web and API releases
 

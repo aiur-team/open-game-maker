@@ -2,6 +2,9 @@ import type { ControlDecl } from '@ogm/contracts/game';
 
 import type { CheckContext, CheckResult, OpenOptions, Session } from '../types.js';
 
+/** For a build whose `ready` has no `editor` list, and so says nothing about its hooks. */
+export const OLDER_SDK = 'the build is made with an SDK that does not say what the editor can do with it';
+
 export type Outcome = Omit<CheckResult, 'id' | 'name'>;
 
 export const pass = (detail: string, artifacts?: string[]): Outcome => ({ status: 'pass', detail, artifacts });

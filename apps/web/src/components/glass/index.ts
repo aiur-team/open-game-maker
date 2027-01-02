@@ -85,7 +85,13 @@ export { GlassLoadingRows } from './GlassLoadingRows';
 export { GlassSpinner } from './GlassSpinner';
 export { GlassFontPreview, GlassFontStyles, GlassPickCapacity, GlassStepDots } from './GlassNewGame';
 export { GlassBoardDots, GlassBoardOption } from './GlassBoardShell';
-export { GlassBackgroundPreview, GlassLogoLoading, GlassLogoOption, GlassLogoPreview } from './GlassLogo';
+export {
+  GlassBackgroundPreview,
+  GlassLogoLoading,
+  GlassLogoOffer,
+  GlassLogoOption,
+  GlassLogoPreview,
+} from './GlassLogo';
 export {
   GlassDevAction,
   GlassDevControl,

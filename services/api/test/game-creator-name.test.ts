@@ -30,6 +30,6 @@ it('uses the current owner name unless a game has an override', () => {
   expect(gameCreatorName(db, game())).toBe('Kit');
   db.update(schema.user).set({ name: 'Uncle Kit' }).where(eq(schema.user.id, 'owner')).run();
   expect(gameCreatorName(db, game())).toBe('Uncle Kit');
-  db.update(schema.games).set({ creatorName: 'Finn' }).where(eq(schema.games.id, 'game')).run();
-  expect(gameCreatorName(db, game())).toBe('Finn');
+  db.update(schema.games).set({ creatorName: 'Pip' }).where(eq(schema.games.id, 'game')).run();
+  expect(gameCreatorName(db, game())).toBe('Pip');
 });

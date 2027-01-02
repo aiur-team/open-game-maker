@@ -141,6 +141,60 @@
       ]
     },
     {
+      "name": "going-live-phone",
+      "shows": "The approved change is on its way to players",
+      "sizes": [
+        "390x844"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Promoting\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "live-phone",
+      "shows": "Players have the change",
+      "sizes": [
+        "390x844"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Live\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "not-live-phone",
+      "shows": "The change could not go live",
+      "sizes": [
+        "390x844"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Failed\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
       "name": "working-landscape",
       "shows": "The change is being built",
       "sizes": [
@@ -270,6 +324,60 @@
       ]
     },
     {
+      "name": "going-live-landscape",
+      "shows": "The approved change is on its way to players",
+      "sizes": [
+        "844x390"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Promoting\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "live-landscape",
+      "shows": "Players have the change",
+      "sizes": [
+        "844x390"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Live\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "not-live-landscape",
+      "shows": "The change could not go live",
+      "sizes": [
+        "844x390"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Failed\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
       "name": "working-desktop",
       "shows": "The change is being built",
       "sizes": [
@@ -392,6 +500,60 @@
         },
         {
           "click": "button:text-is(\"Thumbs down\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "going-live-desktop",
+      "shows": "The approved change is on its way to players",
+      "sizes": [
+        "1440x900"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Promoting\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "live-desktop",
+      "shows": "Players have the change",
+      "sizes": [
+        "1440x900"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Live\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "not-live-desktop",
+      "shows": "The change could not go live",
+      "sizes": [
+        "1440x900"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Failed\")"
         },
         {
           "show": ".board-preview > .ev"

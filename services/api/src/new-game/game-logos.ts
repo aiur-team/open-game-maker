@@ -4,13 +4,13 @@ import { inArray } from 'drizzle-orm';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
-import type { GameRow } from '../games/games.js';
+import { type GameRow, isOwner } from '../games/games.js';
 import type { GameMedia } from '../games/media.js';
 import { userHasOwnerRights } from '../games/review-admin.js';
 import { backgroundPortrait, portraitVariantId } from './background-portrait.js';
 import { backgroundFile } from './backgrounds.js';
 import { storedLogoProvenance } from './logo-provenance.js';
-import { findRequest, logoMeta, settleLogoOptions, type LogoRequest } from './logos.js';
+import { findRequest, logoMeta, previewPath, settleLogoOptions, type LogoRequest } from './logos.js';
 
 const table = schema.newGameLogoRequests;
 type LogoSelection = NonNullable<GameRow['newGameLogo']>;
@@ -65,12 +65,7 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
       return undefined;
     }
     /* One that was there when it was chosen was checked then, and stays when its maker is no owner any more. */
-    if (
-      awaiting &&
-      (!userHasOwnerRights(deps.db, game, row.ownerId) ||
-        row.title !== awaiting.title ||
-        Date.parse(row.createdAt) > awaiting.expiresAt)
-    )
+    if (awaiting && (!userHasOwnerRights(deps.db, game, row.ownerId) || Date.parse(row.createdAt) > awaiting.expiresAt))
       return undefined;
     const request =
       index === null && row.status === 'pending' ? await settleLogoOptions(deps, row).catch(() => row) : row;
@@ -113,6 +108,37 @@ export async function gameLogoMedia(deps: AppDeps, game: GameRow, requests?: Rea
     logoUrl: media + gameLogoFile(logo.requestId, logo.index),
     logoMeta: logoMeta(logo.source),
   };
+}
+
+/** The logo of a game that got another name since, for its owner to make one with the new name from (#5212). */
+async function renamedLogo(
+  deps: AppDeps,
+  game: GameRow,
+  viewerId: string,
+  requests?: ReadonlyMap<string, LogoRequest>,
+) {
+  if (!isOwner(deps.db, game, viewerId)) return {};
+  const logo = await gameLogoSelection(deps, game, requests);
+  if (logo?.status !== 'ready') return {};
+  const row = requests?.get(logo.requestId) ?? findRequest(deps, logo.requestId);
+  if (row?.ownerId !== viewerId || row.title === game.title) return {};
+  const look = { ...(row.lookId ? { lookId: row.lookId } : {}), ...(row.vibe ? { vibe: row.vibe } : {}) };
+  const { requestId, index } = logo;
+  const background = game.newGameLogo?.background;
+  const url = previewPath(requestId, index);
+  return { renamedLogo: { requestId, index, ...(background ? { background } : {}), url, title: row.title, look } };
+}
+
+/** What a signed-in viewer gets of a game's art: its New Game logo and background, and the offer of a new logo. */
+export async function artworkWithLogo(
+  deps: AppDeps,
+  game: GameRow,
+  artwork: GameMedia | undefined,
+  viewerId: string,
+  requests?: ReadonlyMap<string, LogoRequest>,
+) {
+  const media = withWizardLogo(artwork, await gameLogoMedia(deps, game, requests));
+  return { ...media, ...(await renamedLogo(deps, game, viewerId, requests)) };
 }
 
 export async function gameLogoBytes(deps: AppDeps, game: GameRow, path: string): Promise<Buffer> {
