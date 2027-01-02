@@ -115,28 +115,38 @@ it('sees a picture that reaches the canvas only through blitFramebuffer, and lea
     }
   }
   const source = {};
+  const packing = {};
   class GL {
     FRAMEBUFFER_BINDING = 1;
     READ_FRAMEBUFFER_BINDING = 2;
     READ_FRAMEBUFFER = 3;
+    PIXEL_PACK_BUFFER_BINDING = 4;
+    PIXEL_PACK_BUFFER = 5;
     COLOR_BUFFER_BIT = 0x4000;
     drawingBufferWidth = 240;
     drawingBufferHeight = 160;
     canvas = new Canvas();
     target: object | null = null;
     read: object | null = source;
+    pack: object | null = packing;
     shown = false;
     /** Chromium: the first read or draw after the canvas was shown clears it; a copy does not. */
     stale = false;
     erased = 0;
     copied = false;
     getParameter(name: number) {
+      if (name === this.PIXEL_PACK_BUFFER_BINDING) return this.pack;
       return name === this.FRAMEBUFFER_BINDING ? this.target : this.read;
     }
     bindFramebuffer(_target: number, buffer: object | null) {
       this.read = buffer;
     }
+    bindBuffer(_target: number, buffer: object | null) {
+      this.pack = buffer;
+    }
     readPixels(x: number, _y: number, _w: number, _h: number, _format: number, _type: number, pixel: Uint8Array) {
+      // WebGL refuses to read into an array while a pack buffer is bound.
+      if (this.pack) return;
       if (this.read === null && this.stale) {
         if (this.copied) this.erased += 1;
         this.stale = false;
@@ -178,5 +188,6 @@ it('sees a picture that reaches the canvas only through blitFramebuffer, and lea
   expect(ready).toHaveBeenCalledOnce();
   expect(gl.read).toBe(source);
   expect(gl.erased).toBe(0);
+  expect(gl.pack).toBe(packing);
   expect(GL.prototype.blitFramebuffer).toBe(original);
 });

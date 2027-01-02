@@ -84,15 +84,18 @@ export function observeFirstFrame(
   return dispose;
 }
 
-/** A copy leaves its source bound for reading: read the canvas instead, then put the source back. */
+/** Read the canvas into an array: not the source a copy leaves bound, nor into a bound pack buffer. Put both back. */
 function readCanvas<T>(context: WebGLRenderingContext, read: () => T): T {
   const gl = context as WebGL2RenderingContext;
   const source = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+  const packing = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING) as WebGLBuffer | null;
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  if (packing) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   try {
     return read();
   } finally {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source);
+    if (packing) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, packing);
   }
 }
 

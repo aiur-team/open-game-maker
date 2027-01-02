@@ -26,6 +26,9 @@ async function copiedFrames() {
     gl.getParameter(gl.RENDERBUFFER_BINDING) as WebGLRenderbuffer,
   );
   gl.scissor(100, 0, 100, 100);
+  const packing = gl.createBuffer();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, packing);
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, 64, gl.STREAM_READ);
   const reported: number[] = [];
   for (let frame = 0; frame < 16; frame += 1) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, source);
@@ -44,8 +47,10 @@ async function copiedFrames() {
     reported.push(reports);
   }
   await Promise.resolve();
-  const sourceKept = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) === source;
-  return { early: reported[14], reports, sourceKept, error: gl.getError() };
+  const kept =
+    gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) === source &&
+    gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING) === packing;
+  return { early: reported[14], reports, kept, error: gl.getError() };
 }
 
 test('reports a picture that an engine copies to the canvas, and leaves it on the screen', async ({ page }) => {
@@ -58,7 +63,7 @@ test('reports a picture that an engine copies to the canvas, and leaves it on th
   });
   await page.setContent('<body style="margin:0"><canvas width="200" height="100"></canvas>');
   await page.addScriptTag({ content: outputFiles[0]!.text });
-  expect(await page.evaluate(copiedFrames)).toEqual({ early: 0, reports: 1, sourceKept: true, error: 0 });
+  expect(await page.evaluate(copiedFrames)).toEqual({ early: 0, reports: 1, kept: true, error: 0 });
   const shown = await page.screenshot({ clip: { x: 150, y: 50, width: 1, height: 1 } });
   const colour = await page.evaluate(async (png) => {
     const image = new Image();
