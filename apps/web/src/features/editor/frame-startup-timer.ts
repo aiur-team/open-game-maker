@@ -1,3 +1,5 @@
+import type { GameFrameState } from './frame';
+
 /** Runs its callback after a silence. It stays armed when it has fired, so `refresh` starts it again until `clear`. */
 export function startupTimer(isPaused: () => boolean) {
   let pending: { callback: () => void; timeout: number } | undefined;
@@ -24,3 +26,11 @@ export function startupTimer(isPaused: () => boolean) {
     },
   };
 }
+
+/**
+ * A frame says that its start failed: no news for a game that has drawn itself, or one that has said why before. Nor is
+ * the silence after it.
+ */
+export const startGoesOn = (code: string, { firstFrame, bridgeState, errorCode }: Omit<GameFrameState, 'dropped'>) =>
+  (code === 'frame-bootstrap' && (firstFrame === true || bridgeState === 'error')) ||
+  (code === 'ready-timeout' && errorCode === 'frame-bootstrap');

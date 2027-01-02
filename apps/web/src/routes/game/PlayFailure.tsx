@@ -18,14 +18,6 @@ const REASONS: Record<string, string | undefined> = {
   'load-no-progress': 'The game took too long to start.',
   apply_failed: undefined,
 };
-/** What the game screen reloads once by itself, keeping the loading picture: a stall, or a frame whose page never came. */
-export const RELOADED_ONCE = new Set([
-  'frame-bootstrap',
-  'ready-timeout',
-  'first-frame-stalled',
-  'load-stalled',
-  'load-no-progress',
-]);
 /** Trying again would end the same way. */
 const FINAL = new Set(['runtime-unsupported', 'runtime-out-of-memory']);
 

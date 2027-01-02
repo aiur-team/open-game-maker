@@ -198,6 +198,13 @@ function appRuntimeScript(url: string, file: { source: string; path: string; int
   const whenStarted = (run) => started.then(run);`;
 }
 
+/** How a start ends: left, or failed. Then the app starts the game again at once, not after a long silence. */
+const LEAVING = `    const close = () => { live = false; closePort(); };
+    const fail = () => {
+      if (live) window.parent.postMessage({ type: 'ogm.asset.failed' }, origin);
+      close();
+    };`;
+
 /** Public, unprivileged bootstrap: the proof binds a parent-owned port, never an asset request. */
 export async function frameBootstrap(
   request: Request,
@@ -248,7 +255,7 @@ ${fromApp ? appRuntimeScript(runtimeUrl!, external) : '  const start = takeStart
     const closePort = port.close.bind(port);
     const postMessage = port.postMessage.bind(port);
     let live = true;
-    const close = () => { live = false; closePort(); };
+${LEAVING}
     try {
       window.addEventListener('pagehide', (event) => { if (!event.persisted) close(); });
       postMessage({ type: 'ogm.asset.ready', proof });
@@ -257,11 +264,11 @@ ${fromApp ? appRuntimeScript(runtimeUrl!, external) : '  const start = takeStart
         try {
           Promise.resolve(whenStarted((start) => {
             if (!live) return;
-            if (!start) return close();
+            if (!start) return fail();
             return start({ port, gameId: ${JSON.stringify(gameId)}, buildId: ${JSON.stringify(buildId)},
               rootUrl: new URL('.', location.href).href, nonce: 'unused', appOrigin: origin });
-          })).catch(close);
-        } catch { close(); }
+          })).catch(fail);
+        } catch { fail(); }
       });
     } catch { close(); }
   }
