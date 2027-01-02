@@ -37,6 +37,8 @@ export class AccountGitHub {
   readonly others = new Map<string, { view: object; head?: string }>();
   /** Names GitHub says are taken without showing the repository. */
   readonly hidden = new Set<string>();
+  /** Set when the organization decides whether workflows run, and GitHub refuses to change it with this status. */
+  actionsPolicy: { enabled: boolean; status: number } | undefined;
   #handled = 0;
 
   constructor(readonly owner: string) {}
@@ -55,7 +57,7 @@ export class AccountGitHub {
       trees: new Map(),
       blobs: new Map(),
       labels: new Set(),
-      actions: true,
+      actions: this.actionsPolicy?.enabled ?? true,
       collaborators: new Map(),
       ...fields,
     };
@@ -172,7 +174,10 @@ export class AccountGitHub {
         repository.trees.set(sha, data.tree as Record<string, unknown>[]);
         return { sha };
       }
+      case 'GET actions/permissions':
+        return { enabled: repository.actions };
       case 'PUT actions/permissions':
+        if (this.actionsPolicy) throw new GitHubRequestError('github request failed', this.actionsPolicy.status);
         repository.actions = data.enabled === true;
         return undefined;
       case 'PUT collaborators/{username}':

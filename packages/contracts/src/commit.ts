@@ -371,6 +371,7 @@ export const CommitResult = z.discriminatedUnion('ok', [
   // `outside` says that a `save_version` was refused because somebody else pushed to the version's branch.
   // `unrelated` says that a `bring_offer` was refused because the repositories share no history.
   // `clashes` names the files of code that a `compare_offer` or `land_offer` could not join.
+  // `original` says that an import was refused for what its original on GitHub is, and nobody here can mend that.
   // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.
   z
     .object({
@@ -379,6 +380,7 @@ export const CommitResult = z.discriminatedUnion('ok', [
       moved: MainMovedSchema.optional(),
       outside: z.literal(true).optional(),
       unrelated: z.literal(true).optional(),
+      original: z.literal(true).optional(),
       clashes: z.array(z.string()).optional(),
     })
     .strict(),

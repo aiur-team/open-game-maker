@@ -197,13 +197,24 @@ async function forkedCommit(run: Run, context: OperationContext, source: ForkSou
   return { subject, tree, parents: [sha] };
 }
 
+/** An organization can turn workflows off for everyone, and then GitHub may refuse to turn them off here. */
+async function turnActionsOff(request: GitHubRequest, at: { owner: string; repo: string }): Promise<void> {
+  try {
+    await request('PUT /repos/{owner}/{repo}/actions/permissions', { ...at, enabled: false });
+  } catch (error) {
+    if (!(error instanceof GitHubRequestError) || ![403, 409, 422].includes(error.status ?? 0)) throw error;
+    const { data } = await request<{ enabled: boolean }>('GET /repos/{owner}/{repo}/actions/permissions', at);
+    if (data.enabled !== false) throw error;
+  }
+}
+
 /** Someone else's game as it is, with its history below one commit that says where it came from. */
 async function importedCommit(run: Run, upstream: Upstream): Promise<FirstCommit> {
   const { own, github } = run;
   const { owner, name } = run.record;
   const at = { owner, repo: name };
   /* The workflows that come with the game must not run here. */
-  await github.request('PUT /repos/{owner}/{repo}/actions/permissions', { ...at, enabled: false });
+  await turnActionsOff(github.request, at);
   await own.copyUpstream(upstream, { owner, name });
   const commit = await eventually(own, () => readCommit(github.request, at, upstream.sha));
   const subject = `import: ${upstream.owner}/${upstream.name}@${upstream.sha}`;

@@ -1,7 +1,7 @@
 import { AppNotInstalledError } from '../auth/app.js';
-import { CopyRefusedError } from '../copy-history.js';
+import { CopyRefusedError, CopyTooLargeError } from '../copy-history.js';
 import { GitHubRequestError } from '../github-request.js';
-import { readPublicRepository } from '../public-repositories.js';
+import { readHead, readPublicRepository } from '../public-repositories.js';
 import type { CommitResult, GitHubRequest } from '../types.js';
 import type { OperationContext } from './context.js';
 import { createGameRepository, NOT_SET_UP, refuse, type Refusal, type Upstream } from './create-game-repository.js';
@@ -10,22 +10,21 @@ import type { ExtractCommitOp } from './operation-types.js';
 const NO_ACCESS =
   'The game was copied, but this studio can’t give its agent account access to the copy. Whoever runs it has to allow that on GitHub. Then import the game again.';
 
+const TOO_LARGE = 'This repository is too large to import.';
+
+/** Only another original would help, so nobody who runs the studio is called. */
+const refuseOriginal = (detail: string): Refusal => ({ ...refuse(detail), original: true });
+
 const statusOf = (error: unknown) => (error instanceof GitHubRequestError ? error.status : undefined);
 
 /** The newest commit of a public repository, or why it cannot be copied. */
 async function readUpstream(request: GitHubRequest, repository: string): Promise<Upstream | Refusal> {
   const found = await readPublicRepository(request, repository);
-  if (!found) return refuse('GitHub shows no public repository with this name.');
-  if (found.tooLarge) return refuse('This repository is too large to import.');
+  if (!found) return refuseOriginal('GitHub shows no public repository with this name.');
+  if (found.tooLarge) return refuseOriginal(TOO_LARGE);
   const [owner, name] = found.repository.split('/') as [string, string];
-  try {
-    const route = 'GET /repos/{owner}/{repo}/commits/{ref}';
-    const { data } = await request<{ sha: string }>(route, { owner, repo: name, ref: `heads/${found.defaultBranch}` });
-    return { owner, name, sha: data.sha };
-  } catch (error) {
-    if ([404, 409, 422].includes(statusOf(error) ?? 0)) return refuse('This repository is empty.');
-    throw error;
-  }
+  const sha = await readHead(request, found);
+  return sha === undefined ? refuseOriginal('This repository is empty.') : { owner, name, sha };
 }
 
 /** Lets the agent account push to the copy. GitHub invites an account from outside, which the API then accepts. */
@@ -73,6 +72,7 @@ export async function importGameRepository(
     return (await inviteAgent(context, result.repository)) ?? result;
   } catch (error) {
     if (error instanceof AppNotInstalledError) return refuse(NOT_SET_UP, 'the GitHub App is not installed');
+    if (error instanceof CopyTooLargeError) return refuseOriginal(TOO_LARGE);
     if (error instanceof CopyRefusedError)
       return refuse(NOT_SET_UP, 'the GitHub App may not write the files of the copy');
     if (statusOf(error) === 403) return refuse(NOT_SET_UP, 'GitHub refused the App (403)');

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -22,6 +22,9 @@ export type CopyHistory = (
 /** Outside refs/heads and refs/tags, so the push starts no workflow of the copy. */
 const FORKED_FROM = 'refs/ogm/forked-from';
 const TIMEOUT_MS = 5 * 60_000;
+/** What an import copies at most, in kilobytes, by what GitHub says of it and by what arrives here. */
+export const MAX_COPY_KB = 1_000_000;
+const SIZE_CHECK_MS = 500;
 
 /** Git's own environment, which also carries the credential: a command line would show it to every process. */
 function gitEnvironment(token: string): Record<string, string> {
@@ -42,9 +45,10 @@ function gitEnvironment(token: string): Record<string, string> {
 }
 
 /** Runs git as the App and gives what it prints. */
-export function git(directory: string, token: string, args: string[]): Promise<string> {
+export function git(directory: string, token: string, args: string[], signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
-    const options = { cwd: directory, env: gitEnvironment(token), timeout: TIMEOUT_MS, maxBuffer: 256 * 1024 * 1024 };
+    const limits = { timeout: TIMEOUT_MS, maxBuffer: 256 * 1024 * 1024, ...(signal ? { signal } : {}) };
+    const options = { cwd: directory, env: gitEnvironment(token), ...limits };
     execFile('git', args, options, (error, stdout, stderr) => {
       if (error === null) return resolve(stdout.trim());
       const verb = args.find((arg, at) => !arg.startsWith('-') && args[at - 1] !== '-c');
@@ -124,29 +128,67 @@ export type CopyUpstream = (from: Place & { sha: string }, to: Place) => Promise
 
 /** GitHub does not let the App write this copy. */
 export class CopyRefusedError extends Error {}
+/** More arrived than an import may hold. */
+export class CopyTooLargeError extends Error {}
 
 /** Whether a failed push says that the App may not add workflow files, or may not write there at all. */
 export const refusesTheApp = (message: string): boolean =>
   /without `?workflows?`? permission|returned error: 403/iu.test(message);
 
+async function bytesIn(directory: string): Promise<number> {
+  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+  const sizes = entries.map(async (entry) => {
+    if (!entry.isFile()) return 0;
+    /* Git renames and removes its temporary files meanwhile. */
+    const found = await stat(join(entry.parentPath, entry.name)).catch(() => undefined);
+    return found?.size ?? 0;
+  });
+  return (await Promise.all(sizes)).reduce((sum, size) => sum + size, 0);
+}
+
+/** Fetches without a credential, and stops once the folder holds more than `maxBytes`: GitHub's own number can be old. */
+async function fetchWithin(directory: string, maxBytes: number, args: string[]): Promise<void> {
+  const stop = new AbortController();
+  const check = async () => {
+    if ((await bytesIn(directory)) > maxBytes) stop.abort();
+  };
+  const timer = setInterval(() => void check().catch(() => undefined), SIZE_CHECK_MS);
+  try {
+    await git(directory, '', ['fetch', '--quiet', '--no-tags', ...args], stop.signal);
+  } catch (error) {
+    throw stop.signal.aborted ? new CopyTooLargeError() : error;
+  } finally {
+    clearInterval(timer);
+  }
+  await check();
+  if (stop.signal.aborted) throw new CopyTooLargeError();
+}
+
 /**
  * Brings one commit of a public repository, with its history, into an import's repository. It is read without any
- * credential, so nothing that only the App can see is ever copied.
+ * credential, so nothing that only the App can see is ever copied. One at a time, so that at most one fills the disk.
  */
-export function upstreamCopier(options: GitAccess): CopyUpstream {
-  const url = options.url ?? repositoryUrl;
-  return async (from, to) => {
+export function upstreamCopier(options: GitAccess & { maxBytes?: number }): CopyUpstream {
+  const { url = repositoryUrl, maxBytes = MAX_COPY_KB * 1024 } = options;
+  const copy: CopyUpstream = async (from, to) => {
     const directory = options.temporary?.() ?? mkdtempSync(join(tmpdir(), 'ogm-import-'));
     try {
       await git(directory, '', ['init', '--quiet', '--bare']);
-      await git(directory, '', ['fetch', '--quiet', '--no-tags', url(from), from.sha]);
+      await fetchWithin(directory, maxBytes, [url(from), from.sha]);
       const push = ['push', '--quiet', url(to), `+${from.sha}:${FORKED_FROM}`];
       await git(directory, await options.token(to.owner), push).catch((error: unknown) => {
         const { message } = error as Error;
         throw refusesTheApp(message) ? new CopyRefusedError(message) : error;
       });
     } finally {
-      await rm(directory, { recursive: true, force: true });
+      /* A stopped git may still be writing its last file. */
+      await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
+  };
+  let last: Promise<unknown> = Promise.resolve();
+  return (from, to) => {
+    const next = last.then(() => copy(from, to));
+    last = next.catch(() => undefined);
+    return next;
   };
 }

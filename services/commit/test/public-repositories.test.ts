@@ -47,13 +47,47 @@ it('takes typed text as words, never as search instructions', async () => {
 });
 
 it('hides a private repository behind the same answer as a missing one', async () => {
-  const { search } = service(({ parameters }) => {
+  const { search } = service(({ route, parameters }) => {
+    if (route.endsWith('/commits/{ref}')) return { sha: 'a'.repeat(40) };
     if (parameters.repo === 'gone') throw new GitHubRequestError('missing', 404);
     return remote(`studio/${String(parameters.repo)}`, { private: parameters.repo === 'secret' });
   });
   expect(await search('studio', { repository: 'studio/secret' })).toEqual([]);
   expect(await search('studio', { repository: 'studio/gone' })).toEqual([]);
-  expect(await search('studio', { repository: 'studio/open' })).toMatchObject([{ repository: 'studio/open' }]);
+  const [open] = await search('studio', { repository: 'studio/open' });
+  expect(open).toMatchObject({ repository: 'studio/open', tooLarge: false });
+  expect(open).not.toHaveProperty('empty');
+});
+
+it('says when the repository of an exact name has no commit', async () => {
+  const { search, calls } = service(({ route }) => {
+    if (route.endsWith('/commits/{ref}')) throw new GitHubRequestError('github request failed', 409);
+    return remote('a/lantern', { default_branch: 'trunk' });
+  });
+  expect(await search('studio', { repository: 'a/lantern' })).toMatchObject([{ empty: true }]);
+  expect(calls.at(-1)?.parameters).toEqual({ owner: 'a', repo: 'lantern', ref: 'heads/trunk' });
+});
+
+it('counts exact names apart from words, so typing never blocks an import, nor the other way round', async () => {
+  let refused = '';
+  const { search, clock } = service(({ route }) => {
+    if (refused !== '' && route.includes(refused)) throw new GitHubRateLimitError();
+    return route.includes('/search/') ? { items: [] } : { ...remote('a/lantern'), sha: 'a'.repeat(40) };
+  });
+  const busy = { retryAfterSec: 60 };
+  for (let at = 0; at < 25; at += 1) await search('studio', { text: `game ${at}` });
+  await expect(search('studio', { text: 'one more' })).rejects.toMatchObject(busy);
+  for (let at = 0; at < 40; at += 1) expect(await search('studio', { repository: `a/game-${at}` })).toHaveLength(1);
+  await expect(search('studio', { repository: 'a/one-more' })).rejects.toMatchObject(busy);
+
+  clock.now += 60_001;
+  refused = '/search/';
+  await expect(search('studio', { text: 'castle' })).rejects.toMatchObject(busy);
+  expect(await search('studio', { repository: 'a/castle' })).toHaveLength(1);
+  clock.now += 60_001;
+  refused = '/repos/';
+  await expect(search('studio', { repository: 'a/tower' })).rejects.toMatchObject(busy);
+  expect(await search('studio', { text: 'tower' })).toEqual([]);
 });
 
 it('asks GitHub once for the same words, and again after a failure or some minutes', async () => {

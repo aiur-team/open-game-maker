@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AppNotInstalledError } from '../src/auth/app.js';
-import { CopyRefusedError } from '../src/copy-history.js';
+import { CopyRefusedError, CopyTooLargeError } from '../src/copy-history.js';
 import { GameRepositoryRecords } from '../src/game-repository-record.js';
 import { GitHubRequestError } from '../src/github-request.js';
 import type { OperationContext } from '../src/ops/context.js';
@@ -96,6 +96,12 @@ describe('an import from a public repository', () => {
     },
   );
 
+  it.each([403, 409])('goes on when the organization has already turned workflows off (%i)', async (status) => {
+    account.actionsPolicy = { enabled: false, status };
+    expect(await run()).toMatchObject({ ok: true });
+    expectFinishedCopy();
+  });
+
   it('answers a repeat with the same copy, also when the original is gone', async () => {
     const first = await run();
     account.others.clear();
@@ -147,8 +153,19 @@ describe('an import that cannot be made', () => {
   ])('says so and makes nothing when the original %s', async (_why, other, words) => {
     account.others.clear();
     if (other) account.others.set('someone/lantern-game', other);
-    expect(await detail()).toContain(words);
+    const result = await run();
+    expect(result).toMatchObject({ ok: false, original: true });
+    expect(result.ok ? '' : result.verdict.reasons[0]!.detail).toContain(words);
     expect(account.repositories).toEqual([]);
+  });
+
+  it('blames the original, not the studio, when its history turns out too large', async () => {
+    const ctx = context();
+    ctx.ownRepositories!.copyUpstream = async () => Promise.reject(new CopyTooLargeError());
+    expect(await run(ctx)).toMatchObject({
+      ...{ ok: false, original: true },
+      verdict: { reasons: [{ detail: 'This repository is too large to import.' }] },
+    });
   });
 
   it('says that the studio is not set up when GitHub refuses the App', async () => {
@@ -157,6 +174,10 @@ describe('an import that cannot be made', () => {
     const missing = context();
     missing.app.forOwner = async () => Promise.reject(new AppNotInstalledError('studio'));
     expect(await detail(missing)).toContain(words);
+    account.actionsPolicy = { enabled: true, status: 403 };
+    expect(await detail()).toContain(words);
+    expect(account.get('lantern')!.commits.has(HEAD)).toBe(false);
+    account.actionsPolicy = undefined;
     const workflows = context();
     workflows.ownRepositories!.copyUpstream = async () => Promise.reject(new CopyRefusedError('no workflows'));
     expect(await detail(workflows)).toContain(words);

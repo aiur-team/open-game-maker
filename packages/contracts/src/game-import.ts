@@ -62,6 +62,8 @@ export const ImportableRepository = z.strictObject({
   defaultBranch: z.string(),
   /** More than the studio copies. */
   tooLarge: z.boolean(),
+  /** Nothing to copy. Only looked up for a repository asked for by its name. */
+  empty: z.literal(true).optional(),
 });
 export type ImportableRepository = z.infer<typeof ImportableRepository>;
 export const RepositorySearchAnswer = z.strictObject({ repositories: z.array(ImportableRepository).max(10) });
