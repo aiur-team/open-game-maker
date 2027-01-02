@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -8,6 +9,7 @@ import { creditsFromLock } from '@ogm/contracts/credits';
 import { build } from 'esbuild';
 import sharp from 'sharp';
 
+import { assetGamePaths } from '../asset-game-paths.js';
 import type { GmContext } from '../command.js';
 import { profileBudgetReports } from '../commands/build/assets/budget.js';
 import { assertNoSymlinks } from '../commands/build/assets/files.js';
@@ -42,8 +44,23 @@ async function maybeRead(path: string): Promise<Buffer | undefined> {
 }
 
 async function privateGameSource(cwd: string, temporary: string) {
-  const game = join(temporary, 'source');
-  await mkdir(game);
+  const { metadata, files } = assetGamePaths(cwd);
+  const overlay = files !== metadata;
+  const copy = join(temporary, 'source');
+  const game = overlay ? join(copy, 'ogm') : copy;
+  await mkdir(game, { recursive: true });
+  if (overlay) {
+    // The lock names files from the fork root, upstream's own among them. The copy keeps that layout (#3676).
+    for (const entry of (await readLock(cwd))?.assets ?? []) {
+      if (entry.source !== 'vendored') continue;
+      for (const { path } of [entry, ...(entry.files ?? [])]) {
+        if (path.startsWith('ogm/')) continue;
+        const original = childPath(files, path);
+        await assertNoSymlinks(files, original);
+        if (existsSync(original)) await cp(original, childPath(copy, path));
+      }
+    }
+  }
   // TMPDIR can be below the gamebuilder checkout. Each source entry is copied independently.
   const ownTemporary = relative(cwd, temporary).split(sep)[0];
   for (const entry of await readdir(cwd, { withFileTypes: true })) {
