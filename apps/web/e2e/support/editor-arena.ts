@@ -57,10 +57,14 @@ type Build = {
   drawsHeld?: boolean;
   drawsRings?: 'yes' | 'no' | 'fails';
   rewinds?: boolean;
+  asksForMenu?: boolean;
   light?: unknown;
 };
 
-async function routes(page: Page, { drawsHeld = false, drawsRings, rewinds = false, light }: Build) {
+async function routes(
+  page: Page,
+  { drawsHeld = false, drawsRings, rewinds = false, asksForMenu = false, light }: Build,
+) {
   bundle ??= bundled();
   const file = (type: string) => ({
     contentType: 'application/octet-stream',
@@ -69,7 +73,7 @@ async function routes(page: Page, { drawsHeld = false, drawsRings, rewinds = fal
   await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
     route.fulfill({
       ...file('text/html'),
-      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld};window.__drawsRings=${JSON.stringify(drawsRings)};window.__rewinds=${rewinds};window.__light=${JSON.stringify(light)}</script><script type="module" src="./arena-game.js"></script></body></html>`,
+      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld};window.__drawsRings=${JSON.stringify(drawsRings)};window.__rewinds=${rewinds};window.__asksForMenu=${asksForMenu};window.__light=${JSON.stringify(light)}</script><script type="module" src="./arena-game.js"></script></body></html>`,
     }),
   );
   await page.route('**/api/v1/artifacts/bytes/game/**/arena-game.js', async (route) =>

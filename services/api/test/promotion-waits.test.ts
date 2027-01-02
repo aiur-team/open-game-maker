@@ -151,10 +151,13 @@ it('ends a program that hangs together with what it started, and reads none of i
 function beside(status: string | undefined | Error, step: 'publishing' | 'promoting' = 'publishing') {
   const { deps } = setup();
   seedRelease(deps, 'build_1', true);
-  const built = { gitSha: 'b'.repeat(40), createdAt: new Date(Date.parse(now) + 1_000).toISOString() };
-  deps.db.update(schema.builds).set(built).run();
+  deps.db
+    .update(schema.builds)
+    .set({ gitSha: 'b'.repeat(40) })
+    .run();
   const row = { gameId, ticket: '12', roundId: 'r', sha, createdAt: now, stepAt: now, mergeSha: 'a'.repeat(40) };
-  addPromotion(deps.db, { ...row, step, mergedAt: now });
+  /* The version went out a second after the merge. */
+  addPromotion(deps.db, { ...row, step, mergedAt: new Date(Date.parse(now) - 1_000).toISOString() });
   const release = () => deps.db.update(schema.games).set({ publishedReleaseId: 'rel_build_1' }).run();
   const fake = fakeGitHub();
   const github: GitHubRequest = async (method, path, body) => {
@@ -185,6 +188,22 @@ it.each([
   }
   expect(edit()).toMatchObject(ends);
   expect(gm.mock.calls.map(([args]) => args[0])).toEqual(runs);
+});
+
+it('publishes an edit over an older build that only got a save since the merge', async () => {
+  const { deps, gm, github, release, edit } = beside('diverged');
+  const saved = deps.db.select().from(schema.releases).get()!;
+  const at = (seconds: number) => new Date(Date.parse(now) + seconds * 1_000).toISOString();
+  writePromotion(deps.db, { ...edit()!, mergedAt: at(1) });
+  deps.db
+    .insert(schema.releases)
+    .values({ ...saved, id: 'rel_save', seq: saved.seq + 1, version: '1.1.1', gitTag: 'save', publishedAt: at(2) })
+    .run();
+  release();
+  deps.db.update(schema.games).set({ publishedReleaseId: 'rel_save' }).run();
+  await createPromotions(deps, { github, gm, plays: async () => 'nobody', now: () => Date.parse(now) })();
+  expect(gm.mock.calls.map(([args]) => args[0])).toEqual(['publish']);
+  expect(edit()).toMatchObject({ step: 'promoting' });
 });
 
 it('goes on waiting for players while GitHub does not answer', async () => {

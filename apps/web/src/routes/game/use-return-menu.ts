@@ -9,6 +9,7 @@ const ASKED_LATE_MS = 1_000;
 type Options = {
   frame: GameFrameController | undefined;
   shown: boolean;
+  menuOpen?: boolean;
   releaseHold?(): void;
   mayResume?(): boolean;
 };
@@ -44,9 +45,10 @@ export function useReturnMenu(options: Options) {
       },
       /** Whether a game's request repeats the menu the player just closed. The game then goes on at once. */
       repeats() {
-        const { frame: asking, shown: running } = game.current;
+        const { frame: asking, shown: running, menuOpen } = game.current;
         const manifest = asking?.state().manifest;
-        if (!asking || typeof state.current !== 'number' || (manifest && !comeBackOf(manifest))) return false;
+        if (!asking || menuOpen || typeof state.current !== 'number' || (manifest && !comeBackOf(manifest)))
+          return false;
         if (running && performance.now() - state.current > ASKED_LATE_MS) return false;
         state.current = undefined; // Only once: the next request is a new pause.
         asking.menuResume?.();

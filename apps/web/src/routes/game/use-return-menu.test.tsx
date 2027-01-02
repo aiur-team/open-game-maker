@@ -8,11 +8,13 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
 const named = { comeBack: { run: ['local'] } };
-function open(manifest: object | undefined, shown: boolean) {
+function open(manifest: object | undefined, shown: boolean, menuOpen = false) {
   const menuResume = vi.fn();
   const resume = vi.fn();
   const frame = { state: () => ({ manifest }), menuResume, resume } as unknown as GameFrameController;
-  const hook = renderHook((now: boolean) => useReturnMenu({ frame, shown: now }), { initialProps: shown });
+  const hook = renderHook((now: boolean) => useReturnMenu({ frame, shown: now, menuOpen: now && menuOpen }), {
+    initialProps: shown,
+  });
   hook.result.current.opened();
   return { ...hook, menu: hook.result.current, menuResume, resume };
 }
@@ -40,6 +42,13 @@ it('counts a Resume made while the game loads from the moment it shows', () => {
   rerender(true);
   vi.advanceTimersByTime(500);
   expect(menu.repeats()).toBe(true);
+});
+
+it('says nothing while another menu is open', () => {
+  const { menu, menuResume } = open(named, true, true);
+  menu.closed();
+  expect(menu.repeats()).toBe(false);
+  expect(menuResume).not.toHaveBeenCalled();
 });
 
 it('forgets that menu once the game leaves the screen', () => {

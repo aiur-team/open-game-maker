@@ -64,7 +64,7 @@ export function useAwayPause({
   const latestSave = useRef<SaveData<unknown> | undefined>(undefined);
   const awaitingPersistence = useRef(false);
   const wasOpen = useRef(menuOpen);
-  const returnMenu = useReturnMenu({ frame, shown: captureSaves, releaseHold, mayResume });
+  const returnMenu = useReturnMenu({ frame, shown: captureSaves, menuOpen, releaseHold, mayResume });
   const openMenuRef = useRef(openMenu);
   openMenuRef.current = openMenu;
   const requestRoomPauseRef = useRef(requestRoomPause);
