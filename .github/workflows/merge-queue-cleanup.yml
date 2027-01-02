@@ -11,11 +11,11 @@ permissions:
   actions: write
   contents: read
 
-concurrency: merge-queue-cleanup
-
 jobs:
   cancel:
     name: cancel abandoned queue runs
+    # On the job, not the workflow: a run for an ordinary branch must not take the place of one that waits.
+    concurrency: merge-queue-cleanup
     if: ${{ github.event_name == 'merge_group' || startsWith(github.event.ref, 'gh-readonly-queue/') }}
     # GitHub's own runner: it must not wait behind the runs it is there to cancel.
     runs-on: ubuntu-24.04

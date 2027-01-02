@@ -63,6 +63,8 @@ it('runs from main on a runner the abandoned runs cannot hold, with no secret of
   const workflow = parse(text);
   expect(Object.keys(workflow.on)).toEqual(['merge_group', 'delete']);
   expect(workflow.permissions).toEqual({ actions: 'write', contents: 'read' });
+  expect(workflow.concurrency).toBeUndefined();
+  expect(workflow.jobs.cancel.concurrency).toBe('merge-queue-cleanup');
   expect(workflow.jobs.cancel['runs-on']).toBe('ubuntu-24.04');
   expect(workflow.jobs.cancel.steps[0].with.ref).toBe('main');
   expect(text).not.toContain('secrets.');
