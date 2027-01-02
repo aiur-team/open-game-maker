@@ -78,6 +78,14 @@ export function parityImage(a: Image, b: Image, box: Rect) {
   return { ssim, meanColour, pass: ssim >= PARITY_LIMITS.ssim && meanColour <= PARITY_LIMITS.meanColour };
 }
 
+/** How far a part is off, for the log: a difference that only another machine shows can't be measured here. */
+export function howFar({ delta, image, error }: PartResult): string {
+  const shift =
+    delta && Object.values(delta).some(Boolean) ? [`x ${delta.x} y ${delta.y} w ${delta.w} h ${delta.h}`] : [];
+  const look = image ? [`ssim ${image.ssim.toFixed(4)} colour ${image.meanColour.toFixed(2)}`] : [];
+  return ` [${[...shift, ...look, ...(error ? [error] : [])].join(' ')}]`;
+}
+
 /** Match every design part; a missing or malformed game box is a failure. */
 export function compareParts(
   design: Record<string, Rect>,
