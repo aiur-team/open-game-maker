@@ -1,7 +1,7 @@
-import type { GameManifest } from '@ogm/contracts/browser';
+import type { GameManifest, SaveData } from '@ogm/contracts/browser';
 import { readAway, type AwaySnapshot } from './away-pause';
 import { comeBackOf, comeBackSave } from './come-back';
-import { clearAway, storageKey } from './away-storage';
+import { clearAway, rememberStored, storageKey, wentOnFrom } from './away-storage';
 
 import { UnreadableSave } from '../../features/editor/save-api';
 import { askToast, pushToast } from '../../lib/notify/slice';
@@ -146,6 +146,9 @@ export function saveOptions(
   startOver = false,
 ) {
   const early = playerSaves && !startOver && !away?.save ? listEarly(playerSaves) : undefined;
+  const key = storageKey(gameId, expectedUserId);
+  /** The stored save this start goes on from, known once the game took it. */
+  let goesOnFrom: SaveData<unknown> | undefined;
   return {
     startupRestore: async (manifest: GameManifest) => {
       // OGM's coming-back rule (core 3985): a game that names its run never opens paused from the host's away note;
@@ -157,9 +160,13 @@ export function saveOptions(
       const local = await playerSaves?.local('auto');
       if (away?.save && !manifest.importedSave) {
         const save = comeBackSave(manifest, away.save, away.at ?? Date.now());
-        if (local && JSON.stringify(local.save) === JSON.stringify(away.save))
+        if (local && JSON.stringify(local.save) === JSON.stringify(away.save)) {
+          goesOnFrom = local.save;
           return room.current === undefined ? comeBackSave(manifest, local.save, away.at ?? Date.now()) : undefined;
-        await playerSaves?.protectUnversioned('auto');
+        }
+        // The run that went on from the stored save is newer than it, not another one the player must choose between.
+        if (local && local.state !== 'conflict' && wentOnFrom(key, local.save)) goesOnFrom = local.save;
+        else await playerSaves?.protectUnversioned('auto');
         return room.current === undefined ? save : undefined;
       }
       const useLocal = async () => {
@@ -169,6 +176,7 @@ export function saveOptions(
           throw new Error('local save incompatible');
         await assertImportedSaveCompatible(local.save, manifest);
         if (local.state === 'conflict') pushToast(SAVE_CONFLICT);
+        goesOnFrom = local.save;
         return room.current === undefined ? comeBackSave(manifest, local.save, away?.at) : undefined;
       };
       if (local && local.state !== 'cached') return useLocal();
@@ -180,6 +188,7 @@ export function saveOptions(
         throw error;
       }
       if (!stored) return undefined;
+      goesOnFrom = stored.save;
       return room.current === undefined ? comeBackSave(manifest, stored.save, stored.savedAt) : undefined;
     },
     onStartupRestoreError: (error: unknown) => {
@@ -196,6 +205,7 @@ export function saveOptions(
       if (room.current !== undefined) throw new Error('room changed during save restore');
       await playerSaves?.confirmRead('auto');
       if (room.current !== undefined) throw new Error('room changed during save restore');
+      if (goesOnFrom) rememberStored(key, goesOnFrom);
     },
     resumeAfterStartup: () => !awayHold?.current && !menu.current && document.visibilityState !== 'hidden',
   };

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
-import { clearAway, readAway, storageKey, type AwayScope } from './away-storage';
+import { clearAway, readAway, rememberStored, storageKey, type AwayScope } from './away-storage';
 import { useAwayEvents } from './use-away-events';
 import { useAwayNote } from './use-away-note';
+import { useLeavingSave } from './use-leaving-save';
 export { useEarlyAwayHold } from './early-away-hold';
 export { readAway, type AwayScope, type AwaySnapshot } from './away-storage';
 
@@ -52,8 +53,7 @@ export function useAwayPause({
   scope,
 }: AwayPauseOptions) {
   const key = storageKey(gameId, playerId);
-  const scopeUser = scope?.userId;
-  const scopeBranch = scope?.branch;
+  const { userId: scopeUser, branch: scopeBranch } = scope ?? {};
   const away = useRef(false);
   const note = useAwayNote({ frame, key, buildId, solo, scopeUser, scopeBranch });
   /** The game and build already checked for a snapshot, so a re-render does not restore twice. */
@@ -126,6 +126,7 @@ export function useAwayPause({
     });
   }, [buildId, captureSaves, frame, note]);
 
+  useLeavingSave({ frame, enabled: captureSaves && solo && gameId !== '', note, latestSave, restoredSave });
   useAwayEvents({
     frame,
     buildId,
@@ -165,7 +166,9 @@ export function useAwayPause({
   );
   const onSavePersisted = useCallback(
     (save: SaveData<unknown>, restored = false) => {
-      if (!isActiveFrame() || (!awaitingPersistence.current && !restored)) return;
+      if (!isActiveFrame()) return;
+      rememberStored(key, save);
+      if (!awaitingPersistence.current && !restored) return;
       const current = { saveSchemaVersion: save.saveSchemaVersion, data: save.data };
       if (restored) {
         latestSave.current = current;

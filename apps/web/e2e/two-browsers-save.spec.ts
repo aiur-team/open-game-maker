@@ -238,3 +238,31 @@ for (const keep of ['this device', 'the cloud'] as const) {
     }
   });
 }
+
+test('a reload in play goes on from where the player was, and its saves still reach the cloud (#5231)', async ({
+  page,
+  system,
+}) => {
+  test.setTimeout(300_000);
+  await signIn(page, system);
+  system.seedChat();
+  const a = await player(page, await system.seedEditor(), system);
+  await a.open();
+  await a.walk(1);
+  await a.pause();
+  const saved = await a.onScreen();
+  await expect.poll(a.cloud, { timeout: 30_000 }).toBeCloseTo(saved, 1);
+  await a.walk(1);
+  const left = await a.onScreen();
+  expect(left).toBeGreaterThan(saved + 0.3);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
+  await expect.poll(a.onScreen, { timeout: 60_000 }).toBeCloseTo(left, 1);
+  await a.walk(1);
+  await a.pause();
+  const next = await a.onScreen();
+  await expect.poll(a.cloud, { timeout: 60_000 }).toBeCloseTo(next, 1);
+  await expect(a.notice).toHaveCount(0);
+  expect(a.saidFailed()).toEqual([]);
+});

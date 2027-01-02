@@ -13,6 +13,7 @@ vi.mock('../../features/editor/api', () => api);
 import { saveOptions } from './startup-save';
 import type { PlayerSaves } from './player-saves';
 import type { AwaySnapshot } from './away-pause';
+import { rememberStored, storageKey, wentOnFrom } from './away-storage';
 
 const manifest = { saves: true, saveSchema: 1 } as GameManifest;
 afterEach(() => {
@@ -193,6 +194,32 @@ it('fences an unversioned away snapshot from overwriting a newer cloud head', as
   );
   await expect(options.startupRestore(manifest)).resolves.toEqual(save);
   expect(playerSaves.protectUnversioned).toHaveBeenCalledWith('auto');
+});
+
+it.each([
+  ['follows the stored save it went on from', 'queued', { level: 6 }, 0],
+  ['asks the player when another save was stored since', 'queued', { level: 5 }, 1],
+  ['asks the player while two saves still need a choice', 'conflict', { level: 6 }, 1],
+])('an away snapshot %s (#5231)', async (_name, state, data, protections) => {
+  sessionStorage.clear();
+  const save = { saveSchemaVersion: 1, data: { level: 7 } };
+  const stored = { saveSchemaVersion: 1, data };
+  const playerSaves = {
+    local: vi.fn().mockResolvedValue({ state, save: stored, headRevision: 3 }),
+    forManifest: vi.fn(),
+    protectUnversioned: vi.fn().mockResolvedValue(undefined),
+    confirmRead: vi.fn().mockResolvedValue(undefined),
+  } as unknown as PlayerSaves;
+  const key = storageKey('game', 'user');
+  rememberStored(key, { saveSchemaVersion: 1, data: { level: 6 } });
+  const away = { buildId: 'build', save };
+  const none = { current: undefined };
+  const options = saveOptions('game', none, { current: false }, away, undefined, undefined, playerSaves, 'user');
+  await expect(options.startupRestore(manifest)).resolves.toEqual(save);
+  expect(playerSaves.protectUnversioned).toHaveBeenCalledTimes(protections);
+  await options.onStartupRestoreSuccess();
+  // Nothing newer is stored yet, so a second reload goes on from the same one.
+  expect(wentOnFrom(key, { saveSchemaVersion: 1, data: { level: 6 } })).toBe(true);
 });
 
 it('uses a valid auto slot for an away marker with no snapshot while staying paused', async () => {

@@ -76,3 +76,40 @@ export function clearAway(key: string): void {
     // Nothing was stored.
   }
 }
+
+const storedKey = (key: string) => `${key}.stored`;
+
+/** Tells one save from another without keeping it a second time: its length and two 32-bit sums of its text. */
+function fingerprint({ saveSchemaVersion, data }: SaveData<unknown>): string | undefined {
+  if (isSaveBytes(data)) return undefined;
+  const text = JSON.stringify([saveSchemaVersion, data]);
+  let a = 0x811c9dc5;
+  let b = 5381;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    a = Math.imul(a ^ code, 0x01000193);
+    b = Math.imul(b, 33) ^ code;
+  }
+  return `${text.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+
+/** Remembers the save on this device that the run in this tab goes on from. */
+export function rememberStored(key: string, save: SaveData<unknown>): void {
+  try {
+    const print = fingerprint(save);
+    if (print === undefined) sessionStorage.removeItem(storedKey(key));
+    else sessionStorage.setItem(storedKey(key), print);
+  } catch {
+    // Without it the away save counts as one of unknown origin, as before.
+  }
+}
+
+/** Whether the run in this tab went on from exactly this stored save, so its away save may follow it. */
+export function wentOnFrom(key: string, save: SaveData<unknown>): boolean {
+  try {
+    const print = fingerprint(save);
+    return print !== undefined && sessionStorage.getItem(storedKey(key)) === print;
+  } catch {
+    return false;
+  }
+}
