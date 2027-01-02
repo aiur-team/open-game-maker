@@ -268,6 +268,14 @@ test('a reload in play goes on from where the player was, and its saves still re
   const left = await a.onScreen();
   expect(left).toBeGreaterThan(saved + 0.3);
 
+  /* The server on this machine answers in 4 ms, faster than a game draws a frame. Over a real line a page takes longer. */
+  await page.route(
+    (url) => url.pathname.startsWith('/g/') && url.origin === new URL(page.url()).origin,
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await route.continue();
+    },
+  );
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
   await expect.poll(a.onScreen, { timeout: 60_000 }).toBeCloseTo(left, 1);
