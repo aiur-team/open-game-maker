@@ -74,8 +74,10 @@ if [[ -z $email ]]; then
   [[ -n $host ]] || fail "no QA address: pass --email or set OGM_APP_ORIGIN in $env_dir/api.env" 65
   email=qa-health-$name@$host
 fi
-# Under the first maker's file names the second one would replace its session.
-[[ $email != qa-health-maker-2@* || $name == maker-2 ]] || fail 'the second maker signs in with --second' 64
+# Each maker keeps its own files: an address never goes under the other one's names.
+wanted=maker
+[[ $email != qa-health-maker-2@* ]] || wanted=maker-2
+[[ $wanted == "$name" ]] || fail 'the second maker, and only that one, signs in with --second' 64
 
 umask 077
 mkdir -p "$(dirname -- "$out")" || fail "cannot create $(dirname -- "$out")" 65

@@ -189,6 +189,9 @@ assert_grep 'SECOND-COOKIE' "$HOME/.config/ogm/qa/storage-maker-2.json"
 assert_not_grep 'SECOND-COOKIE' "$scratch/out"
 if "$session" --email qa-health-maker-2@app.example.test 2> "$scratch/err"; then fail 'the second maker signed in under the first one'; fi
 assert_grep 'signs in with --second' "$scratch/err"
+if "$session" --second --email qa-health-maker@app.example.test 2> "$scratch/err"; then fail 'the first maker signed in under the second one'; fi
+assert_grep 'signs in with --second' "$scratch/err"
+assert_grep 'OGM_QA_EMAIL=qa-health-maker-2@' "$OGM_ENV_DIR/qa-maker-2.env"
 cmp "$scratch/first-qa.env" "$OGM_ENV_DIR/qa.env"
 cmp "$scratch/shared-storage" "$storage"
 echo 'qa-session: ok'
