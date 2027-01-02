@@ -16,10 +16,16 @@ test('a click leaves the message bar where it is; a sent message glides to the r
   const refused = { status: 500, json: { error: 'internal' } };
   await openShell(page, 'Goblin Cellar', {
     routes: async (page) => {
-      for (const path of ['jobs', 'games/game/conversation/messages*'])
-        await page.route(`**/api/v1/${path}`, (route, request) =>
-          request.method() === 'POST' ? route.fulfill(refused) : route.fallback(),
-        );
+      await page.route('**/api/v1/jobs', (route, request) =>
+        request.method() === 'POST' ? route.fulfill(refused) : route.fallback(),
+      );
+      await page.route('**/api/v1/games/game/conversation/messages*', (route, request) =>
+        route.fulfill(
+          request.method() === 'POST'
+            ? refused
+            : { headers: { 'x-ogm-user-id': 'u1' }, json: { messages: [], nextAfter: 0 } },
+        ),
+      );
     },
   });
   const chat = page.locator('#edit-chat');
