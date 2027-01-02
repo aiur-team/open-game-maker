@@ -241,3 +241,30 @@ it('lists every build that waits, held or not', async () => {
   expect((await at.ask('pending')).body).toEqual({ builds: [] });
   expect((await at.app.request('/internal/operator/builds/pending')).status).toBe(401);
 });
+
+it('gives no player a held build of a game that has no version yet', async () => {
+  const at = await world();
+  await at.hold();
+  await at.turn();
+  expect(currentPublishedBuild(at.deps, ids.game)).toBeUndefined();
+  /* Nor when a newer build takes its place, which ends its wait. */
+  await at.replace();
+  await at.turn(fails());
+  expect(at.result()).toBe('skipped');
+  expect(currentPublishedBuild(at.deps, ids.game)).toBeUndefined();
+});
+
+it("holds a private game's build, which its players get without a version", async () => {
+  const at = await world();
+  at.deps.db.update(schema.games).set({ visibility: 'private' }).run();
+  at.deps.db.update(schema.publishChecks).set({ publishResult: 'skipped_private' }).run();
+  expect(await at.hold()).toMatchObject({ status: 200, body: { held: { by: 'kim' } } });
+  await at.turn();
+  expect(currentPublishedBuild(at.deps, ids.game)).toBeUndefined();
+  expect((await at.ask('pending')).body).toMatchObject({ builds: [{ buildId: ids.build, held: { by: 'kim' } }] });
+  expect(await at.release()).toMatchObject({ status: 200, body: { held: false, publishResult: 'skipped_private' } });
+  expect([currentPublishedBuild(at.deps, ids.game), at.versions()]).toEqual([ids.build, 0]);
+  expect((await at.ask('pending')).body).toEqual({ builds: [] });
+  /* Its players have it now. */
+  expect(await at.hold()).toMatchObject({ status: 409, body: { error: 'build_released' } });
+});

@@ -4,7 +4,7 @@ import { askBuilds, studioHost, whoAsks } from '../../studio-host.js';
 
 export const command: GmCommand = {
   name: 'build release',
-  summary: 'make the version of a held build that passed its input check',
+  summary: 'give players a held build that passed its input check',
   usage: '<build-id>',
   example: 'build release build_01',
   flags: {},
@@ -17,7 +17,9 @@ export const command: GmCommand = {
       path,
       whoAsks(),
     );
-    const { publishResult, held, errors } = answer;
+    const { held, errors } = answer;
+    /* A private game's players get its newest build without a version. */
+    const publishResult = answer.publishResult === 'skipped_private' ? 'published' : answer.publishResult;
     if (ctx.json) printJson(ctx, answer);
     else if (publishResult === 'published') ctx.out(`released ${id}`);
     else if (held)

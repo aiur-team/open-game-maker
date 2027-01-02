@@ -1,5 +1,5 @@
 import { schema } from '@ogm/db';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -10,7 +10,7 @@ import { parseBody } from '../app/validate.js';
 import { requireInputCheck } from '../input-checks/gate.js';
 import { inputCheckStatus } from '../input-checks/run.js';
 import { settleWaitingRelease } from '../input-checks/waiting.js';
-import { endHold, holdBuild, holdOf } from '../releases/build-hold.js';
+import { endHold, heldBack, holdBuild, holdOf, waitingPublishes } from '../releases/build-hold.js';
 import { ReleaseError } from '../releases/errors.js';
 import { requireGameBranch } from '../releases/preview.js';
 import { updatePublishResult } from '../releases/refused-release.js';
@@ -32,7 +32,7 @@ function buildFor(c: Context<ApiBindings>) {
   return build;
 }
 
-/** Every build of any game that waits for its input check or its release, the oldest first. */
+/** Every build of any game that waits for its input check, its release or the end of a hold, the oldest first. */
 function pendingBuilds(deps: AppDeps) {
   return deps.db
     .selectDistinct({
@@ -41,14 +41,17 @@ function pendingBuilds(deps: AppDeps) {
       buildId: builds.id,
       gitSha: builds.gitSha,
       createdAt: builds.createdAt,
+      result: publishChecks.publishResult,
     })
     .from(publishChecks)
     .innerJoin(builds, eq(builds.id, publishChecks.buildId))
     .innerJoin(games, eq(games.id, builds.gameId))
-    .where(eq(publishChecks.publishResult, 'pending'))
+    .where(inArray(publishChecks.publishResult, ['pending', 'skipped_private']))
     .orderBy(asc(builds.createdAt), asc(builds.id))
     .all()
-    .map((build) => {
+    .filter(({ result, buildId }) => result === 'pending' || heldBack(deps, buildId))
+    .map(({ game, gameId, buildId, gitSha, createdAt }) => {
+      const build = { game, gameId, buildId, gitSha, createdAt };
       const status = inputCheckStatus(deps, build.buildId);
       const reason = 'reason' in status ? { reason: status.reason } : {};
       return { ...build, inputCheck: status.state, ...reason, held: holdOf(deps, build.buildId) ?? null };
@@ -65,7 +68,8 @@ async function releaseHeld(deps: AppDeps, build: typeof builds.$inferSelect, by:
   /* Where the release check is on, it makes the version itself. */
   const byCheck = releaseCheckEnabled(deps);
   if (!byCheck) await settleWaitingRelease(deps, releaseRuntimeFor(deps), build.gameId, build.id, true);
-  const held = !byCheck && holdOf(deps, build.id) !== undefined;
+  /* A version that could not be made leaves the build held. A private game needs none: its players get the build now. */
+  const held = !byCheck && waitingPublishes(deps, build.id).length > 0 && holdOf(deps, build.id) !== undefined;
   if (!held) endHold(deps, build, by);
   const status = inputCheckStatus(deps, build.id);
   const rows = deps.db.select().from(publishChecks).where(eq(publishChecks.buildId, build.id)).all();

@@ -1376,7 +1376,8 @@ On the studio's host. `gm build pending` lists every build of every game that wa
 holds the new build from the start. Until the release its makers can play it as main's newest build, and players keep the
 version they have. `gm build release` makes the version. It is refused while the build has not passed its input check, and
 for good when a newer build took its place. Pressing Publish in the app releases a held build too. A build that is
-already released can't be held. The studio's log names who held and who released.
+already released can't be held. A private game's players get a build without a version, as soon as it passed; a hold keeps
+it from them too, and the release ends that. The studio's log names who held and who released.
 
 ## Build game assets
 

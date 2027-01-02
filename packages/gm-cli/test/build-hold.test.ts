@@ -41,6 +41,8 @@ it('says why a build is not held or released', async () => {
 it('releases a held build', async () => {
   const run = await onHost(['build', 'release', 'b_1'], 200, { publishResult: 'published', errors: [] });
   expect([run.code, run.out]).toEqual([0, ['released b_1']]);
+  const ofPrivate = await onHost(['build', 'release', 'b_1'], 200, { publishResult: 'skipped_private', errors: [] });
+  expect([ofPrivate.code, ofPrivate.out]).toEqual([0, ['released b_1']]);
 });
 
 it('lists what waits', async () => {
