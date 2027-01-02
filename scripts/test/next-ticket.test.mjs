@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { free, holder, readPlan } from '../next-ticket.mjs';
+import { free, holder, readAll, readPlan } from '../next-ticket.mjs';
 
 const body = (files, blocked = 'nothing') =>
   `Old text\n<!-- plan:2027-01-02 -->\n- Files: ${files.map((f) => `\`${f}\``).join(', ')}\n- Blocked by: ${blocked}\n- Works best on: a cloud agent\n`;
@@ -46,4 +46,39 @@ test('two agents that claim at once: the first keeps it, until it is released', 
 test('a worker that died does not block its ticket forever', () => {
   const dead = { body: 'Claimed by Ari', at: '2027-01-01T08:00:00Z' };
   assert.equal(holder([dead, ...said('Claimed by Kim')], now), 'Kim');
+});
+
+const refused = (stderr) => Object.assign(new Error('gh failed'), { stderr });
+/** GitHub's REST answers for 101 tickets and a pull request of the app, and a games repository that answers `games`. */
+const github = ({ core = [], games }) => (path) => {
+  const [, owner, repo] = path.split(/[/?]/);
+  const issues = repo === 'open-game-maker' ? core : games;
+  if (owner === 'aiur-team' || issues instanceof Error) throw owner === 'aiur-team' ? refused('(HTTP 403)') : issues;
+  const page = Number(new URLSearchParams(path.split('?')[1]).get('page'));
+  return JSON.stringify(page ? issues.slice((page - 1) * 100, page * 100) : {});
+};
+const issue = (number, more) => ({
+  number, title: `T${number}`, html_url: `https://example.test/${number}`, body: body([`src/${number}.ts`]),
+  labels: [{ name: 'agent:queued' }], issue_dependencies_summary: { blocked_by: 0, blocking: 0, total_blocked_by: 4 }, ...more,
+});
+
+test('tickets come over REST, from every page, under the name this machine may use', () => {
+  const core = Array.from({ length: 103 }, (_, index) => issue(index + 1));
+  core[0].pull_request = {};
+  core[1].issue_dependencies_summary.blocked_by = 1;
+  core[102].issue_dependencies_summary.blocking = 2;
+  const { tickets, closed } = readAll(github({ core, games: [issue(7)] }));
+  assert.deepEqual(closed, []);
+  assert.equal(tickets.length, 103);
+  assert.equal(tickets[0].name, 'its-everdred/open-game-maker');
+  assert.deepEqual(numbers(tickets).slice(0, 3), [103, 3, 4]);
+});
+
+test('without the games repository the tickets of the app are listed; anything else unreadable is an error', () => {
+  const core = [issue(1)];
+  const { tickets, closed } = readAll(github({ core, games: refused('Not Found (HTTP 404)') }));
+  assert.deepEqual([closed, numbers(tickets)], [['games'], [1]]);
+  assert.throws(() => readAll(github({ core: refused('(HTTP 403)'), games: [] })), /no access/);
+  assert.throws(() => readAll(github({ core, games: refused('API rate limit exceeded (HTTP 403)') })));
+  assert.throws(() => readAll(github({ core, games: refused('HTTP 502') })));
 });
