@@ -9,7 +9,7 @@ import { catalogue, installCatalogue } from './support/catalogue-page';
 import { reviewGameId } from './support/game-menu-data';
 import { sheetTests } from './support/sheet-table';
 import { installReviewTaskFixtures } from './support/task-fixtures';
-import { pressPad } from './support/test-pad';
+import { installPad, pressPad } from './support/test-pad';
 import { openVersions } from './support/versions-window';
 
 /* The part of the table of every sheet (#4961) that opens from the games list, the catalogue and Settings. */
@@ -207,3 +207,33 @@ for (const { title, todo, run } of sheetTests([
   { name: 'People, game invites, budgets and costs', todo: 'needs an admin and their data, as in admin.spec.ts' },
 ]))
   (todo ? test.fixme : test)(title, ({ page }) => run(page));
+
+/* The Settings tabs, Budget among them, have no chat bar (chat-bar.spec.ts); an admin's tools do. */
+test("a controller reaches the chat bar's last button while a tool's row lies under the bar", async ({ page }) => {
+  await installPad(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installList(page, 'creator');
+  const mail = Array.from({ length: 30 }, (_, index) => ({
+    id: `m_${index}`,
+    to: 'casey@example.com',
+    subject: `Invitation ${index}`,
+    text: 'Hello',
+    createdAt: '2026-11-01T08:00:00.000Z',
+    openedAt: null,
+  }));
+  const answers = {
+    me: { user: { id: 'u1', email: 'kim@example.com' }, platformRole: 'admin', capability: 'creator' },
+    'admin/mail*': { mail },
+    'me/executor/thread': { conversation_id: 'conv', can_send: true },
+  };
+  for (const [path, json] of Object.entries(answers))
+    await page.route(`**/api/v1/${path}`, (route) => route.fulfill({ json }));
+  await page.goto('/settings/tools/mail');
+  await expect(button(page, /^Invitation 29/)).toBeAttached();
+  const bar = page.locator('.executor-chat-bar').getByRole('button');
+  await bar.first().focus();
+  for (const index of [1, 2]) {
+    await pressPad(page, 15);
+    await expect(bar.nth(index)).toBeFocused();
+  }
+});

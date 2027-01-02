@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import type { DesignDoc } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import { sha256Canonical } from '@ogm/design-log';
 import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 
@@ -57,7 +58,7 @@ export async function world() {
       branchId: ids.main,
       buildId: ids.build,
       headRev: 0,
-      sha256: 'f'.repeat(64),
+      sha256: sha256Canonical({ entries: {}, entityOps: {} }),
       entriesJson: '[]',
       entityOpsJson: '[]',
       foldSha,

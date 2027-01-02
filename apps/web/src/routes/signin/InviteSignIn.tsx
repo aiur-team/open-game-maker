@@ -7,8 +7,8 @@ import { TOWN_POSTER } from '../title/TitleTown';
 import './invite-signin.css';
 
 /**
- * What an invitation lets its friend do, as the allow list names it. Today only a room link and a play invitation's mail
- * open this page, so SignInScreen passes `player`.
+ * What an invitation lets its friend do, as the allow list names it. An invitation from Admin names it in its link; a
+ * room link and a play invitation's mail are always for a player.
  */
 export type InviteRole = 'player' | 'maker' | 'admin';
 
@@ -18,6 +18,9 @@ const heading: Record<InviteRole, string> = {
   maker: 'You’re invited to make games',
   admin: 'You’re invited as an admin',
 };
+
+export const inviteRole = (value: string | null): InviteRole | null =>
+  value !== null && Object.hasOwn(heading, value) ? (value as InviteRole) : null;
 
 /**
  * Sign-in for somebody who opened an invite (Join.dc.html, #3946). It only draws: SignInScreen sends the same link and

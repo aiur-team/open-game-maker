@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { linkedRoundTask, taskCommandId, taskItem } from './support/task-fixtures';
 import { expectSameInEveryTheme } from './support/themes';
 
@@ -157,6 +157,7 @@ async function installLocalRoutes(page: Page) {
     if (url.pathname === '/api/v1/games') return json(route, { games });
     /* He may edit Dusk Helm, so `?mode=edit` shows its editor and the editor's menu. */
     if (url.pathname === `/api/v1/games/${helmId}`) return json(route, { ...games[0], canEdit: true });
+    if (url.pathname === '/api/v1/jobs/j_road') return json(route, job);
     if (url.pathname === '/api/v1/jobs')
       return json(route, { jobs: url.searchParams.get('gameId') === cellarId ? [] : [job] });
     if (url.pathname === '/api/v1/me/tasks') return json(route, { tasks: scopeTasks(url.origin), incomplete: false });
@@ -366,3 +367,100 @@ test('shows the pending and answered states when a task decision is made', async
   await tasks.getByRole('button', { name: /^Past Requests/ }).click();
   await expect(tasks.locator('.past .pill', { hasText: 'Blue forest' })).toBeVisible();
 });
+
+/** Two games with a task of the same number each, and their requests. */
+async function installTwoGames(page: Page) {
+  await installLocalRoutes(page);
+  const worker = (ticket: string, title: string) => ({ ticket, title, percent: 40, etaSeconds: null, last: 'Working' });
+  for (const [id, workers] of [
+    [helmId, [worker('41', 'Forest road'), worker('42', 'Knight armour')]],
+    [cellarId, [worker('41', 'Dungeon doors')]],
+  ] as const)
+    await page.route(`**/api/v1/games/${id}/workers*`, (route) => json(route, { workers }));
+  await page.route('**/api/v1/me/open-work', (route) => json(route, { work: [], stale: false }));
+}
+
+const scopes = [
+  { name: 'this chat', from: 'chat', tasks: ['Forest road'], requests: ['Which road?'] },
+  {
+    ...{ name: 'this game', from: `/g/${helmId}?mode=edit&test` },
+    ...{ tasks: ['Forest road', 'Knight armour'], requests: ['Which road?', 'Which knight?'] },
+  },
+  {
+    ...{ name: 'all games', from: '/all?test' },
+    tasks: ['Forest road', 'Knight armour', 'Dungeon doors'],
+    requests: ['Which road?', 'Which knight?', 'Which dungeon?'],
+  },
+];
+const everything = scopes[2]!;
+
+// #2957: with two games, each scope shows only its own rows, and no row is both a task and a request.
+for (const { width, height, by } of [
+  { width: 390, height: 844, by: 'touch' },
+  { width: 844, height: 390, by: 'controller' },
+  { width: 1440, height: 900, by: 'keys' },
+])
+  test.describe(`two games at ${width}x${height} by ${by}`, () => {
+    test.use({ hasTouch: by === 'touch', viewport: { width, height } });
+    for (const scope of scopes)
+      test(`${scope.name} lists its own tasks and requests`, async ({ page, isMobile }, info) => {
+        test.skip(isMobile, 'each test sets its own viewport');
+        if (by === 'controller') await installPad(page);
+        await installTwoGames(page);
+        await page.goto(scope.from === 'chat' ? '/all?test' : scope.from);
+        if (scope.from === 'chat') {
+          await page.waitForFunction(() => Boolean(window.__ogmHost?.get('jobs')));
+          await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
+        }
+        const press = async (name: string | RegExp, within: Page | Locator = page) => {
+          const button = within.getByRole('button', { name, exact: true });
+          await expect(button).toBeVisible();
+          if (by === 'touch') return button.tap();
+          /* A screen that just opened takes the focus once. */
+          await expect(async () => {
+            await button.focus();
+            await page.waitForTimeout(150);
+            await expect(button).toBeFocused({ timeout: 1 });
+          }).toPass();
+          if (by === 'keys') return button.press('Enter');
+          /* The app has seen the button up, so that this is a press. */
+          await expect(page.locator('html[data-pad-read]')).toHaveCount(1);
+          await page.evaluate(() => window.dispatchEvent(new Event('test:pad-confirm')));
+        };
+        /* Sideways the first game stands open over the whole page, the menu button included. */
+        if (scope === everything && by === 'controller') await press('Close game');
+        await press('Menu');
+        await press(/^Requests, .* open$/);
+        const list = page.getByRole('dialog', { name: 'Tasks' });
+        const shows = async (part: Locator, own: string[], all: string[], other: string[]) => {
+          for (const row of own) await expect(part.getByText(row).first()).toBeVisible();
+          for (const row of [...all.filter((item) => !own.includes(item)), ...other])
+            await expect(part.getByText(row)).toHaveCount(0);
+        };
+        /* One chat or game shows both under each other; all games has a switch between them. */
+        const both = scope !== everything;
+        const part = (name: string) => (both ? list.getByRole('region', { name, exact: true }) : list);
+        await shows(part('Requests'), scope.requests, everything.requests, everything.tasks);
+        await page.screenshot({ path: info.outputPath('requests.png') });
+        if (!both) await press(/^Tasks/, list.getByRole('group', { name: 'List' }));
+        /* A chat has one task, which stands above its requests without a heading. */
+        if (scope.from === 'chat') await shows(list, scope.tasks, everything.tasks, []);
+        else await shows(part('Tasks'), scope.tasks, everything.tasks, everything.requests);
+        await page.screenshot({ path: info.outputPath('tasks.png') });
+      });
+  });
+
+/** A controller whose confirm button is down for two readings after `test:pad-confirm`. */
+const installPad = (page: Page) =>
+  page.addInitScript(() => {
+    let down = 0;
+    window.addEventListener('test:pad-confirm', () => (down = 2));
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => {
+        const pressed = down > 0;
+        down = Math.max(0, down - 1);
+        document.documentElement.dataset.padRead = '';
+        return [{ index: 0, axes: [0, 0, 0, 0], buttons: [{ pressed, value: Number(pressed) }] }];
+      },
+    });
+  });

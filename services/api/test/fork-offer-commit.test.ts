@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 it('brings what is offered into the original’s repository, after what still waited for its commit', async () => {
-  const { deps, forkId, offer, rows, kinds, brought } = await ownRepositories();
+  const { deps, forkId, set, offer, rows, kinds, brought } = await ownRepositories();
   awaitCommit(deps.db, forkId, 'preset', 'fast');
   expect((await offer({ title: 'Kevin’s lighter gravity' })).status).toBe(201);
   expect(kinds()).toEqual(['save_editor_files', 'bring_offer']);
@@ -35,9 +35,14 @@ it('brings what is offered into the original’s repository, after what still wa
   const [row] = rows();
   expect(op).toMatchObject({ gameId: ids.game, copyId: forkId, offer: `offer/${row!.id}` });
   expect(op).not.toHaveProperty('from');
+  expect(op).toHaveProperty('unreleased', true);
   expect((JSON.parse(op!.design) as DesignDoc).globals['world.gravity']).toBe(4);
   expect(JSON.stringify(op)).not.toMatch(/kevin|maker/iu);
   expect(row).toMatchObject({ offeredCommit: OFFERED, broughtAt: now });
+  /* Its owner lets everyone read what isn't released yet. */
+  set(forkId, { unreleasedInGit: true });
+  await offer();
+  expect(brought()[1]).not.toHaveProperty('unreleased');
 });
 
 it('works as before while the switch is off', async () => {

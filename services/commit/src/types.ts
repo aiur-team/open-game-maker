@@ -41,6 +41,8 @@ export type AuthenticatedGitHub = {
 export type GitHubApp = {
   forOwner(owner: string, signal?: AbortSignal): Promise<AuthenticatedGitHub>;
   identity(): Promise<GitHubIdentity>;
+  /** Whether the App may administer repositories of this account, as GitHub has it now: an organization lets it create them. */
+  administers?(owner: string, signal?: AbortSignal): Promise<boolean>;
 };
 
 export type GitHubInstallations = {

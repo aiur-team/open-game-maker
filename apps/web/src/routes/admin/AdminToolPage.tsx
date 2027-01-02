@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 
 import { Icon } from '../../components/Icon';
 import { GlassOrb, GlassPinnedNav } from '../../components/glass';
-import { useControllerNavigation } from '../../lib/input/controller-navigation';
+import { useControllerBack } from '../../lib/input/controller-navigation';
 import kit from '../glass-kit.module.css';
 import '../settings/settings.css';
 import './admin-tool.css';
@@ -21,7 +21,7 @@ export function AdminToolPage({
   const navigate = useNavigate();
   const page = useRef<HTMLDivElement>(null);
   const goBack = useCallback(() => (typeof back === 'string' ? navigate(back) : back()), [navigate, back]);
-  useControllerNavigation(page, true, goBack);
+  useControllerBack(page, true, goBack);
   return (
     <div ref={page} className="settings-admin-tool settings-screen settings-glass">
       <div className={kit.glows} data-settings-glow aria-hidden="true">

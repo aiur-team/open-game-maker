@@ -1,6 +1,9 @@
+import { resolve } from 'node:path';
+
 import { profileSchema } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { overlayFolder } from '../../outbox.js';
 import { exportPortable } from '../../portable-export/bundle.js';
 import { refuseSharedLinks } from '../../shared-links.js';
 
@@ -21,15 +24,20 @@ export const command: GmCommand = {
     if (args.length) throw new UsageError('Portable export takes no positional arguments', usage);
     const profile = profileSchema.safeParse(flags.profile);
     if (!profile.success) throw new UsageError('Select a supported profile with --profile', usage);
-    refuseSharedLinks(ctx.cwd);
+    const game = overlayFolder(ctx.cwd) ?? ctx.cwd;
+    refuseSharedLinks(game);
     const value = (flag: string) => (typeof flags[flag] === 'string' ? flags[flag] : undefined);
+    const typed = (path?: string) => (path === undefined ? undefined : resolve(ctx.cwd, path));
     try {
-      const result = await exportPortable(ctx, {
-        profile: profile.data,
-        out: value('out'),
-        buildId: value('build-id'),
-        save: value('save'),
-      });
+      const result = await exportPortable(
+        { ...ctx, cwd: game },
+        {
+          profile: profile.data,
+          out: typed(value('out')),
+          buildId: value('build-id'),
+          save: typed(value('save')),
+        },
+      );
       if (ctx.json) ctx.out(JSON.stringify({ ok: true, ...result }));
       else ctx.out(`Exported ${result.manifest.title} for ${profile.data} to ${result.outputDir}`);
       return EXIT.ok;

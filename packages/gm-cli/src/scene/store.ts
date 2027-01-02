@@ -21,6 +21,8 @@ import {
 } from '@gm/sdk/hd2d/schemas';
 import { z } from 'zod';
 
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
+
 import { CommandError, UsageError } from '../command.js';
 import { workspaceRoot } from '../outbox.js';
 
@@ -35,7 +37,7 @@ const hd2dSchemas = {
   particles: z.record(z.string(), particleEffectSchema),
 } satisfies Record<SceneHd2dSection, z.ZodType>;
 
-/** `games/<game>/` in a monorepo, or the root of a one-game repository. */
+/** `games/<game>/` in a monorepo, the root of a one-game repository, or `ogm/` in an overlay fork. */
 export function sceneRef(cwd: string, game: string, scene: string): SceneRef {
   for (const [name, value] of [
     ['game', game],
@@ -46,6 +48,8 @@ export function sceneRef(cwd: string, game: string, scene: string): SceneRef {
     }
   }
   const root = workspaceRoot(cwd);
+  const overlay = overlayDirectory(root);
+  if (overlay) return { root, gameDir: overlay, game, scene };
   const nested = join(root, 'games', game);
   if (existsSync(join(nested, 'gm.manifest.json'))) return { root, gameDir: nested, game, scene };
   if (existsSync(join(root, 'gm.manifest.json'))) return { root, gameDir: root, game, scene };

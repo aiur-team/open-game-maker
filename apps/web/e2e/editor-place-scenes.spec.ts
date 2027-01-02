@@ -13,6 +13,7 @@ import {
   type Point,
 } from './support/editor-arena';
 import { cardsOf, model, openNewScene } from './support/scene-editor';
+import { installPad, pressPad } from './support/test-pad';
 
 /*
  * Cards go from the drawer onto an open map scene and onto the level a game is showing (#3016). The app, the scene
@@ -146,4 +147,25 @@ test('a card on the level becomes a thing in the game’s design', async ({ page
   await expect(card(page, 'Crate')).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => (await arenaGame(page)).level).toEqual(['crate']);
   expect(transactions).toHaveLength(1);
+});
+
+test('a controller draws walls with the brush', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'the same on both');
+  await installPad(page);
+  const { saved } = await openNewScene(page, ['wall']);
+  const [A, LEFT] = [0, 14];
+  await button(page, 'Brush').focus();
+  await pressPad(page, A);
+  await expect(button(page, 'Brush')).toHaveAttribute('aria-pressed', 'true');
+  await card(page, 'Wall').focus();
+  await pressPad(page, A);
+  await expect(card(page, 'Wall')).toHaveAttribute('aria-pressed', 'true');
+  const surface = page.getByRole('application', { name: 'Place Wall' });
+  await surface.focus();
+  /* Each press of A paints the cell under the cursor. */
+  for (let wall = 0; wall < 3; wall++) {
+    if (wall) for (let step = 0; step < 2; step++) await pressPad(page, LEFT);
+    await pressPad(page, A);
+  }
+  expect(await saved()).toHaveLength(3);
 });

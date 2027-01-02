@@ -25,6 +25,7 @@ import {
   workingLine,
   type WorkingLine,
 } from './chat-work';
+import { useTaskHandoff } from './handoff/useTaskHandoff';
 import { startGameConversationVoice, type OpenGameVoice } from './game-conversation-voice';
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
@@ -50,6 +51,8 @@ type GameConversationProps = {
   initialDraft?: string;
   dictationTarget?: VoiceTarget;
   onOpenJob?(jobId: string): void;
+  /** The editor's chat: a request that becomes its own task goes into the menu instead of staying as a line. */
+  handsToMenu?: boolean;
   onReply?(at: string): void;
   onSent?(): void;
   /** Called once the stored conversation holds a turn, so the creator has sent before. */
@@ -82,6 +85,7 @@ export function GameConversation({
   initialDraft,
   dictationTarget,
   onOpenJob,
+  handsToMenu = false,
   onReply,
   onSent,
   onHistory,
@@ -146,6 +150,8 @@ export function GameConversation({
   const openGameVoice: OpenGameVoice = (sessionId, callbacks) =>
     startGameConversationVoice(sessionId, { send: sendVoice, observe, spoken: changes.spoken }, callbacks, queries);
   const work = useChatWork(turns, viewerId);
+  const isRead = !loading && !historyError;
+  const handed = useTaskHandoff({ on: handsToMenu, gameId, viewerId, turns, work, isRead, onOpenJob });
   const working = workingLine(turns, work);
   const hasTurns = turns.length > 0;
   useEffect(() => {
@@ -277,8 +283,9 @@ export function GameConversation({
                 <p>{refusalLine(turn.admissionError)}</p>
               </GlassChatMessage>
             )}
+            {handed(turn) ?? null}
             <TurnWork
-              started={startedTitle(turn, job)}
+              started={handsToMenu ? undefined : startedTitle(turn, job)}
               result={resultLine(job, title) ?? (waitingForWorker(job) ? preflightFailureLine(job) : undefined)}
               isDone={job?.state === 'done'}
               onOpen={turn.jobId && onOpenJob ? () => onOpenJob(turn.jobId!) : undefined}
