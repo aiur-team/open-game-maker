@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { createGameRow } from '../../src/games/games.js';
 import { readQaState } from '../../src/qa/state.js';
+import { deleteQaNewGame } from '../../src/qa/unprovisioned-games.js';
 import { INTERNAL_TOKEN, makeApp, makeDeps } from '../helpers.js';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -68,4 +69,42 @@ it.each([
   expect(await response.json()).toMatchObject({ error });
   expect(remote).not.toHaveBeenCalled();
   expect([find(game.id), find(other.id)]).toEqual(before);
+});
+
+it('lists and removes what the second test maker made, with the same checks', async () => {
+  const deps = makeDeps();
+  const { app } = await makeApp(deps);
+  const headers = { 'content-type': 'application/json', 'x-ogm-internal': INTERNAL_TOKEN };
+  const signIn = async (role: string) => {
+    const email = `qa-health-${role}@app.example.test`;
+    const body = JSON.stringify({ email });
+    expect((await app.request('/internal/qa/session', { method: 'POST', headers, body })).status).toBe(200);
+    return deps.db.select().from(schema.user).where(eq(schema.user.email, email)).get()!.id;
+  };
+  await signIn('maker');
+  const second = await signIn('maker-2');
+  const game = createGameRow(deps.db, { ownerId: second, title: 'Second', repoVisibility: 'private' });
+  const listed = async () =>
+    ((await (await app.request('/internal/qa/new-games', { headers })).json()) as { games: { id: string }[] }).games;
+  const path = `/internal/qa/new-games/${game.id}`;
+  const report = async () => (await app.request(path, { headers })).status;
+  const allowed = (values: Partial<typeof schema.allowedUsers.$inferInsert>) =>
+    deps.db
+      .update(schema.allowedUsers)
+      .set(values)
+      .where(eq(schema.allowedUsers.email, 'qa-health-maker-2@app.example.test'))
+      .run();
+
+  expect(await listed()).toEqual([{ id: game.id }]);
+  expect(await report()).toBe(200);
+  /* An address that a person holds, or another role, is no test maker. */
+  allowed({ addedBy: 'a-person' });
+  expect([await listed(), await report()]).toEqual([[], 404]);
+  allowed({ addedBy: 'qa-health', role: 'player' });
+  expect([await listed(), await report()]).toEqual([[], 404]);
+  allowed({ role: 'maker' });
+
+  const expected = { folder: game.githubPath!, repo: 'instance/games', jobs: [], tickets: [], sessions: [] };
+  deleteQaNewGame(deps.db, game.id, expected, deps.config);
+  expect(await listed()).toEqual([]);
 });

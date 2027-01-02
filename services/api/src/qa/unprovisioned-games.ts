@@ -9,25 +9,33 @@ import { readQaState } from './state.js';
 
 type QaConfig = Pick<AppDeps['config'], 'appOrigin' | 'instanceRepo'>;
 
-function fixedMaker(db: Db, config: QaConfig) {
-  const qa = readQaState(db);
-  if (!qa || qa.email !== qaAccountEmail('maker', config.appOrigin)) throw new HttpError(404, 'qa_account_missing');
+/** The user id of a fixed test maker, while its address is still a test account with a maker's role. */
+function makerId(db: Db, role: 'maker' | 'maker-2', config: QaConfig): string | undefined {
+  const email = qaAccountEmail(role, config.appOrigin);
   const account = db
-    .select({ role: schema.allowedUsers.role, addedBy: schema.allowedUsers.addedBy })
+    .select({ id: schema.user.id, role: schema.allowedUsers.role, addedBy: schema.allowedUsers.addedBy })
     .from(schema.allowedUsers)
     .innerJoin(schema.user, eq(schema.allowedUsers.email, sql`lower(${schema.user.email})`))
-    .where(and(eq(schema.user.id, qa.userId), eq(schema.allowedUsers.email, qa.email)))
+    .where(eq(schema.allowedUsers.email, email))
     .get();
-  if (!account || account.role !== 'maker' || !isQaAddedBy(account.addedBy))
+  return account?.role === 'maker' && isQaAddedBy(account.addedBy) ? account.id : undefined;
+}
+
+/** The fixed test makers and the first one's review game, which stays. The second may not be there. */
+function fixedMakers(db: Db, config: QaConfig) {
+  const qa = readQaState(db);
+  const first = makerId(db, 'maker', config);
+  if (!qa || first === undefined || qa.userId !== first || qa.email !== qaAccountEmail('maker', config.appOrigin))
     throw new HttpError(404, 'qa_account_missing');
-  return qa;
+  const second = makerId(db, 'maker-2', config);
+  return { gameId: qa.gameId, userIds: second === undefined ? [first] : [first, second] };
 }
 
 // Verify the DB identity before the host can act on the report, and again inside the deletion transaction.
 function cleanupTarget(db: Db, id: string, config: QaConfig) {
-  const qa = fixedMaker(db, config);
+  const qa = fixedMakers(db, config);
   const game = db.select().from(schema.games).where(eq(schema.games.id, id)).get();
-  if (!game || game.id === qa.gameId || game.ownerId !== qa.userId || !game.test)
+  if (!game || game.id === qa.gameId || !qa.userIds.includes(game.ownerId) || !game.test)
     throw new HttpError(404, 'qa_game_not_found');
   const slug = game.slug;
   if (slug === null || slug.length > 48 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug))
@@ -52,11 +60,11 @@ function cleanupTarget(db: Db, id: string, config: QaConfig) {
 
 /** A snapshot lets the host identify every maker-owned row, including ones that fail cleanup verification. */
 export function listNewQaGames(db: Db, config: QaConfig) {
-  const qa = fixedMaker(db, config);
+  const qa = fixedMakers(db, config);
   return db
     .select({ id: schema.games.id })
     .from(schema.games)
-    .where(and(eq(schema.games.ownerId, qa.userId), ne(schema.games.id, qa.gameId)))
+    .where(and(inArray(schema.games.ownerId, qa.userIds), ne(schema.games.id, qa.gameId)))
     .all();
 }
 
