@@ -1,20 +1,8 @@
-import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import {
-  accessSync,
-  constants,
-  existsSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import process from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
 
 import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { decodeCatalogCursor } from './catalog-cursor.js';
@@ -29,8 +17,10 @@ import {
 import { catalogueFtsMatch } from './catalog-fts-query.js';
 import { browserTablesMeta, currentTables, hitsSearch } from './catalog-hits.js';
 import { LEAN_REDUCED, leanOf } from './catalog-snapshot-projection.js';
-import { CATALOG_SEARCH_BUSY_EXIT, CatalogSearchBusyError, withFullCatalogSearchLock } from './catalog-search-lock.js';
-import { INDEX_PATH } from './index-constants.js';
+import { refreshDetached } from './catalog-refresh-start.js';
+import { CatalogSearchBusyError, withFullCatalogSearchLock } from './catalog-search-lock.js';
+import { CATALOG_SNAPSHOT_PATH, INDEX_PATH } from './index-constants.js';
+import { indexFile, writableIndexFile } from './index-files.js';
 import { ensureIndexDirectory, lockIndex } from './index-lock.js';
 import { legacyInputsUnchanged } from './catalog-inputs.js';
 import {
@@ -40,6 +30,7 @@ import {
   indexStampsCurrent,
   publishedIdentity,
   sameIdentity,
+  type Identity,
 } from './id-index.js';
 import {
   catalogBrowseStats,
@@ -61,10 +52,7 @@ import type { CardIndex, ResolvedCard } from './types.js';
 import { USED_IN_PATH } from './used-in.js';
 import { tagsOfPack } from './pack-tags.js';
 
-/** The persisted search projection: rebuilt by `gm packs index`, or in the background once a search finds it stale. */
-export const CATALOG_SNAPSHOT_PATH = join('index', 'catalog-search.sqlite');
-/** Held by the detached rebuild a search starts, so concurrent searches never rebuild the snapshot twice. */
-const REBUILD_LOCK = '.catalog-search.lock';
+export { CATALOG_SNAPSHOT_PATH } from './index-constants.js';
 /** The last detached rebuild's error, removed when one succeeds. */
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
 const SNAPSHOT_VERSION = '10'; // 10: measured loudness, peak and loop points of audio.
@@ -108,9 +96,9 @@ function recoveredToolPreview(catalogue: CatalogIndex, asset: CatalogAsset): str
   return previews?.sheet ?? previews?.thumb;
 }
 
-function stamp(root: string, path: string): Dep {
+function stamp(root: string, path: string, staged?: string): Dep {
   try {
-    const info = statSync(join(root, path));
+    const info = statSync(path === INDEX_PATH ? indexFile(root, path, staged) : join(root, path));
     return [path, info.mtimeMs, info.size];
   } catch {
     return [path, -1, -1];
@@ -118,7 +106,7 @@ function stamp(root: string, path: string): Dep {
 }
 
 /** Inputs whose change invalidates the snapshot; uncarded extracted trees are versioned, so their roots suffice. */
-function dependencies(root: string, catalogue: CatalogIndex, index: CardIndex): Set<string> {
+function dependencies(root: string, catalogue: CatalogIndex, index: CardIndex, staged?: string): Set<string> {
   // Compatibility or status changes can make a previously filtered tool discoverable.
   const tools = index.cards.filter((card) => card.card_type === 'asset' && card.kind === 'tool');
   return new Set([
@@ -128,7 +116,7 @@ function dependencies(root: string, catalogue: CatalogIndex, index: CardIndex): 
     TOOLS_PACK_MANIFEST,
     ...catalogue.packs.map((pack) => join('packs', pack.id, 'pack.json')),
     ...catalogue.uncardedRoots,
-    ...indexedCardSources(root, tools),
+    ...indexedCardSources(root, tools, staged),
     ...(index.inputs ?? []).filter((path) => path.startsWith(TOOL_CARD_DIRECTORY)),
     ...catalogue.toolRecoveryInputs,
   ]);
@@ -148,25 +136,76 @@ export function isCatalogSnapshotPublished(root: string): boolean {
   }
 }
 
+/** The first input that is not as the snapshot recorded it. */
+function changedInput(root: string, deps: readonly Dep[], except?: string): string | undefined {
+  return deps.find(([path, mtime, size]) => {
+    if (path === except) return false;
+    const [, currentTime, currentSize] = stamp(root, path);
+    return mtime !== currentTime || size !== currentSize;
+  })?.[0];
+}
+
+/** Refuse a staged snapshot whose inputs changed while its set was built; its own card index is not live yet. */
+export function assertStagedInputs(root: string, staged: string): void {
+  const db = new DatabaseSync(indexFile(root, CATALOG_SNAPSHOT_PATH, staged), { readOnly: true });
+  try {
+    const { value } = db.prepare("SELECT value FROM meta WHERE key = 'deps'").get() as { value: string };
+    const changed = changedInput(root, JSON.parse(value) as Dep[], INDEX_PATH);
+    if (changed) throw new Error(`${changed} changed while the index set was being built`);
+  } finally {
+    db.close();
+  }
+}
+
+/** Replace the live snapshot of an unchanged card index, unless a newer one of the same index is there. */
+async function installSnapshot(
+  root: string,
+  temporary: string,
+  deps: readonly Dep[],
+  built: number,
+  identity: Identity | undefined,
+): Promise<void> {
+  const release = await lockIndex(root);
+  if (!release) throw new Error('Could not lock catalogue snapshot publication');
+  try {
+    if (identity && !sameIdentity(statSync(join(root, INDEX_PATH)), identity))
+      throw new Error(`${INDEX_PATH} changed while the catalogue snapshot was being built`);
+    const current = openCatalogPublication(root);
+    current?.db.close();
+    if (current && (!identity || current.cardIdentity === JSON.stringify(identity)) && current.built > built) {
+      unlinkSync(temporary);
+      return;
+    }
+    const superseded = changedInput(root, deps);
+    if (superseded) throw new Error(`${superseded} changed while the catalogue snapshot was being built`);
+    // Resolved under the lock: a set switched in since the build started has another folder.
+    renameSync(temporary, writableIndexFile(root, CATALOG_SNAPSHOT_PATH));
+  } finally {
+    await release();
+  }
+}
+
 /**
  * Write the snapshot atomically beside the card index. `built` is when the caller started reading the inputs: an
  * input changed after it was read during the build, so the write is refused rather than stamped fresh (#1771 review).
- * Throws when the library is read-only or an input changed.
+ * Throws when the library is read-only or an input changed. With `staged` it joins the card index in that folder and
+ * nothing live changes.
  */
 export async function writeCatalogSnapshot(
   root: string,
   catalogue: CatalogIndex,
   index: CardIndex,
   built: number,
+  staged?: string,
 ): Promise<string> {
   // The card index is rewritten here; compare other mtimes at Date.now()'s millisecond resolution (#2378).
-  const deps = [...dependencies(root, catalogue, index)].map((path) => stamp(root, path));
+  const deps = [...dependencies(root, catalogue, index, staged)].map((path) => stamp(root, path, staged));
   const identity = publishedIdentity.get(index);
   const cardIdentity = JSON.stringify(identity ?? null);
   const changed = deps.find(([path, mtimeMs]) => path !== INDEX_PATH && Math.floor(mtimeMs) > built);
   if (changed) throw new Error(`${changed[0]} changed while the catalogue snapshot was being built`);
   const directory = ensureIndexDirectory(root);
-  const target = join(root, CATALOG_SNAPSHOT_PATH);
+  const target = writableIndexFile(root, CATALOG_SNAPSHOT_PATH, staged);
   const temporary = join(directory, `.catalog-search.${process.pid}.${randomUUID()}.tmp`);
   const db = new DatabaseSync(temporary);
   try {
@@ -271,26 +310,8 @@ export async function writeCatalogSnapshot(
     for (const [key, value] of Object.entries(meta)) put.run(key, value);
     db.exec('COMMIT');
     db.close();
-    const release = await lockIndex(root);
-    if (!release) throw new Error('Could not lock catalogue snapshot publication');
-    try {
-      if (identity && !sameIdentity(statSync(join(root, INDEX_PATH)), identity))
-        throw new Error(`${INDEX_PATH} changed while the catalogue snapshot was being built`);
-      const current = openCatalogPublication(root);
-      current?.db.close();
-      if (current && (!identity || current.cardIdentity === cardIdentity) && current.built > built) {
-        unlinkSync(temporary);
-        return target;
-      }
-      const superseded = deps.find(([path, mtime, size]) => {
-        const [, currentTime, currentSize] = stamp(root, path);
-        return mtime !== currentTime || size !== currentSize;
-      });
-      if (superseded) throw new Error(`${superseded[0]} changed while the catalogue snapshot was being built`);
-      renameSync(temporary, target);
-    } finally {
-      await release();
-    }
+    if (staged) renameSync(temporary, target);
+    else await installSnapshot(root, temporary, deps, built, identity);
   } catch (error) {
     if (db.isOpen) db.close();
     try {
@@ -680,13 +701,24 @@ function searchSnapshot(
   });
 }
 
-/** The card index and catalogue as they are now, and when reading them started. */
-async function loadInputs(root: string): Promise<{ index: CardIndex; catalogue: CatalogIndex; started: number }> {
+/** The card index and catalogue as they are now, and how to save them as one complete set. */
+async function loadInputs(
+  root: string,
+): Promise<{ index: CardIndex; catalogue: CatalogIndex; save: () => Promise<unknown> }> {
   const started = Date.now();
   // Loaded only to rebuild: a fresh snapshot's search must not pay for the card loaders' imports (#1896).
-  const [{ loadIndex }, { loadCatalog }] = await Promise.all([import('./build.js'), import('./catalog-load.js')]);
-  const index = await loadIndex(root);
-  return { index, catalogue: await loadCatalog(root, index), started };
+  const [{ currentIndex }, { loadCatalog }, { publishIndexSet }] = await Promise.all([
+    import('./build.js'),
+    import('./catalog-load.js'),
+    import('./index-set.js'),
+  ]);
+  const { index, saved, sampledAt } = await currentIndex(root);
+  const catalogue = await loadCatalog(root, index);
+  const save = () =>
+    saved
+      ? writeCatalogSnapshot(root, catalogue, index, started)
+      : publishIndexSet(root, index, started, { catalogue, sampledAt });
+  return { index, catalogue, save };
 }
 
 /**
@@ -702,45 +734,12 @@ export async function refreshCatalogSnapshot(root: string, requested: number): P
     // Directory stamps miss in-place card edits, so `fresh` alone cannot prove the requested change is in it.
     // Missing browser summaries are handled by the controlled host index rebuild, not by CLI searches.
     if (open?.fresh && currentTables(open.meta) && Number(open.meta.built) >= requested) return;
-    const { index, catalogue, started } = await loadInputs(root);
-    await writeCatalogSnapshot(root, catalogue, index, started);
+    await (await loadInputs(root)).save();
     rmSync(log, { force: true });
   } catch (error) {
     writeFileSync(log, `${error instanceof Error ? error.message : String(error)}\n`);
     throw error;
   }
-}
-
-/**
- * Run the rebuild in a detached process, so it finishes and saves the snapshot even when the search that started it
- * is killed by its caller's timeout (#2448). With a usable snapshot, answer as soon as the refresh is spawned.
- * With no usable snapshot, wait for this rebuild or report contention immediately.
- */
-function refreshDetached(root: string, wait: boolean): Promise<'started' | 'busy' | 'unavailable'> {
-  try {
-    accessSync(join(root, 'index'), constants.W_OK);
-  } catch {
-    return Promise.resolve('unavailable');
-  }
-  const node = [
-    process.execPath,
-    fileURLToPath(new URL('../dist/catalog-refresh.js', import.meta.url)),
-    root,
-    // A missing snapshot is satisfied by any fresh one created before the refresh process opened it.
-    String(wait ? 0 : Date.now()),
-  ];
-  return new Promise((resolve) => {
-    const start = (command: string, args: string[], fallback?: () => void) => {
-      const child = spawn(command, args, { detached: true, stdio: 'ignore' });
-      child.on('error', () => (fallback ? fallback() : resolve('unavailable')));
-      if (wait) child.on('exit', (code) => resolve(code === CATALOG_SEARCH_BUSY_EXIT ? 'busy' : 'started'));
-      // A waiting search keeps the child referenced, or Node would exit with the search unsettled.
-      else child.on('spawn', () => resolve('started')).unref();
-    };
-    const lock = join(root, 'index', REBUILD_LOCK);
-    // The child also takes the full-search lock for hosts without flock and for in-process fallback searches.
-    start('flock', ['-n', '-E', String(CATALOG_SEARCH_BUSY_EXIT), lock, ...node], () => start(node[0]!, node.slice(1)));
-  });
 }
 
 /** The first line of the last background rebuild's error, when it failed after the snapshot was built. */
@@ -809,9 +808,9 @@ export async function searchCatalogue(
     if (refresh === 'busy') throw new CatalogSearchBusyError();
   }
   return withFullCatalogSearchLock(root, async () => {
-    const { index, catalogue, started } = await loadInputs(root);
+    const { index, catalogue, save } = await loadInputs(root);
     try {
-      await writeCatalogSnapshot(root, catalogue, index, started);
+      await save();
     } catch (error) {
       process.emitWarning(
         `catalogue search snapshot not written; searching in memory (${error instanceof Error ? error.message : String(error)})`,

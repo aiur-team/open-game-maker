@@ -7,11 +7,10 @@ import {
   buildMapIndex,
   carryPreviewBlobs,
   coverageTable,
-  loadCatalog,
   loadFamilies,
+  publishIndexSet,
   readPreviewBlobs,
   recompute,
-  writeCatalogSnapshot,
   writeFamilies,
   writeIndex,
   writeMapProjection,
@@ -122,14 +121,14 @@ async function runIndex(ctx: GmContext, flags: Record<string, unknown>): Promise
   if (previousBlobs) carryPreviewBlobs(previousBlobs, index);
   const familyReport = flags.families === true ? recompute(index, loadFamilies()) : null;
   if (familyReport && familyReport.failures.length === 0) writeFamilies(familyReport.families);
-  await writeIndex(root, index, started);
+  // Searches read the persisted catalogue snapshot instead of re-walking every pack per call (#1771). The snapshot and
+  // the card index go live together, so a stopped build leaves the last complete set (#4872).
+  if (existsSync(join(root, 'catalog.json'))) await publishIndexSet(root, index, started);
+  else await writeIndex(root, index, started);
   // The map-inspiration index is derived from the same cards + layout specs, so one command keeps both current.
   const { specs, invalid } = await indexedSpecs(root, index);
   const { maps, hidden } = buildMapIndex(index, specs, started);
   await writeMapProjection(root, maps, specs);
-  // Searches read this persisted catalogue snapshot instead of re-walking every pack per call (#1771).
-  if (existsSync(join(root, 'catalog.json')))
-    await writeCatalogSnapshot(root, await loadCatalog(root, index), index, started);
 
   const summary = {
     cards: index.cards.length,

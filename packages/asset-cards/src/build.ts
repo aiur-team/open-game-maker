@@ -1,38 +1,37 @@
-import { readFileSync } from 'node:fs';
-import { readdir, realpath, rename, stat, unlink, utimes } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { readdir, realpath, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import process from 'node:process';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import { checkDocuments, validateCard, type AssetCard } from '@ogm/contracts';
 
-import { readIndexJson, writeIndexJson } from './index-json.js';
+import { readIndexJson } from './index-json.js';
 import {
   buildInfo,
   identityOf,
   publishedIdentity,
-  publishedIndexStarted,
   readBuildInfo,
   restampIdIndex,
   sameIdentity,
   sourceDigest,
-  writeIdIndex,
   type BuildInfo,
   type CardSource as SampledSource,
   type Identity,
 } from './id-index.js';
 import { refreshIndex } from './index-refresh.js';
 import { captureStamps, type LibraryStamps } from './index-stamps.js';
-import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
-import { newerEquivalent } from './index-equivalent.js';
-import { ensureIndexDirectory, lockIndex } from './index-lock.js';
+import { refreshDetached } from './catalog-refresh-start.js';
+import { CARD_INDEX_VERSION, CATALOG_SNAPSHOT_PATH, INDEX_PATH } from './index-constants.js';
+import { lockIndex } from './index-lock.js';
+import { publishIndex } from './index-publish.js';
 import { carryPreviewBlobs, previewBlobsOf, readPreviewBlobs } from './preview-blobs.js';
 import { resolve } from './resolve.js';
 import { SoundSetCardSchema, type SoundSetCard } from './sound-set.js';
 import type { CardIndex, IndexError, ResolvedCard } from './types.js';
 
 export { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
+export { writeIndex } from './index-publish.js';
 const TOPS = ['packs', 'inspiration', 'sets'];
 const INDEX_IGNORE = '.indexignore';
 const PACK_ID = /^[a-z0-9][a-z0-9-]*$/;
@@ -288,59 +287,6 @@ export async function loadInspirationCard(root: string, id: string) {
   return { path, raw, card: resolve(raw, { [parent.id]: parent }), collectionPath, parent };
 }
 
-/**
- * Write the index atomically, then its sidecar when the index carries build facts. `sampledAt` backdates the file to
- * when its inputs were sampled, so a card changed after that still reads as newer than the index.
- */
-export async function writeIndex(
-  root: string,
-  index: CardIndex,
-  started?: number,
-  sampledAt?: number,
-): Promise<string> {
-  const release = await lockIndex(root);
-  if (!release) throw new Error('could not acquire the card index publication lock');
-  try {
-    return await publishIndex(root, index, started, sampledAt);
-  } finally {
-    await release();
-  }
-}
-
-async function publishIndex(root: string, index: CardIndex, started?: number, sampledAt?: number): Promise<string> {
-  const path = join(root, INDEX_PATH);
-  const directory = ensureIndexDirectory(root);
-  const temporary = join(directory, `.cards.index.${process.pid}.${randomUUID()}.tmp`);
-  const info = buildInfo.get(index);
-  if (info && started !== undefined && publishedIndexStarted(root) > started) {
-    throw new Error('a newer card index build has already published');
-  }
-  try {
-    // Equivalent resolved JSON can carry different source evidence. A build with source facts publishes both.
-    if (!info && started !== undefined && (await newerEquivalent(path, temporary, index, started))) {
-      const existing = identityOf(await stat(path));
-      await unlink(temporary);
-      publishedIdentity.set(index, existing);
-      return path;
-    }
-    await unlink(temporary).catch(() => undefined);
-    const offsets = await writeIndexJson(temporary, index);
-    if (sampledAt !== undefined) await utimes(temporary, new Date(), new Date(sampledAt));
-    const written = await stat(temporary);
-    await rename(temporary, path);
-    const published = await stat(path);
-    if (published.dev !== written.dev || published.ino !== written.ino)
-      throw new Error(`${INDEX_PATH} was replaced during publication`);
-    const identity = identityOf(published);
-    if (info) await writeIdIndex(root, index, info, offsets, identity, started ?? Date.now());
-    publishedIdentity.set(index, identity);
-  } catch (error) {
-    await unlink(temporary).catch(() => undefined);
-    throw error;
-  }
-  return path;
-}
-
 type Examined = {
   index: CardIndex;
   identity: Identity;
@@ -448,17 +394,55 @@ export async function isStale(root: string): Promise<boolean> {
   return (await examine(root))?.changed.length !== 0;
 }
 
+/** The index for the cards as they are now: the saved one, or one in memory built from it where that is possible. */
+async function currentFrom(root: string, base: Examined | null): Promise<CurrentIndex> {
+  if (base && base.changed.length === 0) {
+    publishedIdentity.set(base.index, base.identity);
+    return { index: base.index, saved: true };
+  }
+  const info = base && base.changed !== 'all' ? readBuildInfo(root, base.identity) : undefined;
+  const refreshed =
+    base && info && base.changed !== 'all'
+      ? await refreshIndex(root, base.index, info, base.groups, base.changed, base.stamps)
+      : undefined;
+  // Card files never carry the imported thumbnails, so re-read packs take them from the previous index (#3653).
+  const blobs = base ? previewBlobsOf(base.index.cards) : await readPreviewBlobs(root);
+  const index = refreshed ?? (await buildIndex(root));
+  carryPreviewBlobs(blobs, index);
+  return { index, saved: false, sampledAt: refreshed ? base!.sampledAt : undefined };
+}
+
+/** `sampledAt`: when the inputs of a partly refreshed index were sampled. */
+export type CurrentIndex = { index: CardIndex; saved: boolean; sampledAt?: number };
+
+/** Read or build the index for the cards as they are now, and save nothing. */
+export async function currentIndex(root: string): Promise<CurrentIndex> {
+  return currentFrom(root, await examine(root));
+}
+
+function warnUnsaved(reason: string): void {
+  process.emitWarning(`asset card index is stale and could not be written; using a fresh in-memory index (${reason})`, {
+    code: 'OGM_ASSET_INDEX_READ_ONLY',
+  });
+}
+
 /**
  * Read the index, refreshing it when missing or stale: only the packs that changed are re-read when the previous
  * index's sidecar allows it, otherwise the whole library is rebuilt. Read-only workers use the in-memory result.
+ * Beside a catalogue snapshot the result is never saved alone, because the API would then hold a half new set
+ * (#4872): a background refresh builds the whole set and switches it in.
  */
 export async function loadIndex(root: string): Promise<CardIndex> {
   const seen = await examine(root);
   if (seen && seen.changed.length === 0) {
     // Every file was just checked, so the stamps taken before that check are safe for the fast readers.
     await restampIdIndex(root, seen.identity, seen.stamps);
-    publishedIdentity.set(seen.index, seen.identity);
-    return seen.index;
+    return (await currentFrom(root, seen)).index;
+  }
+  if (existsSync(join(root, CATALOG_SNAPSHOT_PATH))) {
+    const { index } = await currentFrom(root, seen);
+    if ((await refreshDetached(root, false)) === 'unavailable') warnUnsaved('the index folder is read-only');
+    return index;
   }
   const release = await lockIndex(root);
   try {
@@ -466,32 +450,15 @@ export async function loadIndex(root: string): Promise<CardIndex> {
     if (release) {
       // Another process may have refreshed the index while this one waited for the lock.
       const now = await stat(join(root, INDEX_PATH)).catch(() => undefined);
-      if (!base || !now || !sameIdentity(identityOf(now), base.identity)) {
-        base = await examine(root);
-        if (base && base.changed.length === 0) {
-          publishedIdentity.set(base.index, base.identity);
-          return base.index;
-        }
-      }
+      if (!base || !now || !sameIdentity(identityOf(now), base.identity)) base = await examine(root);
     }
     const started = Date.now();
-    const info = base && base.changed !== 'all' ? readBuildInfo(root, base.identity) : undefined;
-    const refreshed =
-      base && info && base.changed !== 'all'
-        ? await refreshIndex(root, base.index, info, base.groups, base.changed, base.stamps)
-        : undefined;
-    // Card files never carry the imported thumbnails, so re-read packs take them from the previous index (#3653).
-    const blobs = base ? previewBlobsOf(base.index.cards) : await readPreviewBlobs(root);
-    const index = refreshed ?? (await buildIndex(root));
-    carryPreviewBlobs(blobs, index);
+    const { index, saved, sampledAt } = await currentFrom(root, base);
     try {
       // The refresh already holds the same lock as the explicit index writer.
-      if (release) await publishIndex(root, index, started, refreshed ? base!.sampledAt : undefined);
+      if (release && !saved) await publishIndex(root, index, started, sampledAt);
     } catch (error) {
-      process.emitWarning(
-        `asset card index is stale and could not be written; using a fresh in-memory index (${error instanceof Error ? error.message : String(error)})`,
-        { code: 'OGM_ASSET_INDEX_READ_ONLY' },
-      );
+      warnUnsaved(error instanceof Error ? error.message : String(error));
     }
     return index;
   } finally {

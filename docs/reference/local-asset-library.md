@@ -57,6 +57,7 @@ assets-local/
   audio-styles/<style>-<mood>.mp3      # 60 s style montages the Sound step plays (style_montages.py), host-local
   index/cards.index.json               # gm's card index (gm packs index rebuilds it; a stale one is refreshed per changed pack)
   index/cards.ids.sqlite               # card lookups, editor set/pack slices, offsets and per-pack stamps
+  index/current -> sets/<id>           # the live set: the two files above and catalog-search.sqlite are links through it
   index/maps.index.json                # gm maps index: rights-gated map and tileset metadata
   index/catalog-search.sqlite          # gm assets search / gm work search snapshot (gm packs index; a stale one answers with a warning while one background rebuild refreshes it)
   inbox/                               # Drive watch-folder intake (scripts/drive-sync/)
@@ -73,6 +74,10 @@ place can therefore be missed by a search that would newly match it until `gm pa
 that reads the whole index finds the edit and refreshes that pack.
 
 The API reads complete SQLite publications from `cards.ids.sqlite` and `catalog-search.sqlite`.
+`cards.index.json` and these two files change together: a build writes all three to a new folder in `index/sets/`, then
+replaces the one link `index/current`. A build that stops before that leaves the last complete set live. A command that
+finds the card index stale answers from memory and starts a background build of a whole set. `gm publish --check` writes
+no index at all. A copy of `index/` must keep its relative links.
 Browsing can use the preceding publication while a writer prepares a replacement. Thumbnail grants
 require a sidecar for the current card JSON. Slot locks also verify the selected source cards against
 the publication. Run the updated `gm packs index` once when upgrading from older SQLite formats,
