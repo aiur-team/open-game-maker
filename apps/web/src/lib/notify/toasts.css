@@ -23,6 +23,11 @@
   max-width: calc(100vw - 32px);
 }
 
+/* In the top row it ends 8px before the Menu button, and as far from the other side. */
+.notify-stack > .ogm-glass-toast:not(.notify-stays, .notify-playable) {
+  max-width: calc(100vw - 2 * (var(--safe-r) + 14px + var(--ogm-orb-md) + 8px));
+}
+
 .notify-stack:has(.notify-playable) {
   top: calc(max(12px, var(--safe-t)) + var(--ogm-orb-md) + 8px);
 }
