@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
-import { eq } from 'drizzle-orm';
-import { schema } from '@ogm/db';
+import { and, eq, sql } from 'drizzle-orm';
+import { schema, type Db } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
@@ -20,7 +20,7 @@ import {
   type PromotionContext,
 } from './promotion-github.js';
 import { advanceFirstBuild, createFirstBuilds, LOOK_AGAIN, LOOK_MS, stopFirstBuild } from './first-build.js';
-import { enqueueApproved, openPromotions, writePromotion, type Promotion } from './promotion-store.js';
+import { enqueueApproved, openPromotions, STOPPED, writePromotion, type Promotion } from './promotion-store.js';
 
 export type { GitHubRequest, GmRun } from './promotion-github.js';
 
@@ -110,6 +110,20 @@ function advance(ctx: PromotionContext, row: Promotion, game: GameRow, repo: str
   return null;
 }
 
+function wasStopped(db: Db, repo: string, { ticket }: Promotion): boolean {
+  const { jobTickets } = schema;
+  const ofTicket = and(
+    sql`lower(${jobTickets.repo}) = ${repo.toLowerCase()}`,
+    eq(jobTickets.issueNumber, Number(ticket)),
+  );
+  return db
+    .select()
+    .from(jobTickets)
+    .where(ofTicket)
+    .all()
+    .some((row) => row.terminalState === 'cancelled' || (row.cancelRequestedAt && !row.terminalState));
+}
+
 async function repair(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string): Promise<void> {
   if (row.kind) await stopFirstBuild(ctx, row, game);
   writePromotion(ctx.deps.db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
@@ -130,6 +144,11 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
     if (next) writePromotion(db, { ...row, ...next, stepAt: at() });
   } catch (error) {
     if (!(error instanceof StepFailure) && ctx.now() - Date.parse(row.stepAt) <= STUCK_MS) throw error;
+    if (error instanceof StepFailure && ['pr_closed', 'no_pr'].includes(error.message) && wasStopped(db, repo, row)) {
+      /* Nobody is to repair what its creator stopped (#3682). */
+      writePromotion(db, { ...row, step: 'failed', failedStep: row.step, error: STOPPED, stepAt: at() });
+      return;
+    }
     const reason = error instanceof StepFailure ? error.message : `stuck: ${(error as Error).message.slice(0, 120)}`;
     // Record the failure first: a repair ticket the tracker refuses now is filed on a later pass.
     const failed: Promotion = { ...row, step: 'failed', failedStep: row.step, error: reason, stepAt: at() };

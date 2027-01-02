@@ -13,6 +13,7 @@ import type { MediaSigner } from '../build-chat/store.js';
 import { isForCreator, isTextOnly } from '../job-commands/correlate.js';
 import { optionMediaFromAiur, type ResolvedOptionMedia } from './aiur-media.js';
 import { blockedForMissingPlay, isDisplayable, isOpen, needsPublishedPlay } from './open-decision.js';
+import { withOwnGame } from './played-game.js';
 import { gameTicketFilter, hasOpenGameTickets, readsNoDaemon } from './scope.js';
 import type { GameRow } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
@@ -25,9 +26,8 @@ import { join } from 'node:path';
 //
 // A decision aiur has answered, dismissed or called moot is not an open Command and is left out, as the job
 // Commands leave it out. An open, pending or deferred decision is still waiting on the creator. A Command whose options
-// fall outside the inbox contract (fewer than two, more than five, or an option id aiur would not accept) is dropped
-// rather than failing the whole inbox. A decision not marked for the creator (an engineering or operations question) is
-// the Executor's and is never listed here (#595).
+// fall outside the inbox contract is dropped rather than failing the whole inbox. A decision not marked for the creator
+// (an engineering or operations question) is the Executor's and is never listed here (#595).
 function clip(text: string): string {
   return text.length > 200 ? `${text.slice(0, 199)}…` : text;
 }
@@ -226,5 +226,5 @@ export async function gameCommandsFromAiur(
       ),
     ),
   );
-  return commands.filter((command) => command !== null);
+  return commands.filter((command) => command !== null).map((command) => withOwnGame(deps, game, command));
 }

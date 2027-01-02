@@ -8,7 +8,7 @@ import {
   CREATOR_AUDIENCE_MARKER,
   DecisionKey,
   decisionKeyMarker,
-  OptionPlayable,
+  type OptionPlayable,
   playableMarker,
   MediaMeta,
   MediaLayout,
@@ -34,6 +34,8 @@ import {
 } from '../../outbox.js';
 import { reviewAudioType, validateReviewAudio } from '../../review-audio.js';
 import { stageCommandMedia, validateCommandMedia } from '../../command-media.js';
+
+import { playablePairs, playedGame, GAME_FLAG } from '../../command-playables.js';
 
 const OPTION_ID = /^[a-z0-9_-]{1,32}$/;
 // The deck shows the question as one short line and never shows a link (#608): a gameplay question carries a playable
@@ -371,7 +373,7 @@ export async function requestCommand(
     previews.set(id, source);
   }
 
-  const playables = playablePairs(flags, ids);
+  const playables = playablePairs(flags, ids, pair, await playedGame(ctx, flags, root, jobId));
   // Show, don't tell: a question for the creator puts the thing itself (a still, clip, sound or playable slice) on
   // every option.
   const bare = ids.filter((id) => !media.has(id) && !audio.has(id) && !previews.has(id) && !playables.has(id));
@@ -641,6 +643,7 @@ export const command: GmCommand = {
     seconds: { type: 'string', multiple: true, help: 'option id and how long its slice plays (2-30, default 8)' },
     'lead-in': { type: 'string', multiple: true, help: 'option id and the scripted move its slice plays first' },
     branch: { type: 'string', help: 'game branch whose build the playable slices run (defaults to main)' },
+    ...GAME_FLAG,
     recommend: { type: 'string', help: 'option id recommended by the builder' },
     blocking: { type: 'boolean', default: false, help: 'always on until aiur #7872 is deployed' },
     ...PHASE_FLAG,
@@ -657,38 +660,3 @@ export const command: GmCommand = {
     return EXIT.ok;
   },
 };
-
-// `--playable <id>=<scenario>` with its optional `--seconds` and `--lead-in` per option, and one `--branch` for all.
-function playablePairs(flags: Record<string, unknown>, ids: readonly string[]): Map<string, OptionPlayable> {
-  const known = (raw: string, flag: string): [string, string] => {
-    const [id, value] = pair(raw, flag);
-    if (!ids.includes(id)) throw new UsageError(`${flag} option "${id}" does not exist`, 'use an id from --option');
-    return [id, value];
-  };
-  const scenarios = new Map(strings(flags, 'playable').map((raw) => known(raw, 'playable')));
-  if (scenarios.size !== strings(flags, 'playable').length)
-    throw new UsageError('an option has more than one --playable', 'pass one --playable per option');
-  const seconds = new Map(strings(flags, 'seconds').map((raw) => known(raw, 'seconds')));
-  const leadIns = new Map(strings(flags, 'lead-in').map((raw) => known(raw, 'lead-in')));
-  for (const id of [...seconds.keys(), ...leadIns.keys()]) {
-    if (!scenarios.has(id))
-      throw new UsageError(`option "${id}" has no --playable`, `add --playable ${id}=<scenario query>`);
-  }
-  const branch = typeof flags.branch === 'string' ? flags.branch.trim() : undefined;
-  const playables = new Map<string, OptionPlayable>();
-  for (const [id, scenario] of scenarios) {
-    const parsed = OptionPlayable.safeParse({
-      scenario,
-      ...(seconds.has(id) ? { seconds: Number(seconds.get(id)) } : {}),
-      ...(leadIns.has(id) ? { lead_in: leadIns.get(id) } : {}),
-      ...(branch ? { branch } : {}),
-    });
-    if (!parsed.success)
-      throw new UsageError(
-        `playable "${id}" is invalid: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`,
-        'gm help command request',
-      );
-    playables.set(id, parsed.data);
-  }
-  return playables;
-}

@@ -31,7 +31,7 @@ const Value = z
     message: 'exactly one of to, times and add',
   });
 
-const ACTIONS = ['look', 'value', 'remove', 'copy', 'place'] as const;
+const ACTIONS = ['look', 'value', 'remove', 'copy', 'move', 'place'] as const;
 
 /**
  * What the chat's answer wants of placed things, in the editor's own actions (#4482). A `place` can come without `who`
@@ -44,12 +44,15 @@ export const ThingStep = z
     value: Value.optional(),
     remove: z.literal(true).optional(),
     copy: z.strictObject({ times: z.number().int().min(1).max(10) }).optional(),
+    /** The things themselves go beside the marked thing of `near`. */
+    move: z.literal(true).optional(),
     place: z.strictObject({ item: ContextToken }).optional(),
-    /** Where copies and new things go: beside one marked thing. */
+    /** Where copies, moved and new things go: beside one marked thing. */
     near: z.strictObject({ marks: z.array(Mark).length(1) }).optional(),
   })
   .refine((step) => ACTIONS.filter((action) => step[action] !== undefined).length === 1, 'exactly one action')
-  .refine((step) => step.place !== undefined || step.who !== undefined, 'who, except for place');
+  .refine((step) => step.place !== undefined || step.who !== undefined, 'who, except for place')
+  .refine((step) => step.move === undefined || step.near !== undefined, 'a move goes beside a marked thing');
 export type ThingStep = z.output<typeof ThingStep>;
 export type ThingAction = (typeof ACTIONS)[number];
 

@@ -8,8 +8,13 @@ import { scanIntegrationText } from '../gameplay/paid-integrations.js';
 
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 
-/** Scan and hash the same bounded bytes that a capability later permits the host to serve. */
-export async function liveManifest(root: string, version: string, allowPaid: boolean): Promise<Record<string, string>> {
+/** Scan and hash the same bounded bytes that a capability later permits the host to serve, and give each file to `take`. */
+export async function liveManifest(
+  root: string,
+  version: string,
+  allowPaid: boolean,
+  take?: (path: string, contents: Buffer) => Promise<void>,
+): Promise<Record<string, string>> {
   const manifest: Record<string, string> = Object.create(null) as Record<string, string>;
   let total = 0;
   let count = 0;
@@ -41,6 +46,7 @@ export async function liveManifest(root: string, version: string, allowPaid: boo
         const contents = bytes.subarray(0, size);
         const scan = scanIntegrationText(path, contents);
         if (scan.credential || (scan.paid && !allowPaid)) throw new Error('live build refused');
+        await take?.(path, contents);
         manifest[path] = createHash('sha256').update(contents).digest('hex');
       } finally {
         await file.close();

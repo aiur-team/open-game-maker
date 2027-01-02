@@ -1,0 +1,1 @@
+ALTER TABLE `game_conversation_turns` ADD `show_json` text;

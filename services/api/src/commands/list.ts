@@ -1,7 +1,6 @@
 import { authorize } from '@ogm/policy';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-
 import { GameCommand, type CreatorCommandsPage, type GameCommandsPage, type Principal } from '@ogm/contracts';
 
 import { actorFromPrincipal } from '../accounts/actor.js';
@@ -10,6 +9,7 @@ import { getChatRow, parseCommand, type MediaSigner } from '../build-chat/store.
 import { getGameAccess, hasGameGrant, listGames, listsGame, undelistedGames, type GameRow } from '../games/games.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { gameCommandsFromAiur } from './aiur.js';
+import { withOwnGame } from './played-game.js';
 import { withPhases } from './advance.js';
 import { reviewMediaUrl } from '../blobs/review-url.js';
 import { isCreatorCommand } from './audience.js';
@@ -95,7 +95,7 @@ async function resolveGameCommands(
         opened_at: row.at,
         ...(stored.text_only ? { text_only: true } : {}),
       });
-      if (command.success) commands.push(command.data);
+      if (command.success) commands.push(withOwnGame(deps, game, command.data));
     }
   }
 
