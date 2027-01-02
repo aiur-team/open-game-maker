@@ -9,24 +9,44 @@ import { resolveBranch } from '../design/store.js';
 type Place = { branchId: string; rev: number };
 type Sent = Place & { landedRev: number; landedBranchId: string };
 
+/** Whether a place has what landed elsewhere: in itself, in what its version started from, or in what was merged into it. */
+function held(sqlite: Sqlite, place: Place, { landedBranchId, landedRev }: Sent): boolean {
+  const before = sqlite.prepare<[string, string, number], Place>(
+    `SELECT fork_parent_branch_id AS branchId, fork_parent_rev AS rev FROM branches
+     WHERE id = ? AND fork_parent_branch_id IS NOT NULL
+     UNION ALL
+     SELECT plan.source_branch_id, plan.plan_json ->> '$.sourceHeadRev' FROM merge_plans plan
+     JOIN branches source ON source.id = plan.source_branch_id AND source.game_id = plan.game_id
+     JOIN design_transactions landed ON landed.id = plan.landed_tx_id
+     WHERE plan.target_branch_id = ? AND plan.rolled_back_tx_id IS NULL AND landed.rev <= ?`,
+  );
+  const seen = new Map<string, number>();
+  const open = [place];
+  for (let at = open.pop(); at; at = open.pop()) {
+    if (at.branchId === landedBranchId && landedRev <= at.rev) return true;
+    if ((seen.get(at.branchId) ?? -1) >= at.rev) continue;
+    seen.set(at.branchId, at.rev);
+    open.push(...before.all(at.branchId, at.branchId, at.rev));
+  }
+  return false;
+}
+
 /** The last thing that one game gave the other and that is in the other's Main, or in a state of it. */
 function lastLanded(sqlite: Sqlite, from: string, to: string, within?: Place): Sent | undefined {
   return sqlite
-    .prepare<[string, string, string | null, string | null, number], Sent>(
+    .prepare<[string, string], Sent>(
       `SELECT sent.source_branch_id AS branchId, sent.to_rev AS rev, landed.rev AS landedRev, main.id AS landedBranchId
        FROM fork_offers sent
        JOIN merge_plans plan ON plan.source_branch_id = sent.target_branch_id
        JOIN branches main ON main.id = plan.target_branch_id AND main.name = 'main'
        JOIN design_transactions landed ON landed.id = plan.landed_tx_id
        WHERE sent.source_game_id = ? AND sent.target_game_id = ? AND sent.offered_commit IS NOT NULL
-         AND plan.rolled_back_tx_id IS NULL AND (? IS NULL OR (main.id = ? AND landed.rev <= ?))
-       ORDER BY landed.rev DESC LIMIT 1`,
+         AND plan.rolled_back_tx_id IS NULL
+       ORDER BY landed.rev DESC`,
     )
-    .get(from, to, within?.branchId ?? null, within?.branchId ?? null, within?.rev ?? 0);
+    .all(from, to)
+    .find((sent) => !within || held(sqlite, within, sent));
 }
-
-/** Whether one that was sent held the other already. */
-const held = (sent: Sent, other: Sent) => sent.branchId === other.landedBranchId && other.landedRev <= sent.rev;
 
 /**
  * The designs by which scenery is compared. A repository holds scenery as the studio wrote it, not as values, so the
@@ -43,8 +63,8 @@ export async function sceneryKnown(
   const docOf = async ({ branchId, rev }: Place) => (await snapshotAt(sqlite, source, branchId, rev)).doc;
   const start: Place = { branchId: resolveBranch(sqlite, copyId, 'main').id, rev: 0 };
   const last = [
-    ...(offer && !(takeover && held(takeover, offer)) ? [offer] : []),
-    ...(takeover && !(offer && held(offer, takeover)) ? [takeover] : []),
+    ...(offer && !(takeover && held(sqlite, takeover, offer)) ? [offer] : []),
+    ...(takeover && !(offer && held(sqlite, offer, takeover)) ? [takeover] : []),
   ];
   /* What the copy's maker gave away is still theirs, so for a takeover what was there before it counts too. */
   const own = release && offer && last.includes(offer) ? [takeover ?? start] : [];

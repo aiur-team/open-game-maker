@@ -1,7 +1,7 @@
-import type { DesignDoc } from '@ogm/contracts';
+import type { DesignDoc, GameManifest } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { docDelta, externalSideDelta, lastKnown } from '../src/index.js';
+import { apply, applyResolutions, docDelta, externalSideDelta, lastKnown, planMerge } from '../src/index.js';
 
 const thing = (x: number, hp = 1) => ({ prefab: 'goblin', transform: { x, y: 0 }, props: { hp } });
 const doc = (globals: Record<string, unknown>, entities: Record<string, unknown> = {}) =>
@@ -46,6 +46,24 @@ describe('two games that know several designs of each other', () => {
     const back = doc({}, { g: thing(1) });
     expect(met([moved], back, moved, [back]).asked).toEqual(['/entities/g/transform/x']);
     expect(met([mine], mine, doc({ a: 7 }), [before])).toEqual({ taken: [], asked: [] });
+  });
+
+  it('asks, in a plan that can be applied both ways, when the original brings back what the maker took out', () => {
+    const [without, before] = [doc({}), doc({ a: 9 }, { g: thing(1) })];
+    const base = lastKnown({ last: [without], own: [before] }, before, without);
+    const ours = docDelta(base, before);
+    const manifest = { controls: [], overrides: { aliases: {}, retired: [] } } as unknown as GameManifest;
+    const sides = { ours, theirs: externalSideDelta(base, without, ours) };
+    const plan = planMerge({ baseDoc: base, ...sides, oursManifest: manifest, theirsManifest: manifest });
+    expect(plan.auto).toEqual([]);
+    expect(plan.conflicts.map(({ path }) => path).sort()).toEqual(['/entities/g', '/globals/a']);
+    for (const [resolution, result] of [
+      ['ours', before],
+      ['theirs', without],
+    ] as const) {
+      const conflicts = plan.conflicts.map((conflict) => ({ ...conflict, resolution }));
+      expect(apply(without, applyResolutions({ auto: [], conflicts }, []))).toEqual(result);
+    }
   });
 
   it('looks at each value of an entity by itself', () => {

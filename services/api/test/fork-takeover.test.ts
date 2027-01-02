@@ -176,6 +176,22 @@ it('compares scenery with what was exchanged last and is in the release, not wit
   const later = { branchId: main.id, rev: landedRev };
   const both = await sceneryKnown(deps.sqlite, source, { ...sides, release: later });
   expect(both).toEqual({ last: [start, released], own: [released] });
+
+  /* Offered from a version that started from a Main with the takeover: it held that one. */
+  const copyNow = resolveBranch(deps.sqlite, forkId, 'main');
+  const fork = { forkParentBranchId: copyNow.id, forkParentRev: copyNow.headRev };
+  const version = { ...values, id: 'b_version', gameId: forkId, name: 'version', ...fork };
+  deps.db
+    .insert(schema.branches)
+    .values({ ...version, status: 'active' })
+    .run();
+  const isBack = eq(schema.forkOffers.id, 'offer_back');
+  deps.db.update(schema.forkOffers).set({ sourceBranchId: 'b_version' }).where(isBack).run();
+  const offered = await at('b_version', 0);
+  expect(await sceneryKnown(deps.sqlite, source, sides)).toEqual({ last: [offered], own: [] });
+  expect(await sceneryKnown(deps.sqlite, source, { ...sides, release: later })).toEqual({
+    ...{ last: [offered], own: [released] },
+  });
 });
 
 it('leaves nothing in the copy when the released design can’t be read', async () => {

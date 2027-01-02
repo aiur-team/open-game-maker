@@ -12,10 +12,11 @@ export type KnownDesigns = { last: readonly DesignDoc[]; own: readonly DesignDoc
 
 /** A value like neither of two that differ, so that a merge by it asks which one counts. */
 function neither(theirs: unknown, here: unknown): unknown {
-  if (theirs !== undefined) return undefined;
-  if (!isRecord(here)) return null;
-  const dropped = Object.keys(here).find((key) => key !== 'prefab');
-  return Object.fromEntries(Object.entries(here).filter(([key]) => key !== dropped));
+  if (theirs !== undefined && here !== undefined) return undefined;
+  const present = theirs ?? here;
+  if (!isRecord(present)) return present === null ? false : null;
+  const dropped = Object.keys(present).find((key) => key !== 'prefab');
+  return Object.fromEntries(Object.entries(present).filter(([key]) => key !== dropped));
 }
 
 /**
