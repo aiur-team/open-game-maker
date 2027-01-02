@@ -2,7 +2,7 @@ import type { ControllerLayout, GameManifest } from '@ogm/contracts/browser';
 import { useEffect, useRef, useState } from 'react';
 
 import { api } from '../../../lib/api/client';
-import { CUSTOM, designFromHost, layoutFromDesign, savedDesign } from './design-layout';
+import { CUSTOM, designFromHost, layoutFromDesign, savedDesign, seatDesign, shapeOf } from './design-layout';
 import { EMPTY_DESIGN, type Design, type Frame } from './design-model';
 
 type Inputs = GameManifest['inputs'];
@@ -17,7 +17,7 @@ export async function fetchGameControls(gameId: string): Promise<Inputs> {
  * The controller designer's state on the Controls page: the design the canvas starts from, and saving. A saved design
  * opens as it was left; otherwise the canvas shows this game's own controls as play draws them, and copying this game
  * goes back to those. Custom starts empty; another game is copied without its actions. Every change saves the layout
- * the host plays.
+ * the host plays, for the screen shape it was made in; turning the screen opens the canvas on that shape's places.
  */
 export function useControllerDesign({
   inputs,
@@ -41,7 +41,9 @@ export function useControllerDesign({
     const saved = savedDesign(layout);
     return {
       source: saved?.source ?? gameId,
-      seed: saved?.design ?? designFromHost(inputs, layout, frame, true, side),
+      seed: saved
+        ? seatDesign(saved.design, layout, inputs, frame, side)
+        : designFromHost(inputs, layout, frame, true, side),
     };
   };
   /* The version is bumped on every new seed, so the canvas starts again from it. */
@@ -57,6 +59,13 @@ export function useControllerDesign({
     written.current = value;
     setState((current) => ({ ...opened(value), version: current.version + 1 }));
   }, [value]);
+  const shape = shapeOf(frame);
+  const seated = useRef(shape);
+  useEffect(() => {
+    if (seated.current === shape) return;
+    seated.current = shape;
+    setState((current) => ({ ...opened(written.current), version: current.version + 1 }));
+  }, [shape]);
   /* Only the newest pick applies: a slow copy that lands after a later pick is dropped. */
   const picks = useRef(0);
 
@@ -72,7 +81,7 @@ export function useControllerDesign({
     }
     if (source === CUSTOM) {
       start(source, EMPTY_DESIGN);
-      save(layoutFromDesign(EMPTY_DESIGN, CUSTOM, inputs));
+      save(layoutFromDesign(EMPTY_DESIGN, CUSTOM, inputs, shape));
       return;
     }
     try {
@@ -80,7 +89,7 @@ export function useControllerDesign({
       if (pick !== picks.current) return;
       const copied = designFromHost(controls, undefined, frame, false);
       start(source, copied);
-      save(layoutFromDesign(copied, source, inputs));
+      save(layoutFromDesign(copied, source, inputs, shape));
     } catch {
       /* The game's controls could not be read; the canvas keeps what it shows. */
     }
@@ -92,6 +101,6 @@ export function useControllerDesign({
     seed: state.seed,
     seedKey: `${state.source}:${state.version}`,
     choose,
-    save: (design: Design) => save(layoutFromDesign(design, state.source, inputs)),
+    save: (design: Design) => save(layoutFromDesign(design, state.source, inputs, shape, written.current)),
   };
 }
