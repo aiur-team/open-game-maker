@@ -64,6 +64,36 @@ screen for a tap. Repeat a step to go further. Without a proof there the build f
 in two cases: for one way of a stick, since the app draws a stick whole, and for a control that the declared start
 presses, since there it has worked. A button that never does anything belongs off the screen.
 
+### A control that does more than it says
+
+In a puzzle game, down lowered the piece and moved it one column to the side as well. It changed the game, so it passed.
+A game can say what each control may change, in fields of the state that it reports:
+
+```json
+"inputs": {
+  "changes": {
+    "move.down": ["piece.row"],
+    "move.left": ["piece.column"],
+    "drop": ["piece", "board", "next", "score"]
+  }
+}
+```
+
+The controls have the names they have in `doesNothing`. A field covers all below it (`piece` covers `piece.row`), and the
+numbers of lists are left out (`board` covers `board.3.7`). A control whose presses also change another field fails the
+build, with both values of one press: `"move.down" also changed piece.column from 3 to 4: make it change only piece.row, or
+add piece.column to inputs.changes`. That takes the same certainty as the proof of a control, in two presses of five or
+more. A control without an entry is checked as before.
+
+- **What a press leads to counts as well:** where down lands nearly every piece, name what a landing changes (`piece.id`,
+  `board`), but not the column: that it starts anew with the next piece is no fault, once the check saw a piece land by
+  itself. For that, report something that only changes with a new piece, such as its number or the board.
+- **What changes by itself all the time** cannot be told from the press: a falling piece's row says nothing of left, nor does
+  a clock. Where the game did the same by itself only now and then, the build passes and the reason says so:
+  `"move.down" may also change piece.column: it changed with 8 of 8 presses, but perhaps by itself`.
+- **Not checked, and named in the reason:** every control in a game that reports no state, a field that the state never had,
+  and a control whose presses end play, such as pause. WebKit proves no single control, so it does not check this either.
+
 ## Whether the game plays at all
 
 The rest of this chapter is about the ways of playing without a declared control, about WebKit, and about a game in which
