@@ -99,19 +99,21 @@ export function GameNameField({
           save();
         }}
       >
-        <GlassInput
-          aria-label="Name"
-          maxLength={120}
-          value={draft ?? title}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={save}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
-            if (draft === undefined) onEscape();
-            else setDraft(undefined);
-          }}
-        />
+        <h1>
+          <GlassInput
+            aria-label="Name"
+            maxLength={120}
+            value={draft ?? title}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={save}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return;
+              event.preventDefault();
+              if (draft === undefined) onEscape();
+              else setDraft(undefined);
+            }}
+          />
+        </h1>
       </form>
       {shown &&
         old &&
