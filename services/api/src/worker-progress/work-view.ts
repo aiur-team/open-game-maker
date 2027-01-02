@@ -181,13 +181,15 @@ export async function workRows(
   const checklists = await settled(started, ({ ticket, updatedAt }) => workpad(ticket, repo, updatedAt));
   const activeAt = new Map<string, string>();
   const silent = rows.filter(({ ticket, state }) => {
-    if (state !== 'in-progress' && state !== 'rework') return false;
     const report = latestReport(deps.db, workRef(repo, ticket.ticket));
-    return !report || isOld(report.at);
+    return state === 'in-progress' && (!report || isOld(report.at));
   });
   await settled(deps.registry.workerActiveAt ? silent : [], async ({ ticket: { ticket } }) => {
-    const at = await deps.registry.workerActiveAt!(workRef(repo, ticket));
-    if (at) activeAt.set(ticket, at);
+    const ref = workRef(repo, ticket);
+    const at = await deps.registry.workerActiveAt!(ref);
+    /* An older log is from a run before this one: an agent from outside writes none. */
+    const since = startedAt(deps.db, ref);
+    if (at && since && at >= since) activeAt.set(ticket, at);
   });
   const workers = rows.map(({ ticket, state, facts: { held, blocked, generation } }): WorkRow => {
     const index = started.indexOf(ticket);

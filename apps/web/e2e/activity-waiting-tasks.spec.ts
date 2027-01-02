@@ -64,7 +64,10 @@ async function openActivity(page: Page, view: 'list' | 'kanban' | 'build' | 'gan
       {
         workers: [
           { ticket: '41', title: 'Forest road', state: 'in-progress', percent: 55, last: 'Placing tree clusters' },
-          { ticket: '1012', title: 'Warmer torches', state: 'in-progress', percent: null, source: 'unknown' },
+          {
+            ...{ ticket: '1012', title: 'Warmer torches', state: 'in-progress', percent: null, source: 'unknown' },
+            activeAt: new Date(Date.now() - 130_000).toISOString(),
+          },
           { ticket: '22', title: 'First half playable', state: 'in-progress', percent: null, source: 'failed' },
           { ticket: '969', title: 'Dusk and torch', state: 'human-review', percent: 80 },
           { ticket: '51', title: 'Cave entrance', state: 'queued', percent: null },
@@ -113,7 +116,7 @@ const pages = [
   [
     'In progress and In review',
     ['Forest road', 'Working', '55%', '55'],
-    ['Warmer torches', 'Working', '0%', '0'],
+    ['Warmer torches', 'Working', '0%', '0', 'Active 2 min. ago'],
     ['First half playable', 'Working', 'N/A', '0'],
     ['Dusk and torch', 'Waiting on you', '80%', '80'],
   ],
@@ -140,11 +143,13 @@ for (const view of ['list', 'kanban'] as const)
         const first: Record<string, Awaited<ReturnType<typeof places>>> = {};
         for (const [columns, ...tasks] of pages) {
           if (view === 'kanban' && narrow) await page.getByRole('button', { name: columns }).click();
-          for (const [title, state, percent, filled] of tasks) {
+          for (const [title, state, percent, filled, active] of tasks) {
             const task = page.getByRole(table ? 'row' : 'button', { name: new RegExp(title) });
             // The board's columns name these two states, so its cards don't (ActivityBoard.dc.html).
             const named = view === 'kanban' && (state === 'Working' || state === 'Waiting on you');
-            await expect(task.locator('.ogm-glass-status')).toHaveText(named ? [] : [state]);
+            await expect(task.locator('.ogm-glass-status')).toHaveText(named ? [] : [table && active ? active : state]);
+            // A card says it beside its state (#5195). The board's cards have no place for it.
+            if (view === 'list' && active) await expect(task).toContainText(active);
             await expect(task.locator('.ogm-work-card-percent, .activity-number')).toHaveText(percent);
             await expect(task.locator('.ogm-glass-progress')).toHaveAttribute('aria-valuenow', filled);
             const group = named ? 'named' : 'labelled';

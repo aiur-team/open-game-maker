@@ -1,6 +1,5 @@
 import type { GlassTicketTone } from '../../components/glass';
 import { timeAgo } from '../../lib/time-ago';
-import type { WorkerBuild } from './worker-build';
 
 const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
   'human-review': { tone: 'you', label: 'Needs you' },
@@ -21,8 +20,5 @@ const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
 /** What an open task's worker is doing, in the same words on every list. */
 export const workerStatus = (state?: string) => STATUS[state ?? ''] ?? { tone: 'work' as const, label: 'Working' };
 
-/** The same with the time of its last sign of life, while the worker has told no step lately (#5195). */
-export function workerLine({ state, activeAt }: Pick<WorkerBuild, 'state' | 'activeAt'>): string {
-  const { label } = workerStatus(state);
-  return activeAt ? `${label}, last active ${timeAgo(activeAt, 'short')}` : label;
-}
+/** The last sign of life of a worker that has told no step lately (#5195). */
+export const lastActive = (at?: string) => (at ? `Active ${timeAgo(at, 'short')}` : undefined);

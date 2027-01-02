@@ -15,7 +15,7 @@ import { fakeGitHub } from './fake-github.js';
 import { PLANTED, runLogFixture } from './run-log-fixture.js';
 
 const ref = { repo: 'owner/game', issue: 12 };
-const AT_FIRST = '2026-12-18T11:20:00.000Z';
+const AT_LAST = '2026-12-18T11:20:00.000Z';
 const dirs: string[] = [];
 const fixture = () => {
   const dir = runLogFixture();
@@ -178,10 +178,16 @@ it('says a worker is busy until the launcher closes its run, or the log went sil
 
 it('says when a worker last wrote to its run log, and nothing for a ticket without one (#5195)', async () => {
   const dir = fixture();
-  for (const name of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.jsonl')))
-    utimesSync(join(dir, name), new Date(AT_FIRST), new Date(AT_FIRST));
+  /* Its two runs, the newer one last active at AT_LAST; the other repository's ticket 12 was active later still. */
+  const times = { 'run-20261218T100000Z': '2026-12-18T10:20:00.000Z', 'run-20261218T110000Z': AT_LAST };
+  for (const name of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) =>
+    file.endsWith('.jsonl'),
+  )) {
+    const at = new Date(Object.entries(times).find(([run]) => name.includes(run))?.[1] ?? '2026-12-18T13:00:00.000Z');
+    utimesSync(join(dir, name), at, at);
+  }
   const activeAt = createWorkerActiveAt(dir);
-  expect(await activeAt(ref)).toBe(AT_FIRST);
+  expect(await activeAt(ref)).toBe(AT_LAST);
   expect(await activeAt({ repo: 'owner/game', issue: 999 })).toBeUndefined();
   expect(await createWorkerActiveAt(join(dir, 'missing'))(ref)).toBeUndefined();
 });
