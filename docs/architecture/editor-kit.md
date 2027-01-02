@@ -40,7 +40,7 @@ race track. If the second needs a change in the logic or the view, the cut is wr
 | Place, move, turn, copy, name, tag, find | the same actions on every placed thing | 2D and 3D template, Goblin Cellar |
 | Arena | a layout for a test that never reaches the save | 2D and 3D template, Goblin Cellar, Blobs |
 | Map scenes and their pool | draw, try, keep, draw at random | 3D template, Goblin Cellar |
-| The place the player stands in ([#5148](https://github.com/aiur-team/open-game-maker/issues/5148)) | the running game hands it over as a scene and shows each change at once: `sceneHere`, `cellOf`, `pointOf`; the editor's cards, tools and Undo work in it (`scenes/scene-here.ts`, `tools/here-things.ts`, `place/here-canvas.ts`) | none yet: 3D template and Goblin Cellar come next |
+| The place the player stands in ([#5148](https://github.com/aiur-team/open-game-maker/issues/5148)) | the running game hands it over as a scene and shows each change at once: `sceneHere`, `cellOf`, `pointOf`; the editor's cards, tools and Undo work in it (`scenes/scene-here.ts`, `tools/here-things.ts`, `place/here-canvas.ts`) | 3D template; Goblin Cellar comes next |
 | Sound slots, look, time, moments | pick and hear, light, slow down, jump to a moment | several |
 | `@gm/sdk/camera`, `proc`, `feel`, `looks`, `audio` | engine parts without an editor view of their own | several |
 | `@gm/sdk/three` `createPhysics` | Rapier, for bodies that push, stack and tumble | games that ask for it; no template starts it |

@@ -270,7 +270,10 @@ export function turnBy(doc: SceneDoc, adapter: SceneRules, ref: TileRef, clockwi
   return next;
 }
 
-/** Copy a piece to the nearest free cell of its layer; returns where it went, or nothing when the layer is full. */
+/**
+ * Copy a piece to the nearest free cell of its layer; returns where it went, or nothing when the layer is full. What
+ * shares the cell of a model, such as the floor it stands on, may be on the cell of its copy too.
+ */
 export function duplicate(
   doc: SceneDoc,
   adapter: SceneRules,
@@ -281,25 +284,21 @@ export function duplicate(
   const tile = tileAt(doc, ref);
   if (!tile) return { doc };
   const from = parseCell(near.cell);
+  const model = ref.objectId === undefined ? undefined : doc.objects[ref.objectId];
+  const on = ({ x, y }: Cell) =>
+    Object.entries(doc.objects).filter(([, { layer, pose }]) => layer === ref.layer && pose.x === x && pose.y === y);
+  const shared = model && on(model.pose).flatMap(([id, { asset }]) => (id === ref.objectId ? [] : asset));
   const reach = Math.max(doc.bounds?.width ?? 8, doc.bounds?.height ?? 8);
   for (let ring = 1; ring <= reach; ring++) {
     for (let dy = -ring; dy <= ring; dy++) {
       for (let dx = -ring; dx <= ring; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
         const cell = { x: from.x + dx, y: from.y + dy };
-        if (ref.objectId) {
-          const object = doc.objects[ref.objectId];
-          if (!object) continue;
-          const point = adapter.snap(cell, adapter.placement(object.asset));
-          if (
-            !isOpen(doc, adapter, point) ||
-            Object.values(doc.objects).some(
-              (entry) => entry.layer === ref.layer && entry.pose.x === point.x && entry.pose.y === point.y,
-            )
-          )
-            continue;
+        if (model) {
+          const point = adapter.snap(cell, adapter.placement(model.asset));
+          if (!isOpen(doc, adapter, point) || on(point).some(([, { asset }]) => !shared!.includes(asset))) continue;
           const id = nextObjectId(doc);
-          const copy = owned({ ...object, pose: { ...object.pose, ...point } });
+          const copy = owned({ ...model, pose: { ...model.pose, ...point } });
           delete copy.lockedBy;
           return {
             doc: { ...doc, objects: { ...doc.objects, [id]: copy } },

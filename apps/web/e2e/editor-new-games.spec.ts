@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { build } from 'vite';
 
+import type { SceneDoc } from '@ogm/contracts';
+
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
 import { frameFiles } from '../../../services/games-host/src/frame-files';
 import { card, choose, creator, middle, mode, type Point } from './support/editor-arena';
@@ -186,6 +188,60 @@ test('a new 3D game has a place to walk in from a shape and a name, and its open
 
   await mode(page, 'Edit').click();
   await expect(map).toBeVisible();
+});
+
+test('a wall goes into the room the player stands in, and Play goes on in it (#5148)', async ({ page }, {
+  project,
+}) => {
+  await openTemplate(page, 'game-3d');
+  const request = await routeScenes(page, []);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const game = () =>
+    gameFrame(page)!.evaluate(() => {
+      const text = (window as Window & { render_game_to_text?(): string }).render_game_to_text?.();
+      const { state } = JSON.parse(text!) as { state: { players: Record<string, { position: number[] }> } };
+      return { started: performance.timeOrigin, at: state.players.player_0!.position };
+    });
+
+  await category(page, 'Map').click();
+  await expect(card(page, 'Wall')).toBeVisible();
+  const before = await game();
+  const hand = await creator(page, project.name === 'phone');
+  const ring = page.locator('.ev-canvas .ent:has(.hdl.move)');
+  await card(page, 'Wall').click();
+  await hand.tap(await stage(page, 0.56, 0.36));
+  await expect(ring).toHaveCount(1);
+
+  const from = await middle(ring);
+  const to = { x: from.x - 60, y: from.y + 10 };
+  await choose(page, 'Select');
+  await hand.drag(from, to);
+  await expect.poll(async () => Math.abs((await middle(ring)).x - to.x)).toBeLessThan(30);
+  await button('Undo').click();
+  await expect(button('Redo')).toBeEnabled();
+  await button('Redo').click();
+  /* A copy, which is selected then, and gone again. */
+  await page.keyboard.press('ControlOrMeta+d');
+  await page.keyboard.press('Delete');
+  await expect(ring).toHaveCount(0);
+
+  await mode(page, 'Play').click();
+  await expect(button('Pause')).toBeVisible();
+  expect(await game()).toEqual(before);
+  /* The wall moved and its floor did not, and the copy is gone. */
+  const saved = async () => {
+    const { body } = await request('GET', '/editor/scenes/scene-1');
+    const { doc } = JSON.parse(body) as { doc?: SceneDoc };
+    return Object.entries(doc?.objects ?? {}).map(([id, { asset, pose }]) => ({ id, asset, ...pose }));
+  };
+  await expect.poll(async () => (await saved()).filter(({ asset }) => asset === 'item:wall')).toHaveLength(1);
+  const room = await saved();
+  expect(room.filter(({ id, asset, x, y }) => asset === 'item:floor' && id === `floor-${x}-${y}`)).toHaveLength(
+    13 * 13,
+  );
+  await mode(page, 'Edit').click();
+  await button('Places').click();
+  await expect(page.getByRole('button', { name: /from the pool$/u })).toHaveCount(1);
 });
 
 for (const name of ['game-2d', 'game-3d'])

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { pointOf, type SceneDoc, type SceneHere, type Vec3 } from '@ogm/contracts/browser';
+import { pointOf, type EditorCategory, type SceneDoc, type SceneHere, type Vec3 } from '@ogm/contracts/browser';
 
 import { useCanvasView } from '../canvas-view';
 import { packFor } from '../map/pack';
@@ -93,14 +93,14 @@ function pretendGame(here: SceneHere) {
   };
 }
 
-async function openRoom(given: Pick<SceneHere, 'doc' | 'ground'>, key: string) {
+async function openRoom(given: Pick<SceneHere, 'doc' | 'ground'>, key: string, category = mapCategory) {
   const here = { ...given, key, fields: { chance: 3 }, taken: [{ x: 4, y: 1 }] };
   const game = pretendGame(here);
   const project = vi.fn(async (x: number, y: number): Promise<Vec3 | null> =>
     pointOf(here.ground, { x: Math.floor(x * WIDE), y: Math.floor(y * DEEP) }),
   );
   const editor = openEditor({
-    categories: [mapCategory],
+    categories: [category],
     project,
     running: game as never,
     slots: { assets: AssetCards, layers: [PlaceLayer], tools: Tools, canvas: Canvas },
@@ -202,4 +202,38 @@ it('takes back what the game refuses, and says why', async () => {
   expect(screen.getByText('The door has to stay free')).toBeInTheDocument();
   await room.place('Rug', 2, 2);
   expect(room.game.pieces()).toEqual(['2,2']);
+});
+
+it('places a card without a picture, as the map does', async () => {
+  const room = await openRoom(ROOMS[0]![1], 'block');
+  await room.place('Mark', 1, 2);
+  expect(room.game.pieces()).toEqual(['1,2']);
+  expect(Object.values(room.game.applyHere.mock.lastCall![0].objects)).toMatchObject([
+    { asset: 'item:mark', props: { item: 'mark' } },
+  ]);
+});
+
+it('takes what stands on the floor, and not the floor, before the game has said what is there', async () => {
+  const items = [
+    { id: 'ground', label: 'Ground', block: { color: '#717b74', height: 0 } },
+    { id: 'pillar', label: 'Pillar', block: { color: '#89929a', height: 1.5 } },
+  ];
+  const category = { ...mapCategory, subcategories: [{ ...mapCategory.subcategories![0]!, items }] } as EditorCategory;
+  const ground = (x: number, y: number) => [
+    `ground-${x}-${y}`,
+    { asset: 'item:ground', layer: 'objects', pose: { x, y }, props: { item: 'ground' } },
+  ];
+  const cells = Array.from({ length: 25 }, (_, index) => ground(index % 5, Math.floor(index / 5)));
+  const floor = {
+    ...doc('models-3d', { objects: { kind: 'objects', order: 0 } }),
+    objects: Object.fromEntries(cells) as SceneDoc['objects'],
+  };
+  const room = await openRoom({ ...ROOMS[0]![1], doc: floor }, 'floor', category);
+  await room.place('Pillar', 1, 2);
+  await room.drag([1, 2], [3, 3]);
+  const { objects } = room.game.applyHere.mock.lastCall![0];
+  expect(Object.values(objects).filter(({ asset }) => asset === 'item:pillar')).toMatchObject([
+    { pose: { x: 3, y: 3 } },
+  ]);
+  expect(objects).toMatchObject(floor.objects);
 });

@@ -89,6 +89,15 @@ export function editorRings({
     );
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(middle.x, ground + LIFT, middle.z);
+    if (!ring.at) {
+      /* A ring follows its thing: after Undo the same thing is selected in another place, and the editor asks no more. */
+      mesh.frustumCulled = false;
+      mesh.onBeforeRender = () => {
+        const { x, z } = things().get(ring.id)?.getWorldPosition(middle) ?? mesh.position;
+        mesh.position.set(x, ground + LIFT, z);
+        mesh.updateMatrixWorld();
+      };
+    }
     drawn.set(ring.id, mesh);
     scene.add(mesh);
     return true;

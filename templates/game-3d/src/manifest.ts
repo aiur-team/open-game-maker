@@ -70,7 +70,7 @@ export const manifest: GameManifest = {
   presentation: { orientation: 'landscape', minLogical: { w: 640, h: 360 }, fit: 'responsive' },
   view: 'fixed',
   dimension: '3d',
-  capabilities: ['editor.project', 'scenery'],
+  capabilities: ['editor.project', 'live-edit', 'scenery'],
   controls,
   editorCategories: [
     {
