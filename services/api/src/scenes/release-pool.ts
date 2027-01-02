@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { schema, type Db } from '@ogm/db';
 import { and, desc, eq, inArray, lte } from 'drizzle-orm';
 
@@ -11,8 +13,17 @@ const { releases, releaseScenePools: pools } = schema;
 /** How many versions of one build a game that is still running may have started on. */
 export const EARLIER_POOLS = 8;
 
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+/** What a release check is about: the design, and the release's own scenes when it has any. */
+export const releaseHash = (designHash: string, poolJson: string | undefined) =>
+  poolJson === undefined ? designHash : `${designHash}:${sha256(poolJson)}`;
+
 export function keepReleasePool(db: Pick<Db, 'insert'>, releaseId: string, poolJson: string | undefined): void {
-  if (poolJson !== undefined) db.insert(pools).values({ releaseId, poolJson }).run();
+  if (poolJson !== undefined)
+    db.insert(pools)
+      .values({ releaseId, poolJson, sha256: sha256(poolJson) })
+      .run();
 }
 
 /** Undefined when the release has none of its own, or is not one of this build. */
@@ -23,6 +34,18 @@ export function releasePool(db: Db, releaseId: string, buildId: string): string 
     .innerJoin(releases, eq(releases.id, pools.releaseId))
     .where(and(eq(pools.releaseId, releaseId), eq(releases.buildId, buildId)))
     .get()?.poolJson;
+}
+
+/** What the live release plays: its build, and its own scenes if it has any. */
+export function releasedScenes(db: Db, gameId: string): { buildId: string; poolJson?: string } | undefined {
+  const live = db
+    .select({ buildId: releases.buildId, poolJson: pools.poolJson })
+    .from(schema.games)
+    .innerJoin(releases, eq(releases.id, schema.games.publishedReleaseId))
+    .leftJoin(pools, eq(pools.releaseId, releases.id))
+    .where(eq(schema.games.id, gameId))
+    .get();
+  return live && { buildId: live.buildId, ...(live.poolJson === null ? {} : { poolJson: live.poolJson }) };
 }
 
 /** The releases players had of a build: the live one first, then the newest. One that failed its check is none. */

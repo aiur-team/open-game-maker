@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "67fa32be-4b69-420d-a48e-6947316596ff",
+  "id": "50403869-8cf6-4ba8-95f5-b92ea4163477",
   "prevId": "e87e8c55-1f0e-4e9b-ba78-cf429564f124",
   "tables": {
     "app_meta": {
@@ -6678,6 +6678,13 @@
         },
         "pool_json": {
           "name": "pool_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sha256": {
+          "name": "sha256",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

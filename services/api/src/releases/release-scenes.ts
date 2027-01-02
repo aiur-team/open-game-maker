@@ -8,21 +8,32 @@ import { keepReleasePool } from '../scenes/release-pool.js';
 import { ReleaseError } from './errors.js';
 import type { ReleaseTagInput } from './release-tag.js';
 
-/** The scenes finished now, for a release of this build (#3947); undefined when its own file holds exactly those. */
+/** The scenes finished now, for a release of this build (#3947); null when its own file holds exactly those. */
 export async function releaseScenes(
   deps: AppDeps,
   source: BaseDocSource,
   { id, gameId }: Pick<typeof schema.builds.$inferSelect, 'id' | 'gameId'>,
-): Promise<string | undefined> {
-  const manifest = await source.manifest(gameId, id).catch(() => undefined);
+): Promise<string | null> {
+  const manifest = await source.manifest(gameId, id).catch((error: Error) => {
+    deps.log({ event: 'release_scenes_unknown', gameId, buildId: id, reason: error.message });
+    return undefined;
+  });
   try {
-    return await poolForRelease(deps, gameId, id, manifest);
+    return (await poolForRelease(deps, gameId, id, manifest)) ?? null;
   } catch (error) {
     if (!(error instanceof PublishFailure)) throw error;
     deps.log({ event: 'release_scenes_refused', gameId, buildId: id, reason: error.message });
     throw new ReleaseError(error.message.split(':')[0]!, 409);
   }
 }
+
+/** The scenes of a release: the ones a save kept while it waited for a check, otherwise the ones finished now. */
+export const scenesFor = async (
+  deps: AppDeps,
+  source: BaseDocSource,
+  build: Parameters<typeof releaseScenes>[2],
+  kept: string | null | undefined,
+): Promise<string | undefined> => (kept === undefined ? await releaseScenes(deps, source, build) : kept) ?? undefined;
 
 /** `scenes`: the release's own, when its build's file holds others. */
 export type ReleaseInput = ReleaseTagInput & { scenes?: string | undefined };

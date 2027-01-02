@@ -8,7 +8,7 @@ import type { AppDeps } from '../app/types.js';
 import { PublishFailure } from '../builds/publish-failure.js';
 import { findGame } from '../games/games.js';
 import { sceneGameSlugs } from './identity.js';
-import { releasePool } from './release-pool.js';
+import { releasedScenes } from './release-pool.js';
 import { allSceneSettings, inOwnPool, mayPublish, sentFields } from './settings.js';
 import { readSceneHead, sceneIds } from './store.js';
 
@@ -49,9 +49,15 @@ async function builtPool(path: string, owners: ReadonlySet<string>): Promise<Sce
 /**
  * The pool with what the creator decided, scene by scene. One the game accepted at exactly its current revision goes in.
  * One that is out of the pool, deleted or refused stays out. One that still waits for the game's check changes nothing,
- * and neither does a scene that only `built` holds. Undefined when there was no pool and there is none now.
+ * unless `waiting` says what players had, and neither does a scene that only `built` holds. Undefined when there was no
+ * pool and there is none now.
  */
-function decidedPool(deps: AppDeps, gameId: string, built: ScenePool['scenes']): string | undefined {
+function decidedPool(
+  deps: AppDeps,
+  gameId: string,
+  built: ScenePool['scenes'],
+  waiting?: (scene: string, pool: Map<string, ScenePool['scenes'][number]>) => void,
+): string | undefined {
   const pool = new Map(built.map((entry) => [entry.doc.scene, entry]));
   const settingsOf = allSceneSettings(deps.db, gameId);
   for (const scene of sceneIds(deps.db, gameId)) {
@@ -59,6 +65,7 @@ function decidedPool(deps: AppDeps, gameId: string, built: ScenePool['scenes']):
     const head = readSceneHead(deps.db, gameId, scene);
     if (head && mayPublish(settings, head.rev)) pool.set(scene, { ...head, ...sentFields(settings.fields) });
     else if (!inOwnPool(settings)) pool.delete(scene);
+    else waiting?.(scene, pool);
   }
   if (pool.size === 0 && built.length === 0) return undefined;
   const content = JSON.stringify({ version: 1, scenes: [...pool.values()] } satisfies ScenePool);
@@ -85,9 +92,9 @@ export async function packageScenePool(
 }
 
 /**
- * The scenes a release of this build takes along (#3947): what players last had of the build, with what the creator
- * finished or took out since. Undefined when that is what the build's own file holds. A build whose manifest can't be
- * read is still released, with the scenes players had.
+ * The scenes a release of this build takes along (#3947): the build's own, with what the creator finished or took out
+ * since. Players keep what they have of a scene that still waits for the game's check. Undefined when that is what the
+ * build's own file holds. A build whose manifest can't be read is still released, with the scenes players had of it.
  */
 export async function poolForRelease(
   deps: AppDeps,
@@ -96,16 +103,31 @@ export async function poolForRelease(
   manifest: Pick<GameManifest, 'editorCategories'> | undefined,
 ): Promise<string | undefined> {
   if (manifest && !hasPool(manifest)) return undefined;
-  const directory = buildDir(deps.config.gamesRoot, gameId, buildId);
-  const game = findGame(deps.db, gameId);
-  const live = game?.publishedReleaseId ? releasePool(deps.db, game.publishedReleaseId, buildId) : undefined;
-  if (!manifest) return live;
-  const before = live
-    ? ScenePoolSchema.parse(JSON.parse(live)).scenes
-    : await builtPool(join(directory, SCENE_POOL_FILE), sceneGameSlugs(deps.db, game));
-  const content = decidedPool(deps, gameId, before);
-  const packaged = await packagedPool(directory);
-  if (content === packaged) return undefined;
+  const live = releasedScenes(deps.db, gameId);
+  const sameBuild = live?.buildId === buildId;
+  if (!manifest) return sameBuild ? live.poolJson : undefined;
+  const directory = (id: string) => buildDir(deps.config.gamesRoot, gameId, id);
+  const had = live && (live.poolJson ?? (await packagedPool(directory(live.buildId)).catch(() => undefined)));
+  const parsed = had === undefined ? undefined : ScenePoolSchema.safeParse(json(had)).data;
+  const players = new Map(parsed?.scenes.map((entry) => [entry.doc.scene, entry]));
+  const built = await builtPool(
+    join(directory(buildId), SCENE_POOL_FILE),
+    sceneGameSlugs(deps.db, findGame(deps.db, gameId)),
+  );
+  const content = decidedPool(deps, gameId, built, (scene, pool) => {
+    const entry = players.get(scene);
+    if (entry) pool.set(scene, entry);
+    else if (sameBuild) pool.delete(scene);
+  });
+  if (content === (await packagedPool(directory(buildId)))) return undefined;
   /* Nothing is left of the scenes that the build's own file still holds. */
-  return content ?? JSON.stringify({ version: 1, scenes: [] } satisfies ScenePool);
+  return content ?? (built.length ? JSON.stringify({ version: 1, scenes: [] } satisfies ScenePool) : undefined);
+}
+
+function json(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }

@@ -1,17 +1,15 @@
-import { existsSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 
-import type { SceneEntry, ScenePool } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { sha256Canonical } from '@ogm/design-log';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { issueGrant } from '../src/artifacts/grants.js';
-import { decideScene, recordSceneCheck, type SceneDecision } from '../src/scenes/settings.js';
-import { blankScene, readSceneHead, writeScene } from '../src/scenes/store.js';
+import { decideScene, recordSceneCheck } from '../src/scenes/settings.js';
+import { blankScene } from '../src/scenes/store.js';
 import { asUser } from './helpers.js';
-import { fixtureManifest, ids, publish } from './release-fixtures.js';
-import { host, stranger, world } from './room-build-fixture.js';
+import { ids, publish } from './release-fixtures.js';
+import { game, SLUG } from './release-scenes-fixture.js';
+import { host, stranger } from './room-build-fixture.js';
 
 // #3947: Publish gives players the scenes that are finished at that moment, without a new build. Read as `stranger`,
 // who plays the listed game and can't edit it.
@@ -19,55 +17,6 @@ import { host, stranger, world } from './room-build-fixture.js';
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-const at = `/api/v1/games/${ids.game}`;
-const SLUG = 'castle-game';
-const pool = { id: 'scenes', label: 'Scenes', kind: 'scenes', pool: { label: 'Dungeon pool' } };
-const editorCategories = [{ id: 'map', label: 'Map', icon: 'map-folded', canvas: 'scene', subcategories: [pool] }];
-type Ref = { scene: string; rev: number; hash: string };
-
-/** A listed game with a scene pool, released once, whose build brings `packed`. */
-async function game(packed?: ScenePool['scenes'], declared = true) {
-  const { app, deps, source, clock } = await world();
-  const doc = await source.load(ids.game, ids.build);
-  const manifest = { ...fixtureManifest(), ...(declared ? { editorCategories } : {}) } as never;
-  for (const build of [ids.build, ids.build2]) source.set(ids.game, build, doc, manifest);
-  const file = join(deps.config.gamesRoot, ids.game, ids.build, 'scene-pool.v1.json');
-  if (packed) writeFileSync(file, JSON.stringify({ version: 1, scenes: packed }));
-  /** Saves the scene as its creator, and the game accepts it unless told otherwise. */
-  const paint = (scene: string, decision: SceneDecision = {}, accepted = true): Ref => {
-    const rev = readSceneHead(deps.db, ids.game, scene)?.rev ?? 0;
-    writeScene(deps.db, ids.game, {
-      doc: { ...blankScene(SLUG, scene), bounds: { width: rev + 1, height: 4 } },
-      ...{ baseRev: rev, author: 'creator', source: 'editor', label: '', now: new Date() },
-    });
-    const { fields } = decideScene(deps.db, ids.game, scene, { inPool: true, ...decision });
-    const head = readSceneHead(deps.db, ids.game, scene)!;
-    if (accepted) recordSceneCheck(deps.db, ids.game, scene, { rev: head.rev, fields, refused: null });
-    return { scene, rev: head.rev, hash: sha256Canonical(head.doc) };
-  };
-  const release = async (build: string = ids.build) => {
-    const answer = await publish(app, build);
-    expect(answer.status).toBe(201);
-    return (await answer.json()) as { id: string; version: string };
-  };
-  const rollback = async (releaseId: string) => {
-    const headers = { ...asUser(ids.user), 'content-type': 'application/json' };
-    const body = JSON.stringify({ releaseId });
-    expect((await app.request(`${at}/rollback`, { method: 'POST', headers, body })).status).toBe(201);
-  };
-  const as = (grant?: string) => ({
-    headers: { ...asUser(stranger.userId), ...(grant ? { 'x-ogm-scene-grant': grant } : {}) },
-  });
-  const played = async (grant?: string, build: string = ids.build) => {
-    const answer = await app.request(`${at}/scenes?build=${build}&fields=1`, as(grant));
-    expect(answer.status).toBe(200);
-    return ((await answer.json()) as { scenes: SceneEntry[] }).scenes;
-  };
-  const read = (ref: Ref, grant?: string) =>
-    app.request(`${at}/scenes/${ref.scene}?build=${ids.build}&rev=${ref.rev}&hash=${ref.hash}`, as(grant));
-  return { app, deps, clock, file, paint, release, rollback, played, read };
-}
 
 it('gives players every finished scene at Publish, with its values, and none before', async () => {
   const { paint, release, played, read, file } = await game();
@@ -115,12 +64,12 @@ it('brings back the scenes of the release a rollback returns to', async () => {
   const first = await release();
   const crypt = paint('crypt');
   await release();
-  expect(await played()).toEqual([hall, crypt]);
+  expect(await played()).toEqual([crypt, hall]);
   await rollback(first.id);
   expect(await played()).toEqual([hall]);
   /* And what was finished meanwhile is still there for the next one. */
   await release();
-  expect(await played()).toEqual([hall, crypt]);
+  expect(await played()).toEqual([crypt, hall]);
 });
 
 it('keeps the scenes of a match that began before the release', async () => {
@@ -168,6 +117,15 @@ it('keeps the scenes of a saved game', async () => {
   await release();
   expect(await played(grant)).toEqual([before]);
   expect(await played()).toEqual([now]);
+});
+
+it('keeps what players had of a changed scene with a newer build as well', async () => {
+  const { paint, release, played } = await game();
+  const hall = paint('hall');
+  await release();
+  paint('hall', {}, false);
+  await release(ids.build2);
+  expect(await played(undefined, ids.build2)).toEqual([hall]);
 });
 
 it('takes the scenes along to a newer build, which starts from its own', async () => {

@@ -159,7 +159,7 @@ it('gives the scenes of the release, also of two that share a build', async () =
   const release = async (scene: ScenePool['scenes'][number]) => {
     const { id, version } = (await (await publish(game.studioApp, game.v1.buildId)).json()) as Record<string, string>;
     const poolJson = JSON.stringify({ version: 1, scenes: [scene] });
-    game.studio.db.insert(schema.releaseScenePools).values({ releaseId: id!, poolJson }).run();
+    game.studio.db.insert(schema.releaseScenePools).values({ releaseId: id!, poolJson, sha256: 'scenes' }).run();
     const promoted = { ...game.v1, version: version! };
     expect((await game.promote(promoted)).status).toBe(201);
     return promoted;

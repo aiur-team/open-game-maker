@@ -116,6 +116,8 @@ export const releaseScenePools = sqliteTable('release_scene_pools', {
     .primaryKey()
     .references(() => releases.id, { onDelete: 'cascade' }),
   poolJson: text('pool_json').notNull(),
+  /** Of `pool_json`: a check that failed one release must not count for another with the same design. */
+  sha256: text('sha256').notNull(),
 });
 
 export const changeNotes = sqliteTable(

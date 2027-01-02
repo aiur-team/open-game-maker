@@ -118,10 +118,15 @@ export function releaseFailed(deps: AppDeps, releaseId: string): boolean {
   return !!deps.sqlite.prepare('SELECT 1 FROM app_meta WHERE key = ?').get(failedReleasePrefix + releaseId);
 }
 
-export function releaseSnapshotFailed(deps: AppDeps, buildId: string, designHash: string): boolean {
+/** `releaseHash` in SQL, of release `r` with snapshot `s`. */
+export const RELEASE_HASH = `(s.sha256 || COALESCE(
+  (SELECT ':' || p.sha256 FROM release_scene_pools p WHERE p.release_id = r.id), ''))`;
+
+/** `contentHash` is the release's `releaseHash`. */
+export function releaseSnapshotFailed(deps: AppDeps, buildId: string, contentHash: string): boolean {
   return !!deps.sqlite
     .prepare('SELECT 1 FROM app_meta WHERE key = ?')
-    .get(failedReleaseSnapshotPrefix + buildId + ':' + designHash);
+    .get(failedReleaseSnapshotPrefix + buildId + ':' + contentHash);
 }
 
 export function candidateRevisionFailed(deps: AppDeps, buildId: string, designRev: number): boolean {
@@ -136,10 +141,10 @@ export function recordFailedCandidateRevision(deps: AppDeps, buildId: string, de
     .run(failedCandidateRevisionPrefix + buildId + ':' + designRev);
 }
 
-export function recordFailedRelease(deps: AppDeps, releaseId: string, buildId: string, designHash: string): void {
+export function recordFailedRelease(deps: AppDeps, releaseId: string, buildId: string, contentHash: string): void {
   deps.sqlite
     .prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, 'failed'), (?, 'failed')")
-    .run(failedReleasePrefix + releaseId, failedReleaseSnapshotPrefix + buildId + ':' + designHash);
+    .run(failedReleasePrefix + releaseId, failedReleaseSnapshotPrefix + buildId + ':' + contentHash);
 }
 
 export function requireNoFailedCheck(deps: AppDeps, buildId: string, designRev: number): void {
