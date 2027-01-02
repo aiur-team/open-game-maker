@@ -51,6 +51,9 @@ export async function answerFixture(
     else if (json instanceof Uint8Array) await route.fulfill({ status: 200, body: Buffer.from(json) });
     else if (json instanceof Answer) await route.fulfill({ status: 200, json: json.json, headers: json.headers });
     else await route.fulfill({ status: 200, json, headers });
+  } else if (/^\/api\/v1\/games\/[^/]+\/change-release$/u.test(pathname)) {
+    /* Every editor asks whether a change is on its way to players (#4981); only its own fixtures have one. */
+    await route.fulfill({ status: 200, json: { change: null }, headers });
   } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request), headers });
   } else {
