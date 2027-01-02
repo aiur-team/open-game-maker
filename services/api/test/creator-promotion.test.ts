@@ -326,6 +326,36 @@ it('fails a promotion stuck on a GitHub error after an hour and files the repair
   expect(issues).toHaveLength(1);
 });
 
+it('files no repair ticket for a request its creator stopped (#3682)', async () => {
+  const { deps } = setup();
+  const { github: base, issues } = fakeGitHub();
+  const github = vi.fn<GitHubRequest>(async (method, path, body) => {
+    const answer = await base(method, path, body);
+    return /\/pulls\/\d+$/u.test(path) ? { ...(answer as object), state: 'closed', merged_at: null } : answer;
+  });
+  const plan = JSON.stringify({ title: 'Jump', summary: '', scope: { included: [], excluded: [] }, tickets: [] });
+  const job = { id: 'j_1', gameId, branchId: 'main', creatorId: owner, kind: 'feature', complexity: 1, plan } as const;
+  const rest = { state: 'cancelled', start: 'now', slot: 'edit', createdAt: now, updatedAt: now } as const;
+  deps.db
+    .insert(schema.jobs)
+    .values({ ...job, ...rest, reservation: '{}', hardCapMicroUsd: 1 })
+    .run();
+  const ticket = { jobId: 'j_1', key: 't0', issueNumber: 12, repo: 'example/games', sig: 's' };
+  deps.db
+    .insert(schema.jobTickets)
+    .values({ ...ticket, terminalState: 'cancelled' })
+    .run();
+  enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
+  const run = createPromotions(deps, {
+    github,
+    gm: fakeGm({ code: 0, buildId: 'x' }),
+    now: () => Date.parse(now),
+  });
+  for (let pass = 0; pass < 3; pass++) await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'failed', error: 'stopped' });
+  expect(issues).toEqual([]);
+});
+
 it('queues recent approvals by itself, never ones from before the window', async () => {
   const { deps } = setup();
   approvedRound(deps, '12');
