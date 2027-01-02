@@ -472,7 +472,7 @@ describe('external game internal service', () => {
         remoteAddress: () => remote,
       });
     const path = '/internal/external-games/g_00000000-0000-4000-8000-000000000000/update';
-    const { gameId: _gameId, ...body } = input;
+    const body = { ...input, gameId: undefined };
     const request = (authorization?: string) => ({
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) },
