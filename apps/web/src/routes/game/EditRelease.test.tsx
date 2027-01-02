@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { MemberJob } from '@ogm/contracts';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { buildChatJob } from '../../features/build-chat/test-fixtures';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { EditChange } from './EditChange';
 import type { ChangeRelease } from './EditRelease';
 
@@ -83,12 +83,16 @@ it('says what stopped and what players still have, and tries again', async () =>
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent('The upload to prod stopped. Prod still runs v1.3.0.');
   expect(screen.getByRole('link', { name: 'Report it' })).toHaveAttribute('href', '/g/game?mode=edit&menu=bug');
+  /* The shoulder buttons stop at the card while it has something to press. */
+  expect(document.querySelector('[data-focus-zone="editor-change"]')).not.toBeNull();
   refuse = true;
+  screen.getByRole('button', { name: 'Try again' }).focus();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('It could not start again.'));
   refuse = false;
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(now()).toBe('Uploading new files'));
+  expect(screen.getByRole('region', { name: 'Your change' })).toHaveFocus();
   expect(retried).toHaveBeenCalledWith('/games/game/review-rounds/r2/promotion/retry');
 });
 
@@ -113,4 +117,34 @@ it('keeps the card of a change whose worker still ends, and gives the place to o
   second.unmount();
   show({ id: 'other', stage: 'building', aiurIssueNumber: 58 });
   expect(await card()).toHaveTextContent('Working');
+});
+
+it('calls a change of a private game ready, for its maker', async () => {
+  change = { ...sent, step: 'publishing', private: true };
+  const view = show();
+  expect(await card()).toHaveTextContent('Uploading new filesIn your game');
+  view.unmount();
+  change = { ...sent, step: 'drafted', private: true, liveAt: new Date().toISOString() };
+  show();
+  expect(await card()).toHaveTextContent('ReadyWider bend near the campIn your game · just now');
+});
+
+it('goes on asking after a failed read, and lets the time it names get older', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    change = { ...sent };
+    show();
+    expect(await card()).toHaveTextContent('Going live');
+    const answers = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation(() => Promise.reject(new ApiError(502, 'bad_gateway')));
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    vi.mocked(api).mockImplementation(answers);
+    change = { ...sent, step: 'live', version: '1.4.0', liveAt: new Date().toISOString() };
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    expect(await screen.findByText('v1.4.0 · just now')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+    expect(screen.getByText(/^v1\.4\.0 · [23] minutes ago$/)).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
 });

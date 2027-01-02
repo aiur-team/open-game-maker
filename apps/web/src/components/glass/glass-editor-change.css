@@ -68,7 +68,7 @@
   border-radius: 22px;
 }
 /* The working step hangs from its own bottom edge, as on the board. */
-.ogm-board.editor-change > .rl {
+.ogm-board.editor-change .rl {
   position: absolute;
   right: 0;
   bottom: 0;
@@ -102,6 +102,16 @@
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--blue) 55%, transparent),
     0 18px 44px rgba(0, 0, 0, 0.4);
+}
+/* These cards start on a whole pixel. */
+.editor-change .rl:not(:has(.rl-stage)) .rl-hd b {
+  top: 0;
+}
+/* chat.css .cwrap .orb.send */
+.editor-change .orb.send {
+  background: var(--blue);
+  box-shadow: 0 0 18px -2px var(--blue);
+  color: var(--dark);
 }
 .editor-change .pill.work svg {
   margin-left: -2px;

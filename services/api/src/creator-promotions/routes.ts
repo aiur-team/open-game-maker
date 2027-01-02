@@ -73,7 +73,7 @@ export default new Hono<ApiBindings>()
     if (!change) return c.json({ change: null });
     const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, change.jobId!)).get();
     const status = promotionStatus(change)!;
-    const before = change.step === 'live' ? undefined : playersHave(deps, game, change);
+    const before = ['live', 'drafted'].includes(change.step) ? undefined : playersHave(deps, game, change);
     return c.json({
       change: {
         ...status,
@@ -84,6 +84,7 @@ export default new Hono<ApiBindings>()
           title: (JSON.parse(job?.plan ?? '{}') as { title?: string }).title ?? '',
         },
         ...(before && { playersHave: before }),
+        ...(game.visibility === 'private' && { private: true }),
       },
     });
   })

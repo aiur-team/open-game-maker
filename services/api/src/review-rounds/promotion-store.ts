@@ -126,8 +126,9 @@ export function newestChange(db: Db, gameId: string, now: number): Promotion | u
   const newest = allPromotions(db)
     .filter((row) => row.gameId === gameId && !row.kind && row.jobId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  if (!newest || newest.step === 'drafted' || newest.error === STOPPED) return undefined;
-  return newest.step === 'live' && now - Date.parse(newest.stepAt) > SHOWN_LIVE_MS ? undefined : newest;
+  if (!newest || newest.error === STOPPED) return undefined;
+  const ended = newest.step === 'live' || newest.step === 'drafted';
+  return ended && now - Date.parse(newest.stepAt) > SHOWN_LIVE_MS ? undefined : newest;
 }
 
 /** Promotions still moving, and failed ones whose repair ticket is not filed yet. */
@@ -152,11 +153,12 @@ export function approvedEdit(db: Db, gameId: string, buildId: string): Promotion
   );
 }
 
-/** An edit merged after this one that is on its way to players or there: this one is in it, and older. */
-export function newerEdit(db: Db, { gameId, ticket, mergedAt }: Promotion): Promotion | undefined {
-  const isNewer = (row: Promotion) => row.gameId === gameId && row.ticket !== ticket && row.mergedAt! > mergedAt!;
-  return allPromotions(db).find((row) => !row.kind && ['promoting', 'live'].includes(row.step) && isNewer(row));
-}
+/** Changes of the chat whose record says that they stopped after their merge. */
+export const stoppedChanges = (db: Db): Promotion[] =>
+  allPromotions(db).filter(
+    ({ step, kind, jobId, mergeSha, error }) =>
+      step === 'failed' && !kind && jobId !== undefined && mergeSha !== undefined && error !== STOPPED,
+  );
 
 /** An edit whose promotion stopped goes on where it stopped (#4981); false when there is nothing to go on with. */
 export function retryPromotion(db: Db, gameId: string, ticket: string, at: string): boolean {
@@ -180,7 +182,7 @@ export function promotionStatus(promotion: Promotion | undefined) {
     ? {
         step: promotion.step,
         ...(promotion.version ? { version: promotion.version } : {}),
-        ...(promotion.step === 'live' ? { liveAt: promotion.stepAt } : {}),
+        ...(['live', 'drafted'].includes(promotion.step) ? { liveAt: promotion.stepAt } : {}),
         ...(promotion.failedStep ? { failedStep: promotion.failedStep } : {}),
         ...(promotion.step === 'failed'
           ? {

@@ -39,8 +39,10 @@ function approvedRounds({ deps, now }: PromotionContext) {
       const { gameId, ticket, id } = row.round;
       if (latestRoundForTicket(deps.db, gameId, ticket)?.id !== id) return [];
       const before = readPromotion(deps.db, gameId, ticket);
-      // A newer approval starts over after the one before ended, however it did.
-      const ended = before && ['failed', 'live', 'drafted'].includes(before.step) && before.roundId !== id;
+      // A newer approval starts over after the one before ended. One asked for before the merge went out with it.
+      const wentOut = before && ['live', 'drafted'].includes(before.step);
+      const later = before && row.round.postedAt > (before.mergedAt ?? before.stepAt);
+      const ended = before && before.roundId !== id && (wentOut ? later : before.step === 'failed');
       return !before || ended ? [{ ...row, before }] : [];
     });
 }

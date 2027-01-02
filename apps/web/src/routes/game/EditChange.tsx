@@ -72,11 +72,18 @@ export function EditChange({
   const sent = past?.rounds.find(({ id }) => id === release?.roundId)?.postedAt ?? '';
   const ending =
     working?.id === release?.jobId && !past?.rounds.some(({ postedAt }) => sent && (postedAt ?? '') > sent);
+  const released = release && (!working || ending) ? release : undefined;
   return (
     <ReviewLayoutContext value={layout}>
-      <GlassEditorChange zone={EDITOR_FOCUS_ZONES.change} reviewing={reviewing} open={open} dockRef={dockRef}>
-        {release && (!working || ending) ? (
-          <EditRelease gameId={gameId} change={release} />
+      <GlassEditorChange
+        zone={EDITOR_FOCUS_ZONES.change}
+        reviewing={reviewing}
+        open={open}
+        pressable={!!released && ['live', 'drafted', 'failed'].includes(released.step)}
+        dockRef={dockRef}
+      >
+        {released ? (
+          <EditRelease gameId={gameId} change={released} />
         ) : (
           working && (
             <GlassEditorWorking

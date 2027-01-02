@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useReducer } from 'react';
 import { useLocation } from 'react-router';
 
 import { GlassEditorGoingLive, GlassEditorLive, GlassEditorNotLive } from '../../components/glass/GlassEditorRelease';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { timeAgo } from '../../lib/time-ago';
 import { PROMOTION_WAITS } from '../review/usePromotionStep';
 
@@ -12,13 +13,15 @@ export type ChangeRelease = {
   roundId: string;
   jobId: string;
   title: string;
-  step: Step | 'live' | 'failed';
+  step: Step | 'live' | 'drafted' | 'failed';
   version?: string;
   liveAt?: string;
   failedStep?: Step;
   mayRetry?: boolean;
   waitsFor?: keyof typeof PROMOTION_WAITS;
   playersHave?: string;
+  /** Its maker alone opens the game: `drafted` is the end, and nobody else gets it. */
+  private?: boolean;
 };
 
 const gameUrl = (gameId: string) => `/games/${encodeURIComponent(gameId)}`;
@@ -29,7 +32,9 @@ export function useChangeRelease(gameId: string, creatorId: string | undefined) 
     queryKey: releaseKey(gameId, creatorId),
     enabled: !!creatorId,
     queryFn: () => api<{ change?: ChangeRelease | null }>(`${gameUrl(gameId)}/change-release`),
-    refetchInterval: ({ state }) => (state.error ? false : 10_000),
+    /* A failed read, as while the studio restarts, is asked again; a refused one is not. */
+    refetchInterval: ({ state }) =>
+      state.error instanceof ApiError && [401, 403, 404].includes(state.error.status) ? false : 10_000,
     retry: false,
   }).data?.change;
 }
@@ -52,9 +57,26 @@ export function EditRelease({ gameId, change }: { gameId: string; change: Change
     onSettled: () => queries.invalidateQueries({ queryKey: releaseKey(gameId).slice(0, 2) }),
   });
   const { title, step, version, liveAt, waitsFor } = change;
-  if (step === 'live') {
-    const since = [version && `v${version}`, liveAt && timeAgo(liveAt)].filter(Boolean).join(' · ');
-    return <GlassEditorLive title={title} version={since} playUrl={`/g/${encodeURIComponent(gameId)}?mode=play`} />;
+  const ended = step === 'live' || step === 'drafted';
+  /* The time it names gets older by itself. */
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    if (!ended) return;
+    const timer = setInterval(redraw, 60_000);
+    return () => clearInterval(timer);
+  }, [ended]);
+  if (ended) {
+    const since = [step === 'drafted' ? 'In your game' : version && `v${version}`, liveAt && timeAgo(liveAt)]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <GlassEditorLive
+        title={title}
+        version={since}
+        playUrl={`/g/${encodeURIComponent(gameId)}?mode=play`}
+        own={step === 'drafted'}
+      />
+    );
   }
   if (step === 'failed') {
     const at = change.failedStep ?? 'publishing';
@@ -72,8 +94,10 @@ export function EditRelease({ gameId, change }: { gameId: string; change: Change
       />
     );
   }
-  const last = waitsFor ? PROMOTION_WAITS[waitsFor] : 'Live on prod';
+  const last = waitsFor ? PROMOTION_WAITS[waitsFor] : change.private ? 'In your game' : 'Live on prod';
   /* A listed game waits before its upload, with nothing uploading meanwhile. */
   const steps = ['Approved', 'Merged', ...(waitsFor ? [] : ['Uploading new files']), last];
-  return <GlassEditorGoingLive title={title} steps={steps} done={waitsFor ? 2 : DONE[step]} />;
+  return (
+    <GlassEditorGoingLive title={title} steps={steps} done={waitsFor ? 2 : DONE[step]} takesFocus={retry.isSuccess} />
+  );
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { GlassBoardButton } from './GlassBoard';
 import { ReviewGlyph } from './GlassReviewCard';
@@ -37,9 +37,26 @@ const Bug = () => (
   </Glyph>
 );
 
-function ReleaseCard(props: { title: string; pill: ReactNode; you?: boolean; children: ReactNode }) {
+function ReleaseCard(props: {
+  title: string;
+  pill: ReactNode;
+  you?: boolean;
+  takesFocus?: boolean;
+  children: ReactNode;
+}) {
+  const card = useRef<HTMLElement>(null);
+  const { takesFocus } = props;
+  useEffect(() => {
+    if (takesFocus && document.activeElement === document.body) card.current?.focus();
+  }, [takesFocus]);
   return (
-    <section className={`pane strong rl ${props.you ? 'you' : ''}`} aria-label="Your change" aria-live="polite">
+    <section
+      ref={card}
+      tabIndex={-1}
+      className={`pane strong rl ${props.you ? 'you' : ''}`}
+      aria-label="Your change"
+      aria-live="polite"
+    >
       <div className="rl-hd">
         <span className="pill work">{props.pill}</span>
         <b>{props.title}</b>
@@ -50,10 +67,21 @@ function ReleaseCard(props: { title: string; pill: ReactNode; you?: boolean; chi
 }
 
 /** The board's "Going live": its steps, the first `done` of them behind it and the next one under way. */
-export function GlassEditorGoingLive({ title, steps, done }: { title: string; steps: string[]; done: number }) {
+export function GlassEditorGoingLive({
+  title,
+  steps,
+  done,
+  takesFocus,
+}: {
+  title: string;
+  steps: string[];
+  done: number;
+  /** It took the place of a button that was pressed. */
+  takesFocus?: boolean;
+}) {
   const percent = Math.round((done / steps.length) * 100);
   return (
-    <ReleaseCard title={title} pill="Going live">
+    <ReleaseCard title={title} pill="Going live" takesFocus={takesFocus}>
       <ol className="rl-steps">
         {steps.map((step, index) => (
           <li
@@ -82,12 +110,25 @@ export function GlassEditorGoingLive({ title, steps, done }: { title: string; st
   );
 }
 
-/** The board's "Live": the version players have and since when. Play opens that version, as players get it. */
-export function GlassEditorLive({ title, version, playUrl }: { title: string; version: string; playUrl: string }) {
+/**
+ * The board's "Live": the version players have and since when. Play opens that version, as players get it. A private
+ * game has no players, so there the change is `Ready`.
+ */
+export function GlassEditorLive({
+  title,
+  version,
+  playUrl,
+  own,
+}: {
+  title: string;
+  version: string;
+  playUrl: string;
+  own?: boolean;
+}) {
   const pill = (
     <>
       <Check />
-      Live
+      {own ? 'Ready' : 'Live'}
     </>
   );
   return (
@@ -95,7 +136,7 @@ export function GlassEditorLive({ title, version, playUrl }: { title: string; ve
       <div className="rl-row">
         <span className="sub">{version}</span>
         <div className="sp" />
-        <a className="orb sm" href={playUrl} aria-label="Play on prod">
+        <a className="orb sm send" href={playUrl} aria-label={own ? 'Play' : 'Play on prod'}>
           <ReviewGlyph name="play" size={20} />
         </a>
       </div>
@@ -132,7 +173,11 @@ export function GlassEditorNotLive({
       </div>
       <div className="rl-row">
         {onRetry && (
-          <GlassBoardButton className="btn info sm" disabled={retrying} onClick={onRetry}>
+          <GlassBoardButton
+            className="btn info sm"
+            aria-busy={retrying || undefined}
+            onClick={retrying ? undefined : onRetry}
+          >
             Try again
           </GlassBoardButton>
         )}

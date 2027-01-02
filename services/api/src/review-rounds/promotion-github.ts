@@ -82,12 +82,12 @@ export async function requestMerge(ctx: PromotionContext, row: Promotion, game: 
 
 export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
   let pull = await readPull(ctx, repo, row.pr!);
+  // A change from the chat whose worker asks about something more waits for that answer too (#4981).
+  const newest = row.jobId && !row.kind ? latestRoundForTicket(ctx.deps.db, row.gameId, row.ticket) : undefined;
   const state = await landing(ctx, game, repo, row.ticket, pull);
   // A hold stops the clock too: lifting it lets the merge go on.
   if (state === 'held') return {};
   if (state === 'ready') {
-    // A change from the chat whose worker asks about something more waits for that answer too (#4981).
-    const newest = row.jobId && !row.kind && latestRoundForTicket(ctx.deps.db, row.gameId, row.ticket);
     if (newest && newest.id !== row.roundId && newest.verdict !== 'approved') return {};
     // Somebody may have pushed something else since the approval.
     if (!(await contains(ctx, repo, row.sha, pull.head.sha))) throw new StepFailure('pr_lacks_approved_commit');
@@ -99,6 +99,7 @@ export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: Ga
       step: 'publishing',
       mergeSha: pull.merge_commit_sha,
       mergedAt: pull.merged_at,
+      ...(newest?.verdict === 'approved' && { roundId: newest.id }),
     } satisfies Partial<Promotion>;
   }
   if (pull.state === 'closed') throw new StepFailure('pr_closed');

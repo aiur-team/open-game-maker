@@ -154,7 +154,7 @@ it('ends an approved edit of a private game in the game its maker opens, which h
   }));
   const run = createPromotions(world.deps, { github: github().github, gm, now: () => Date.parse(now) });
   for (let pass = 0; pass < 4; pass++) await run();
-  expect(promotionStatus(promotion(world))).toEqual({ step: 'drafted' });
+  expect(promotionStatus(promotion(world))).toEqual({ step: 'drafted', liveAt: now });
   expect(gm).toHaveBeenCalledTimes(1);
 });
 
@@ -318,7 +318,7 @@ it('does not merge while its worker asks about something more', async () => {
     at += 61_000;
     await run();
   }
-  expect(promotion(world)).toMatchObject({ mergeSha: expect.any(String) });
+  expect(promotion(world)).toMatchObject({ mergeSha: expect.any(String), roundId: more });
 });
 
 it('sends a later change of the same ticket after an earlier one went live', async () => {
@@ -336,18 +336,48 @@ it('sends a later change of the same ticket after an earlier one went live', asy
   expect(promotion(world)).toMatchObject({ roundId: second, step: 'merging' });
 });
 
-it('never publishes an older change over a newer one, which holds it', async () => {
+/** A change that stopped after its merge, and the game's live version, made from `liveSha` by another way. */
+function stopped(world: World, failedStep: 'publishing' | 'promoting', liveSha: string) {
+  const { deps } = world;
+  seedRelease(deps, 'build_1', true);
+  deps.db.update(schema.builds).set({ gitSha: liveSha }).run();
+  deps.db.update(schema.games).set({ publishedReleaseId: 'rel_build_1' }).run();
+  const row = { gameId, ticket: '12', roundId: 'r1', jobId: 'j_1', sha, createdAt: now, stepAt: now };
+  const merged = { mergeSha: 'a'.repeat(40), mergedAt: '2026-01-01T00:00:00Z', repairTicket: 900 };
+  addPromotion(deps.db, { ...row, ...merged, step: 'failed', failedStep, error: 'publish_failed' });
+}
+/** GitHub, where the live version's commit stands behind (or before) the change's merge. */
+const compared = (status: string) => {
+  const fake = github();
+  return vi.fn<GitHubRequest>(async (method, path, body) =>
+    path.includes('/compare/') ? { status } : fake.github(method, path, body),
+  );
+};
+
+it('never publishes an older change over a newer version, which holds it', async () => {
   const world = setup();
-  const { db } = world.deps;
-  const row = { gameId, sha, createdAt: now, stepAt: now, jobId: 'j_1' };
-  const older = { ticket: '12', roundId: 'r1', mergeSha: 'a'.repeat(40), mergedAt: '2026-01-01T00:00:00Z' };
-  const newer = { ticket: '13', roundId: 'r2', mergeSha: 'b'.repeat(40), mergedAt: '2026-01-01T01:00:00Z' };
-  addPromotion(db, { ...row, ...older, step: 'failed', failedStep: 'publishing', error: 'publish_failed' });
-  addPromotion(db, { ...row, ...newer, step: 'live', version: '1.3.0' });
-  expect(retryPromotion(db, gameId, '12', now)).toBe(true);
+  stopped(world, 'publishing', 'b'.repeat(40));
+  expect(retryPromotion(world.deps.db, gameId, '12', now)).toBe(true);
   const gm = fakeGm({ code: 0, buildId: 'build_1' });
-  const run = createPromotions(world.deps, { plays: nobody, github: github().github, gm, now: () => Date.parse(now) });
+  const io = { plays: nobody, github: compared('ahead'), gm, now: () => Date.parse(now) };
+  const run = createPromotions(world.deps, io);
   for (let pass = 0; pass < 2; pass++) await run();
-  expect(promotion(world)).toMatchObject({ step: 'live', version: '1.3.0' });
+  expect(promotion(world)).toMatchObject({ step: 'live', version: '1.1.0' });
   expect(gm.mock.calls.map(([args]) => args[0])).toEqual(['promote']);
+});
+
+it.each([
+  ['promoting', 'a', 'behind', 'live'],
+  ['publishing', 'b', 'ahead', 'live'],
+  ['publishing', 'b', 'behind', 'failed'],
+] as const)('notes that players got a stopped change after all: %s, %s, %s', async (at, commit, status, step) => {
+  const world = setup();
+  stopped(world, at, commit.repeat(40));
+  const request = compared(status);
+  const io = { plays: nobody, github: request, gm: fakeGm({ code: 0, buildId: '' }), now: () => Date.parse(now) };
+  const run = createPromotions(world.deps, io);
+  for (let pass = 0; pass < 3; pass++) await run();
+  expect(promotion(world)).toMatchObject({ step });
+  /* One look for each live version. */
+  expect(request.mock.calls.length).toBeLessThanOrEqual(1);
 });
