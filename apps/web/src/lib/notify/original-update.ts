@@ -1,5 +1,5 @@
 import { queryClient } from '../../app/query';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import { askToast, dismissToast, notifyState, type OriginalUpdate } from './slice';
 
 type Answer = 'later' | 'integrate';
@@ -28,11 +28,17 @@ export async function answerOriginalUpdate(about: OriginalUpdate, answer: Answer
   }
 }
 
-function ask(text: string, about: OriginalUpdate): void {
+function ask(text: string, about: OriginalUpdate, noticeId: unknown): void {
   const later = () =>
     void answerOriginalUpdate(about, 'later').then(
       () => queryClient.invalidateQueries({ queryKey: ['external-update'] }),
-      () => ask(text, about),
+      (error: unknown) => {
+        if (!(error instanceof ApiError && (error.status === 403 || error.status === 404)))
+          return ask(text, about, noticeId);
+        /* The game is no longer theirs to answer for. */
+        answered.add(keyOf(about));
+        return api(`/notifications/${encodeURIComponent(String(noticeId))}/read`, { method: 'POST' }).catch(() => {});
+      },
     );
   askToast(
     text,
@@ -50,7 +56,7 @@ function ask(text: string, about: OriginalUpdate): void {
 
 /** A new revision of an imported game's original, with its two choices. A newer one takes the place of the last. */
 export function showOriginalUpdate(text: string, message: MessageEvent<string>): void {
-  let item: { readAt?: unknown; data?: { gameId?: unknown; revision?: unknown } };
+  let item: { id?: unknown; readAt?: unknown; data?: { gameId?: unknown; revision?: unknown } };
   try {
     item = JSON.parse(message.data) as typeof item;
   } catch {
@@ -61,5 +67,7 @@ export function showOriginalUpdate(text: string, message: MessageEvent<string>):
   const about = { gameId, revision };
   if (answered.has(keyOf(about))) return;
   dropNotices((shown) => shown.gameId === gameId);
-  ask(text, about);
+  /* An open or remembered screen may still say that the game is up to date. */
+  void queryClient.invalidateQueries({ queryKey: ['external-update'] });
+  ask(text, about, item.id);
 }

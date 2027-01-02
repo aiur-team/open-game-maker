@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@t
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { queryClient } from '../../app/query';
 import { useNotificationFeed } from './feed';
 import { setUpdateOwner } from './slice';
 import { Toasts } from './Toasts';
@@ -20,7 +21,7 @@ class FakeEventSource extends EventTarget {
 
 let game = 0;
 let unread: object[] = [];
-let accepts = true;
+let refusal = 0;
 const posts: [string, unknown][] = [];
 
 const notice = (digit: string, more: object = {}) => ({
@@ -57,13 +58,13 @@ function open(playActions = true) {
 beforeEach(() => {
   game += 1;
   unread = [];
-  accepts = true;
+  refusal = 0;
   posts.length = 0;
   vi.stubGlobal('EventSource', FakeEventSource);
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
-      posts.push([url, JSON.parse(String(init.body))]);
-      return new Response(null, { status: accepts ? 204 : 503 });
+      posts.push([url, init.body ? JSON.parse(String(init.body)) : undefined]);
+      return new Response(null, { status: url.endsWith('/read') ? 204 : refusal || 204 });
     }
     return Response.json(url.includes('kind=upstream.update') ? unread : []);
   });
@@ -106,12 +107,34 @@ it('opens the source screen, which starts the integration', () => {
 });
 
 it('asks again when Later could not be kept', async () => {
-  accepts = false;
+  refusal = 503;
   open();
   arrive(notice('2'));
   fireEvent.click(later()!);
   expect(later()).toBeNull();
   await waitFor(() => expect(later()).toBeVisible());
+});
+
+it.each([403, 404])(
+  'marks the notice of a game that is no longer theirs read and does not ask again (%i)',
+  async (status) => {
+    refusal = status;
+    open();
+    arrive(notice('2'));
+    fireEvent.click(later()!);
+    await waitFor(() => expect(posts.at(-1)![0]).toBe('/api/v1/notifications/n_2/read'));
+    expect(later()).toBeNull();
+    arrive(notice('2'));
+    expect(later()).toBeNull();
+  },
+);
+
+it('has the source screen ask again about the original', async () => {
+  const key = ['external-update', 'owner'];
+  queryClient.setQueryData(key, { status: 'upToDate' });
+  open();
+  arrive(notice('2'));
+  await waitFor(() => expect(queryClient.getQueryState(key)!.isInvalidated).toBe(true));
 });
 
 it('shows only the newest revision of a game, and none that was answered', () => {

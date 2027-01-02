@@ -66,7 +66,12 @@ const source = {
 };
 const available = { status: 'available', currentRevision: revision, upstreamRevision: nextRevision };
 
-function openScreen(update: object | Error, record: object = source, state?: object) {
+function openScreen(
+  update: object | Error | Promise<object>,
+  record: object = source,
+  state?: object,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
     if (input.endsWith('/upstream-update/answer')) {
       answers.push(JSON.parse(String(init!.body)) as object);
@@ -76,12 +81,11 @@ function openScreen(update: object | Error, record: object = source, state?: obj
     const body = input.endsWith('/external-source')
       ? record
       : input.endsWith('/upstream-update')
-        ? update
+        ? await update
         : { jobs: fakeJobs };
     return Response.json(body, { headers: { 'x-ogm-user-id': 'owner' } });
   });
   vi.stubGlobal('fetch', fetcher);
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[{ pathname: '/all/game/g1/source', state }]}>
@@ -273,17 +277,54 @@ it('starts the integration chosen on the notice, but not one for another revisio
   expect(fakeJobs).toEqual([]);
 });
 
+it('still says saved for later when the screen is opened again within a minute', async () => {
+  const client = openScreen(available);
+  fireEvent.click(await screen.findByRole('button', { name: 'Later' }));
+  await waitFor(() => expect(answers).toHaveLength(1));
+  await act(async () => {});
+  cleanup();
+  openScreen(available, source, undefined, client);
+  expect(await screen.findByText('Update saved for later')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
+});
+
+it('waits for a new answer before it starts the integration chosen on the notice', async () => {
+  const client = openScreen({ status: 'upToDate' });
+  await screen.findByText('Up to date');
+  cleanup();
+  await client.invalidateQueries({ queryKey: ['external-update'] });
+  let answer!: (update: object) => void;
+  openScreen(new Promise<object>((resolve) => (answer = resolve)), source, { integrate: nextRevision }, client);
+  expect(await screen.findByText('Up to date')).toBeVisible();
+  await act(async () => answer(available));
+  expect(await screen.findByText('Conversation: job-1')).toBeVisible();
+});
+
 it('says what to do when the original cannot be read', async () => {
   openScreen({ status: 'unreadable' });
   expect(await screen.findByText(/^The original can’t be read\. If it is private, ask an administrator/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Integrate with an agent' })).toBeNull();
+  cleanup();
+  openScreen({ status: 'unreadable', ownerMustConnect: true });
+  const connect = 'The original can’t be read. If it is private, its owner must connect their GitHub account.';
+  expect(await screen.findByText(connect)).toBeVisible();
 });
 
 it('names the original to other editors only when the check found it public', async () => {
   const { upstream, ...unnamed } = source;
+  let answer!: (update: object) => void;
+  openScreen(new Promise<object>((resolve) => (answer = resolve)), unnamed);
+  expect(await screen.findByText('Checking…')).toBeVisible();
+  expect(screen.queryByText('Shown to the owner only')).toBeNull();
+  await act(async () => answer({ ...available, upstream }));
+  expect(await screen.findByText('upstream/game')).toBeVisible();
+  cleanup();
+  for (const update of [new Error('offline'), { status: 'unreadable' }]) {
+    openScreen(update, unnamed);
+    expect(await screen.findByText('Not known')).toBeVisible();
+    expect(screen.queryByText('Shown to the owner only')).toBeNull();
+    cleanup();
+  }
   openScreen(available, unnamed);
   expect(await screen.findByText('Shown to the owner only')).toBeVisible();
-  cleanup();
-  openScreen({ ...available, upstream }, unnamed);
-  expect(await screen.findByText('upstream/game')).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
@@ -20,12 +20,19 @@ type Source =
 type Revisions = { currentRevision: string; upstreamRevision: string };
 /** The original is named here once it is known to be public. */
 type Update = { upstream?: string } & (
-  { status: 'unknown' | 'unreadable' | 'upToDate' } | ({ status: 'available'; deferred?: boolean } & Revisions)
+  | { status: 'unknown' | 'unreadable' | 'upToDate'; ownerMustConnect?: boolean }
+  | ({ status: 'available'; deferred?: boolean } & Revisions)
 );
 type Selection = Revisions & { idempotencyKey: string; jobId?: string };
 
 /** Later or not yet: what was chosen here, and before that what the server remembers for this account. */
-function useAnswer(gameId: string, userId: string | undefined, available?: Revisions & { deferred?: boolean }) {
+function useAnswer(
+  gameId: string,
+  userId: string | undefined,
+  queryKey: unknown[],
+  available?: Revisions & { deferred?: boolean },
+) {
+  const queryClient = useQueryClient();
   const [chosen, setChosen] = useState<{ revision: string; deferred: boolean }>();
   const revision = available?.upstreamRevision;
   const send = (answer: 'later' | 'integrate') =>
@@ -35,7 +42,13 @@ function useAnswer(gameId: string, userId: string | undefined, available?: Revis
     deferred: Boolean(available && (chosen?.revision === revision ? chosen?.deferred : available.deferred)),
     later: () => {
       choose(true);
-      send('later').catch(() => setChosen(undefined));
+      send('later').then(
+        () =>
+          queryClient.setQueryData<Update>(queryKey, (data) =>
+            data?.status === 'available' && data.upstreamRevision === revision ? { ...data, deferred: true } : data,
+          ),
+        () => setChosen(undefined),
+      );
     },
     view: () => choose(false),
     /* The job itself holds the request, so a lost answer only brings the notice back. */
@@ -53,6 +66,21 @@ function useAskedOnNotice(ready: boolean, offered: string | undefined, start: ()
     void navigate(pathname, { replace: true, state: null });
     if (asked === offered) start();
   }, [asked, ready, offered]);
+}
+
+const unreadable = (ownerMustConnect?: boolean) =>
+  `The original can’t be read. If it is private, ${
+    ownerMustConnect
+      ? 'its owner must connect their GitHub account.'
+      : 'ask an administrator to give the GitHub App access to it.'
+  }`;
+
+/** What stands for the name of an original that the server did not give with the source. */
+function originalName({ data, isFetching }: { data?: Update; isFetching: boolean }): string {
+  if (data?.upstream) return data.upstream;
+  if (isFetching) return 'Checking…';
+  /* Compared, and still without a name: it is private. */
+  return data?.status === 'available' || data?.status === 'upToDate' ? 'Shown to the owner only' : 'Not known';
 }
 
 export function ExternalGameScreen() {
@@ -85,8 +113,9 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
   // A refresh without an answer closes neither the screen nor the chat on it (#3825). Its key holds the account.
   const stands = useCheckStands(path, source, source.isSuccess);
   const info = stands && source.data?.imported ? source.data : undefined;
+  const updateKey = ['external-update', userId, sessionId, gameId];
   const update = useQuery({
-    queryKey: ['external-update', userId, sessionId, gameId],
+    queryKey: updateKey,
     queryFn: () => api<Update>(`${path}/upstream-update`, { expectedUserId: userId }),
     enabled: Boolean(info),
     retry: false,
@@ -116,7 +145,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
         currentRevision === available.currentRevision &&
         upstreamRevision === available.upstreamRevision,
     );
-  const answer = useAnswer(gameId, userId, available);
+  const answer = useAnswer(gameId, userId, updateKey, available);
   const { deferred } = answer;
   const back = () =>
     selection
@@ -141,10 +170,10 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
                   : update.data?.status === 'upToDate'
                     ? 'Up to date'
                     : update.data?.status === 'unreadable'
-                      ? 'The original can’t be read. If it is private, ask an administrator to give the GitHub App access to it.'
+                      ? unreadable(update.data.ownerMustConnect)
                       : 'Update status unknown';
   const displayed = active ?? available;
-  const upstream = info?.upstream ?? update.data?.upstream ?? 'Shown to the owner only';
+  const upstream = info?.upstream ?? originalName(update);
   const openActive = () => {
     const selected = active ?? completed;
     if (selected) setSelection({ ...selected, jobId: selected.job.id, idempotencyKey: selected.job.idempotencyKey! });
@@ -155,7 +184,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
     setSelection({ ...available, idempotencyKey: integrationKey(gameId, available, known) });
   };
   const offered = available && !active && !completed ? available.upstreamRevision : undefined;
-  useAskedOnNotice(jobs.isSuccess && !update.isPending, offered, openNew);
+  useAskedOnNotice(jobs.isSuccess && !update.isPending && !update.isFetching, offered, openNew);
   const openRetry = () => {
     if (available) setSelection({ ...available, idempotencyKey: integrationKey(gameId, available, known, true) });
   };
