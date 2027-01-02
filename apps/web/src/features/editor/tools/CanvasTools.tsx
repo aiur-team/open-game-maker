@@ -97,11 +97,16 @@ export function CanvasTools() {
               {handles}
             </div>
           )
-        : selected.map(({ id, thing }) => (
-            <Ring key={id} id={id} locked={thing.locked} inGame={inGame.has(id)}>
+        : selected.map(({ id, thing, wave }) => (
+            <Ring key={id} id={id} locked={thing.locked} wave={wave} inGame={inGame.has(id)}>
               {handles}
             </Ring>
           ))}
+      {/* Every thing of a later wave says which (prototypes/ui/editor-select-many, "wave"). */}
+      {things.ids.map((id) => {
+        const wave = things.selection.includes(id) ? undefined : things.thing(id)?.wave;
+        return wave && wave > 1 ? <WaveMark key={id} id={id} wave={wave} /> : null;
+      })}
     </FocusZone>
   );
 }
@@ -112,16 +117,32 @@ const LockMark = () => (
   </span>
 );
 
-type RingProps = { id: string; locked?: boolean; inGame: boolean; children: ReactNode };
+const WaveNumber = ({ wave }: { wave?: number }) =>
+  wave && wave > 1 ? (
+    <span className="mark" data-wave>
+      {wave}
+    </span>
+  ) : null;
+
+function WaveMark({ id, wave }: { id: string; wave: number }) {
+  const box = useThingBox(id);
+  return box ? (
+    <div className="ent" style={box}>
+      <WaveNumber wave={wave} />
+    </div>
+  ) : null;
+}
+
+type RingProps = { id: string; locked?: boolean; wave?: number; inGame: boolean; children: ReactNode };
 
 /** What goes with a selected thing. The ring itself only where the game has not drawn it. */
-function Ring({ id, locked, inGame, children }: RingProps) {
+function Ring({ id, locked, wave, inGame, children }: RingProps) {
   const box = useThingBox(id);
   const refused = useCanvasView((view) => view.refused) && !locked;
   return box ? (
     <div className="ent" style={box}>
       {inGame ? null : <div className="selring" data-locked={locked} data-refused={refused || undefined} />}
-      {locked ? <LockMark /> : null}
+      {locked ? <LockMark /> : <WaveNumber wave={wave} />}
       {children}
     </div>
   ) : null;

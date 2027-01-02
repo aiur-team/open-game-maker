@@ -175,6 +175,22 @@ describe('a thing placed in the arena', () => {
   });
 });
 
+it('has a wave where the game plays waves, numbered on the canvas from the second, as one step', async () => {
+  const editor = await arena({
+    placed: { one: [0.4, 0.5], two: [0.6, 0.5] },
+    manifest: { gizmos, editor: { waves: true } } as never,
+  });
+  await select(editor, 'one');
+  expect(rows()).toEqual([...VALUES.slice(0, 3), 'Wave', ...VALUES.slice(3), 'Copy', 'Lock', 'Delete']);
+  press('Wave more');
+  expect(placement(editor).wave).toBe(2);
+  await select(editor, 'two');
+  expect(document.querySelector('.mark[data-wave]')).toHaveTextContent('2');
+  await editor.press('Undo');
+  expect(placement(editor)).not.toHaveProperty('wave');
+  expect(document.querySelector('.mark[data-wave]')).toBeNull();
+});
+
 describe('a thing in the design', () => {
   const health = {
     ...{ id: 'foe.health', label: 'Health', scope: 'instance', path: '/props/health', default: 5 },

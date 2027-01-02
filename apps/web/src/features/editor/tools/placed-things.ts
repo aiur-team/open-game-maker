@@ -40,6 +40,8 @@ export type PlacedThing = {
   spot: { position: Position; ground: readonly Axis[]; raise?: Axis; step: number };
   /** Which way it looks, where it can turn: in degrees, or one of the ways it is drawn. */
   facing?: number | { now: string; ways: readonly string[] };
+  /** The wave it comes in, only in an arena whose game plays waves. */
+  wave?: number;
   /** The chip it was placed from, which declares its size and its fields, and what it has in those. */
   chip?: AssetsChip;
   data: Record<string, unknown>;
@@ -48,6 +50,8 @@ export type PlacedThing = {
 /** What a thing holds beside its place. */
 export type Own = {
   facing?: number | string;
+  /** 1 is the same as none. */
+  wave?: number;
   thing?: ThingChange | ((now: Thing) => ThingChange);
   data?: Data | ((now: Data) => Data);
 };

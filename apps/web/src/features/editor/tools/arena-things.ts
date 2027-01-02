@@ -187,7 +187,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
       const entry = placed(id);
       if (!entry) return undefined;
       const turns = manifest.gizmos?.[entry.enemy]?.includes('rotateYaw') ?? false;
-      const { asset, data, enemy, position, rotationY } = entry;
+      const { asset, data, enemy, position, rotationY, wave = 1 } = entry;
       const flat = manifest.dimension === '2d';
       return {
         ...{ id: entry.id, label: labelOf(shell, entry), moves: free, turns: free && turns },
@@ -200,6 +200,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
           step: snap.enabled ? snap.grid : 1,
         },
         facing: turns ? turned(rotationY, 0, manifest) : undefined,
+        wave: manifest.editor?.waves ? wave : undefined,
       };
     },
     marked: (is) => layout.filter((entry) => is(thingOf(entry))).map(({ id }) => id),
@@ -231,12 +232,18 @@ export function arenaThings(shell: EditorShell): PlacedThings {
     },
     shift: (ids) => shift(shell, ids, change),
     put: (id, to) => void change([id], (entry) => ({ ...entry, position: to(entry.position) })),
-    set: (ids, { facing, thing, data }) =>
-      void change(ids, (entry) => ({
-        ...(thing ? withOwn(entry, thing) : entry),
-        ...(facing === undefined ? {} : { rotationY: Number(facing) }),
-        ...(data && { data: dataAfter(data, entry.data) }),
-      })),
+    set: (ids, { facing, wave, thing, data }) =>
+      void change(ids, (entry) => {
+        const next: ArenaPlacement = {
+          ...(thing ? withOwn(entry, thing) : entry),
+          ...(facing === undefined ? {} : { rotationY: Number(facing) }),
+          ...(data && { data: dataAfter(data, entry.data) }),
+          ...(wave === undefined ? {} : { wave }),
+        };
+        /* The first wave is no wave: the key goes. */
+        if (next.wave === 1) delete next.wave;
+        return next;
+      }),
     copy: (ids, { times, near } = {}) =>
       void copyBeside(
         shell,
