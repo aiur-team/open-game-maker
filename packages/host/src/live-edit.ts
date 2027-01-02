@@ -2,7 +2,7 @@ import { gameToHostSchema, hostToGameSchema, type GameToHost, type HostToGame } 
 import { SceneDocSchema, type SceneDoc, type SceneOpening } from '@ogm/contracts/browser';
 import { BridgeError } from '@ogm/iframe-bridge';
 import type { HostBridge } from './bridge.js';
-import type { EditorRing, HeldAnswer, HeldEnd, HeldMove } from '@ogm/contracts/game';
+import type { EditorRing, EditorView, HeldAnswer, HeldEnd, HeldMove } from '@ogm/contracts/game';
 import { editorTools, type EditorTools } from './editor-tools.js';
 import { createLiveEditTransport, type LiveEditBridgeOptions } from './live-edit-transport.js';
 import { createLiveSceneQueue } from './live-scene-queue.js';
@@ -105,6 +105,8 @@ export interface LiveEditFrame extends EditorTools {
   releaseThing(hold: number, end: HeldEnd): void;
   /** Has the game draw these rings instead of the last ones, and says whether it did. Undefined in a build that cannot. */
   drawRings(rings: readonly EditorRing[]): Promise<boolean> | undefined;
+  /** Has the game move its own camera for the editor's Hand tool. False if the build cannot. */
+  setView(view: EditorView): boolean;
   changeLiveMode(mode: 'play' | 'edit'): Promise<void>;
   /** In live edit: where the player stands. Undefined in a build that cannot say. */
   sceneHere(): Promise<SceneStanding> | undefined;
@@ -132,6 +134,7 @@ export function liveEditFrameControls(
       tools.supports('rings')
         ? bridge.ask('editor.rings', { rings }, 'editor.ringsDrawn', 1_000).then(({ drawn }) => drawn)
         : undefined,
+    setView: ({ pan: [x, y], zoom }) => tools.supports('camera') && bridge.send('editor.camera', { pan: [x, y], zoom }),
     loadScene: (opening) => {
       changed();
       return bridge.liveEdit.loadScene(opening);

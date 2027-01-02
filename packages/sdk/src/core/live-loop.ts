@@ -12,7 +12,8 @@ export interface LiveLoopTarget {
   pace(): number;
   isPaused(): boolean;
   advance(ms: number, mayContinue?: () => boolean): number;
-  render(): void;
+  /** `elapsedMs`: real time since the last frame, as long as `advance` was given before its pace. */
+  render(elapsedMs: number): void;
   onFailed(message: string): void;
 }
 
@@ -70,7 +71,7 @@ export function createLiveLoop(target: LiveLoopTarget, failAfterMs = LIVE_LOOP_F
       }
       if (stopped) return;
       try {
-        target.render();
+        target.render(elapsed);
         renderFailedSinceMs = undefined;
       } catch (error) {
         renderFailedSinceMs = recordFailure(renderFailedSinceMs, nowMs, error);

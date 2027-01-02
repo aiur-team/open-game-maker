@@ -54,11 +54,11 @@ function postLogoRequest(title: string, look: LogoLook, request: Request, signal
   });
 }
 
-const readLogoRequest = (id: string, signal: AbortSignal) =>
+export const readLogoRequest = (id: string, signal: AbortSignal) =>
   logoBatch(`/new-game/logos/${encodeURIComponent(id)}`, { signal });
 
 /** Sent again without its photo, a message would make another image, so only what the service already has counts. */
-async function sendLogoRequest(title: string, look: LogoLook, request: Request, signal: AbortSignal) {
+export async function sendLogoRequest(title: string, look: LogoLook, request: Request, signal: AbortSignal) {
   if (!request.photoDropped) return postLogoRequest(title, look, request, signal);
   try {
     return await readLogoRequest(request.requestKey, signal);
@@ -138,23 +138,21 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
   const confirmedBatch = turns[confirmedPosition]?.batch;
   const fallbackRequestIds = thread.confirmed?.fallbackRequestIds ?? [];
   const fallback = confirmedBatch?.status === 'ready' ? {} : logoFallback(fallbackRequestIds);
+  const made = confirmedBatch && {
+    requestId: confirmedBatch.id,
+    ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
+    ...fallback,
+  };
   const confirmed = thread.confirmed &&
-    confirmedRequest && {
-      title,
-      selection: confirmedBatch
-        ? {
-            requestId: confirmedBatch.id,
-            ...(thread.confirmed.index !== undefined ? { index: thread.confirmed.index } : {}),
-            ...fallback,
-          }
-        : { requestKey: confirmedRequest.requestKey, ...fallback },
-    };
+    confirmedRequest && { title, selection: made ?? { requestKey: confirmedRequest.requestKey, ...fallback } };
 
   return {
     title,
     turns,
     selected,
     confirmed,
+    /** Changes when the maker leaves the step with another logo, not when one finishes late. */
+    confirmedKey: JSON.stringify([key, thread.confirmed?.turnId, thread.confirmed?.index]),
     send: async (value: string, image?: LogoImage, logo?: ImageChoice) => {
       const text = value.trim();
       if (text.length > LOGO_MESSAGE_LIMIT) throw new RangeError('Keep each logo message to 500 characters.');
@@ -213,23 +211,18 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       }));
     },
     finishSelection: async (agreedTitle: string): Promise<LogoSelection> => {
-      if (agreedTitle === title) {
-        if (confirmedBatch && (confirmedBatch.status !== 'failed' || fallbackRequestIds.length > 0)) {
-          return {
-            requestId: confirmedBatch.id,
-            ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
-            ...fallback,
-          };
-        }
-        if (confirmedRequest && !confirmedBatch) {
-          try {
-            return await queueLogoForFinish(title, look, confirmedRequest, fallback);
-          } catch {
-            // Its photo is gone: the words alone make a logo below, under a key of its own.
-          }
+      // A logo the maker has stays when Talk agrees on another name (#5212). A new one is their own choice.
+      if (made && (confirmedBatch?.status !== 'failed' || fallbackRequestIds.length > 0)) return made;
+      if (confirmedRequest && !made && (confirmedRequest.id !== 0 || agreedTitle === title)) {
+        // Under another name only what the service already has counts; it is not asked for the old name again.
+        const known = agreedTitle === title ? confirmedRequest : { ...confirmedRequest, photoDropped: true };
+        try {
+          return await queueLogoForFinish(title, look, known, fallback);
+        } catch {
+          // It was never made: the words make a logo below, under a key of its own.
         }
       }
-      // Regenerate the lettering for a title agreed in Talk, keeping the confirmed art direction.
+      // Without a logo yet, the game gets one in the confirmed art direction with the agreed name.
       const finishKey = JSON.stringify([agreedTitle, key, confirmedRequest?.requestKey]);
       const request = finishDefaults.current.get(finishKey) ?? {
         ...newDefaultRequest(),

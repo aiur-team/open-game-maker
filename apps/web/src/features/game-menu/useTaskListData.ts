@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../../lib/api/session';
 import { api } from '../../lib/api/client';
@@ -13,7 +13,7 @@ import { usePastTickets } from '../worker-builds/usePastTickets';
 import { useOpenWork, withOpenWork } from '../worker-builds/useOpenWork';
 import { useWorkers } from '../worker-builds/useWorkers';
 import { type TaskContext, type TaskScope } from './taskScopes';
-import { useTaskImages, type Ticket } from './useTaskImages';
+import { TASK_PICTURE_KEY, useTaskImages, type Ticket } from './useTaskImages';
 import { useTaskScopeData } from './useTaskScopeData';
 import { taskFeedRows } from './taskFeedRows';
 import type { useTasks } from './useTasks';
@@ -96,6 +96,14 @@ export function useTaskListData(input: Input) {
   const agents = needsOther && !otherWorkers.loading ? otherWorkers.workers : input.workers;
   const visibleReviews = needsOther && !otherReviews.loading ? otherReviews.reviews : input.reviews;
   const { reviews, commands, decisions } = taskFeedRows(input.taskFeed.tasks, visibleReviews);
+  /* A request that came or went changes its task's picture: the next one, the choice, or the one before. */
+  const requests = JSON.stringify(input.taskFeed.tasks.map(({ identity }) => identity));
+  const pictured = useRef(requests);
+  useEffect(() => {
+    if (pictured.current === requests) return;
+    pictured.current = requests;
+    void client.invalidateQueries({ queryKey: [TASK_PICTURE_KEY] });
+  }, [requests, client]);
   const taskImages = useTaskImages(
     visibleTickets.filter((ticket) => permitted.has(ticket.gameId)),
     input.creatorId,

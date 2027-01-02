@@ -22,6 +22,7 @@ import { copyCheck } from './copy-check.js';
 import { forkableCards } from './forkable-cards.js';
 import { forkTree } from './fork-tree.js';
 import { ForkError, forkGame, listForks } from './service.js';
+import { readTakeover, takeOver } from './takeover.js';
 
 export const prefix = '/api/v1';
 
@@ -41,6 +42,8 @@ const offerBody = z
     title: z.string().trim().min(1).max(60).optional(),
   })
   .strict();
+
+const takeoverBody = z.object({ releaseId: z.string().min(1) }).strict();
 
 function errorResponse(c: Context<ApiBindings>, error: unknown): Response {
   if (error instanceof BranchNotFound) return c.json({ error: 'branch_not_found' }, 404);
@@ -142,6 +145,27 @@ const routes = new Hono<ApiBindings>()
           actor: actorFromPrincipal(principal),
         }),
       );
+    } catch (error) {
+      return errorResponse(c, error);
+    }
+  })
+  .get('/games/:gameId/takeover', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
+    const deps = c.get('deps');
+    try {
+      return c.json(await readTakeover(deps, releaseRuntimeFor(deps), { gameId: c.req.param('gameId'), actor }));
+    } catch (error) {
+      return errorResponse(c, error);
+    }
+  })
+  .post('/games/:gameId/takeover', async (c) => {
+    const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
+    const { releaseId } = await parseBody(c, takeoverBody);
+    const deps = c.get('deps');
+    try {
+      const asked = { gameId: c.req.param('gameId'), releaseId, actor };
+      return c.json(await takeOver(deps, releaseRuntimeFor(deps), asked), 201);
     } catch (error) {
       return errorResponse(c, error);
     }

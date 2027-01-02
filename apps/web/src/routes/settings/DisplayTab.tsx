@@ -25,7 +25,7 @@ export function DisplayTab() {
           </h2>
           <div className="settings-group">
             <GlassRow className="settings-row">
-              <span className="settings-icon settings-icon-theme">
+              <span className="settings-icon">
                 <Icon name="lightMode" />
               </span>
               <span className="settings-grow">Light mode</span>

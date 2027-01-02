@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { Icon } from '../../components/Icon';
-import { GlassInput, GlassOrb, GlassPane, GlassSegmented, GlassTag } from '../../components/glass';
+import { GlassInput, GlassOrb, GlassRow, GlassSegmented, GlassTag } from '../../components/glass';
 import { useSaveName } from '../../features/account/NameForm';
 import { useCapability, useRealAccount } from '../../lib/api/capability';
 import { useSession } from '../../lib/api/session';
@@ -15,6 +15,9 @@ import './account.css';
 /* The Account board of the OGM Settings canvas: who you are, how you sign in, GitHub, your devices and Sign out. */
 const ROLE_LABELS: Record<AppRole, string> = { player: 'Player', creator: 'Maker', admin: 'Admin' };
 
+/** The colour each role has in the People list. */
+const AVATAR: Record<AppRole, string> = { player: 'player', creator: 'maker', admin: 'admin' };
+
 export function AccountScreen() {
   const { data: session } = useSession();
   const capability = useCapability();
@@ -25,8 +28,12 @@ export function AccountScreen() {
   return (
     <div className="account-screen settings-columns">
       <div>
-        <GlassPane className="account-profile">
-          <span className="account-avatar" aria-hidden="true">
+        <GlassRow className="account-profile">
+          <span
+            className="account-avatar ogm-user-avatar"
+            data-role={real.data && AVATAR[realRole(real.data)]}
+            aria-hidden="true"
+          >
             {name.charAt(0).toUpperCase()}
           </span>
           <div className="account-grow">
@@ -38,12 +45,12 @@ export function AccountScreen() {
             <div className="account-sub">{session.user.email}</div>
           </div>
           {real.data && <GlassTag>{ROLE_LABELS[realRole(real.data)]}</GlassTag>}
-        </GlassPane>
+        </GlassRow>
         <AccountRole userId={session.user.id} />
         <SettingsSignIn key={session.user.id} userId={session.user.id} email={session.user.email} />
-        {canConnectGitHub && <SettingsGitHub />}
       </div>
       <div>
+        {canConnectGitHub && <SettingsGitHub />}
         <SettingsDevices />
         <SettingsDeviceActions part="sign-out" />
       </div>
@@ -66,6 +73,7 @@ function AccountRole({ userId }: { userId: string }) {
       </h2>
       <GlassSegmented
         label="View as"
+        rim="glass"
         value={viewAs ?? real}
         options={roles.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
         onValueChange={(value) => setViewAs(userId, value === real ? null : (value as AppRole))}

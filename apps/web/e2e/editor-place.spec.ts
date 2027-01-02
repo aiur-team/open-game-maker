@@ -145,6 +145,24 @@ test('a refused spot places nothing', async ({ page }, { project }) => {
   expect(await layout()).toEqual([[3, 0, 4]]);
 });
 
+test('three monsters placed one after another are exactly who fights', async ({ page }, { project }) => {
+  await openArena(page);
+  await expect.poll(() => arenaGame(page)).toMatchObject({ arena: [], playing: false });
+  const phone = project.name === 'phone';
+  const names = ['Scout', 'Brute', 'Chief'];
+  for (const [index, name] of names.entries()) {
+    const { x, y } = await cell(page, index + 2, 4);
+    await page.locator('.ev .tiles').getByRole('button', { name }).click();
+    await (phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    await expect.poll(async () => (await arenaGame(page)).arena).toHaveLength(index + 1);
+    /* On desktop the placed thing's settings open under the cards and cover them. */
+    if (!phone) await page.getByRole('button', { name: 'Close properties' }).click();
+  }
+  await mode(page, 'Play').click();
+  await expect.poll(async () => (await arenaGame(page)).playing).toBe(true);
+  expect((await arenaGame(page)).arena?.map(({ enemy }) => enemy)).toEqual(['scout', 'brute', 'chief']);
+});
+
 test('an asset outside the game’s scope never has a card, and one the build lacks says so', async ({ page }) => {
   await openArena(page);
   await expect(card(page, 'Orc')).toBeVisible();

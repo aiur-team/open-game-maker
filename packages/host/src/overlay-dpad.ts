@@ -1,4 +1,5 @@
-import { EDGE } from './overlay-style.js';
+import { originOf, type Hold } from './overlay-carry.js';
+import { EDGE, STICK_TRAVEL } from './overlay-style.js';
 
 /** The drawn pad's side; the touch area reaches DPAD_MARGIN further on every side. */
 export const DPAD_SIZE = 144;
@@ -14,6 +15,8 @@ const DIAGONAL = 40;
 const HYSTERESIS = 5;
 /* Closer to the centre than this the angle means nothing: a held direction stays. */
 const CENTRE = 6;
+/* A stick pushed less than this steers nothing yet. */
+const CENTRED = CENTRE / STICK_TRAVEL;
 
 const D = Math.SQRT1_2;
 /** The eight directions clockwise from right, in screen space (down is +y). */
@@ -149,13 +152,21 @@ function drawDpad({ document, action, label, side, surface, rim, createButton }:
 
 /**
  * The directional pad: four arms drawn like an SNES pad's, read as one touch area with eight directions and no dead
- * zone. It stays where it is drawn. `reset` lets go without reporting.
+ * zone. It stays where it is drawn. `reset` lets go without reporting. `take` goes on with a finger that is already
+ * down, in the direction it was steering.
  */
-export function createDpad(options: DpadOptions): { pad: HTMLElement; reset(): void } {
+export function createDpad(options: DpadOptions): {
+  pad: HTMLElement;
+  reset(): void;
+  pointer(): number | undefined;
+  take(hold: Hold): HTMLElement;
+} {
   const { surface, rim } = options;
   const { pad, paths } = drawDpad(options);
   let pointerId: number | undefined;
   let held: number | undefined;
+  /* Where a finger taken over from elsewhere steers from, if its place on the drawn pad says another direction. */
+  let origin: { x: number; y: number } | undefined;
   const show = (next: number | undefined) => {
     held = next;
     const arms: readonly string[] = next === undefined ? [] : DIRECTIONS[next]!.arms;
@@ -171,19 +182,26 @@ export function createDpad(options: DpadOptions): { pad: HTMLElement; reset(): v
     const { x, y } = next === undefined ? { x: 0, y: 0 } : DIRECTIONS[next]!;
     options.onDirection({ x, y });
   };
-  const at = (event: PointerEvent) => {
+  const at = ({ clientX, clientY }: Pick<PointerEvent, 'clientX' | 'clientY'>) => {
     const box = pad.getBoundingClientRect();
-    return dpadDirection(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2, held);
+    const { x, y } = origin ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    /* A finger that steered nothing when it was taken over steers nothing until it moves. */
+    if (origin && held === undefined && Math.hypot(clientX - x, clientY - y) < CENTRE) return undefined;
+    return dpadDirection(clientX - x, clientY - y, held);
+  };
+  const capture = (id: number) => {
+    pointerId = id;
+    try {
+      pad.setPointerCapture(id);
+    } catch {
+      /* Partial pointer capture support. */
+    }
   };
   pad.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     if (pointerId !== undefined || !options.shown(pad)) return;
-    pointerId = event.pointerId;
-    try {
-      pad.setPointerCapture(event.pointerId);
-    } catch {
-      /* Partial pointer capture support. */
-    }
+    origin = undefined;
+    capture(event.pointerId);
     /* Dead on the centre, the arm drawn under the finger wins, else up. */
     const arm = (event.target as Element).closest<HTMLElement>('[data-direction]')?.dataset.direction ?? 'up';
     turn(at(event) ?? DIRECTIONS.findIndex(({ arms }) => arms.length === 1 && arms[0] === arm));
@@ -207,6 +225,17 @@ export function createDpad(options: DpadOptions): { pad: HTMLElement; reset(): v
     reset() {
       pointerId = undefined;
       show(undefined);
+    },
+    pointer: () => pointerId,
+    take(hold) {
+      const { clientX: x, clientY: y } = originOf(hold);
+      const { value, finger } = hold;
+      const direction = Math.hypot(value.x, value.y) < CENTRED ? undefined : dpadDirection(value.x, value.y);
+      capture(finger.pointerId);
+      origin = undefined;
+      turn(direction);
+      if (direction === undefined || at(finger) !== direction) origin = { x, y };
+      return pad;
     },
   };
 }

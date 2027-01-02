@@ -26,13 +26,14 @@ export async function readInventory(
   repository: Repository,
   ref: string,
   gamePath?: string,
+  ogmDir?: 'ogm',
 ): Promise<string | null> {
   let data: Content;
   try {
     ({ data } = await request<Content>('GET /repos/{owner}/{repo}/contents/{path}', {
       ...repository,
       repo: repository.name,
-      path: inventoryPath(gamePath),
+      path: inventoryPath(gamePath, ogmDir),
       ref,
     }));
   } catch (error) {

@@ -94,3 +94,30 @@ it('keeps the players the vote went on without when the room state comes in, unt
   expect(store.getState().matchPause).toEqual({ by: 'bo-1', name: 'Bo', resumeAt: 0 });
   vi.useRealTimers();
 });
+
+it('says that its own line is quiet once the room leaves two pings in a row unanswered, until it hears it again', async () => {
+  vi.useFakeTimers();
+  const { room, emit, sync } = fakeRoom();
+  const store = createRoomStore();
+  const client = new RoomClient({
+    roomsUrl: 'ws://rooms.test',
+    store,
+    clientFactory: () => ({ joinById: async () => room, reconnect: vi.fn() }),
+  });
+  await client.join({ roomId: 'room-1', grant: 'grant', pin, expiresAt: Date.now() + 600_000 });
+  sync(roomState('', false));
+  for (let second = 0; second < 5; second += 1) {
+    emit('pong', { c: 0, s: 0 });
+    await vi.advanceTimersByTimeAsync(1_000);
+  }
+  expect(store.getState().quiet).toBeUndefined();
+  emit('pong', { c: 0, s: 0 });
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(store.getState().quiet).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(store.getState().quiet).toBe(true);
+  emit('net.tick', { epoch: 'e1', serverTime: 1, tick: 1 });
+  expect(store.getState().quiet).toBeUndefined();
+  await client.leave();
+  vi.useRealTimers();
+});

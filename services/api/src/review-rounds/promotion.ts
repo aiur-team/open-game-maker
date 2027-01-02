@@ -22,15 +22,19 @@ import {
   type GmRun,
   type PromotionContext,
 } from './promotion-github.js';
+import { createChatEdits } from './chat-edits.js';
 import { advanceFirstBuild, createFirstBuilds, LOOK_AGAIN, LOOK_MS, stopFirstBuild } from './first-build.js';
 import { NOT_WAITING, playCheck, waitForPlayers, type PlayCheck } from './nobody-plays.js';
+import { ticketRepo } from './landing.js';
 import {
   approvedEdit,
   enqueueApproved,
   isWaiting,
+  liveBuildId,
   openPromotions,
   readPromotion,
   STOPPED,
+  stoppedChanges,
   TAKEN_BACK,
   writePromotion,
   type Promotion,
@@ -46,6 +50,8 @@ export type { GitHubRequest, GmRun } from './promotion-github.js';
 const PUBLISH_TIMEOUT_MS = 180 * 60_000;
 // gm promote retries each call 3 x 60 s; its prod call is idempotent, so a failed run is retried for a while.
 const PROMOTE_TIMEOUT_MS = 10 * 60_000;
+/** A build takes minutes, and a release check longer, so a publish that could not end is not repeated at once. */
+const PUBLISH_AGAIN_MS = 5 * 60_000;
 const PROMOTE_RETRY_MS = 20 * 60_000;
 // Errors that are not a known step failure (GitHub refusing a call, say) retry; past this they fail the promotion.
 const STUCK_MS = 60 * 60_000;
@@ -76,14 +82,16 @@ function lastJson(stdout: string): Record<string, unknown> | null {
   }
 }
 
+const commitOf = ({ deps }: PromotionContext, buildId: string) =>
+  deps.db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get()?.gitSha;
+
 /** A release already published from the merge commit (og-batch publishes after its merge, or a pass that crashed). */
 function existingRelease(ctx: PromotionContext, game: GameRow, sha: string) {
   return listReleases(ctx.deps, game.id)
     .reverse()
     .find(
       (release) =>
-        ctx.deps.db.select().from(schema.builds).where(eq(schema.builds.id, release.buildId)).get()?.gitSha === sha &&
-        verifiedManifest(ctx.deps.config.gamesRoot, game.id, release.buildId),
+        commitOf(ctx, release.buildId) === sha && verifiedManifest(ctx.deps.config.gamesRoot, game.id, release.buildId),
     );
 }
 
@@ -93,7 +101,7 @@ const gameOf = ({ deps }: PromotionContext, { gameId }: Promotion) =>
 function liveVersion({ deps }: PromotionContext, { publishedReleaseId }: GameRow) {
   const { releases, builds } = schema;
   return deps.db
-    .select({ release: releases, sha: builds.gitSha, builtAt: builds.createdAt })
+    .select({ release: releases, sha: builds.gitSha })
     .from(releases)
     .innerJoin(builds, eq(builds.id, releases.buildId))
     .where(eq(releases.id, publishedReleaseId ?? ''))
@@ -106,10 +114,30 @@ async function liveWith(ctx: PromotionContext, row: Promotion, game: GameRow, re
   if (!live?.sha || releaseFailed(ctx.deps, live.release.id)) return undefined;
   const status = await compare(ctx, repo, row.mergeSha!, live.sha);
   if (status === 'ahead' || status === 'identical') return live.release;
-  // Built after this edit was merged, from a commit that GitHub cannot place: nobody knows which of the two is newer.
-  const isNewer = row.mergedAt && Date.parse(live.builtAt) > Date.parse(row.mergedAt);
+  // Out since this edit was merged, from a commit that GitHub cannot place: nobody knows which of the two is newer. A
+  // save on an older build is a later version of it, so its first one counts.
+  const first = listReleases(ctx.deps, game.id).find(({ buildId }) => buildId === live.release.buildId)!;
+  const isNewer = row.mergedAt && Date.parse(first.publishedAt) > Date.parse(row.mergedAt);
   if (row.step === 'publishing' && isNewer && status !== 'behind') throw new StepFailure('live_version_unclear');
   return undefined;
+}
+
+/** Players can get a change after its record stopped: the sending loop goes on, or somebody releases by hand (#4981). */
+async function noteArrived(ctx: PromotionContext, looked: Set<string>): Promise<void> {
+  const { db } = ctx.deps;
+  for (const row of stoppedChanges(db)) {
+    const game = gameOf(ctx, row);
+    if (!game?.githubOwner || !game.publishedReleaseId) continue;
+    if (!['live', 'here', undefined].includes(playersVersion(ctx.deps, game.id)?.state)) continue;
+    const look = `${row.gameId}:${row.ticket}:${row.stepAt}:${game.publishedReleaseId}`;
+    if (looked.has(look)) continue;
+    const release = await liveWith(ctx, row, game, `${game.githubOwner}/${game.githubRepo}`);
+    looked.add(look);
+    if (!release || readPromotion(db, row.gameId, row.ticket)?.stepAt !== row.stepAt) continue;
+    const stepAt = new Date(ctx.now()).toISOString();
+    const there = { step: 'live' as const, version: release.version, failedStep: undefined, error: undefined };
+    writePromotion(db, { ...row, ...there, stepAt });
+  }
 }
 
 async function publish(
@@ -124,15 +152,26 @@ async function publish(
     return { step: 'promoting', version: done.version };
   }
   const waits = await waitForPlayers(ctx, row, game);
-  if (waits) return waits;
-  // A newer version went out while this edit waited. Publishing it now would take players back behind that one. Read
-  // again after the wait: asking who plays takes up to a minute.
-  const newer = await liveWith(ctx, row, gameOf(ctx, row)!, repo);
+  // An API that stopped during a publish left what that one was compared with.
+  if (waits) return { ...waits, overBuild: undefined };
+  if (row.retryAt && ctx.now() < Date.parse(row.retryAt)) return null;
+  // A newer version went out while this edit waited, or before somebody pressed Try again. Publishing it now would take
+  // players back behind that one. Read again after the wait: asking who plays takes up to a minute.
+  const compared = gameOf(ctx, row)!;
+  const newer = await liveWith(ctx, row, compared, repo);
   if (newer) return { step: 'promoting', version: newer.version };
-  if (row.waitsFor) writePromotion(ctx.deps.db, { ...row, waitsFor: undefined });
+  const overBuild = liveVersion(ctx, compared)?.release.buildId ?? '';
+  writePromotion(ctx.deps.db, { ...row, waitsFor: undefined, retryAt: undefined, overBuild });
   const result = await ctx.gm(['publish', game.slug!, '--sha', row.mergeSha!, '--json'], PUBLISH_TIMEOUT_MS);
-  if (result.code === LOOK_AGAIN) return null;
+  // Another publish of the game ran, or the build waits for its release check, which makes the release by itself.
+  if (result.code === LOOK_AGAIN) return { retryAt: new Date(ctx.now() + PUBLISH_AGAIN_MS).toISOString() };
+  // Refused, since another build went live meanwhile: compare with that one.
+  const released = listReleases(ctx.deps, game.id).some(({ buildId }) => commitOf(ctx, buildId) === row.mergeSha);
+  if (!released && liveBuildId(ctx.deps.db, game.id) !== overBuild) return { retryAt: undefined, overBuild: undefined };
   const out = lastJson(result.stdout);
+  // A private game's build gets no release: its maker opens it, and nobody else plays it.
+  const isPrivate = out?.publishResult === 'skipped' && game.visibility === 'private';
+  if (result.code === 0 && out?.state === 'done' && isPrivate) return { step: 'drafted' };
   // A skipped or pending release is not a published one.
   if (result.code !== 0 || out?.state !== 'done' || out.publishResult || typeof out.buildId !== 'string')
     throw new StepFailure('publish_failed');
@@ -202,9 +241,12 @@ function wasStopped(db: Db, repo: string, { ticket }: Promotion): boolean {
     .some((row) => row.terminalState === 'cancelled' || (row.cancelRequestedAt && !row.terminalState));
 }
 
-async function repair(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string): Promise<void> {
+async function repair(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<void> {
   if (row.kind) await stopFirstBuild(ctx, row, game);
-  writePromotion(ctx.deps.db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
+  const repairTicket = await fileRepair(ctx, row, game);
+  // Its maker may have pressed Try again meanwhile.
+  if (readPromotion(ctx.deps.db, row.gameId, row.ticket)?.stepAt === row.stepAt)
+    writePromotion(ctx.deps.db, { ...row, repairTicket });
 }
 
 async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
@@ -214,7 +256,7 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
   const repo = `${game.githubOwner}/${game.githubRepo}`;
   const at = () => new Date(ctx.now()).toISOString();
   if (row.step === 'failed') {
-    await repair(ctx, row, game, repo);
+    await repair(ctx, row, game);
     return;
   }
   try {
@@ -222,18 +264,14 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
     if (next) writePromotion(db, { ...row, ...NOT_WAITING, ...next, stepAt: at() });
   } catch (error) {
     if (!(error instanceof StepFailure) && ctx.now() - Date.parse(row.stepAt) <= STUCK_MS) throw error;
-    if (error instanceof StepFailure && ['pr_closed', 'no_pr'].includes(error.message) && wasStopped(db, repo, row)) {
-      /* Nobody is to repair what its creator stopped (#3682). */
-      writePromotion(db, { ...row, step: 'failed', failedStep: row.step, error: STOPPED, stepAt: at() });
-      return;
-    }
-    const reason = error instanceof StepFailure ? error.message : `stuck: ${(error as Error).message.slice(0, 120)}`;
+    let reason = error instanceof StepFailure ? error.message : `stuck: ${(error as Error).message.slice(0, 120)}`;
+    if (['pr_closed', 'no_pr'].includes(reason) && wasStopped(db, ticketRepo(ctx, game), row)) reason = STOPPED;
     // Record the failure first: a repair ticket the tracker refuses now is filed on a later pass.
     const failed: Promotion = { ...row, step: 'failed', failedStep: row.step, error: reason, stepAt: at() };
     writePromotion(db, failed);
-    /* Nobody has to repair a version that somebody, or its release check, went back from. */
-    if (reason === TAKEN_BACK) return;
-    await repair(ctx, failed, game, repo);
+    /* Nobody is to repair what its creator stopped (#3682), or a version somebody went back from. */
+    if (reason === STOPPED || reason === TAKEN_BACK) return;
+    await repair(ctx, failed, game);
   }
 }
 
@@ -265,12 +303,18 @@ export function createPromotions(
   };
   const looked = new Map<string, number>();
   const queueFirstBuilds = createFirstBuilds(ctx);
+  const queueChatEdits = createChatEdits(ctx);
+  const lookedArrived = new Set<string>();
   let running = false;
   return async (): Promise<void> => {
     if (running) return;
     running = true;
     try {
       enqueueApproved(deps.db, ctx.now());
+      await queueChatEdits();
+      await noteArrived(ctx, lookedArrived).catch((error: unknown) =>
+        deps.log({ event: 'promotion_look_error', error: (error as Error).message }),
+      );
       if (io.firstBuilds) await queueFirstBuilds();
       const rows = openPromotions(deps.db).sort((a, b) => (a.mergedAt ?? '').localeCompare(b.mergedAt ?? ''));
       for (const listed of rows) {

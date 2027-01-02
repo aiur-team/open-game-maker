@@ -244,6 +244,11 @@ players, and a game that is already listed is left alone. An approved edit is me
   the API's own slice. It is called with gm's path and arguments and keeps stdout for gm. Exit 75 says that another publish
   of the game ran while it waited: the API looks again. Empty: the API runs `gm` itself.
 
+A change that the owner or an administrator asked for in the editor's chat is an approved edit too (#4981): the thumbs up on the last step of its
+review track (`review/tracks/<track>.json` in the approved commit) merges, publishes and releases it. A thumbs up on an
+earlier step approves a picture or a trial and sends nothing; the log says `chat_edit_not_sent`. In a private game the
+change ends in the game its maker opens. A publish that ends with exit 75 is looked at again five minutes later.
+
 An approved edit of a listed game goes out only while nobody plays it (#5324): the API asks before it publishes the edit,
 and, where production is another server, once more after the build, before production gets it. `OGM_PLAY_CHECK_COMMAND` in `api.env`
 names the host program that knows: **the same one the host's own release script asks**, so the two never disagree. It is

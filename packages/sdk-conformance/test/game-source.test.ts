@@ -40,6 +40,16 @@ describe('game source', () => {
     expect((await loadPrevious(work)).entityIds).toEqual([]);
   });
 
+  it('takes a finished folder with manifest.json, saves included, and refuses one of an SDK game', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gm-finished-folder-'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...MANIFEST, capabilities: ['external-game'] }));
+    const game = await loadGame(dir, dir);
+    expect(game).toMatchObject({ finished: true, controls: [], manifest: { id: 'fake', saves: true } });
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify(MANIFEST));
+    await expect(loadGame(dir, dir)).rejects.toThrow(/external-game/u);
+  });
+
   it('reads controls, design and entity ids from the template module, and records them as a --previous', async () => {
     const work = mkdtempSync(join(tmpdir(), 'gm-sdk-source-'));
     const game = await loadGame(template, work);

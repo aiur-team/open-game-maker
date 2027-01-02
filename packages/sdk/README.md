@@ -352,7 +352,8 @@ What a game can declare for its editor, and every hook, is in
 [the editor contract](../../docs/reference/editor-contract.md). At `ready` the SDK sends the list of what this build can do,
 worked out from its hooks. A game that runs on `runtime.onStep` gets slow, pause and single steps without any work; one
 whose engine runs by itself boots with `ownLoop: true` and implements `setTime`. The dt of
-`runtime.onFrame` slows with the clock and is 0 while it stands still; one step draws once. Move effects by that dt, or
+`runtime.onFrame` is the real time since the last frame, whatever the screen's frame rate. It slows with the clock and is 0
+on the first frame and while the clock stands still; one step draws once. Move effects by that dt, or
 multiply what runs on wall time by `runtime.timeRate`. In a scene of `createPhaserGame` the tweens, timers and animations
 slow by themselves.
 
@@ -493,7 +494,18 @@ and answers `error { code: 'unsupported' }` when the game has none; throw for an
 - `free`: the editor pan/zoom (`EditorCamera` in 3D, `PhaserEditorCamera` in 2D): wheel zoom (and pinch in 3D),
   middle/right-button or touch drag to pan.
 
-Obey it only in edit mode; play mode keeps the manifest rig. `templates/game-2d` and `templates/game-3d` show both.
+The editor's Hand tool sends `editor.camera { pan: [x, y], zoom }` instead, to a build that names `camera` in
+`ready.editor`: one with `GameInstance.setView(view)`. It is the whole view each time, in shares of the frame:
+`screen' = 0.5 + (screen - 0.5) * zoom + pan`. `boot` passes it on only in edit mode outside a room, and gives the game
+`{ pan: [0, 0], zoom: 1 }` (home) by itself when play starts or a room attaches. The helpers of `@gm/sdk/camera` do the
+work:
+
+- three.js: `viewThree(camera, view)` on the camera that draws, and again when another camera takes over. It uses the
+  camera's view offset, so a game that sets its own can't use it.
+- Phaser: `const show = createPhaserView(camera, restore)`, then `show(view)`. Away from home the camera's bounds and
+  follow are off; home puts zoom, scroll and bounds back and calls `restore`, where the game starts its follow again.
+
+Obey `mode` only in edit mode; play mode keeps the manifest rig. `templates/game-2d` and `templates/game-3d` show both.
 
 ## Editor lighting (HD-2D)
 

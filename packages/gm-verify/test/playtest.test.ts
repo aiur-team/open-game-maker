@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addOnce,
   botControls,
+  controlsAt,
   botKeys,
   controlActions,
   botMoves,
@@ -105,6 +106,18 @@ describe('playtest bot on on-screen controls', () => {
       }),
     ).toEqual({ stick: 'move', buttons: ['attack'] });
     expect(botControls(undefined)).toBeUndefined();
+  });
+
+  it('plays at each size what its screen shows', () => {
+    const { actions, controls } = ACTION_INPUTS;
+    const low = { buttons: [{ action: 'potion' }] };
+    const inputs = { actions, controls: { ...controls, low, gameplay: { ...controls.gameplay, landscape: 'low' } } };
+    const plan = { controls: botControls(inputs), sideways: botControls(inputs, true) };
+    expect(controlsAt(plan, 390, 844)).toEqual({ stick: 'move', buttons: ['attack', 'block'] });
+    expect(controlsAt(plan, 844, 390)).toEqual({ buttons: ['potion'] });
+    expect(controlsAt({ ...plan, sideways: null }, 844, 390)).toBeUndefined();
+    /* A game without other controls sideways plays the same ones everywhere. */
+    expect(controlsAt({ controls: plan.controls }, 844, 390)).toBe(plan.controls);
   });
 
   it('pushes the stick in eight directions and presses a button every third move, the same for the same seed', () => {

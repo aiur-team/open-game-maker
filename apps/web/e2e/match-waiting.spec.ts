@@ -85,3 +85,40 @@ test('the host sees whom the match waits for while the guest’s line stands sti
     { seatReconnectSec: 30 },
   );
 });
+
+test('a line that stands still stops the match in a clear pause on both pages, and it counts down once the line flows', async ({
+  browser,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one browser covers the shared room');
+  const game = await buildSdkGame();
+  await withRoom(
+    async (room, harness) => {
+      const [host, guest] = await Promise.all([
+        openPlayer(browser, baseURL, harness, room, 'owner', game),
+        openPlayer(browser, baseURL, harness, room, 'guest', game),
+      ]);
+      for (const { page } of [host, guest]) await joinByCode(page);
+      await startMatch(room, [host.page, guest.page]);
+      for (const { page } of [host, guest]) await playsOn(page);
+
+      guest.line.stall();
+      await expect(host.page.getByRole('group', { name: 'Go on without guest?' })).toBeVisible();
+      await expect(host.page.locator('.match-waiting')).toBeHidden();
+      // His own line is the lost one: his page blames nobody else.
+      await expect(guest.page.getByRole('status').filter({ hasText: 'Reconnecting…' })).toBeVisible();
+      await expect(guest.page.locator('.match-waiting')).toBeHidden();
+      expect([...room.state.seats].every(({ connected }) => connected)).toBe(true);
+
+      guest.line.flow();
+      await expect.poll(() => room.state.matchResumeAt).not.toBe(0);
+      await expect.poll(() => room.state.matchPausedBy).toBe('');
+      for (const { page } of [host, guest]) {
+        await expect(page.locator('.platform-pause-dialog')).toBeHidden();
+        await expect(page.getByText('Reconnecting…')).toBeHidden();
+        await playsOn(page);
+      }
+    },
+    { seatReconnectSec: 30, seatLateSec: 2 },
+  );
+});

@@ -69,6 +69,7 @@ test('in-game controls share the board text modes and saved selection', async ({
 
 for (const size of [
   { width: 360, height: 740 },
+  { width: 375, height: 667 },
   { width: 390, height: 844 },
 ]) {
   test(`on-screen controls are the board's icon segments at ${size.width}px`, async ({ page, hasTouch }, testInfo) => {
@@ -93,18 +94,39 @@ for (const size of [
     const letters = await page
       .locator('.text-size > span')
       .evaluateAll((ends) => ends.map((end) => end.getBoundingClientRect()).map((box) => [box.left, box.right]));
-    expect(slider.x).toBeCloseTo(letters[0]![1]!, 0);
-    expect(slider.x + slider.width).toBeCloseTo(letters[1]![0]!, 0);
+    /* The knob is 26 px and the gap 12 px, so it reaches 1 px into each letter's box. */
+    expect(slider.x).toBeCloseTo(letters[0]![1]! - 1, 0);
+    expect(slider.x + slider.width).toBeCloseTo(letters[1]![0]! + 1, 0);
+
+    /* One line from the smallest iPhone up, as on the board. */
+    if (size.width >= 375) {
+      const row = page.locator('.on-screen-controls-row').filter({ has: controls });
+      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(74);
+    }
+    /* The admin's six tabs fit a narrow phone without scrolling. */
+    const tabs = page.getByRole('navigation', { name: 'Settings' });
+    expect(await tabs.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
 
     for (const button of buttons) {
       await expect(button).toBeVisible({ timeout: 4000 });
-      /* SettingsHierarchy.dc.html: an 18 px icon in a 44 px circle, and no word. */
+      /* The Display board: a 20 px icon, no word, 40 px high; the finger gets 4 px more above and below. */
       await expect(button.locator('svg')).toHaveCount(1);
       await expect(button).toHaveText('');
-      expect((await button.locator('svg').boundingBox())!.width).toBe(18);
+      expect((await button.locator('svg').boundingBox())!.width).toBe(20);
       const box = await button.boundingBox();
       expect(box).not.toBeNull();
-      expect([box!.width, box!.height]).toEqual([44, 44]);
+      expect(box!.height).toBe(40);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      for (const y of [-3, 43])
+        expect(
+          await button.evaluate(
+            (node, [x, top]) => {
+              const own = node.getBoundingClientRect();
+              return node.contains(document.elementFromPoint(own.left + x!, own.top + top!));
+            },
+            [box!.width / 2, y],
+          ),
+        ).toBe(true);
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
     }

@@ -121,6 +121,7 @@ import { gameLoadActivity } from './load-analytics';
 import { useGameHandoff } from './use-game-handoff';
 import { loadGameDesign } from './load-design';
 import { useLoadingMenu } from './use-loading-menu';
+import { usePauseRequest } from './use-pause-request';
 import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
@@ -951,6 +952,8 @@ export function GameScreen({
   }, [setSearchParams]);
   const roomPausedRef = useRef(false);
   roomPausedRef.current = room.snapshot?.matchPause !== undefined;
+  const plays = mode === 'play' || previewPlaying;
+  const openPause = usePauseRequest(plays, editMenuOpenRef, roomPausedRef, setMenuOpen, frameRef);
   /* Leaving a room for the title remounts only once the URL has dropped the room, so the new game is a solo one. */
   const {
     checkpoint: persistNativeBeforeClose,
@@ -1168,11 +1171,7 @@ export function GameScreen({
             },
             canHandleGamepadStart: () => modeRef.current === 'play',
             isHostMenuOpen: () => editMenuOpenRef.current,
-            onPauseRequest: (page) => {
-              if (editMenuOpenRef.current || roomPausedRef.current) return;
-              editMenuOpenRef.current = true;
-              setMenuOpen(true, page);
-            },
+            onPauseRequest: (page, byGame) => void ((byGame && alreadyReturned()) || openPause(page)),
             allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
             onRootRequest: () => void returnToRootRef.current(),
             roomRequests: !isolatedFrame && !framePreview && roomBuildId === snapshot.buildId,
@@ -1906,7 +1905,7 @@ export function GameScreen({
       delete window.__ogmSnapshot;
     }
   }, [snapshotId, snapshotLoaded, snapshotRestored]);
-  const { onSaveSnapshot, onSavePersisted, resetAway } = useAwayPause({
+  const { onSaveSnapshot, onSavePersisted, resetAway, alreadyReturned } = useAwayPause({
     frame: awayFrame,
     gameId: awaySaveIsolated || saveUnavailable ? '' : gameId,
     playerId,

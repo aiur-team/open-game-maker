@@ -90,6 +90,17 @@ function step(rounds: object[], arrive: (page: Page) => Promise<void>): AppFixtu
     },
   };
 }
+/** An approved change after its work ended: on its way to players, with them, or stopped. */
+function release(change: object, words: string): AppFixture {
+  const fixture = step([], async (page) => {
+    await page.locator('.editor-change').getByText(words).first().waitFor(timeout);
+  });
+  const sent = { roundId: round.id, jobId: job.id, title: TITLE, ...change };
+  return {
+    ...fixture,
+    get: { ...fixture.get, '/api/v1/jobs': { jobs: [] }, [`${own}/change-release`]: { change: sent } },
+  };
+}
 const card = (page: Page) => page.locator('.editor-change .rv');
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click(timeout);
 async function preview(page: Page) {
@@ -134,4 +145,11 @@ export const EDITOR_REVIEW_FIXTURES: Record<string, AppFixture> = {
     await card(page).getByRole('textbox', { name: 'Review note' }).fill('Wider still, and add torches');
   }),
   'editor-change-down': step([round], verdict('A, thumbs down')),
+  'editor-change-going-live': release({ step: 'publishing' }, 'Uploading'),
+  /* The check's clock stands still, and this is its time. */
+  'editor-change-live': release({ step: 'live', version: '1.4', liveAt: '2026-12-01T12:00:00.000Z' }, 'just now'),
+  'editor-change-not-live': release(
+    { step: 'failed', failedStep: 'publishing', mayRetry: true, playersHave: '1.3' },
+    'The upload to prod stopped',
+  ),
 };

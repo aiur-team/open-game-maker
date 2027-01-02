@@ -1,6 +1,6 @@
-import type { CameraRig } from '@ogm/contracts';
+import type { CameraRig, EditorView } from '@ogm/contracts';
 import { DesignDocSchema } from '@ogm/contracts/browser';
-import { createRig, PhaserEditorCamera, RigSet } from '@gm/sdk/camera';
+import { createPhaserView, createRig, PhaserEditorCamera, RigSet } from '@gm/sdk/camera';
 import { createPaintedScenery } from '@gm/sdk/phaser';
 import { sceneryFromDesign } from '@gm/sdk/scenery';
 import Phaser from 'phaser';
@@ -17,6 +17,8 @@ export class Level extends Phaser.Scene {
   private cameraRigs: RigSet | undefined;
   private freeCamera: PhaserEditorCamera | undefined;
   private appliedCamera = '';
+  private showView: ((view: EditorView) => void) | undefined;
+  private shownView: EditorView | undefined;
 
   constructor() {
     super('level');
@@ -85,15 +87,40 @@ export class Level extends Phaser.Scene {
     );
     context.view = {
       screenToWorld: (nx, ny) => {
-        const point = this.cameras.main.getWorldPoint(nx * this.cameras.main.width, ny * this.cameras.main.height);
+        const { width, height } = this.cameras.main;
+        const [across, down] = this.frameSize();
+        const point = this.cameras.main.getWorldPoint(
+          ((nx - 0.5) * across + 0.5) * width,
+          ((ny - 0.5) * down + 0.5) * height,
+        );
         return [point.x, point.y];
       },
-      worldToScreen: (point) => this.cameraRig?.worldToScreen(point) ?? null,
+      worldToScreen: (point) => {
+        const at = this.cameraRig?.worldToScreen(point);
+        const [across, down] = this.frameSize();
+        return at ? { x: (at.x - 0.5) / across + 0.5, y: (at.y - 0.5) / down + 0.5 } : null;
+      },
     };
     this.freeCamera = new PhaserEditorCamera(this.cameras.main, this.game.canvas);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.freeCamera?.disable());
     this.appliedCamera = '';
+    this.shownView = undefined;
+    this.showView = createPhaserView(this.cameras.main, () => {
+      this.appliedCamera = '';
+      this.follow(context);
+    });
+    const resized = () => void (this.shownView = undefined);
+    this.scale.on(Phaser.Scale.Events.RESIZE, resized);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, resized));
     this.applyCamera(context);
+  }
+
+  /** The frame, in pictures: the picture keeps its shape in the middle of it, with room left beside or above it. */
+  private frameSize(): [number, number] {
+    const { parentSize, displaySize } = this.scale;
+    return displaySize.width && displaySize.height
+      ? [parentSize.width / displaySize.width, parentSize.height / displaySize.height]
+      : [1, 1];
   }
 
   update(_time: number, delta: number): void {
@@ -111,6 +138,18 @@ export class Level extends Phaser.Scene {
   }
 
   private applyCamera(context: TemplateContext): void {
+    const shown = context.camera.view;
+    const isAway = shown !== undefined && (shown.zoom !== 1 || shown.pan.some((by) => by !== 0));
+    /* After a restart the camera first takes its own place, and the view starts from there. */
+    if (!isAway || !this.appliedCamera) this.follow(context);
+    if (!shown || shown === this.shownView) return;
+    this.shownView = shown;
+    const [across, down] = this.frameSize();
+    const [x, y] = shown.pan;
+    this.showView?.({ pan: [x * across, y * down], zoom: shown.zoom });
+  }
+
+  private follow(context: TemplateContext): void {
     const view = cameraView(context);
     if (!view || view.key === this.appliedCamera || !this.cameraRigs) return;
     if (view.mode === 'free') this.freeCamera?.enable();

@@ -73,10 +73,10 @@ const said = [
     },
   },
 ];
-const image = (id: string, picture: string) => ({
+const image = (id: string, picture: string, aiGenerated = true) => ({
   id,
   status: 'ready',
-  options: [{ index: 0, url: `/_blob/${picture}`, meta: { aiGenerated: true, source: 'parity fixture' } }],
+  options: [{ index: 0, url: `/_blob/${picture}`, meta: { aiGenerated, source: 'parity fixture' } }],
 });
 const LILITA = '/api/catalog/media/LilitaOne';
 const talk = (messages: typeof said): Partial<AppFixture> => ({
@@ -85,7 +85,8 @@ const talk = (messages: typeof said): Partial<AppFixture> => ({
     '/api/v1/new-game/logos': (body: unknown) =>
       (body as { kind?: string } | null)?.kind === 'background'
         ? image('background', '33655e496ef4fd332a1df4deee09c1b8')
-        : image('logo', '954b7a9a34c799cbc545d0485c349390'),
+        : // The board's card has no offer of a new logo: the maker's own picture never gets one.
+          image('logo', '954b7a9a34c799cbc545d0485c349390', false),
     // A probe only: the capture never starts a call.
     '/api/v1/voice/token': { token: 't', url: 'wss://voice.invalid', expires_at: '2099-01-01T00:00:00.000Z' },
   },

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { isTyping, keyTarget, openModals } from '../../../lib/input';
 import { useCanvasView, type PagePoint } from '../canvas-view';
 import { useEditorShell } from '../shell';
+import { FARTHEST, useGameView } from './game-view';
 import type { Pinch, Press } from './press';
 
 type View = { x: number; y: number; zoom: number };
@@ -10,6 +11,8 @@ type Size = { width: number; height: number };
 
 const HOME: View = { x: 0, y: 0, zoom: 1 };
 const MAX_ZOOM = 4;
+/** How far out a game's own camera goes. The picture on the page never gets smaller than it is. */
+const MIN_ZOOM = 0.25;
 /** Let go this near to where it started, the picture goes back there. */
 const NEAR_HOME_PX = 16;
 /** What an arrow key moves, as a part of the stage, and what + and - zoom by. */
@@ -18,8 +21,19 @@ const KEY_ZOOM = 1.25;
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-/** Any part of the picture can come to the middle of the stage, so also what the panel covers, and it goes no further. */
+/** The game moves its own camera, and not the page the picture. */
+const isInGame = () => useCanvasView.getState().inGame !== undefined;
+
+/**
+ * Any part of the picture can come to the middle of the stage, so also what the panel covers, and it goes no further. A
+ * game's own camera does: only the game knows where its level ends.
+ */
 export function bounded({ x, y, zoom }: View, { width, height }: Size): View {
+  if (isInGame()) {
+    /* Less than the bridge takes, by what the zoom adds about the middle. */
+    const far = FARTHEST - MAX_ZOOM;
+    return { zoom, x: clamp(x, -far * width, far * width), y: clamp(y, -far * height, far * height) };
+  }
   return {
     zoom,
     x: clamp(x, width / 2 - width * zoom, width / 2),
@@ -29,7 +43,7 @@ export function bounded({ x, y, zoom }: View, { width, height }: Size): View {
 
 /** Zooms about a point of the stage, which stays where it is. */
 export function zoomed(view: View, by: number, { x, y }: PagePoint, size: Size): View {
-  const zoom = clamp(view.zoom * by, 1, MAX_ZOOM);
+  const zoom = clamp(view.zoom * by, isInGame() ? MIN_ZOOM : 1, MAX_ZOOM);
   const grown = zoom / view.zoom;
   return bounded({ zoom, x: x - (x - view.x) * grown, y: y - (y - view.y) * grown }, size);
 }
@@ -46,26 +60,33 @@ export const panBy = ({ x, y }: PagePoint, stage: Size) => {
   const view = useCanvasView.getState();
   see(bounded({ zoom: view.zoom, x: view.x + x, y: view.y + y }, stage));
 };
-/** All the way out, the picture is back where it was. */
-const seeZoomed = (view: View) => see(view.zoom === 1 ? HOME : view);
+const isNearHome = ({ x, y, zoom }: View) => zoom === 1 && Math.hypot(x, y) < NEAR_HOME_PX;
+/** All the way out, the picture is back where it was. A game's own camera goes on from there. */
+const seeZoomed = (view: View) => see(isInGame() ? (isNearHome(view) ? HOME : view) : view.zoom === 1 ? HOME : view);
+/** Hand pressed again: a game's own camera, which can be anywhere, is back where it was. */
+export const seeHome = () => {
+  if (isInGame()) see(HOME);
+};
 
 /**
  * Moves the game's picture and not the game: a press pans, two fingers pinch, and the wheel zooms about the mouse, with
- * whichever tool. The picture is back where it was once the canvas closes or the game plays.
+ * whichever tool. A game that can moves its own camera instead. The picture is back where it was once the canvas closes
+ * or the game plays.
  */
 export function useHand(surface: RefObject<HTMLElement | null>) {
   const { editor } = useEditorShell();
   const x = useCanvasView((view) => view.x);
   const y = useCanvasView((view) => view.y);
   const zoom = useCanvasView((view) => view.zoom);
+  const inGame = useCanvasView((view) => view.inGame !== undefined);
   const stage = editor.compareRoot;
   useLayoutEffect(() => {
     const picture = stage?.querySelector<HTMLElement>('.game-frame');
     if (!picture) return;
-    const away = x !== 0 || y !== 0 || zoom !== 1;
+    const away = !inGame && (x !== 0 || y !== 0 || zoom !== 1);
     picture.style.transformOrigin = away ? '0 0' : '';
     picture.style.transform = away ? `translate(${x}px, ${y}px) scale(${zoom})` : '';
-  }, [stage, x, y, zoom]);
+  }, [stage, x, y, zoom, inGame]);
   useLayoutEffect(
     () => () => {
       const picture = stage?.querySelector<HTMLElement>('.game-frame');
@@ -74,13 +95,13 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
     },
     [stage],
   );
+  useGameView(editor.frame, stage);
 
   const size = () => stage?.getBoundingClientRect() ?? new DOMRect();
   const view = (): View => useCanvasView.getState();
   const onStage = ({ x, y }: PagePoint) => ({ x: x - size().left, y: y - size().top });
   const settle = () => {
-    const now = view();
-    if (now.zoom === 1 && Math.hypot(now.x, now.y) < NEAR_HOME_PX) see(HOME);
+    if (isNearHome(view())) see(HOME);
   };
 
   useEffect(() => {

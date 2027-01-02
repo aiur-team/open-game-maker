@@ -776,6 +776,9 @@ inventory continue with a reported gate line.
 `gm check controls` validates the host control sets in `gm.manifest.json` and flags recognizable game-owned controller
 markup and lettered prompts. `gm check` runs it for games with a manifest. Source scanning cannot prove that arbitrary
 canvas drawing contains no controller; inspect the game as part of visual review.
+The sets are read from the source, which is never run. Where `src/manifest.ts` builds `inputs` with a spread, a computed
+key or a call, the check reads the built copy, `dist/manifest.json`, and says so; without one, or with one older than the
+source, it fails and names the line.
 It also warns, without failing, about more than two different layouts, a confirm, back or main action that changes place
 between sets, and buttons outside the standard diamond. `--explain` prints each set and what differs from `gameplay`.
 It fails when two sets give one place to different actions (a menu's Back where play had Rotate): a player tapping in a
@@ -1114,13 +1117,16 @@ implementer picks the role.
 `search` and `show` are the on-demand catalog: they read the game repo's installed `.claude/skills/` (the platform
 pack when there is none), then the instance's skills and the game's own. `search` lists the roles that fit the words
 (also the words a creator uses, from `capabilities.json`), the skills whose name or description holds any of them, the
-design concepts with the file and heading that explains each (`gm-core/references/concepts.json`), and game mechanics
+external tools we know (`gm-core/references/resources.json`), the
+design concepts with the file and heading that explains each (`concepts.json` beside it), and game mechanics
 with what the player does, an example game, their roles and a link (`mechanics.json` beside it). Each line says its kind.
 What has fewer of the words than the best match comes after everything that has as many. `--limit` counts roles and skills;
-at most five concepts and five mechanics are added, then `+N more` with the command for the rest. `--kind` lists one kind,
-and a label works as a word: `gm skills search --kind mechanic role:combat`. It exits 1 when nothing matches. In a checkout of this repository it
+at most three tools, five concepts and five mechanics are added, then `+N more` with the command for the rest. `--kind` lists one kind,
+and a label works as a word: `gm skills search --kind mechanic role:combat`. `--engine` and `--style`
+keep the tools for one engine or art style, and `--rejected` adds those we turned down, with the reason. It exits 1 when nothing matches. In a checkout of this repository it
 reads the checkout's own `skills/`. `show` prints a skill's `SKILL.md`, preceded by the `role:*` labels that make it mandatory.
-Discovery never replaces the skills a ticket's labels inline.
+Discovery never replaces the skills a ticket's labels inline. For a ticket, `gm skills preload` and `gm work start` also
+name up to three tools whose words are in its title and that fit its roles and engine.
 
 `role` prints a role's skills, each with the file to read, or for `area:<name>` the area's roles and those that often go
 with it. A role ends with the number of mechanics that carry it and the command that lists them. `gm context` adds that same list to `gm-core` for a ticket with an area label.

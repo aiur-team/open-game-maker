@@ -16,16 +16,16 @@ const MODE_WORDS = [
   { value: 'hide', label: 'Hide' },
 ];
 const MODE_ICONS = [
-  { value: 'auto', label: <Icon name="sparkle" />, ariaLabel: 'Automatic' },
-  { value: 'show', label: <Icon name="eye" />, ariaLabel: 'Show' },
-  { value: 'hide', label: <Icon name="eyeOff" />, ariaLabel: 'Hide' },
+  { value: 'auto', label: <Icon name="controlsAuto" />, ariaLabel: 'Automatic' },
+  { value: 'show', label: <Icon name="controlsShow" />, ariaLabel: 'Show' },
+  { value: 'hide', label: <Icon name="controlsHide" />, ariaLabel: 'Hide' },
 ];
 
 type Game = { id: string; title: string };
 
 /* The On-screen and Buttons rows. A game's sheet copies GameControls.dc.html:37-38: short names, words to choose from,
    and a .rim frame, so its rows are rim cards and its segments carry the glass rim (glass.css:237-243). Settings copies
-   SettingsHierarchy.dc.html: full names, icons to choose from (core 3210), and plain rows and segments. */
+   the Display board of prototypes/ui/settings-tabs: full names, icons to choose from (core 3210), and plain rows. */
 export function OnScreenControls({
   settings,
   onChange,
@@ -59,8 +59,7 @@ export function OnScreenControls({
           label={sheet ? 'On-screen' : 'On-screen controls'}
           className="seg"
           appearance={sheet ? 'default' : 'touch-icons'}
-          rim={sheet ? 'glass' : 'line'}
-          material={sheet ? undefined : 'canvas'}
+          rim="glass"
           value={settings.onScreenControls ?? 'auto'}
           options={sheet ? MODE_WORDS : MODE_ICONS}
           onValueChange={(value) => onChange({ onScreenControls: value as 'auto' | 'show' | 'hide' })}
@@ -72,24 +71,25 @@ export function OnScreenControls({
         data-disabled={hidden || undefined}
       >
         <span className={sheet ? 'on-screen-controls-label lbl' : 'on-screen-controls-name'}>
-          {sheet ? 'Buttons' : 'Touch buttons'}
+          {sheet ? 'Buttons' : 'Button side'}
         </span>
         <GlassSegmented
           label="Touch button side"
           className="seg"
-          rim={sheet ? 'glass' : 'line'}
-          material={sheet ? undefined : 'canvas'}
+          rim="glass"
           value={settings.touchSide ?? 'right'}
           disabled={hidden}
           options={[
             {
               value: 'left',
-              label: <Icon name="touchButtonsLeft" className="settings-touch-side-icon" />,
+              label: <Icon name={sheet ? 'touchButtonsLeft' : 'buttonSideLeft'} className="settings-touch-side-icon" />,
               ariaLabel: 'Left',
             },
             {
               value: 'right',
-              label: <Icon name="touchButtonsRight" className="settings-touch-side-icon" />,
+              label: (
+                <Icon name={sheet ? 'touchButtonsRight' : 'buttonSideRight'} className="settings-touch-side-icon" />
+              ),
               ariaLabel: 'Right',
             },
           ]}

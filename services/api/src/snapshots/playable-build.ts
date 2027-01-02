@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { closedByFileGrants } from '../games/file-grants.js';
 import {
   failedReleasePrefix,
+  RELEASE_HASH,
   releaseCheck,
   releaseFailed,
   releaseSnapshotFailed,
@@ -56,7 +57,7 @@ export function isSnapshotReleaseAvailable(
   }
   const release = deps.sqlite
     .prepare<[string, string, string], { snapshot_id: string; sha256: string }>(
-      `SELECT r.snapshot_id, s.sha256 FROM releases r
+      `SELECT r.snapshot_id, ${RELEASE_HASH} AS sha256 FROM releases r
        JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = r.game_id AND s.build_id = r.build_id
        WHERE r.id = ? AND r.game_id = ? AND r.build_id = ?`,
     )

@@ -87,7 +87,10 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+/** Lets every answer that is not held back arrive. Counted in turns, not in time: a busy machine needs the same number. */
+async function settle() {
+  for (let turn = 0; turn < 20; turn += 1) await act(() => new Promise((resolve) => setTimeout(resolve)));
+}
 const range = (name: string, from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => `${name} ${from + index}`);
 

@@ -16,6 +16,7 @@ export const defaultTimings: RoomTimings = {
   playerReconnectSec: 0.2,
   seatReconnectSec: 0.2,
   seatSilentSec: 30,
+  seatLateSec: 30,
   // Connection setup can take longer under a concurrent workspace test run.
   idleDisposeSec: 30,
   lobbyIdleSec: 300,

@@ -19,6 +19,7 @@ import { PLACE_FIXTURES } from './parity-app-editor-place.js';
 import { SCENE_FIXTURES } from './parity-app-editor-scenes.js';
 import { LIBRARY_FIXTURES } from './parity-app-library.js';
 import { PLAY_FIXTURES } from './parity-app-play.js';
+import { SETTINGS_FIXTURES } from './parity-app-settings.js';
 import { TICKET_FIXTURES } from './parity-app-ticket.js';
 import { WORK_FIXTURES } from './parity-app-work.js';
 
@@ -33,6 +34,7 @@ const FIXTURES: Record<string, AppFixture> = {
   ...NEW_GAME_FIXTURES,
   ...WORK_FIXTURES,
   ...ADMIN_FIXTURES,
+  ...SETTINGS_FIXTURES,
   ...CHAT_FIXTURES,
   ...SAVES_FIXTURES,
   ...FORK_FIXTURES,

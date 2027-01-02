@@ -1,0 +1,31 @@
+/* Settings > Budget. On a computer the switch, the card and the rows stand on the left, what used it on the right. */
+.budget,
+.budget-mine {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+@media (width >= 1100px) {
+  .budget {
+    display: grid;
+    grid-template: auto auto 1fr / repeat(2, minmax(0, 1fr));
+    gap: 20px 24px;
+    align-items: start;
+  }
+  .budget[data-everyone] {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+  .budget > *,
+  .budget .costs > * {
+    grid-column: 1;
+  }
+  .budget .costs {
+    display: contents;
+  }
+  .budget > .settings-section,
+  .budget .costs-services {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+  }
+}

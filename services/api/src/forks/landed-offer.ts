@@ -1,4 +1,5 @@
 import {
+  clashesInGit,
   namedSavePath,
   sceneSavePaths,
   SceneSettingsFile,
@@ -35,7 +36,7 @@ const LABEL = 'From an offer';
 const { editorSaved, uncommittedSaves } = schema;
 
 /** Another offer whose files are still on their way to Main in git: this one could clash with it unseen. */
-function requireNoneWaits(deps: AppDeps, gameId: string) {
+export function requireNoneWaits(deps: AppDeps, gameId: string) {
   const landed = landedOffers(deps.sqlite, gameId);
   if (landed.some(({ clashes }) => clashes)) throw new ForkError('offer_clashes_with_main', 409);
   if (landed.some(({ waits }) => waits)) throw new ForkError('offer_waits_for_main', 409);
@@ -71,7 +72,7 @@ async function meetMain(deps: AppDeps, { commit }: ReleaseRuntime, gameId: strin
         ...{ kind, id, name, here: 'changed' as const },
         offered: files.length ? ('changed' as const) : ('deleted' as const),
       })),
-    ].map((clash) => (clash.kind === 'asset' ? clash : { ...clash, seen: now.get(itemOf(clash)) ?? '' }));
+    ].map((clash) => (clashesInGit(clash) ? clash : { ...clash, seen: now.get(itemOf(clash)) ?? '' }));
   };
   return { saves, clashes, rebuild };
 }

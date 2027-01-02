@@ -93,6 +93,7 @@ not `locked`: every save by a person stamps it. Scene schemas are strict in ever
 | `pick` | `pick` | `editor.pick` |
 | `hold` | `drawHeld` | `editor.hold` |
 | `rings` | `drawRings` and `worldToScreen` | `editor.rings` |
+| `camera` | `setView` | `editor.camera` with `pan` and `zoom`, in edit mode outside a room |
 | `arena` | `editorArena` | `editor.arena` |
 | `scene`, `scene.try` | `loadScene`; and `tryScene` | `editor.scene.load` |
 | `scene.check` | `loadScene` and `checkScene` | `editor.scene.check` |
