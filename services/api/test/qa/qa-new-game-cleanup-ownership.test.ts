@@ -95,7 +95,7 @@ it('lists and removes what the second test maker made, with the same checks', as
       .where(eq(schema.allowedUsers.email, 'qa-health-maker-2@app.example.test'))
       .run();
 
-  expect(await listed()).toEqual([{ id: game.id }]);
+  expect(await listed()).toEqual([{ id: game.id, maker: 'maker-2' }]);
   expect(await report()).toBe(200);
   /* An address that a person holds, or another role, is no test maker. */
   allowed({ addedBy: 'a-person' });
