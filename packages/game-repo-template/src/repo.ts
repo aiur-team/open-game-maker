@@ -37,10 +37,16 @@ export function parseTemplateRef(ref: string): Engine {
   return match[1] as Engine;
 }
 
-export function renderRepoTemplate(ref: string, ctx: TemplateCtx, root: string = WORKSPACE_ROOT): RepoTemplate {
+/** With `coreSha`, the starter is the one of that core commit, so it fits the packages the game gets (#5211). */
+export function renderRepoTemplate(
+  ref: string,
+  ctx: TemplateCtx,
+  root: string = WORKSPACE_ROOT,
+  coreSha?: string,
+): RepoTemplate {
   const engine = parseTemplateRef(ref);
   const values = { gameId: ctx.gameId, index: AGENTS_INDEX };
-  const scaffoldFiles = scaffold(engine, root, values);
+  const scaffoldFiles = coreSha ? scaffoldAt(engine, root, coreSha) : scaffold(engine, root, values);
   const scaffoldPaths = new Set(scaffoldFiles.map((file) => file.path));
 
   const files: TemplateFile[] = [
@@ -68,6 +74,23 @@ export function renderRepoTemplate(ref: string, ctx: TemplateCtx, root: string =
     labels: LABELS.map((label) => ({ ...label })),
     requiredChecks: [...REQUIRED_CHECKS],
   };
+}
+
+/** `templates/game-<engine>/` as it was at a core commit. Throws when this checkout doesn't have the commit. */
+function scaffoldAt(engine: Engine, root: string, sha: string): TemplateFile[] {
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+  const dir = `templates/game-${engine}`;
+  const files = git('ls-tree', '-r', '-z', `${sha}:${dir}`)
+    .split('\0')
+    .filter(Boolean)
+    .map((entry) => {
+      const [info, path] = entry.split('\t') as [string, string];
+      const mode = info.split(' ')[0] as FileMode;
+      return { path, content: git('show', `${sha}:${dir}/${path}`), ...(mode === '100644' ? {} : { mode }) };
+    });
+  if (files.length === 0) throw new Error(`core ${sha} has no ${dir}`);
+  return files;
 }
 
 // `templates/game-<engine>/` from the workspace when OGM-023/024/055 have landed, else a `gm new`-shaped placeholder.

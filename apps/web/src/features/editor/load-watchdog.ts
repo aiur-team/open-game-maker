@@ -1,7 +1,8 @@
 /*
  * How long a game frame may report no load progress before the app gives up on it, before and after `load.done`. A
- * frame's main thread can be blocked for a long time compiling wasm or unpacking (Pitman: 10.3 s on an iPad, 39.7 s on
- * a slow line at 6x CPU), and with site isolation the app's timers keep running meanwhile, so these leave room.
+ * frame's main thread can be blocked for a long time compiling wasm or unpacking (a large imported game: 10.3 s on an
+ * iPad, 39.7 s on a slow line at 6x CPU), and with site isolation the app's timers keep running meanwhile, so these
+ * leave room.
  */
 export const LOAD_SILENCE_MS = 60_000;
 export const FIRST_FRAME_SILENCE_MS = 120_000;

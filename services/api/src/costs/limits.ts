@@ -41,7 +41,7 @@ export async function checkLimits(deps: Deps, now: Date, maintainers: ReadonlySe
         mail.send({
           to,
           subject: `${nameOf(id)}: ${over ? 'limit reached' : 'over 80% of the limit used'}`,
-          text: `${nameOf(id)}: ${dollars(spentUsd)} of the ${dollars(limitUsd)} limit is spent. The period ends ${resetsAt.slice(0, 10)}. Limits and stops are in Admin > Resources.`,
+          text: `${nameOf(id)}: ${dollars(spentUsd)} of the ${dollars(limitUsd)} limit is spent. The period ends ${resetsAt.slice(0, 10)}. Limits and stops are in Settings > Budget.`,
         }),
       ),
     );

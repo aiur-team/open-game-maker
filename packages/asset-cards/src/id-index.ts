@@ -8,6 +8,7 @@ import { Worker } from 'node:worker_threads';
 import { isAtlasSpriteId } from './atlas-identity.js';
 import { packOf } from './families.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
+import { indexFile, writableIndexFile } from './index-files.js';
 import { changedPacks, packChanged, type LibraryStamps } from './index-stamps.js';
 import { editorPiece } from './library.js';
 import type { CardIndex, ResolvedCard } from './types.js';
@@ -157,6 +158,7 @@ export async function writeIdIndex(
   offsets: Offset[],
   json: Identity,
   started: number,
+  staged?: string,
 ): Promise<void> {
   if (offsets.length !== index.cards.length || info.sources.length !== index.cards.length)
     throw new Error('sidecar rows do not match the index cards');
@@ -173,8 +175,8 @@ export async function writeIdIndex(
     errorPacks: JSON.stringify(info.errorPacks),
     soundSetPacks: JSON.stringify(info.soundSetPacks),
   };
-  const source = join(root, INDEX_PATH);
-  const target = join(root, ID_INDEX_PATH);
+  const source = indexFile(root, INDEX_PATH, staged);
+  const target = writableIndexFile(root, ID_INDEX_PATH, staged);
   const temporary = join(root, 'index', `.cards.ids.${process.pid}.${randomUUID()}.tmp`);
   const publicThumbs = Object.values(index.collections).flatMap((card) => {
     const previews = card.previews as (typeof card.previews & { blob?: { thumb?: string } }) | undefined;
@@ -273,10 +275,10 @@ export function publishedIndexStarted(root: string): number {
 }
 
 /** The sidecar when it belongs to the current `cards.index.json`; undefined otherwise. Caller closes `db`. */
-function openSidecar(root: string, current: Identity): Sidecar | undefined {
+function openSidecar(root: string, current: Identity, staged?: string): Sidecar | undefined {
   let db: DatabaseSync | undefined;
   try {
-    db = new DatabaseSync(join(root, ID_INDEX_PATH), { readOnly: true });
+    db = new DatabaseSync(indexFile(root, ID_INDEX_PATH, staged), { readOnly: true });
     const meta = new Map(
       (db.prepare('SELECT key, value FROM meta').all() as Array<{ key: string; value: string }>).map((row) => [
         row.key,
@@ -370,11 +372,11 @@ export function sourcesOf(db: DatabaseSync, cards: readonly ResolvedCard[]): Set
 }
 
 /** Source paths for cards whose edits must invalidate a snapshot even when they are not returned as hits. */
-export function indexedCardSources(root: string, cards: readonly ResolvedCard[]): Set<string> {
+export function indexedCardSources(root: string, cards: readonly ResolvedCard[], staged?: string): Set<string> {
   if (!cards.length) return new Set();
   let sidecar: Sidecar | undefined;
   try {
-    sidecar = openSidecar(root, identityOf(statSync(join(root, INDEX_PATH))));
+    sidecar = openSidecar(root, identityOf(statSync(indexFile(root, INDEX_PATH, staged))), staged);
     return sidecar ? sourcesOf(sidecar.db, cards) : new Set();
   } catch {
     return new Set();

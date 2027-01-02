@@ -1,0 +1,186 @@
+{
+  "approval": null,
+  "note": "The new logo and the studio requests are approved. Features sent from a fork and phone notifications are proposed, not approved.",
+  "code": [
+    "prototype.html",
+    "bell-ask-desktop.html",
+    "bell-ask-phone.html",
+    "bell-dark.html",
+    "bell-desktop.html",
+    "bell-iphone.html",
+    "bell-light.html",
+    "logo-cog-phone.html",
+    "logo-offer-desktop.html",
+    "logo-pick-desktop.html",
+    "logo-pick-phone.html",
+    "features-desktop.html",
+    "features-phone.html",
+    "req-list-desktop.html",
+    "req-list-phone.html",
+    "req-open-desktop.html",
+    "req-open-phone.html",
+    "req-states-desktop.html",
+    "req-states-phone.html"
+  ],
+  "pages": [
+    {
+      "name": "bell-ask-desktop",
+      "shows": "Proposed: asked once, after Make the plan",
+      "code": "bell-ask-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "bell-ask-phone",
+      "shows": "Proposed: asked once, after Make the plan",
+      "code": "bell-ask-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "bell-dark",
+      "shows": "Proposed: the notifications switch for this device",
+      "code": "bell-dark.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "bell-desktop",
+      "shows": "Proposed: the notifications switch on a computer",
+      "code": "bell-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "bell-iphone",
+      "shows": "Proposed: on an iPhone the app has to be on the Home Screen first",
+      "code": "bell-iphone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "bell-light",
+      "shows": "Proposed: the notifications switch, light",
+      "code": "bell-light.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "logo-cog-phone",
+      "shows": "The same offer in the settings of a game",
+      "code": "logo-cog-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "logo-offer-desktop",
+      "shows": "After a rename the old logo stays and a new one is offered",
+      "code": "logo-offer-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "logo-offer-phone",
+      "shows": "After a rename the old logo stays and a new one is offered",
+      "code": "prototype.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "logo-pick-desktop",
+      "shows": "The new logo is ready: old or new",
+      "code": "logo-pick-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "logo-pick-phone",
+      "shows": "The new logo is ready: old or new",
+      "code": "logo-pick-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "features-desktop",
+      "shows": "Proposed: features sent from a fork, and what became of them",
+      "code": "features-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "features-phone",
+      "shows": "Proposed: features sent from a fork, and what became of them",
+      "code": "features-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "req-list-desktop",
+      "shows": "Instance requests on top of an admin’s Requests",
+      "code": "req-list-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "req-list-phone",
+      "shows": "Instance requests on top of an admin’s Requests",
+      "code": "req-list-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "req-open-desktop",
+      "shows": "One request: who it affects, before and after, the answer",
+      "code": "req-open-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "req-open-phone",
+      "shows": "One request: who it affects, before and after, the answer",
+      "code": "req-open-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "req-states-desktop",
+      "shows": "Not loaded, out of date, accepted, declined",
+      "code": "req-states-desktop.html",
+      "sizes": [
+        "1440x900"
+      ]
+    },
+    {
+      "name": "req-states-phone",
+      "shows": "Not loaded, out of date, accepted, declined",
+      "code": "req-states-phone.html",
+      "sizes": [
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Small states: fresh logo, notifications, your features, instance requests",
+  "ticket": 5232,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/5232"
+  },
+  "date": "2027-01-01",
+  "version": "44e6c1b2e8c3"
+}

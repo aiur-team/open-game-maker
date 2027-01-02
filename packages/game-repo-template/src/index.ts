@@ -78,7 +78,7 @@ export {
 export class GameRepoTemplateSource {
   constructor(private readonly root?: string) {}
 
-  async render(templateRef: string, context: TemplateCtx): Promise<RepoTemplate> {
-    return renderRepoTemplate(templateRef, context, this.root);
+  async render(templateRef: string, context: TemplateCtx, coreSha?: string): Promise<RepoTemplate> {
+    return renderRepoTemplate(templateRef, context, this.root, coreSha);
   }
 }

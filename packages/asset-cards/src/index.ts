@@ -213,3 +213,4 @@ export {
 export { catalogPreviewImage, catalogTileImage } from './catalog-media.js';
 export { browserThumbnailGroups, type BrowserThumbnailGroup } from './catalog-browser-representatives.js';
 export { loadPackCatalog } from './catalog-load.js';
+export { publishIndexSet } from './index-set.js';

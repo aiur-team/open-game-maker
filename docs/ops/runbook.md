@@ -226,6 +226,24 @@ if [ -f "$queue" ]; then
 fi
 ```
 
+### A first build lands by itself
+
+When the worker of a new game's first playable has ended and its pull request is ready, the studio API merges it and
+publishes it to the game's own draft (#5211). It looks once a minute and merges only the exact head it checked: `required`
+and, in a shared repository, `ogm/boundary` passed, every changed file is the game's own, no other check is red or
+running, no conflict, no run of its worker going on, and no `hold*` label on the pull request or its ticket. The maker then opens the built game and gets "Your game is playable". Nothing goes to
+players, and a game that is already listed is left alone. An approved edit is merged by the same rule.
+
+- It is off until `OGM_LAND_FIRST_BUILDS=true` stands in `api.env` and the API has restarted. Off, nothing of a first build
+  is merged or published, also one that had begun. Approved edits don't read it.
+- To stop one: put a `hold` label on the pull request. Taking it off lets the merge go on.
+- A merge GitHub refuses for an hour, or a publish that fails twice 20 minutes apart, files one repair ticket and the task
+  says Stopped (`agent:error`). After a failed merge a new push with `agent:ci-wait` is tried again; after a failed
+  publish, a build somebody publishes with the merge in it counts.
+- `OGM_PUBLISH_COMMAND` in `api.env` names a host program that runs `gm` for these publishes, so the build doesn't run in
+  the API's own slice. It is called with gm's path and arguments and keeps stdout for gm. Exit 75 says that another publish
+  of the game ran while it waited: the API looks again. Empty: the API runs `gm` itself.
+
 ## Status
 
 ```
@@ -1049,7 +1067,8 @@ test game. The Versions page shows what players have.
 Set it up once, when the API runs on Railway:
 
 1. `systemctl --user enable --now ogm-prod-tunnel` opens this host's way to production's private routes: a port of its own
-   that ends there over SSH, with the key from [the setup](#set-up-railway).
+   that ends there over SSH, with the key from [the setup](#set-up-railway). It asks production for an answer once a minute
+   and connects anew after three misses in a row; `journalctl --user -u ogm-prod-tunnel` then says so.
 2. In `api.env`: `OGM_PROD_API_URL=http://127.0.0.1:14300`, `OGM_IDENTITY_SOURCE=prod` and an `OGM_PROMOTION_TOKEN`, which
    `ogm-railway-env sync` sends to Railway too. Then restart the API here and deploy there.
 
@@ -1136,7 +1155,7 @@ to read its recipient, sent and opened times, and body. **Mark opened** updates 
 
 ## Check the weekly new-game limit on prod
 
-Admin > Users sets each account’s weekly new-game limit; a blank limit is unlimited. The default is two new games per
+Settings > People sets each account’s weekly new-game limit; a blank limit is unlimited. The default is two new games per
 week, with admins unlimited unless explicitly configured. Edits have no weekly limit: only Minerals and Gas limit them.
 The reset is Monday in the configured reset zone. Explicit daily and overall build-budget caps still apply; scope starts
 are limited separately to ten per hour. Settings shows Minerals (reported coding-provider windows) and Gas (paid-API
@@ -1152,7 +1171,7 @@ if a limit check fails. The command restores the prior QA budget. If the command
 
 ## Costs per provider
 
-Admin → Resources shows what each provider costs this billing period (#3721). The studio API reads each provider at most
+Settings → Budget shows what each provider costs this billing period (#3721). The studio API reads each provider at most
 once an hour and keeps the figure in `cost_readings`; opening the page reads only the database. After a failed read the
 last figure stays with its age, and the next tries wait 1, 2, 4 … hours, a day at most; the API logs `cost_read_failed`
 with the provider and the HTTP status. A provider with no key or no readable bill shows "No reading", never $0.
@@ -1162,7 +1181,7 @@ the table names; a restart of the API picks them up.
 
 | Line | Read from | Setting and smallest permission |
 | --- | --- | --- |
-| Agent plans | the monthly plan prices entered in Resources | none |
+| Agent plans | the monthly plan prices entered there | none |
 | OpenRouter | the key's spend this UTC month | `OPENROUTER_API_KEY` in `OGM_OPENROUTER_ENV_FILE` (the key Energy reads) |
 | ElevenLabs voice | the next invoice, an estimate; only for a monthly plan in dollars | `ELEVENLABS_API_KEY` in `OGM_VOICE_ENV_FILE`, with User read |
 | Netlify | nothing: Netlify's public API answers no credits, invoices or spend | none |
@@ -1210,8 +1229,8 @@ checks go on. Move it to the unit, or stop that broker by hand.
 
 ## Review cards without aiur
 
-With `OGM_REVIEW_CARDS_DIR` set in `api.env` to the host's `assets-local/review/pr-looks`, the instance owner's Tasks
-and Reviews screens list each `<round>/card.json` changed in the last 14 days (newest 40) whose `repo` and `ticket`
+With `OGM_REVIEW_CARDS_DIR` set in `api.env` to the host's `assets-local/review/pr-looks`, the Tasks and
+Reviews screens of the instance owner and the administrators list each `<round>/card.json` changed in the last 14 days (newest 40) whose `repo` and `ticket`
 are still open. The list leaves out a card the owner already answered or dismissed.
 The `repo` must be one this instance knows: the core repository, the instance's own, or a game's. A round with two or more media files shows one
 card per file, to like or dislike with a note. A round with one file asks its `options` (default Approve / Needs
@@ -1225,7 +1244,7 @@ passed, to go on with its own recommendation; a closed ticket hears nothing. Rew
 ## Check the review deck on prod
 
 `gm qa review-e2e` checks a review round and a three-option Command in the deployed app. Review decisions and
-Command answers require the configured instance owner; the dedicated QA maker cannot perform those owner-only steps. The current QA creator is its own account: a maker
+Command answers require the instance owner or an administrator; the dedicated QA maker cannot perform those owner-only steps. The current QA creator is its own account: a maker
 that owns one private game (`QA Review`), never a person's account. It is separate from the account used
 for play checks. The QA game has no repository and no aiur instance: its rounds and Commands are seeded on the host, and what
 the app sends to aiur for it is recorded on the host instead of starting an agent.
@@ -1242,15 +1261,17 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    the rules of every other game: visibility and the access list. Nobody else finds them, administrators' lists included.
 2. After obtaining a fresh instance-owner session with edit access to the QA game, run
    `gm qa review-e2e --sha <deployed sha>`, at 390×844, 844×390, 820×1180 and 1180×820: seeds a round (picture, clip,
-   sound) and a Command (A picture, B clip, C sound), verifies the image decodes and the video and audio load, swipes
-   the round right, undoes, swipes it left with a note, views B and C, picks B with a note, and checks that both
-   verdicts reached the QA game's aiur boundary and that the deck showed no error.
-   Before swiping and before picking it fails the size on what the creator would see broken: a picture with no pixels
+   sound) and a Command (A picture, B clip, C sound), opens every option of both on its card and in the viewer, sends
+   the round a note that asks for changes, gives the Command's B a thumbs up with a note, and checks that both
+   verdicts reached the QA game's aiur boundary and that the page showed no error.
+   It fails the size on what the creator would see broken: a picture with no pixels
    (`naturalWidth` 0), a clip that has not played a frame within 10 s or has an error (a looping clip drops to
-   `readyState` 1 for a moment at each loop, so `readyState` alone is not the test), a sound with no length, fewer options
-   than the Command carries or one inaccessible or without its media, and a round with no draggable card or no
-   "Looks good" and "Needs changes" controls; the failure names each element, and the still is saved first.
-   First, at each size, it seeds a running and a closed ticket on the QA game (each with a summary, a picture, a clip,
+   `readyState` 1 for a moment at each loop, so `readyState` alone is not the test), a sound with no length, media that is
+   covered or transparent, an option that is missing, or a viewer without its votes; the failure names each element.
+   It opens `/<game id>/review`, the QA game's own review page. The QA game is a test game, so no list names it, the
+   owner's included; whoever may review it still reads it by id. For the same reason the next part runs only with
+   `--creator-only`, as the QA maker, whose Activity does list the game.
+   First, at each size, that check seeds a running and a closed ticket on the QA game (each with a summary, a picture, a clip,
    a sound and a quoted verdict), opens the hammer, taps the running ticket and then the closed one under Completed,
    and fails the size when a detail lacks its summary, its three media or the quote, scrolls sideways, or has media
    that did not load; one still per ticket.
@@ -1267,7 +1288,7 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    [public app publisher](web-deploy.md) runs that hook with `--web` after uploading. Its
    `--creator-only` replacement checks ticket details at four sizes, reads the seeded review, loads and decodes its media, and confirms
    the non-owner Command feed is denied. It reports `qa-review-creator-e2e`; owner review and Command verdicts are
-   unchecked. The full `gm qa review-e2e` requires a freshly signed-in instance owner with edit access to the QA game and is not claimed by this check. The QA game is a test game, so the owner's lists no longer name it: the full owner checks cannot pass until they read it another way.
+   unchecked. The full `gm qa review-e2e` requires a freshly signed-in instance owner with edit access to the QA game and is not claimed by this check.
    It runs when the deploy changed the review deck (`apps/web/src/**review**`,
    `apps/web/src/features/{worker-builds,commands-inbox}/`, `apps/web/src/app/StudioMenu*`) or the review API
    (`services/api/src/{review-rounds,commands,previews,qa,worker-progress,blobs,blob-proxy}/`) and appends one line to the attention file when the run fails, which wakes the Executor. Its log is
@@ -1396,7 +1417,8 @@ conversation from Activity. The check replaces the microphone with recorded spee
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, and saves stills, a silent `voice-e2e.webm` clip, and `voice-e2e.json` (SHA, browser,
 steps, socket tally and cost) in `assets-local/review/app/voice-e2e/<sha>/` for Chromium or `voice-e2e-webkit/<sha>/`
-for WebKit. It prints `cost elevenlabs characters=<n> minutes=<m> audio_sent_s=<s>
+for WebKit. Below each failed step it prints the error codes the voice service sent during that step
+(`voice service errors: <codes>`, or `none`; `voiceErrors` in the JSON). It prints `cost elevenlabs characters=<n> minutes=<m> audio_sent_s=<s>
 call_s=<s>` (characters are the account's usage before and after, so another session at the same time counts too;
 `unknown` without `ELEVENLABS_API_KEY`) and ends with `exit=<n> qa-voice-e2e`. Each run spends ElevenLabs
 transcription and conversational-AI credits, so it runs only when voice code changes: `ogm-qa-review-hook` runs it after
@@ -1440,7 +1462,7 @@ has the component, crop, route, viewport and build SHA, and check that the bar c
 1. send: uploads a picture and posts it with words to the ticket's conversation.
 2. thread: the conversation shows the message as delivered, with the picture, which loads.
 3. delivered: the ticket's aiur boundary received the words and one image whose bytes match the one the thread shows.
-4. reply: the worker's reply on that ticket is a Command whose picture loads.
+4. reply: the worker's reply on that ticket, read by game id, is a Command whose picture loads.
 5. verdict: the creator's answer to that Command reaches the boundary.
 
 It makes no agent run and spends nothing: the QA game's aiur boundary records what a real daemon would receive (a real
@@ -2005,7 +2027,7 @@ markers are absent, then dry-run and apply the observer patch with
 `mv "$E/web-patch-staging/auto-update.sh" "$E/auto-update.sh"` only after every step succeeds. Retain the backup until
 a normal update completes.
 
-After a web or API deployment, an operator with a signed-in admin account opens `/admin/users` and confirms the user list loads.
+After a web or API deployment, an operator with a signed-in admin account opens `/settings/people` and confirms the user list loads.
 If the session predates agent proof, sign in again and confirm the browser returns to Users. Do not invite users or
 change roles during the check.
 

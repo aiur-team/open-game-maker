@@ -455,7 +455,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select SmallScaleInt' }));
     expect(screen.queryByText('“Clay”')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Isometric' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Isometric · SmallScaleInt' }));
     expect(screen.getByRole('button', { name: 'Select SmallScaleInt' })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -471,12 +471,12 @@ describe('NewGameScreen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pixel art' }));
     fireEvent.click(button('SmallScaleInt'));
     fireEvent.click(button('Select SmallScaleInt'));
-    expect(button('Pixel art')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Pixel art · SmallScaleInt')).toHaveAttribute('aria-pressed', 'true');
     expect(button('Isometric')).toHaveAttribute('aria-pressed', 'false');
 
     fireEvent.click(button('Next')); // Look
     fireEvent.click(button('Back')); // World
-    expect(button('Pixel art')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Pixel art · SmallScaleInt')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(button('Next')); // Look
     fireEvent.click(button('Next')); // World
     fireEvent.click(button('Next')); // Players

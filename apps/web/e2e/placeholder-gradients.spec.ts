@@ -160,14 +160,14 @@ for (const theme of ['dark', 'light', 'prism']) {
 
     await page.goto('/settings/budget?for=me');
     await expect(page.getByText('Blobs VS Blocks').first()).toBeVisible();
+    await expect(page.locator('.used-picture > .wk-img')).not.toHaveCSS('background-image', 'none');
     await expectApart(
       [
         {
           ...progress('minerals'),
           name: 'game share',
-          card: 'row wk pic',
+          card: 'settings-row wk pic',
           still: 'wk-img wk-ph',
-          before: '<div class="rs-share" style="opacity:0"></div>',
         },
         /* A row there has an edge over its light. */
       ],

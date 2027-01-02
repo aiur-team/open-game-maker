@@ -15,6 +15,11 @@ import { readEnvFile } from '../publish/index.js';
 // other's build mid-call: one run at a time per host, as the review E2E does.
 const LOCK_WAIT_MS = 10 * 60_000;
 
+/** Another browser's run leaves its New Game unfinished, and the offer to continue it covers the chat. */
+async function endLeftNewGame(origin: string, qa: Record<string, string | undefined>): Promise<void> {
+  await endQaUnfinishedGame(origin, await qaMakerId(origin, qa), qa);
+}
+
 export const command: GmCommand = {
   name: 'qa voice-e2e',
   summary: 'dictate into a build chat and hold a short voice session as the QA creator, on the deployed app',
@@ -86,9 +91,7 @@ export const command: GmCommand = {
       sha = await webDeploymentSha(origin);
       if (expected && !sha.startsWith(expected))
         throw new Error(`expected web build ${expected}, preview serves ${sha}`);
-      if (target === 'executor') await requireExecutorThread(origin, qa);
-      // Another browser's run leaves its New Game unfinished, and the offer to continue it covers the chat.
-      else await endQaUnfinishedGame(origin, await qaMakerId(origin, qa), qa);
+      await (target === 'executor' ? requireExecutorThread(origin, qa) : endLeftNewGame(origin, qa));
       const evidence = engine === 'webkit' ? 'voice-e2e-webkit' : 'voice-e2e';
       out = resolve(ctx.cwd, (flags.out as string | undefined) ?? join('assets-local/review/app', evidence, sha));
       const run = (browser: Parameters<typeof voiceE2e>[0]) =>
@@ -120,8 +123,10 @@ export const command: GmCommand = {
     if (ctx.json) printJson(ctx, { ok, sha, out: relative(ctx.cwd, out) || '.', ...result });
     else {
       ctx.out(`web build ${sha}`);
-      for (const step of result.steps)
+      for (const step of result.steps) {
         ctx.out(`${step.name} ${step.ok ? `pass${step.detail ? `: ${step.detail}` : ''}` : `fail: ${step.failure}`}`);
+        if (step.voiceErrors) ctx.out(`  voice service errors: ${step.voiceErrors.join(', ') || 'none'}`);
+      }
       ctx.out(costLine(result.cost));
       ctx.out(`stills ${relative(ctx.cwd, out) || '.'}`);
       if (result.clip) ctx.out(`clip ${relative(ctx.cwd, result.clip)}`);

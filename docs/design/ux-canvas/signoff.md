@@ -89,7 +89,7 @@ A pick of **prod** means the canvas should match prod. Those artboards were chan
 | GamesLandscape | changes requested, open | Games list (landscape): Prod, "this already looks good in prod. just allow the tags to take up multiple rows if there is room for them and they wont overflow in a weird way" | let the tags wrap onto more rows where they fit, without overflowing | A r2 |
 | GamesOpen, GamesOpenPlayer | menu rows signed off (flat, like prod); game cover unclear; open notes (#2551); wave 3 awaiting his look | Menu rows: Canvas, "prod glossy glass borders is best, but i like the icons of canvas"; then approved flat rows like prod (pass A). Game cover: Library, "i dont actually understand what im viewing here." | applied: flat menu rows like prod, with the canvas icons; cover matched to prod. The cover needs a clearer question for the creator. GamesOpenPlayer: version as a tag, no maker (creator 2026-12-23, #4012), drawn for #4861. | A r2 |
 | AccessEntry, Versions | no verdict yet (prod ships the approved settings design, #2041) | — | r7: card lists; AccessEntry gains the Download row (#2664). AccessEntry is now prod's settings grid with Access and Download tiles (creator 2026-12-15, #3037), drawn for #4861. | r7 |
-| Access, AccessLandscape | signed off (#2583, wave 4, 2026-12-12) | Approve | shared user list with role-coloured avatars | wave 4 |
+| Access, AccessLandscape | signed off (#2583, wave 4, 2026-12-12) | Approve | shared user list with role-coloured avatars; 2027-01-02 (#4861): the app's "Invite by email" row drawn under the users | wave 4 |
 | Prod* (8) | no verdict yet | — | prod stills | — |
 
 ## New Game
@@ -122,7 +122,7 @@ The sound browser also follows the one asset browser (ABSound, below).
 |---|---|---|---|---|
 | BugReport | signed off | Bug report: Canvas | The status says "Listening…" (#4861): nothing reads the game at that moment. | — |
 | PauseMenuPlayer, PauseMenu | no verdict yet (prod ships the approved menu family, #2155); menu rows signed off (flat, like prod) | — | gas icon (pass C) | A r2, C |
-| PlayView | [approved 2026-12-12](https://github.com/its-everdred/open-game-maker/issues/2582#issuecomment-7644192079) (#2591); its controls [approved 2026-12-18](https://github.com/its-everdred/open-game-maker/issues/3401#issuecomment-7848704132) (#3415, all four pictures) | 2026-12-18: "good but line up center of buttons with center of joystick. i want controllers to stay low on the screen, but include a little bottom and sidemargin so player isn’t clicking off screen" | 2026-12-30 (#4861): the stick and the buttons at the place, size and look of the approved default layout, Attack large at the bottom | C |
+| PlayView | [approved 2026-12-12](https://github.com/its-everdred/open-game-maker/issues/2582#issuecomment-7644192079) (#2591); its controls [approved 2026-12-18](https://github.com/its-everdred/open-game-maker/issues/3401#issuecomment-7848704132) (#3415, all four pictures) | 2026-12-18: "good but line up center of buttons with center of joystick. i want controllers to stay low on the screen, but include a little bottom and sidemargin so player isn’t clicking off screen" | 2026-12-30 (#4861): the stick and the buttons at the place, size and look of the approved default layout, Attack large at the bottom; 2027-01-02 (#4861): the menu button in the darker fill of #2591, readable over bright artwork | C |
 | LimitReached | no verdict yet | — | LimitReached: gas icon | C |
 | Prod* (8) | no verdict yet | — | prod stills | — |
 
@@ -307,3 +307,11 @@ now; nothing else on them changed (a render before and after differs only in the
   version changes; Kevin's approvals stay with the versions he approved.
 - During a call the row reads [x][point], as the call state of editor-chat-shows draws it. That state was not on his
   card: it goes on his next list card once it is live.
+
+## 2027-01-02: the Chat / Tasks switch in the editor's own chat
+
+The creator asked on #5217 for "a standard Chat / Tasks view that every agent ticket has". AgentChat and VoiceLive show the
+editor's own chat and predate it, so TicketChat's switch is drawn into them, between the head and the messages, with the
+words Chat and Tasks; nothing else on them changed, except that
+VoiceLive's messages no longer fit and stand 0.6px lower, where the app's scrolling puts them. The chat's other states are on the approved
+`prototypes/ui/task-handoff`. None of this is a new approval.

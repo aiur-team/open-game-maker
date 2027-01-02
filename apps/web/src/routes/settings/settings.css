@@ -261,7 +261,7 @@
 .settings-sheet-two {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
   gap: 10px;
 }
 .ogm-glass-sheet.settings-sheet {

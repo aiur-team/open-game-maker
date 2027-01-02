@@ -73,13 +73,12 @@ export const EnergyView = z
   })
   .strict();
 
+// What all builds together may use. What a provider may cost has one place, the limits of the costs page (#5123).
 export const EnergyLimits = z
   .object({
     day: MicroUsd.nullable(),
     week: MicroUsd.nullable(),
     month: MicroUsd.nullable(),
-    voice: MicroUsd.nullable(),
-    images: MicroUsd.nullable(),
   })
   .strict();
 
@@ -138,7 +137,6 @@ export const EnergyCap = z
 // The caps an admin may set here; any other id (an aiur cap, a provider window) is refused.
 export const EnergyCapsUpdate = z
   .object({
-    'netlify/credits': Amount.optional(),
     'claude/plan': Amount.optional(),
     'codex/plan': Amount.optional(),
   })

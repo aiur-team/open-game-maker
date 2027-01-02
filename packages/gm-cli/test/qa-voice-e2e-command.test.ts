@@ -1,8 +1,9 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { command } from '../src/commands/qa/voice-e2e.js';
 import { parseFlags } from '../src/flags.js';
+import { voiceE2eStepsPassed } from '../src/qa-voice-e2e.js';
 import { tempDir } from './helpers.js';
 
 const { voiceE2e, executorVoiceE2e, release } = vi.hoisted(() => ({
@@ -277,4 +278,43 @@ it('leaves the New Game of any other account alone', async () => {
   expect(code).toBe(1);
   expect(fetcher).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'DELETE' }));
   expect(voiceE2e).not.toHaveBeenCalled();
+});
+
+it('says below each failed step what the voice service sent for it', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => served()),
+  );
+  const steps = [
+    { name: 'new-game-dictation', ok: true },
+    { name: 'dictation', ok: false, failure: 'Voice could not start.', voiceErrors: ['provider_quota'] },
+    { name: 'two-way', ok: false, failure: 'the button did not react', voiceErrors: [] },
+  ];
+  voiceE2e.mockImplementation(async (_browser, { out }) => ({ ...voiceResult, steps, clip: join(out, 'voice.webm') }));
+
+  const { code, out } = await voiceCommand();
+
+  expect(code).toBe(1);
+  expect(out.slice(1, 6)).toEqual([
+    'new-game-dictation pass',
+    'dictation fail: Voice could not start.',
+    '  voice service errors: provider_quota',
+    'two-way fail: the button did not react',
+    '  voice service errors: none',
+  ]);
+});
+
+describe('voice E2E pass gate', () => {
+  const steps = [
+    { name: 'new-game-dictation', ok: true },
+    { name: 'dictation', ok: true },
+    { name: 'two-way', ok: true },
+  ] as const;
+
+  it('requires all three deployed voice steps to pass', () => {
+    expect(voiceE2eStepsPassed(steps)).toBe(true);
+    expect(voiceE2eStepsPassed(steps.slice(1))).toBe(false);
+    const failed = steps.map((step) => ({ ...step, ok: step.name !== 'dictation' }));
+    expect(voiceE2eStepsPassed(failed)).toBe(false);
+  });
 });

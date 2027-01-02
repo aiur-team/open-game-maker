@@ -40,4 +40,19 @@ describe('docDelta', () => {
     expect(apply(before, plan.auto)).toEqual(after);
     expect(docDelta(before, before)).toEqual({});
   });
+
+  it('takes the layout of the on-screen controls as one value, also when the other side took it away', () => {
+    const id = 'host.controller';
+    const layout = (x: number) => ({ version: 1, portrait: { 'button:block': { x, y: 0.5 } } });
+    const before = baseDoc();
+    before.globals[id] = layout(0.2);
+    const [moved, gone] = [structuredClone(before), structuredClone(before)];
+    moved.globals[id] = layout(0.8);
+    gone.globals[id] = null;
+    const [ours, theirs] = [docDelta(before, moved), docDelta(before, gone)];
+    expect(Object.keys(ours)).toEqual([`/globals/${id}`]);
+    const plan = planMerge({ baseDoc: before, ours, theirs, oursManifest: manifest, theirsManifest: manifest });
+    expect(plan.conflicts.map(({ path }) => path)).toEqual([`/globals/${id}`]);
+    expect(apply(gone, plan.auto)).toEqual(gone);
+  });
 });

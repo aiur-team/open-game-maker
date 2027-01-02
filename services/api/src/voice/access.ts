@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 
 import { roleForEmail } from '../auth/allow-list.js';
 import { normalizeEmail, parseEmailList } from '../auth/access.js';
+import { userOwnsCommands } from '../commands/owner.js';
 import { getGameAccess } from '../games/games.js';
 import { userHasOwnerRights } from '../games/review-admin.js';
 import { gameDrafts } from '../new-game/drafts.js';
@@ -13,7 +14,8 @@ import { hasConversationBranch } from '../game-conversation/branch.js';
 
 // The host can keep a token open after the user's role or game access changes. Resolve both anew
 // for every callback and briefing; the creator id in the target is an identity, not authority.
-// A core ticket and the Executor thread have no game: only the instance owner (`instanceOwnerId`) may talk to them.
+// Two targets have no game: a core ticket is for those who may answer its Commands, the Executor thread for the instance
+// owner (`instanceOwnerId`) alone.
 export function voiceActor(db: Db, target: VoiceTarget, instanceOwnerId?: string): Actor | null {
   const user = db.select().from(schema.user).where(eq(schema.user.id, target.creator_id)).get();
   if (!user) return null;
@@ -31,8 +33,9 @@ export function voiceActor(db: Db, target: VoiceTarget, instanceOwnerId?: string
     capability: 'creator',
     platformRole,
   };
-  if (target.kind === 'executor' || (target.kind === 'ticket' && target.game_id === 'core'))
-    return instanceOwnerId && user.id === instanceOwnerId ? actor : null;
+  if (target.kind === 'executor') return instanceOwnerId && user.id === instanceOwnerId ? actor : null;
+  if (target.kind === 'ticket' && target.game_id === 'core')
+    return userOwnsCommands(db, user.id, instanceOwnerId) ? actor : null;
   if (target.kind === 'scope') {
     const draft = gameDrafts.get(db, target.session_id);
     if (draft?.id === target.game_id) {

@@ -1,6 +1,10 @@
 /** The controls of `menu-pad-game.ts`, for its module and for the manifest beside its build. */
 export const MENU_PAD_INPUTS = {
   actions: { move: 'stick' as const, attack: 'button' as const, confirm: 'button' as const },
+  doesNothing: {
+    'move.up': { when: 'the hero walks to and fro' },
+    'move.down': { when: 'the hero walks to and fro' },
+  },
   controls: {
     gameplay: {
       layout: 'stick' as const,
