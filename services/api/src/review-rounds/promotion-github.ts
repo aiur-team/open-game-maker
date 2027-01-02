@@ -4,15 +4,14 @@ import { schema } from '@ogm/db';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { reviewRepoPath } from './github.js';
+import { landing, mergeHead, readPull, type PullDetail } from './landing.js';
 import type { Promotion } from './promotion-store.js';
 
-// The GitHub side of a creator-edit promotion (#3326): ask the merge path for the merge, wait for it, file repairs.
+// The GitHub side of a creator-edit promotion (#3326): mark its PR ready, merge it once it is green, file repairs.
 
 export type GitHubRequest = (method: string, path: string, body?: unknown) => Promise<unknown>;
 export type GmRun = (args: string[], timeoutMs: number) => Promise<{ code: number; stdout: string }>;
 export type PromotionContext = { deps: AppDeps; github: GitHubRequest; gm: GmRun; now: () => number };
-type Pull = { number: number; state: string; draft?: boolean; node_id: string; merged_at: string | null };
-type PullDetail = Pull & { head: { sha: string }; merge_commit_sha: string | null };
 
 /** A step that cannot succeed: the promotion stops here and keeps the previous version live. */
 export class StepFailure extends Error {}
@@ -33,11 +32,14 @@ export function recordStage(
   ctx.deps.events.emit('turnaround.stage', { repo, ticket: Number(ticket), stage, at, ref });
 }
 
-async function findPull(ctx: PromotionContext, repo: string, owner: string, ticket: string) {
+export async function findPull(ctx: PromotionContext, repo: string, owner: string, ticket: string) {
   const head = encodeURIComponent(`${owner}:aiur/${ticket}`);
-  const list = (await ctx.github('GET', `${reviewRepoPath(repo)}/pulls?state=all&per_page=10&head=${head}`)) as Pull[];
+  const list = (await ctx.github(
+    'GET',
+    `${reviewRepoPath(repo)}/pulls?state=all&per_page=10&head=${head}`,
+  )) as PullDetail[];
   const pull = list.find((row) => row.state === 'open') ?? list.find((row) => row.merged_at);
-  return pull ? ((await ctx.github('GET', `${reviewRepoPath(repo)}/pulls/${pull.number}`)) as PullDetail) : null;
+  return pull ? readPull(ctx, repo, pull.number) : null;
 }
 
 /** Whether the PR head carries the commit the creator approved. */
@@ -51,7 +53,7 @@ async function contains(ctx: PromotionContext, repo: string, sha: string, head: 
   return value.status === 'ahead' || value.status === 'identical';
 }
 
-/** og-batch merges every ready (non-draft) game PR on green per-game CI, so marking it ready requests the merge. */
+/** Finds the PR that carries the approved commit and marks it ready; `awaitMerge` merges it on green. */
 export async function requestMerge(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
   const pull = await findPull(ctx, repo, game.githubOwner!, row.ticket);
   if (pull?.state === 'closed' && !pull.merged_at) throw new StepFailure('pr_closed');
@@ -70,7 +72,15 @@ export async function requestMerge(ctx: PromotionContext, row: Promotion, game: 
 }
 
 export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
-  const pull = (await ctx.github('GET', `${reviewRepoPath(repo)}/pulls/${row.pr}`)) as PullDetail;
+  let pull = await readPull(ctx, repo, row.pr!);
+  const state = await landing(ctx, game, repo, row.ticket, pull);
+  // A hold stops the clock too: lifting it lets the merge go on.
+  if (state === 'held') return {};
+  if (state === 'ready') {
+    // Somebody may have pushed something else since the approval.
+    if (!(await contains(ctx, repo, row.sha, pull.head.sha))) throw new StepFailure('pr_lacks_approved_commit');
+    pull = await mergeHead(ctx, repo, pull);
+  }
   if (pull.merged_at && pull.merge_commit_sha) {
     recordStage(ctx, game, row.ticket, 'merged', pull.merged_at, pull.merge_commit_sha);
     return { step: 'publishing', mergeSha: pull.merge_commit_sha } satisfies Partial<Promotion>;
@@ -85,10 +95,12 @@ export async function fileRepair(ctx: PromotionContext, row: Promotion, game: Ga
   const key = `creator-promotion-repair:${game.id}`;
   const known = ctx.deps.db.select().from(schema.appMeta).where(eq(schema.appMeta.key, key)).get();
   const text = [
-    `The promotion of ticket #${row.ticket} (review round ${row.roundId}) failed at **${row.failedStep}**: \`${row.error}\`.`,
+    `The ${row.kind ? `first build of ticket #${row.ticket}` : `promotion of ticket #${row.ticket} (review round ${row.roundId})`} failed at **${row.failedStep}**: \`${row.error}\`.`,
     row.failedStep === 'promoting'
       ? `gm promote kept failing for version ${row.version}; prod may or may not serve it: check prod \`GET /internal/promotions\`.`
-      : 'Prod still serves the previous version.',
+      : row.kind
+        ? 'Its maker still opens the empty starter.'
+        : 'Prod still serves the previous version.',
     ...(row.pr ? [`PR: #${row.pr}`] : []),
     ...(row.mergeSha ? [`Merge: ${row.mergeSha}`] : []),
     ...(row.version ? [`Version: ${row.version}`] : []),
@@ -103,7 +115,9 @@ export async function fileRepair(ctx: PromotionContext, row: Promotion, game: Ga
     }
   }
   const created = (await ctx.github('POST', `${reviewRepoPath(repo)}/issues`, {
-    title: `Repair ${game.slug} promotion: an approved edit did not go live`,
+    title: row.kind
+      ? `Repair ${game.slug}: its finished first build did not become the game`
+      : `Repair ${game.slug} promotion: an approved edit did not go live`,
     body: text,
     labels: ['bug'],
   })) as { number: number };

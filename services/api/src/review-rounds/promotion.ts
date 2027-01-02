@@ -19,6 +19,7 @@ import {
   type GmRun,
   type PromotionContext,
 } from './promotion-github.js';
+import { advanceFirstBuild, createFirstBuilds, stopFirstBuild } from './first-build.js';
 import { enqueueApproved, openPromotions, writePromotion, type Promotion } from './promotion-store.js';
 
 export type { GitHubRequest, GmRun } from './promotion-github.js';
@@ -35,15 +36,18 @@ const PROMOTE_RETRY_MS = 20 * 60_000;
 // Errors that are not a known step failure (GitHub refusing a call, say) retry; past this they fail the promotion.
 const STUCK_MS = 60 * 60_000;
 
-export const runGm: GmRun = (args, timeoutMs) =>
-  new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      [gmBin, ...args],
-      { cwd: homedir(), timeout: timeoutMs, maxBuffer: 8_388_608 },
-      (error, stdout) => resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout }),
-    );
-  });
+/** Runs gm, or the host's own program in its place, which gets gm's path and arguments. */
+export const gmRunner =
+  (command?: string): GmRun =>
+  (args, timeoutMs) =>
+    new Promise((resolve) => {
+      execFile(
+        command ?? process.execPath,
+        [gmBin, ...args],
+        { cwd: homedir(), timeout: timeoutMs, maxBuffer: 8_388_608 },
+        (error, stdout) => resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout }),
+      );
+    });
 
 function lastJson(stdout: string): Record<string, unknown> | null {
   const line = stdout
@@ -97,11 +101,17 @@ async function promote(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
 }
 
 function advance(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
+  if (row.kind) return advanceFirstBuild(ctx, row, game, repo);
   if (row.step === 'queued') return requestMerge(ctx, row, game, repo);
   if (row.step === 'merging') return awaitMerge(ctx, row, game, repo);
   if (row.step === 'publishing') return publish(ctx, row, game);
   if (row.step === 'promoting') return promote(ctx, row, game);
   return null;
+}
+
+async function repair(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string): Promise<void> {
+  if (row.kind) await stopFirstBuild(ctx, row, repo);
+  writePromotion(ctx.deps.db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
 }
 
 async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
@@ -111,7 +121,7 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
   const repo = `${game.githubOwner}/${game.githubRepo}`;
   const at = () => new Date(ctx.now()).toISOString();
   if (row.step === 'failed') {
-    writePromotion(db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
+    await repair(ctx, row, game, repo);
     return;
   }
   try {
@@ -123,21 +133,26 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
     // Record the failure first: a repair ticket the tracker refuses now is filed on a later pass.
     const failed: Promotion = { ...row, step: 'failed', failedStep: row.step, error: reason, stepAt: at() };
     writePromotion(db, failed);
-    writePromotion(db, { ...failed, repairTicket: await fileRepair(ctx, failed, game, repo) });
+    await repair(ctx, failed, game, repo);
   }
 }
 
-export const promotionsWithToken = (deps: AppDeps, token: string) =>
-  createPromotions(deps, { github: createReviewGitHubRequest(token, globalThis.fetch) });
+export const promotionsWithToken = (deps: AppDeps, token: string, gmCommand?: string) =>
+  createPromotions(deps, {
+    github: createReviewGitHubRequest(token, globalThis.fetch),
+    gm: gmRunner(gmCommand),
+  });
 
 export function createPromotions(deps: AppDeps, io: { github: GitHubRequest; gm?: GmRun; now?: () => number }) {
-  const ctx: PromotionContext = { deps, github: io.github, gm: io.gm ?? runGm, now: io.now ?? Date.now };
+  const ctx: PromotionContext = { deps, github: io.github, gm: io.gm ?? gmRunner(), now: io.now ?? Date.now };
+  const queueFirstBuilds = createFirstBuilds(ctx);
   let running = false;
   return async (): Promise<void> => {
     if (running) return;
     running = true;
     try {
       enqueueApproved(deps.db, ctx.now());
+      await queueFirstBuilds();
       for (const row of openPromotions(deps.db)) {
         await step(ctx, row).catch((error: unknown) => {
           // A transient GitHub error leaves the step to retry on the next pass.

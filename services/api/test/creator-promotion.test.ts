@@ -117,26 +117,45 @@ function seedRelease(deps: ReturnType<typeof makeDeps>, buildId: string, verifie
   writeFileSync(join(deps.config.gamesRoot, gameId, buildId, '.ogm-cdn-manifest'), `${'d'.repeat(64)}.json\n`);
 }
 
-/** A game repository with one draft PR for each ticket, merged by the merge path once it is ready. */
-function fakeGitHub() {
+/** A game repository with one draft PR for each ticket, green and free of holds unless a test says otherwise. */
+function fakeGitHub(state: { labels?: string[]; required?: string | null } = {}) {
   const ready = new Set<string>();
+  const merged = new Set<string>();
   const issues: { title: string; body: string }[] = [];
   const comments: string[] = [];
   const github = vi.fn<GitHubRequest>(async (method, path, body) => {
     const pull = /\/pulls\?.*aiur%2F(\d+)/u.exec(path)?.[1];
     if (method === 'GET' && pull)
       return [{ number: Number(pull) + 100, state: 'open', draft: true, node_id: `PR_${pull}`, merged_at: null }];
+    const merging = /\/pulls\/(\d+)\/merge$/u.exec(path)?.[1];
+    if (method === 'PUT' && merging) {
+      expect(body).toEqual({ sha, merge_method: 'merge' });
+      merged.add(merging);
+      return { merged: true };
+    }
     const number = /\/pulls\/(\d+)$/u.exec(path)?.[1];
     if (method === 'GET' && number) {
-      const merged = ready.has(`PR_${Number(number) - 100}`);
+      const isMerged = merged.has(number);
       return {
         number: Number(number),
-        state: merged ? 'closed' : 'open',
-        draft: !merged,
+        state: isMerged ? 'closed' : 'open',
+        draft: !ready.has(`PR_${Number(number) - 100}`),
         node_id: `PR_${Number(number) - 100}`,
         head: { sha },
-        merged_at: merged ? '2026-12-20T05:02:00.000Z' : null,
-        merge_commit_sha: merged ? 'c'.repeat(40) : null,
+        base: { ref: 'main' },
+        mergeable: true,
+        labels: [],
+        merged_at: isMerged ? '2026-12-20T05:02:00.000Z' : null,
+        merge_commit_sha: isMerged ? 'c'.repeat(40) : null,
+      };
+    }
+    if (method === 'GET' && path.includes('/check-runs')) {
+      const conclusion = state.required === undefined ? 'success' : state.required;
+      return {
+        check_runs: [
+          { id: 1, name: 'required', status: conclusion ? 'completed' : 'in_progress', conclusion },
+          { id: 2, name: 'ogm/boundary', status: 'completed', conclusion: 'success' },
+        ],
       };
     }
     if (method === 'POST' && path === '/graphql') {
@@ -147,14 +166,15 @@ function fakeGitHub() {
       issues.push(body as { title: string; body: string });
       return { number: 900 + issues.length };
     }
-    if (method === 'GET' && /\/issues\/\d+$/u.test(path)) return { state: 'open' };
+    if (method === 'GET' && /\/issues\/\d+$/u.test(path))
+      return { state: 'open', labels: (state.labels ?? []).map((name) => ({ name })) };
     if (method === 'POST' && path.endsWith('/comments')) {
       comments.push((body as { body: string }).body);
       return {};
     }
     throw new Error(`unexpected ${method} ${path}`);
   });
-  return { github, ready, issues, comments };
+  return { github, ready, merged, issues, comments };
 }
 
 function fakeGm(publish: { code: number; buildId: string }) {
@@ -334,4 +354,26 @@ it('queues recent approvals by itself, never ones from before the window', async
   expect(readPromotion(deps.db, gameId, '12')).toBeUndefined();
   await createPromotions(deps, { github, gm: vi.fn<GmRun>(), now: () => Date.parse(now) + 60_000 })();
   expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'queued' });
+});
+
+it('merges an approved edit itself once its check is green, and waits while a hold is on it (#5211)', async () => {
+  const { deps } = setup();
+  const state: { labels?: string[]; required?: string | null } = { required: null };
+  const { github, merged } = fakeGitHub(state);
+  let clock = Date.parse(now);
+  const run = createPromotions(deps, { github, gm: fakeGm({ code: 1, buildId: 'x' }), now: () => clock });
+  enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
+  for (let pass = 0; pass < 3; pass++) await run();
+  state.required = 'failure';
+  await run();
+  state.required = 'success';
+  state.labels = ['hold:release'];
+  clock += 3 * 60 * 60_000; // Longer than a merge may take: a hold is not a failure.
+  await run();
+  expect(merged.size).toBe(0);
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'merging' });
+  state.labels = [];
+  await run();
+  expect([...merged]).toEqual(['112']);
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'publishing' });
 });

@@ -287,6 +287,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'api + games-host serve game artifacts only for released builds (default false until #1505)',
   },
   {
+    name: 'OGM_PUBLISH_COMMAND',
+    unit: 'api',
+    kind: 'path',
+    doc: "host program that runs gm for the studio's publishes, called with gm's path and arguments; 75 means another publish of the game ran, look again (#5211)",
+  },
+  {
     name: 'OGM_GAME_RELEASE_CHECK',
     unit: 'api',
     kind: 'bool',
