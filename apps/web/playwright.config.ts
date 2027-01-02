@@ -30,6 +30,10 @@ const shardMatches = shard
     )
   : null;
 
+// OGM_WEB_E2E_BROWSER=webkit runs the same specs in Safari's engine (#4311). CI does not.
+// eslint-disable-next-line no-restricted-properties
+const inWebKit = process.env.OGM_WEB_E2E_BROWSER === 'webkit';
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: shardMatches ?? '**/*.spec.ts',
@@ -44,7 +48,7 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   use: {
     baseURL: previewOrigin,
-    launchOptions: { args: launchArgs() },
+    ...(inWebKit ? {} : { launchOptions: { args: launchArgs() } }),
     trace: 'retain-on-failure',
   },
   webServer: [
@@ -71,11 +75,11 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices[inWebKit ? 'Desktop Safari' : 'Desktop Chrome'] },
     },
     {
       name: 'phone',
-      use: { ...devices['iPhone 13'], defaultBrowserType: undefined },
+      use: { ...devices['iPhone 13'], defaultBrowserType: inWebKit ? 'webkit' : undefined },
     },
   ],
 });
