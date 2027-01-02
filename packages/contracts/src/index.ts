@@ -102,6 +102,8 @@ export * from './agent-rules.js';
 export * from './asset-provenance.js';
 export * from './work.js';
 export * from './controller.js';
+export * from './controller-default.js';
+export * from './host-controls.js';
 export * from './content-rule.js';
 export * from './app-abilities.js';
 export * from './short-code.js';

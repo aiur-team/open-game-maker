@@ -177,7 +177,13 @@ async function cutLikeProxy(route: Route, limitMs: number, stored: () => boolean
   return route.fulfill({ status: 504 });
 }
 
-async function protectPreview(context: BrowserContext, config: Config, guard: ReturnType<typeof chatWriteGuard>) {
+/** Holds the browser to what the check allows, and returns how to close it. */
+export async function protectPreview(
+  context: BrowserContext,
+  config: Pick<Config, 'origin' | 'target' | 'voice' | 'publicOrigins' | 'proxyLimitMs' | 'stored'>,
+  guard: ReturnType<typeof chatWriteGuard>,
+) {
+  let closing = false;
   const voiceSockets = new Set<string>();
   const allowedVoice = new Set<string>();
   await context.routeWebSocket(
@@ -214,11 +220,13 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
     } catch {
       // The only write accepted by this check is a JSON chat turn.
     }
-    if (previewRead || guard.allow(method, url, body, await request.headerValue('x-ogm-web-build'))) {
+    if (previewRead || guard.allow(method, url, body, await request.headerValue('x-ogm-web-build').catch(() => null))) {
       if (config.proxyLimitMs && method === 'POST' && url.pathname === guard.path)
         return cutLikeProxy(route, config.proxyLimitMs, () => config.stored?.(guard.prompt) ?? true);
       // Playwright only routes the first request in a redirect chain.
       const response = await route.fetch({ maxRedirects: 0, timeout: REPLY_TIMEOUT_MS }).catch(() => undefined);
+      // The app sends its notes a second late; one that the check cuts off by closing the browser was not blocked (#5060).
+      if (!response && closing) return;
       if (response && (response.status() < 300 || response.status() >= 400)) {
         if (['/api/v1/voice/token', '/api/v1/voice/dictation-token'].includes(url.pathname) && response.ok()) {
           const token = VoiceTokenResponse.safeParse(await response.json().catch(() => undefined));
@@ -239,6 +247,10 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
     guard.blocked.add(`${method} ${url.pathname}`);
     return route.abort('blockedbyclient');
   });
+  return () => {
+    closing = true;
+    return context.close();
+  };
 }
 
 async function expectTurn(thread: Locator, prompt: string, marker: string, timeout: number) {
@@ -393,6 +405,7 @@ export async function chatE2e(browser: Browser, config: Config) {
   let mp4: string | undefined;
   let replyMs: number | undefined;
   let page: Page | undefined;
+  let close = () => context.close();
   const still = async (name: string) => {
     const path = join(config.out, `${name}.png`);
     await page!.screenshot({ path, timeout: 10_000 });
@@ -401,7 +414,7 @@ export async function chatE2e(browser: Browser, config: Config) {
   try {
     await context.addCookies([qaAppCookie(config.origin, config.cookie.name, config.cookie.value)]);
     if (config.voice) await prepareEditorVoice(context);
-    await protectPreview(context, config, guard);
+    close = await protectPreview(context, config, guard);
     before = await config.snapshot();
     page = await context.newPage();
     webm = await page.video()?.path();
@@ -413,7 +426,7 @@ export async function chatE2e(browser: Browser, config: Config) {
     fail(error);
     if (page) await still('failure').catch(fail);
   } finally {
-    await context.close().catch(fail);
+    await close().catch(fail);
   }
   if (guard.draftId) await config.closeDraft?.(guard.draftId).catch(fail);
   if (guard.blocked.size) failures.push(`browser requests blocked: ${[...guard.blocked].join(', ')}`);

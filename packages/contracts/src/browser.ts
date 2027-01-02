@@ -19,6 +19,8 @@ export * from './bridge.js';
 export * from './game.js';
 export * from './input.js';
 export * from './controller.js';
+export * from './controller-default.js';
+export * from './host-controls.js';
 export * from './assets.js';
 export * from './arena.js';
 export * from './credits.js';

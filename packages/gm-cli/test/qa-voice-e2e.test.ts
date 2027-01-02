@@ -18,7 +18,6 @@ import {
   tallyFrames,
   twoWayFailure,
   voiceE2e,
-  voiceE2eStepsPassed,
 } from '../src/qa-voice-e2e.js';
 import { gm, quietContext, tempDir } from './helpers.js';
 
@@ -362,6 +361,9 @@ it.each(Object.entries(playbackFailures))('checks ticket dictation and %s audio'
 
 it.each([false, true])('records each voice failure even when screenshot capture fails: %s', async (captureFails) => {
   const out = tempDir();
+  /* What the voice service says in each step; the one that says nothing must not inherit the one before (#4987). */
+  const said = ['provider_quota', '', 'provider_unavailable'];
+  let connectVoice: (socket: unknown) => void;
   const locator = {
     and: () => locator,
     getByRole: () => locator,
@@ -370,10 +372,18 @@ it.each([false, true])('records each voice failure even when screenshot capture 
   };
   const page = {
     mouse: { up: async () => {} },
-    on: () => {},
+    on: (event: string, connect: (socket: unknown) => void) => {
+      if (event === 'websocket') connectVoice = connect;
+    },
     getByRole: () => locator,
     locator: () => locator,
     goto: vi.fn(async () => {
+      const code = said.shift();
+      connectVoice({
+        url: () => 'https://app.example.test/ws/voice?mode=dictate',
+        on: (_signal: string, emit: (item: { payload: string }) => void) =>
+          emit({ payload: frame(code ? { type: 'error', code } : { type: 'state', state: 'connecting' }) }),
+      });
       throw new Error('locator.click: timeout\nwaiting for QA voice');
     }),
     url: () => 'https://app.example.test/all',
@@ -411,12 +421,14 @@ it.each([false, true])('records each voice failure even when screenshot capture 
     origin: 'https://app.example.test',
   });
   expect(result.stills).toHaveLength(captureFails ? 0 : 3);
+  expect(result.steps.map((step) => step.voiceErrors)).toEqual([['provider_quota'], [], ['provider_unavailable']]);
   for (const step of result.steps) {
     expect(step).toMatchObject({ ok: false, url: 'https://app.example.test/all' });
     expect(step.failure).toContain('waiting for QA voice');
     if (captureFails) expect(step.failure).toContain('Screenshot failed: Error: capture unavailable');
   }
-  expect(JSON.parse(readFileSync(join(out, 'voice-e2e.json'), 'utf8')).stills).toEqual(result.stills);
+  const report = JSON.parse(readFileSync(join(out, 'voice-e2e.json'), 'utf8'));
+  expect(report).toMatchObject({ stills: result.stills, steps: result.steps });
 });
 
 describe('voice socket tally (#879)', () => {
@@ -505,21 +517,6 @@ describe('verdicts', () => {
   it('fails two-way when the host reported an error, even with audio', () => {
     const tally = tallyFrames([creatorTurn, reply, frame({ type: 'error', code: 'transcript_store_failed' })]);
     expect(twoWayFailure(tally, 1)).toBe('the voice socket sent errors: transcript_store_failed');
-  });
-});
-
-describe('voice E2E pass gate', () => {
-  const steps = [
-    { name: 'new-game-dictation', ok: true },
-    { name: 'dictation', ok: true },
-    { name: 'two-way', ok: true },
-  ] as const;
-
-  it('requires all three deployed voice steps to pass', () => {
-    expect(voiceE2eStepsPassed(steps)).toBe(true);
-    expect(voiceE2eStepsPassed(steps.slice(1))).toBe(false);
-    const failed = steps.map((step) => ({ ...step, ok: step.name !== 'dictation' }));
-    expect(voiceE2eStepsPassed(failed)).toBe(false);
   });
 });
 

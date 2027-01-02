@@ -1,5 +1,6 @@
 import type { HostToGame, Patch } from '@ogm/contracts/bridge';
 import type { GameModule } from '@ogm/contracts/game';
+import { withoutHostValues } from '@ogm/contracts/host-controls';
 
 import { designAtControlPaths } from './control-paths.js';
 import { setSavedLights } from './hd2d-looks.js';
@@ -17,7 +18,7 @@ export function createDesignApply<D, S>(
   let drawnRev: number | undefined;
   setSavedLights({});
   return (active: RuntimeImpl<D, S>, envelope: Extract<HostToGame, { t: 'design.apply' }>): void => {
-    const { stored, looks, lights, only } = takeLooks(module.controls, envelope.payload);
+    const { stored, looks, lights, only } = takeLooks(module.controls, withoutHostValues(envelope.payload));
     const { doc, patches } = designAtControlPaths(module, stored);
     const design = module.designSchema.safeParse(doc);
     if (!design.success)
