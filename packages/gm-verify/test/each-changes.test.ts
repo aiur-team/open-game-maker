@@ -86,6 +86,34 @@ describe('a control changes only what the game says (#4896)', () => {
     );
   });
 
+  it('says what it could not check', async () => {
+    const plain: Pad = { 'move.left': 'answers', 'move.down': 'answers', pause: 'leaves' };
+    const blind = await padVerdict(1, { ...puzzle, state: false, burst: 0 }, plain, {}, 1, {}, says);
+    expect(blind).toContain('; not checked what "move.left", "move.down" may change: the game reports no state');
+    const wrong = { ...says, turn: ['piece.turn', 'piece.spin'] };
+    expect(await padVerdict(1, puzzle, good, {}, 1, {}, wrong)).toMatch(
+      /^pass: [^;]*; inputs\.changes: the game's state never had a value for piece\.spin$/u,
+    );
+    const pausing = await padVerdict(
+      1,
+      puzzle,
+      { ...good, pause: 'leaves' },
+      {},
+      1,
+      {},
+      { ...says, pause: ['paused'] },
+    );
+    expect(pausing).toMatch(/^pass.*; not checked what "pause" may change: too few presses in play to tell$/u);
+    const never = { 'move.down': { when: 'ever' } };
+    expect(await padVerdict(1, puzzle, { ...good, 'move.down': 'nothing' }, never, 1, {}, says)).toMatch(
+      /^pass.*; not checked what "move\.down" may change: too few presses in play to tell/u,
+    );
+  });
+});
+
+describe('what the game does by itself is no fault of a control', () => {
+  inVirtualClock();
+
   /* Each try at the moment starts a round of its own: what comes at a fixed time in it must not always meet the press. */
   it('does not blame a control at its moment for a piece that lands at a fixed time of each round', async () => {
     const shut = { turn: { when: 'the piece rests', then: 'host:opens' } };
@@ -124,30 +152,6 @@ describe('a control changes only what the game says (#4896)', () => {
       without += clock;
     }
     expect(with_).toBeLessThan(1.25 * without);
-  });
-
-  it('says what it could not check', async () => {
-    const plain: Pad = { 'move.left': 'answers', 'move.down': 'answers', pause: 'leaves' };
-    const blind = await padVerdict(1, { ...puzzle, state: false, burst: 0 }, plain, {}, 1, {}, says);
-    expect(blind).toContain('; not checked what "move.left", "move.down" may change: the game reports no state');
-    const wrong = { ...says, turn: ['piece.turn', 'piece.spin'] };
-    expect(await padVerdict(1, puzzle, good, {}, 1, {}, wrong)).toMatch(
-      /^pass: [^;]*; inputs\.changes: the game's state never had a value for piece\.spin$/u,
-    );
-    const pausing = await padVerdict(
-      1,
-      puzzle,
-      { ...good, pause: 'leaves' },
-      {},
-      1,
-      {},
-      { ...says, pause: ['paused'] },
-    );
-    expect(pausing).toMatch(/^pass.*; not checked what "pause" may change: too few presses in play to tell$/u);
-    const never = { 'move.down': { when: 'ever' } };
-    expect(await padVerdict(1, puzzle, { ...good, 'move.down': 'nothing' }, never, 1, {}, says)).toMatch(
-      /^pass.*; not checked what "move\.down" may change: too few presses in play to tell/u,
-    );
   });
 });
 
