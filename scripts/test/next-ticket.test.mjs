@@ -34,8 +34,16 @@ test('the most urgent ticket comes first, then the one that frees most others', 
   assert.deepEqual(numbers([ticket(1), ticket(2, { unblocks: 3 }), urgent]), [9, 2, 1]);
 });
 
+const now = Date.parse('2027-01-02T12:00:00Z');
+const said = (...bodies) => bodies.map((body) => ({ body, at: '2027-01-02T11:59:00Z' }));
+
 test('two agents that claim at once: the first keeps it, until it is released', () => {
-  assert.equal(holder(['hello', 'Claimed by Ari', 'Claimed by Kim']), 'Ari');
-  assert.equal(holder(['Claimed by Ari', 'Released by Ari', 'Claimed by Kim']), 'Kim');
-  assert.equal(holder(['hello']), undefined);
+  assert.equal(holder(said('hello', 'Claimed by Ari', 'Claimed by Kim'), now), 'Ari');
+  assert.equal(holder(said('Claimed by Ari', 'Released by Ari', 'Claimed by Kim'), now), 'Kim');
+  assert.equal(holder(said('hello'), now), undefined);
+});
+
+test('a worker that died does not block its ticket forever', () => {
+  const dead = { body: 'Claimed by Ari', at: '2027-01-01T08:00:00Z' };
+  assert.equal(holder([dead, ...said('Claimed by Kim')], now), 'Kim');
 });

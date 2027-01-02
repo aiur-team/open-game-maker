@@ -47,9 +47,13 @@ export function free(tickets, { roles = [], place } = {}) {
     .sort((a, b) => rank(a) - rank(b) || b.unblocks - a.unblocks || a.number - b.number);
 }
 
-/** The first claim since the last release wins. */
-export function holder(comments) {
-  const since = comments.slice(comments.findLastIndex((c) => c.startsWith('Released by ')) + 1);
+/**
+ * Of the agents that claim at the same moment, the first wins. Only the last minutes count: the label guards a ticket
+ * after that, and an old claim must not block one that went back to the queue.
+ */
+export function holder(comments, now = Date.now()) {
+  const fresh = comments.filter((c) => now - Date.parse(c.at) < 10 * 60_000).map((c) => c.body);
+  const since = fresh.slice(fresh.findLastIndex((c) => c.startsWith('Released by ')) + 1);
   return since.find((c) => c.startsWith('Claimed by '))?.slice(11).split('\n')[0].trim();
 }
 
@@ -79,7 +83,7 @@ const say = (t, body) => gh(`${path(t)}/comments`, '-f', `body=${body}`);
 
 function claim(t, name) {
   say(t, `Claimed by ${name}`);
-  const comments = all('.[].body', `${path(t)}/comments?per_page=100`);
+  const comments = all('.[]|{body,at:.created_at}', `${path(t)}/comments?per_page=100`);
   if (holder(comments) !== name) return false;
   swap(t, 'agent:queued', 'agent:in-progress');
   return true;
