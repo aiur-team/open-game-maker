@@ -15,6 +15,7 @@ import { BadArchive } from '../builds/untar.js';
 import type { GameRow } from '../games/games.js';
 import { markTerminal } from '../jobs/spend-cap.js';
 import { isTerminal } from '../jobs/state.js';
+import { noteOverBuild } from '../releases/release-requirements.js';
 import { assertPublishBinding, parsePublishBinding } from './publish-binding.js';
 
 /** A checked operator upload can finish before its staged build advances the release. */
@@ -135,6 +136,7 @@ export function createPublishJob(
           updatedAt: at,
         })
         .run();
+      noteOverBuild(tx, game.id, gitSha, id);
     },
     { behavior: 'immediate' },
   );
