@@ -6,7 +6,7 @@ import { isInvitePath } from '../../features/room/invite-reference';
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage, getAuthCapabilities, safeNext, useSession } from '../../lib/api/auth';
 import { CheckEmail, readSentEmail, storeSentEmail } from './CheckEmail';
-import { InviteSignIn } from './InviteSignIn';
+import { InviteSignIn, inviteRole } from './InviteSignIn';
 import { PasskeyOffer } from './PasskeyOffer';
 import './signin.css';
 import './signin-board.css';
@@ -19,7 +19,8 @@ export function SignInScreen() {
   // Google callbacks belong to the production origin. Preview magic links, codes and passkeys use this page's origin.
   const preview = import.meta.env.VITE_WEB_PREVIEW === '1';
   const next = safeNext(params.get('next'), '/all');
-  const fromInvite = isInvitePath(next) || next.startsWith('/welcome');
+  const invitedAs = inviteRole(params.get('invite'));
+  const fromInvite = invitedAs !== null || isInvitePath(next) || next.startsWith('/welcome');
   const magicCompleted = params.get('magic') === '1' && !params.has('error');
   const reauth = params.get('reauth') === '1';
   // An expired invite link also returns here with `error`, but with `magic=1`.
@@ -126,6 +127,7 @@ export function SignInScreen() {
     callback.searchParams.set('next', next);
     callback.searchParams.set('magic', '1');
     if (reauth) callback.searchParams.set('reauth', '1');
+    if (invitedAs) callback.searchParams.set('invite', invitedAs);
     const result = await authClient.signIn.magicLink({ email: to, callbackURL: callback.href });
     if (!result.error) storeSentEmail(to);
     if (!result.error && mounted.current) setSentTo(to);
@@ -191,7 +193,7 @@ export function SignInScreen() {
   if (fromInvite && !reauth) {
     return (
       <InviteSignIn
-        role="player"
+        role={invitedAs ?? 'player'}
         email={email}
         pending={pending}
         error={errorMessage}

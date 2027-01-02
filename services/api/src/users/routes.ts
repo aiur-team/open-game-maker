@@ -20,7 +20,6 @@ import {
   roleForEmail,
   setAllowedRole,
 } from '../auth/allow-list.js';
-import { authContextFor } from '../auth/routes.js';
 import { weeklyLimits } from '../budget/weekly-jobs.js';
 import { energyProbeOwnsEmail } from '../qa/energy-probe.js';
 
@@ -30,6 +29,7 @@ export const prefix = '/api/v1/admin/users';
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
 const role = z.enum(['player', 'maker', 'admin']);
+type ListedRole = z.infer<typeof role>;
 
 const AddUserBody = z.object({ email, role, gameId: z.string().min(1).optional() }).strict();
 const PatchUserBody = z.object({ role }).strict();
@@ -52,21 +52,30 @@ function admin(c: Context<ApiBindings>): Caller {
   return { actor, email: normalizeEmail(row?.email ?? '') };
 }
 
-// The magic link signs the address in and opens the named game, or the games list. The allow list is the account; no
-// invitation is needed (core#2272).
-async function sendInvite(deps: AppDeps, address: string, gameId?: string): Promise<void> {
-  const auth = authContextFor(deps);
-  if (!auth) throw new HttpError(503, 'mail_sender_unavailable');
-  const callback = new URL(gameId ? `/g/${encodeURIComponent(gameId)}` : '/games', deps.config.appOrigin);
-  const response = await auth.auth.handler(
-    new Request(new URL('/auth/sign-in/magic-link', deps.config.publicApiOrigin ?? deps.config.appOrigin), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: deps.config.appOrigin },
-      body: JSON.stringify({ email: address, callbackURL: callback.href }),
-    }),
-  );
-  if (!response.ok) {
-    deps.log({ event: 'admin-invite-mail-failed', reason: `status_${response.status}` });
+const INVITED_TO: Record<ListedRole, string> = {
+  player: 'to play',
+  maker: 'to make games',
+  admin: 'as an admin',
+};
+
+/**
+ * The mail opens the "You're invited" page, which names the role and signs the address in like any other (#4009). The
+ * allow list is the account, so the link holds no secret and needs no end (core#2272).
+ */
+async function sendInvite(deps: AppDeps, to: string, invited: ListedRole, gameId?: string): Promise<void> {
+  const mail = deps.registry.mailSender;
+  if (!mail) throw new HttpError(503, 'mail_sender_unavailable');
+  const page = new URL('/signin', deps.config.appOrigin);
+  page.searchParams.set('invite', invited);
+  page.searchParams.set('next', gameId ? `/g/${encodeURIComponent(gameId)}` : '/games');
+  try {
+    await mail.send({
+      to,
+      subject: 'Your Open Game Maker invitation',
+      text: `You’re invited ${INVITED_TO[invited]} on Open Game Maker. Open this page and sign in with this email address:\n\n${page.href}\n`,
+    });
+  } catch {
+    deps.log({ event: 'admin-invite-mail-failed', reason: 'send_failed' });
     throw new HttpError(502, 'mail_failed');
   }
 }
@@ -96,7 +105,7 @@ const routes = new Hono<ApiBindings>()
     const added = addAllowedUser(deps.db, { email: body.email, role: body.role, addedBy: actor.userId });
     if (!added) throw new HttpError(409, 'email_already_listed');
     try {
-      await sendInvite(deps, added.email, body.gameId);
+      await sendInvite(deps, added.email, body.role, body.gameId);
     } catch (error) {
       removeAllowedUser(deps.db, added.email);
       throw error;
@@ -146,7 +155,7 @@ const routes = new Hono<ApiBindings>()
     if (existingRole === null) throw new HttpError(404, 'user_not_found');
     if (existingRole === 'qa') throw new HttpError(403, 'qa_read_only');
     if (body.gameId) requireGame(deps, body.gameId);
-    await sendInvite(deps, address, body.gameId);
+    await sendInvite(deps, address, existingRole, body.gameId);
     return c.json({ invited: address });
   });
 

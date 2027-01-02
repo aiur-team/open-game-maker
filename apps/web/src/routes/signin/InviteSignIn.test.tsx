@@ -69,6 +69,20 @@ it.each([
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(words);
 });
 
+it.each([
+  ['player', 'You’re invited to play'],
+  ['maker', 'You’re invited to make games'],
+  ['admin', 'You’re invited as an admin'],
+])('welcomes somebody an admin invited as a %s, also after a link that did not work (#4009)', async (role, words) => {
+  open('/games', `&invite=${role}`);
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(words);
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'kim@example.com' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+  expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeVisible();
+  const callback = new URL(auth.authClient.signIn.magicLink.mock.calls[0]![0].callbackURL);
+  expect(Object.fromEntries(callback.searchParams)).toEqual({ next: '/games', magic: '1', invite: role });
+});
+
 it('says what went wrong and lets the friend try again', async () => {
   auth.authClient.signIn.magicLink.mockResolvedValueOnce({ data: null, error: { status: 500 } });
   open('/join/invite-1');
@@ -80,6 +94,9 @@ it('says what went wrong and lets the friend try again', async () => {
 
 it('keeps the plain page for everybody else, and for signing in once more', async () => {
   open('/all');
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+  cleanup();
+  open('/all', '&invite=owner');
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
   cleanup();
   open('/join/invite-1', '&reauth=1');
