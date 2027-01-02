@@ -7,6 +7,7 @@ import { installFrameAssetApi } from './support/mock-game-api';
 // review (here, wave 3) in under 5 s, with the host menu available. The slice is the build named on the
 // round, started in its scenario on the app's own origin.
 const gameId = 'g_fall-1281-8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e90';
+const keptBuild = 'preview-8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e90';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -113,18 +114,45 @@ test('the picture grows into the game, waits for a slow one, and goes back to it
   await expect(picture).toBeFocused();
 });
 
+test('a maker plays the kept build of a live round and finds the unsent note again (#5213)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the slice is judged on the 390x844 phone');
+  const designs: string[] = [];
+  await installAuthRoutes(page, { signedIn: true });
+  await installApi(page, designs, [{ kind: 'still', url: '/brand/gm.webp' }], {
+    ...{ id: 'round-live', ticket: '1281', track: 'game', playUrl: null, decisionIds: ['wave-length'] },
+    questions: [{ question: 'How long is a wave?', recommendation: 'One minute' }],
+    sliceUrl: `https://app.example.test/g/${gameId}/review-play-test?build=${keptBuild}&preview=1281&scenario=endless%2Fwave-3`,
+  });
+  await installFrameAssetApi(page);
+  await page.goto('/fall/review');
+  await expect(page.getByText('How long is a wave? Recommended: One minute')).toBeVisible();
+  await expect(page.getByText('wave-length')).toHaveCount(0);
+  const note = page.getByLabel('Review note');
+  await note.fill('The third wave comes too soon');
+  await capture(page, info, 'live-round-card');
+  await page.getByRole('button', { name: 'Play', exact: true }).tap();
+  const game = await gameFrame(page, keptBuild);
+  await expect.poll(() => game.evaluate(() => window.__fixture.messages.includes('design.apply'))).toBe(true);
+  expect(await game.evaluate(() => window.__fixture.params)).toMatchObject({ scenario: 'endless/wave-3' });
+  expect(designs).toContain(`/api/v1/games/${gameId}/previews/1281/design`);
+  await capture(page, info, 'live-round-playing');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(note).toHaveValue('The third wave comes too soon');
+  await capture(page, info, 'live-round-back');
+});
+
 declare global {
   interface Window {
     __fixture: { params: Record<string, string>; messages: string[] };
   }
 }
 
-async function gameFrame(page: Page): Promise<Frame> {
+async function gameFrame(page: Page, build = 'b_wave'): Promise<Frame> {
   let found: Frame | undefined;
   await expect
     .poll(
       () => {
-        found = page.frames().find((frame) => frame.url().includes(`/frame-bootstrap/${gameId}/b_wave/`));
+        found = page.frames().find((frame) => frame.url().includes(`/frame-bootstrap/${gameId}/${build}/`));
         return found === undefined ? false : found.evaluate(() => window.__fixture !== undefined).catch(() => false);
       },
       { timeout: 20_000 },
@@ -133,7 +161,7 @@ async function gameFrame(page: Page): Promise<Frame> {
   return found!;
 }
 
-async function installApi(page: Page, designs: string[], media: object[] = []) {
+async function installApi(page: Page, designs: string[], media: object[] = [], round: object = {}) {
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v1/notifications/stream') {
@@ -173,6 +201,7 @@ async function installApi(page: Page, designs: string[], media: object[] = []) {
             sliceUrl: `https://app.example.test/g/${gameId}/play?build=b_wave&scenario=endless%2Fwave-3`,
             media,
             postedAt: '2026-11-23T00:00:00.000Z',
+            ...round,
           },
         ],
       });
