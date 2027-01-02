@@ -37,9 +37,18 @@ describe('gm-sdk check', () => {
 
   it('exits 0 when every check passed or is unchecked, and passes the flags through', async () => {
     const t = io();
-    const code = await main(['check', 'templates/game-2d', '--previous', 'p', '--out', 'o', '--software-gl'], t.io);
+    const code = await main(
+      ['check', 'templates/game-2d', '--published', 'b', '--previous', 'p', '--out', 'o', '--software-gl'],
+      t.io,
+    );
     expect(code).toBe(0);
-    expect(t.runs[0]).toMatchObject({ gameDir: 'templates/game-2d', previousDir: 'p', outDir: 'o', softwareGl: true });
+    expect(t.runs[0]).toMatchObject({
+      gameDir: 'templates/game-2d',
+      publishedDir: 'b',
+      previousDir: 'p',
+      outDir: 'o',
+      softwareGl: true,
+    });
     expect(t.out.at(-1)).toBe('report: /out/conformance.json');
   });
 

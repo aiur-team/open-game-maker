@@ -15,6 +15,8 @@ export interface ConfApi {
   placements: { ok: boolean; reason?: string }[];
   request(type: string, payload: unknown): Promise<unknown>;
   send(type: string, payload: unknown): void;
+  /** Give a game that is held at its start the save to begin from, then let it start. */
+  startFrom(save: SaveData<unknown>): Promise<void>;
   suspend(): Promise<SuspendObservation>;
   barrier(): Promise<void>;
   setViewport(width: number, height: number, safe: Insets): void;

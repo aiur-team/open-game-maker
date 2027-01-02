@@ -29,6 +29,7 @@ const frame = createGameFrame({
   capabilities: (params.get('caps') ?? '').split(',').filter(Boolean),
   role: () => 'owner',
   readyTimeoutMs: 60_000,
+  ...(params.get('hold') === '1' ? { startupHold: true } : {}),
   onReady: (ready) => {
     manifest = ready;
   },
@@ -68,6 +69,10 @@ const api: ConfApi = {
   request: (type, payload) => frame.request(type as 'test.seed', payload as never),
   send: (type, payload) => {
     frame.send(type as 'lifecycle.pause', payload as never);
+  },
+  async startFrom(save) {
+    await frame.bridge.restoreSave(save, { allowLegacyAck: true });
+    frame.send('lifecycle.resume', {});
   },
   async suspend() {
     const before = saves.length;

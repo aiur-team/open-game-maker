@@ -10,7 +10,7 @@ import { formatReport, reportFailed, type ConformanceReport } from './report.js'
 import { runConformance, type RunOptions } from './runner.js';
 
 export const USAGE =
-  'usage: gm-sdk check <gameDir> [--previous <dir>] [--out <dir>] [--json] [--software-gl] [--browser chromium|webkit]';
+  'usage: gm-sdk check <gameDir> [--published <dir>] [--previous <dir>] [--out <dir>] [--json] [--software-gl] [--browser chromium|webkit]';
 
 export type CliIo = {
   out(line: string): void;
@@ -27,6 +27,7 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       args: argv,
       allowPositionals: true,
       options: {
+        published: { type: 'string' },
         previous: { type: 'string' },
         out: { type: 'string' },
         json: { type: 'boolean' },
@@ -55,6 +56,7 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
   const report = await (io.run ?? runConformance)({
     gameDir,
     outDir: parsed.values.out,
+    publishedDir: parsed.values.published,
     previousDir: parsed.values.previous,
     softwareGl: parsed.values['software-gl'] === true || env.GM_VERIFY_SOFTWARE_GL === true,
     browser,

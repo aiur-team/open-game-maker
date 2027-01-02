@@ -40,6 +40,8 @@ export type OpenOptions = {
   capabilities: string[];
   viewport: ViewportSize;
   safe: Insets;
+  /** Start the game from this save: it is restored before the game's engine starts. */
+  save?: SaveData<unknown>;
 };
 
 /** One mounted game, driven only through the host frame and the D-HOOKS `test.*` bridge messages. */
@@ -86,6 +88,8 @@ export type GameSource = {
   /** Entity ids across `design/*.json`. */
   entityIds: string[];
   hasMigrateOverride: boolean;
+  /** The folder is a finished build: it is checked as it is, not built. */
+  finished?: boolean;
 };
 
 /** A previous run's out dir (or any dir with this layout): `manifest.json`, `design/*.json`, `save.json`. */
@@ -101,8 +105,8 @@ export type CheckContext = {
   previous?: PreviousBuild;
   /** `<gameDir>/tests/fixtures/save.previous.json` when present. */
   saveFixture?: SaveData<unknown>;
-  /** Every JavaScript file of the published build. */
-  publishedBundle: { path: string; text: string }[];
+  /** Every JavaScript file of the published build; left out when a finished folder came without one. */
+  publishedBundle?: { path: string; text: string }[];
   outDir: string;
 };
 

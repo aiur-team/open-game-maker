@@ -5,7 +5,6 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
-import type { SaveData } from '@ogm/contracts/game';
 import {
   acquireSlot,
   isSoftware,
@@ -17,10 +16,10 @@ import {
 } from '@ogm/gm-verify';
 import { type Browser } from 'playwright';
 
-import { BUILD_KINDS, buildKinds, readBundle } from './build.js';
+import { BUILD_KINDS, buildKinds, copyFinished, readBundle } from './build.js';
 import { SAFE_INSETS, STILL_VIEWPORTS } from './checks/c07-stills.js';
 import { message } from './checks/util.js';
-import { loadGame, loadPrevious, readJsonIfPresent, writeRunRecord } from './game-source.js';
+import { loadGame, loadPrevious, loadSaveFixture, requireSameGame, writeRunRecord } from './game-source.js';
 import { HOST_HTML } from './host-page/api.js';
 import { conformanceReportSchema, type ConformanceReport } from './report.js';
 import { bootFailedResults, runChecks } from './runner-checks.js';
@@ -33,6 +32,8 @@ export type RunOptions = {
   outDir?: string;
   /** A previous run's out dir: `manifest.json`, `design/`, `save.json`. */
   previousDir?: string;
+  /** The published build of a game whose `gameDir` is a finished folder. */
+  publishedDir?: string;
   softwareGl?: boolean;
   browser?: 'chromium' | 'webkit';
   /** `$XDG_RUNTIME_DIR`, for the host-wide capture semaphore shared with gm-verify. */
@@ -70,8 +71,10 @@ async function validateOutput(outDir: string, gameDir: string): Promise<void> {
 export async function runConformance(options: RunOptions): Promise<ConformanceReport & { outDir: string }> {
   const startedAt = new Date();
   const gameDir = resolve(options.gameDir);
+  const publishedDir = options.publishedDir && resolve(options.publishedDir);
   const outDir = resolve(options.outDir ?? (await mkdtemp(join(tmpdir(), 'gm-sdk-'))));
-  if (options.outDir !== undefined) await validateOutput(outDir, gameDir);
+  if (options.outDir !== undefined)
+    for (const source of [gameDir, publishedDir]) if (source) await validateOutput(outDir, source);
   await mkdir(join(outDir, '.host'), { recursive: true });
   const closers: Closer[] = [];
   const slot = await acquireSlot({ runtimeDir: options.runtimeDir });
@@ -88,7 +91,8 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
     const game = await loadGame(gameDir, join(outDir, '.host'));
     manifestId = game.manifest.id;
     await writeRunRecord(outDir, game);
-    const saveFixture = await readJsonIfPresent<SaveData<unknown>>(join(gameDir, 'tests/fixtures/save.previous.json'));
+    if (publishedDir) await requireSameGame(game, publishedDir);
+    const saveFixture = await loadSaveFixture(gameDir);
 
     const browser: Browser = options.browser === 'webkit' ? await launchWebkit() : await launch(!!options.softwareGl);
     scopedBrowser = browser;
@@ -100,7 +104,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
     checks = await (async () => {
       let builds;
       try {
-        builds = await buildKinds(gameDir, outDir);
+        builds = await (game.finished ? copyFinished(gameDir, outDir, publishedDir) : buildKinds(gameDir, outDir));
       } catch (error) {
         return bootFailedResults(`build failed: ${message(error)}`);
       }
@@ -131,7 +135,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
         open,
         previous,
         saveFixture,
-        publishedBundle: await readBundle(builds.published),
+        publishedBundle: game.finished && !publishedDir ? undefined : await readBundle(builds.published),
         outDir,
       };
       return runChecks(ctx);
