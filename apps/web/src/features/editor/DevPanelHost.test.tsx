@@ -581,7 +581,7 @@ it('closes the active arena when collapsed, hidden by the game, or made read-onl
   const calls = { open: call, select: call, disarm: call, edit: call, watch: call, remove: call, update: call };
   const fights = { play: call, test: call, reset: call, clear: call, again: call, leave: call, stop: call };
   const arena = {
-    ...{ ...calls, ...fights, played: call, place: call },
+    ...{ ...calls, ...fights, played: call, place: call, preview: call },
     selected: 'slime',
     layout: [],
     active: true,
