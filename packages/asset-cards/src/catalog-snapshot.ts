@@ -712,12 +712,12 @@ async function loadInputs(
     import('./catalog-load.js'),
     import('./index-set.js'),
   ]);
-  const { index, saved, sampledAt } = await currentIndex(root);
+  const { index, saved, sampledAt, base } = await currentIndex(root);
   const catalogue = await loadCatalog(root, index);
   const save = () =>
     saved
       ? writeCatalogSnapshot(root, catalogue, index, started)
-      : publishIndexSet(root, index, started, { catalogue, sampledAt });
+      : publishIndexSet(root, index, started, { catalogue, sampledAt, base });
   return { index, catalogue, save };
 }
 

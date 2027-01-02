@@ -1,4 +1,14 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +25,8 @@ vi.mock('../src/catalog-hits.js', async (original) => {
   return { ...actual, browserTablesMeta };
 });
 
-const { buildIndex, loadIndex } = await import('../src/build.js');
+const { buildIndex, currentIndex, isStale, loadIndex } = await import('../src/build.js');
+const { indexStampsCurrent } = await import('../src/id-index.js');
 const { isCatalogSnapshotPublished, openPublishedCatalog, refreshCatalogSnapshot } =
   await import('../src/catalog-snapshot.js');
 const { publishIndexSet } = await import('../src/index-set.js');
@@ -101,4 +112,43 @@ it('replaces plain files of an older version with one switched set, and refuses 
   const before = parts(root);
   await expect(publishIndexSet(root, older, olderStarted)).rejects.toThrow('newer card index build');
   expect(parts(root)).toEqual(before);
+});
+
+it('takes a new folder without cards into the set, so the next search does not rebuild it again', async () => {
+  const root = library();
+  await publishIndexSet(root, await buildIndex(root), Date.now());
+  mkdirSync(join(root, 'packs/no-cards-yet'));
+  expect(await indexStampsCurrent(root)).toBe(false);
+  await refreshCatalogSnapshot(root, Date.now());
+  expect(await indexStampsCurrent(root)).toBe(true);
+});
+
+it('refuses a refresh whose base another build replaced, so a thumbnail import is not lost', async () => {
+  const root = library();
+  await publishIndexSet(root, await buildIndex(root), Date.now());
+  rename(root, 'Another orc');
+  const importStarted = Date.now();
+  const imported = await buildIndex(root);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const refreshStarted = Date.now();
+  const { index, saved, base } = await currentIndex(root);
+  expect(saved).toBe(false);
+  await publishIndexSet(root, imported, importStarted);
+  const before = parts(root);
+  await expect(publishIndexSet(root, index, refreshStarted, { base })).rejects.toThrow('another build replaced');
+  expect(parts(root)).toEqual(before);
+  expect(readdirSync(join(root, 'index/sets'))).toHaveLength(1);
+});
+
+it('still sees a card as changed that was edited after a full background build read it', async () => {
+  const root = library();
+  await publishIndexSet(root, await buildIndex(root), Date.now());
+  writeFileSync(join(root, 'index/current/cards.index.json'), '{}');
+  const started = Date.now();
+  const { index, ...current } = await currentIndex(root);
+  // The catalogue loads here, which takes minutes for a large library.
+  rename(root, 'Edited meanwhile');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await publishIndexSet(root, index, started, current);
+  expect(await isStale(root)).toBe(true);
 });

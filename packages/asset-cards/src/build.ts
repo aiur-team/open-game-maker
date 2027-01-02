@@ -24,7 +24,7 @@ import { captureStamps, type LibraryStamps } from './index-stamps.js';
 import { refreshDetached } from './catalog-refresh-start.js';
 import { CARD_INDEX_VERSION, CATALOG_SNAPSHOT_PATH, INDEX_PATH } from './index-constants.js';
 import { lockIndex } from './index-lock.js';
-import { publishIndex } from './index-publish.js';
+import { liveIdentity, publishIndex } from './index-publish.js';
 import { carryPreviewBlobs, previewBlobsOf, readPreviewBlobs } from './preview-blobs.js';
 import { resolve } from './resolve.js';
 import { SoundSetCardSchema, type SoundSetCard } from './sound-set.js';
@@ -415,9 +415,16 @@ async function currentFrom(root: string, base: Examined | null): Promise<Current
 /** `sampledAt`: when the inputs of a partly refreshed index were sampled. */
 export type CurrentIndex = { index: CardIndex; saved: boolean; sampledAt?: number };
 
-/** Read or build the index for the cards as they are now, and save nothing. */
-export async function currentIndex(root: string): Promise<CurrentIndex> {
-  return currentFrom(root, await examine(root));
+/** The index for the cards as they are now, unsaved when it had to be built, with what a set made from it needs. */
+export async function currentIndex(root: string): Promise<CurrentIndex & { base: Identity | null }> {
+  const base = liveIdentity(root);
+  const before = Date.now() - 100;
+  const seen = await examine(root);
+  // A new folder without cards changes the stamps alone; left old, they would make every search rebuild the catalogue.
+  if (seen?.changed.length === 0) await restampIdIndex(root, seen.identity, seen.stamps);
+  const current = await currentFrom(root, seen);
+  // The set is written after the catalogue is read too, so a card edited until then must read as newer.
+  return { ...current, sampledAt: current.sampledAt ?? before, base };
 }
 
 function warnUnsaved(reason: string): void {

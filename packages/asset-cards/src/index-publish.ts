@@ -1,9 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import { statSync } from 'node:fs';
 import { rename, stat, unlink, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
 
-import { buildInfo, identityOf, publishedIdentity, publishedIndexStarted, writeIdIndex } from './id-index.js';
+import {
+  buildInfo,
+  identityOf,
+  publishedIdentity,
+  publishedIndexStarted,
+  writeIdIndex,
+  type Identity,
+} from './id-index.js';
 import { INDEX_PATH } from './index-constants.js';
 import { newerEquivalent } from './index-equivalent.js';
 import { indexFile, writableIndexFile } from './index-files.js';
@@ -68,6 +76,12 @@ export async function publishIndex(
     throw error;
   }
   return path;
+}
+
+/** The live card JSON as it is now; null when there is none. */
+export function liveIdentity(root: string): Identity | null {
+  const info = statSync(join(root, INDEX_PATH), { throwIfNoEntry: false });
+  return info ? identityOf(info) : null;
 }
 
 /** Write the card JSON and its sidecar into the folder of a set that is not live yet. */
