@@ -1,11 +1,10 @@
-import { moves, type Point } from './qa-editor-drag.js';
+import { editorTool, moves, type Point } from './qa-editor-drag.js';
 import { NotCovered, press, PRESS_MS, SAVE_MS, until, type EditorRun } from './qa-editor-run.js';
 
 /** Opens the properties of the thing at a spot with the Edit tool. */
-export async function openProperties({ page }: EditorRun, spot: Point): Promise<void> {
-  const tool = page.locator('.tools').getByRole('button', { name: 'Edit', exact: true });
-  if (!(await tool.isVisible())) throw new NotCovered('this version of the editor has no Edit tool');
-  await press(tool);
+export async function openProperties(run: EditorRun, spot: Point): Promise<void> {
+  const { page } = run;
+  await press(await editorTool(run, 'Edit'));
   await page.mouse.click(spot.x, spot.y);
   /* On desktop the properties are a part of the panel, under the cards. */
   const sheet = page.locator('.ev[data-shows="properties"], [data-editor-nav="right"] .sect').first();

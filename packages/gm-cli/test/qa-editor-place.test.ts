@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { standing } from '../src/qa-editor-drag.js';
 import { walkPlace } from '../src/qa-editor-walk.js';
 import { arenaCards, fakeEditor, mapCards, mapScenes } from './qa-editor-fixture.js';
 
@@ -74,6 +75,31 @@ describe('a drag', () => {
       expect(editor.failed()).toEqual([`${step}: dragging the placed thing did not move it`]);
       expect(editor.passed()).toContain('drag a card in');
     }
+  });
+
+  it('opens the tools that a phone keeps folded (#4433)', async () => {
+    const editor = fakeEditor(arenaCards, { touch: true });
+    const { stage } = editor;
+    let folded = true;
+    const select = { click: () => (stage.tool = 'Select') };
+    for (const [name, get] of Object.entries({
+      '.orb.tools': () => ({ shown: folded, click: () => (folded = false) }),
+      Select: () => ({ ...select, shown: !folded, pressed: stage.tool === 'Select' }),
+    }))
+      Object.defineProperty(stage.extra, name, { enumerable: true, get });
+    await walk(editor);
+    expect(folded).toBe(false);
+    expect(editor.passed()).toEqual(expect.arrayContaining([steps[0], 'lock a placed thing']));
+  });
+
+  it('does not take a lock that is saved late for a move (#4433)', async () => {
+    const at = (x: number, thing?: object) =>
+      standing({
+        game: { messages: async () => [] },
+        api: { design: async () => ({ doc: { entities: { one: { props: { pose: { x }, thing } } } } }) },
+      } as never);
+    expect(await at(1, { locked: true })).toBe(await at(1));
+    expect(await at(2)).not.toBe(await at(1));
   });
 
   it('does not move what is locked', async () => {

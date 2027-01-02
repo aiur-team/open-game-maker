@@ -21,7 +21,7 @@ async function openCatalogue(run: EditorRun, place: EditorPlace) {
   await sheet.waitFor({ timeout: 10_000 });
   /* The circle that selects a track. One that was just turned down can't go in the slot. */
   const track = sheet
-    .locator('.asset-browser-track .asset-browser-review-circle[aria-pressed="false"]:not([data-vote="avoid"])')
+    .locator('.asset-browser-track .asset-browser-review-circle[aria-checked="false"]:not([data-vote="avoid"])')
     .first();
   await until('the catalogue showed nothing to choose', CATALOGUE_MS, async () => {
     if (await track.isVisible()) return true;
@@ -31,6 +31,12 @@ async function openCatalogue(run: EditorRun, place: EditorPlace) {
     return text.slice(0, 120) || false;
   });
   return { control: control!, sheet, track };
+}
+
+/** The list opens with what is in the slot selected, and an action would go to all of it. */
+async function clearSelection(sheet: Awaited<ReturnType<typeof openCatalogue>>['sheet']) {
+  const clear = sheet.getByRole('button', { name: 'Clear the selection' });
+  if (await clear.isVisible()) await press(clear);
 }
 
 export async function pickFromCatalogue(run: EditorRun, places: readonly EditorPlace[]): Promise<void> {
@@ -63,8 +69,7 @@ export async function pickFromCatalogue(run: EditorRun, places: readonly EditorP
     'Catalogue',
     `${control.label} by a catalogue pick`,
     async () => {
-      const clear = sheet.getByRole('button', { name: 'Clear the selection' });
-      if (await clear.isVisible()) await press(clear);
+      await clearSelection(sheet);
       await press(track);
       await press(
         sheet.getByRole('group', { name: 'Asset selection' }).getByRole('button', { name: label!, exact: true }),
@@ -80,11 +85,14 @@ type Decisions = { assets: { id: string; state: string }[] };
 async function rateAsset(run: EditorRun, { sheet, track }: Awaited<ReturnType<typeof openCatalogue>>): Promise<void> {
   const { page, api } = run;
   const path = `/api/v1/games/${run.gameId}/assets/allowlist`;
-  const state = (await track.getAttribute('data-vote').catch(() => null)) === 'want' ? 'allowed' : 'not-yet';
   const stateOf = async (id: string) =>
     ((await api.call('GET', `/assets/decisions?id=${encodeURIComponent(id)}`)) as Decisions).assets[0]?.state;
   let id: string | undefined;
+  let state = 'not-yet';
   await run.step('Catalogue', 'rate an asset', async () => {
+    /* `track` is the first song that is not selected, so clearing can make it another one. */
+    await clearSelection(sheet);
+    state = (await track.getAttribute('data-vote').catch(() => null)) === 'want' ? 'allowed' : 'not-yet';
     await press(track);
     const bar = sheet.getByRole('group', { name: 'Asset selection' });
     const down = bar.getByRole('button', { name: 'Thumbs down on the selection', exact: true });

@@ -90,10 +90,14 @@ export async function placeCard(
     await card.hover({ timeout: PRESS_MS });
     await page.mouse.click(spot.x, spot.y);
     let marked = 0;
+    let quiet = 0;
     const { taken } = await until('nothing was placed, and the editor did not refuse the spot', ms, async () => {
       if (await placed()) return { taken: true };
       /* The mark can come from the mouse on its way, before the press itself is answered. */
       marked = (await mark.count()) ? marked + 1 : 0;
+      /* A game that has just loaded takes the focus, and the mark goes with it (#4433). A person taps again. */
+      if (!marked && (quiet += 1) === 12 && (await card.getAttribute('aria-pressed')) === 'true')
+        await page.mouse.click(spot.x, spot.y);
       return marked > 1 && { taken: false };
     });
     if (taken) return spot;
