@@ -137,6 +137,9 @@ and the app makes a pull request of the change, with the same checks as any othe
 - When main moved, `submit` names the files that changed there and exits with 1. `gm game open` in the folder then commits
   your work there and merges main into it. It exits with 1 where both sides changed a file; put the two versions together,
   `git add` the file and submit.
+- For a game that isn't yours and that you have a copy of, the app can ask for the change in that copy instead. `submit`
+  then exits with 1 and prints the commands that open the copy in a folder of its own and bring your work there, merged by
+  git. Submit it there. Once that change is merged, offer it to the original on the copy's Forks page.
 - `change status` exits with 0 when all checks passed or it was merged, 1 when a check failed or main moved, 3 while checks
   run and 4 when it was closed. It is not merged by `gm`.
 

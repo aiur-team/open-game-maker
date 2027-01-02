@@ -120,6 +120,15 @@ export function differences(ctx: GmContext, copy: Copy): Difference[] {
   return found;
 }
 
+/** Where the folder of another game can fetch the work here from, as one commit on the source. */
+export const WORK = 'refs/ogm/work';
+/** Call it after `differences`, which reads the files of the folder. */
+export function keepWork(ctx: GmContext, copy: Copy, title: string): void {
+  const git = gitIn(ctx, copy.root, { GIT_INDEX_FILE: join(copy.gitDir, 'ogm-index') });
+  const commit = git.text([...QUIET, 'commit-tree', git.text(['write-tree']), '-p', copy.source, '-m', title]);
+  git.bytes(['update-ref', WORK, commit]);
+}
+
 /** The contents of git objects, in the order asked for. */
 export function contentsOf({ git }: Copy, shas: string[]): Buffer[] {
   if (shas.length === 0) return [];
