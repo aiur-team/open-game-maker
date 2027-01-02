@@ -190,7 +190,7 @@ export const nobodyAnswers: Readonly<Record<string, string>> = {
   'features/editor/api.ts POST /api/v1/games/*/branches/*/reapply':
     'the same fault: the API has /reapply/:buildId/answers',
   'features/worker-builds/useTicketSend.ts POST /api/v1/core/tickets/*/conversation/uploads':
-    'a fault: a task of Open Game Maker itself takes no pictures in its chat (#5278)',
+    'never sent: the bar of a task of Open Game Maker itself offers no pictures (`attachmentsEnabled`)',
   'features/worker-builds/useTicketSend.ts POST /api/v1/uploads': 'never sent: this is the address without a task',
 };
 
