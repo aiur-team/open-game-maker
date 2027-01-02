@@ -11,6 +11,7 @@ import { cleared, playersHad } from '../input-checks/gate.js';
 import { FsBaseDocSource, type BaseDocSource } from '../design/base-doc.js';
 import { releaseCheck, releaseFailed } from '../releases/release-check-store.js';
 import { listReleases } from '../releases/release-response.js';
+import { waitsToGoLive } from '../review-rounds/promotion-store.js';
 import { readBundle } from './bundle.js';
 import { forgetSentListing, sendGameListing } from './listing.js';
 import { verifiedManifest } from './manifest.js';
@@ -192,6 +193,8 @@ async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, game
   // Players may be going back to a version they had, which nothing about the check stops.
   const had = history.some((row) => row.version === release.version) || playersHad(deps, gameId, buildId, release.id);
   if (!had && !cleared(deps, buildId)) throw new NotPromoted('unchecked', 'input_check_required');
+  // An approved edit waits until nobody plays (#5324); its promotion asks, and then calls here again.
+  if (!had && waitsToGoLive(deps.db, gameId, buildId)) return;
   // Another version went live, or the game went private, while this one was being prepared.
   const moved = () => releaseForPlayers(deps, gameId)?.id !== release.id;
   const send = async (manifestSha: string) => {

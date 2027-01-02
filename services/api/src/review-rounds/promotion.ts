@@ -6,6 +6,7 @@ import { schema, type Db } from '@ogm/db';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { verifiedManifest } from '../promotions/manifest.js';
+import { goesToProduction } from '../promotions/players.js';
 import { listReleases } from '../releases/release-response.js';
 import { gmBin } from '../releases/rights.js';
 import { createReviewGitHubRequest } from './github.js';
@@ -21,7 +22,14 @@ import {
 } from './promotion-github.js';
 import { advanceFirstBuild, createFirstBuilds, LOOK_AGAIN, LOOK_MS, stopFirstBuild } from './first-build.js';
 import { playCheck, waitForPlayers, type PlayCheck } from './nobody-plays.js';
-import { enqueueApproved, openPromotions, STOPPED, writePromotion, type Promotion } from './promotion-store.js';
+import {
+  enqueueApproved,
+  isWaiting,
+  openPromotions,
+  STOPPED,
+  writePromotion,
+  type Promotion,
+} from './promotion-store.js';
 
 export type { GitHubRequest, GmRun } from './promotion-github.js';
 
@@ -97,6 +105,12 @@ async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
 }
 
 async function promote(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion> | null> {
+  // The build took a while, and somebody may have started to play. Until this says so, players.ts holds the version.
+  if (!row.mayGoLive && goesToProduction(ctx.deps, game.id)) {
+    const waits = await waitForPlayers(ctx, row, game);
+    if (waits) return waits;
+    writePromotion(ctx.deps.db, { ...row, waitsFor: undefined, mayGoLive: true });
+  }
   // Without `--version`: a newer version may be live by now, and naming this one would take players back (#4519).
   // `--ticket` makes gm promote record the clock's `promoted` stage on the studio.
   const args = ['promote', game.slug!, '--ticket', row.ticket, '--json'];
@@ -133,6 +147,8 @@ async function repair(ctx: PromotionContext, row: Promotion, game: GameRow, repo
   writePromotion(ctx.deps.db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
 }
 
+const NOT_WAITING = { waitsFor: undefined, waitsSince: undefined, saidWaiting: undefined };
+
 async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
   const { db } = ctx.deps;
   const game = db.select().from(schema.games).where(eq(schema.games.id, row.gameId)).get();
@@ -145,7 +161,7 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
   }
   try {
     const next = await advance(ctx, row, game, repo);
-    if (next) writePromotion(db, { ...row, ...next, stepAt: at() });
+    if (next) writePromotion(db, { ...row, ...NOT_WAITING, ...next, stepAt: at() });
   } catch (error) {
     if (!(error instanceof StepFailure) && ctx.now() - Date.parse(row.stepAt) <= STUCK_MS) throw error;
     if (error instanceof StepFailure && ['pr_closed', 'no_pr'].includes(error.message) && wasStopped(db, repo, row)) {
@@ -196,7 +212,11 @@ export function createPromotions(
     try {
       enqueueApproved(deps.db, ctx.now());
       if (io.firstBuilds) await queueFirstBuilds();
-      for (const row of openPromotions(deps.db)) {
+      const rows = openPromotions(deps.db).sort((a, b) => (a.mergedAt ?? '').localeCompare(b.mergedAt ?? ''));
+      for (const row of rows) {
+        // One edit of a game at a time, in the order they were merged, or an older version would replace a newer one.
+        const isNext = (other: Promotion) => other.gameId === row.gameId && other.step === 'publishing' && !other.kind;
+        if (isNext(row) && rows.find(isNext) !== row) continue;
         if (row.kind && !io.firstBuilds) {
           // Time spent switched off is not time it was stuck.
           writePromotion(deps.db, { ...row, stepAt: new Date(ctx.now()).toISOString() });
@@ -204,7 +224,7 @@ export function createPromotions(
         }
         // Each look at a merge that waits is several GitHub reads, and one at who plays runs a program: once a minute.
         const key = `${row.gameId}:${row.ticket}`;
-        if (row.step === 'merging' || (row.step === 'publishing' && row.waitsFor)) {
+        if (row.step === 'merging' || isWaiting(row)) {
           if (ctx.now() - (looked.get(key) ?? -Infinity) < LOOK_MS) continue;
           looked.set(key, ctx.now());
         } else looked.delete(key);

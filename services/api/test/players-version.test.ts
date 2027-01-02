@@ -8,6 +8,7 @@ import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { startPlayersVersions } from '../src/promotions/players.js';
+import { addPromotion, writePromotion } from '../src/review-rounds/promotion-store.js';
 import { recordFailedRelease } from '../src/releases/release-check-store.js';
 import { asUser, INTERNAL_TOKEN } from './helpers.js';
 import { store, storeDir, TOKEN, world } from './promotions-world.js';
@@ -270,4 +271,25 @@ it('says nothing about players on a studio that is the production', async () => 
   const w = await world();
   const answer = await w.studioApp.request(`/api/v1/games/${ids.game}/releases`, { headers: asUser(ids.user) });
   expect(await answer.json()).not.toHaveProperty('players');
+});
+
+it('keeps an approved edit from players until its promotion says that nobody plays (#5324)', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  expect((await w.promote(w.v1)).status).toBe(201);
+  /* As on a production that never had the version. */
+  w.prod.sqlite.exec(`DELETE FROM game_promotions WHERE version = '${w.v2.version}'`);
+  const { gitSha: mergeSha } = w.studio.db
+    .select()
+    .from(schema.builds)
+    .where(eq(schema.builds.id, w.v2.buildId))
+    .get()!;
+  const edit = { gameId: ids.game, roundId: 'r', ticket: '12', sha: 's', mergeSha, createdAt: '', stepAt: '' };
+  addPromotion(w.studio.db, { ...edit, step: 'promoting' });
+  w.net.posts.length = 0;
+  await w.later(200);
+  expect(await w.shown()).toMatchObject({ state: 'saving', version: w.v1.version });
+  expect(w.net.posts).toEqual([]);
+  writePromotion(w.studio.db, { ...edit, step: 'promoting', mayGoLive: true });
+  expect((await w.gmPromote()).players).toEqual({ state: 'live', version: w.v2.version });
 });

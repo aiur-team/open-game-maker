@@ -21,18 +21,22 @@ export const STILL_WAITS_MS = 2 * 60 * 60_000;
  * answer within a minute: unknown.
  */
 export const playCheck =
-  (command?: string): PlayCheck =>
+  (command?: string, answerMs = ANSWER_MS): PlayCheck =>
   (game) =>
     new Promise((resolve) => {
       if (!command) return resolve('unknown');
-      execFile(command, [game.id, game.slug ?? ''], { cwd: homedir(), timeout: ANSWER_MS }, (error) =>
-        resolve(!error ? 'nobody' : error.code === LOOK_AGAIN ? 'somebody' : 'unknown'),
+      execFile(
+        command,
+        [game.id, game.slug ?? ''],
+        { cwd: homedir(), timeout: answerMs, killSignal: 'SIGKILL' },
+        (error) => resolve(!error ? 'nobody' : error.code === LOOK_AGAIN ? 'somebody' : 'unknown'),
       );
     });
 
 /**
- * Keeps an approved edit of a listed game waiting until nobody plays it. Undefined once it may be published. A new
- * game's first build never comes here: it goes to its maker's own draft.
+ * Keeps an approved edit of a listed game waiting until nobody plays it. Undefined once it may go on. It is asked before
+ * the edit is published, and again before production gets it, because the build takes a while. A new game's first build
+ * never comes here: it goes to its maker's own draft.
  */
 export async function waitForPlayers(
   ctx: PromotionContext,
@@ -50,5 +54,5 @@ export async function waitForPlayers(
     ctx.deps.log({ event: 'promotion_still_waits', gameId: game.id, ticket: row.ticket, answer });
     await noteAttention(ctx.deps, `an approved edit of ${game.slug} (#${row.ticket}) still waits: ${why}`);
   }
-  return { waitsFor: answer, waitsSince, ...(isLate && { saidWaiting: true }) };
+  return { waitsFor: answer, waitsSince, ...((isLate || row.saidWaiting) && { saidWaiting: true }) };
 }

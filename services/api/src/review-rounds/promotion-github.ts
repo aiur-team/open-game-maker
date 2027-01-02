@@ -91,7 +91,11 @@ export async function awaitMerge(ctx: PromotionContext, row: Promotion, game: Ga
   }
   if (pull.merged_at && pull.merge_commit_sha) {
     recordStage(ctx, game, row.ticket, 'merged', pull.merged_at, pull.merge_commit_sha);
-    return { step: 'publishing', mergeSha: pull.merge_commit_sha } satisfies Partial<Promotion>;
+    return {
+      step: 'publishing',
+      mergeSha: pull.merge_commit_sha,
+      mergedAt: pull.merged_at,
+    } satisfies Partial<Promotion>;
   }
   if (pull.state === 'closed') throw new StepFailure('pr_closed');
   if (ctx.now() - Date.parse(row.stepAt) > MERGE_WAIT_MS) throw new StepFailure('merge_timeout');

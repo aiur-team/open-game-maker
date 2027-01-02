@@ -25,10 +25,12 @@ export type Promotion = {
   failedStep?: PromotionStep;
   error?: string;
   repairTicket?: number;
-  /** Before it is published: what keeps it waiting, since when, and that the operator has heard of it (#5324). */
+  /** What keeps it waiting, since when, and that the operator has heard of it (#5324). */
   waitsFor?: 'somebody' | 'unknown';
   waitsSince?: string;
   saidWaiting?: true;
+  /** Nobody played when it was asked last, so production may have it. */
+  mayGoLive?: true;
 };
 
 const PREFIX = 'creator-promotion:';
@@ -123,6 +125,23 @@ export function openPromotions(db: Db): Promotion[] {
     );
 }
 
+/** Whether it waits for people who play the game, or for somebody to say that nobody does. */
+export const isWaiting = ({ step, waitsFor }: Promotion) =>
+  waitsFor !== undefined && (step === 'publishing' || step === 'promoting');
+
+/** Whether this build is an approved edit that production may not have yet, because somebody may be playing (#5324). */
+export function waitsToGoLive(db: Db, gameId: string, buildId: string): boolean {
+  const sha = db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get()?.gitSha;
+  return openPromotions(db).some(
+    (row) =>
+      row.gameId === gameId &&
+      row.mergeSha === sha &&
+      !row.kind &&
+      !row.mayGoLive &&
+      (row.step === 'publishing' || row.step === 'promoting'),
+  );
+}
+
 /** What the review card shows. A first build goes to no player, so its card says nothing about going live. */
 export function promotionStatus(promotion: Promotion | undefined) {
   return promotion && !promotion.kind
@@ -130,7 +149,7 @@ export function promotionStatus(promotion: Promotion | undefined) {
         step: promotion.step,
         ...(promotion.version ? { version: promotion.version } : {}),
         ...(promotion.failedStep ? { failedStep: promotion.failedStep } : {}),
-        ...(promotion.step === 'publishing' && promotion.waitsFor ? { waitsFor: promotion.waitsFor } : {}),
+        ...(isWaiting(promotion) ? { waitsFor: promotion.waitsFor } : {}),
       }
     : undefined;
 }
