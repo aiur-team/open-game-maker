@@ -18,9 +18,9 @@ For its-everdred/open-game-maker#4468, part 1. Checked against the code of Janua
 
 | What                                                  | Who sees it today                                                       | Now                                                                                                          |
 | ----------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Replay viewer, `editor/ReplayViewer.tsx`              | Edit, in a build without categories and panels that can take snapshots  | Kept for the same builds, over the game                                                                      |
-| Scene chips while the game does not start             | Edit with a scene in the address, when the game failed before it loaded | Kept for that case: the new scene list needs the game's categories                                           |
-| UI library gallery, `editor/UiLibraryPanel.tsx`       | Edit, in a build with old panels and a UI library                       | No known build: the one game with a gallery has categories. its-everdred/open-game-maker#1476 brings it back |
+| Replay viewer, `editor/ReplayViewer.tsx`              | Edit, in a build without categories and panels that can take snapshots  | Kept for the same builds, over the game. An open map's buttons stand clear of it                                                                      |
+| Scene chips while the game does not start             | Edit with a scene in the address, when the game failed before it loaded | Kept for that case, where Back is at other times: the new scene list needs the game's categories                                           |
+| UI library gallery, `editor/UiLibraryPanel.tsx`       | Edit, in a build with old panels and a UI library                       | Not shown. No known build loses it: the one game with a gallery has categories. its-everdred/open-game-maker#1476 brings it back |
 
 ## Old panels, tools and buttons
 
