@@ -5,20 +5,25 @@ import { resumed, tickAt } from './epoch.js';
 import { isOpen, userOf } from './left-behind.js';
 import type { GameRoomState } from './state.js';
 
-/** A living page is heard at least once a second while a match runs, by its ping. */
-const SILENT_MS = 2_000;
-/** What was on its way when another page joined does not prove that this one still lives. */
-const IN_FLIGHT_MS = 500;
+const deviceOf = (page: Client) => (page.auth as RoomGrant).deviceId;
 
+/** A living page is heard at least once a second while a match runs, by its ping. */
+const SILENT_MS = 1_500;
+/** What was on its way when another page joined does not prove that this one still lives. */
+const IN_FLIGHT_MS = 100;
+
+/** `chosenAt` is 0 while he has not chosen this page since it was put aside. */
 type Seen = { joinedAt: number; heardAt: number; chosenAt: number };
 
 /**
  * Which page of a player plays, when he has several in sight (#4008). Two pages on one seat would both send moves, and
  * then everybody plays what reached him first.
  *
- * It is the page that plays already, until he chooses another one: with Resume, Ready or the start, or by joining with a
- * paired device. A page that joins gets the seat from one that is silent since, because that is how a reconnect looks.
- * The others are `aside`: they stand still, and nobody waits for them or listens to them.
+ * It is the page that plays already, until he chooses another one: with Resume, Ready or the start, or with a paired
+ * device that joins. The others are `aside`: they stand still, and nobody waits for them or listens to them.
+ *
+ * A page whose network has changed joins while the room still holds its dead connection, and looks like a second page.
+ * So a page that joins plays at once, and stands aside only when the one before it is heard again.
  */
 export class PlayedPages {
   private readonly seen = new WeakMap<Client, Seen>();
@@ -31,14 +36,30 @@ export class PlayedPages {
     private readonly sendMatch: (page: Client) => void,
   ) {}
 
-  joined(page: Client): void {
-    const now = Date.now();
-    const isDevice = (page.auth as RoomGrant).deviceId !== undefined;
-    this.seen.set(page, { joinedAt: now, heardAt: now, chosenAt: isDevice ? now : 0 });
+  /** A match begins, and this page has started it. */
+  begin(page: Client): void {
+    this.chosen(page);
   }
 
-  heard(page: Client): void {
-    this.of(page).heardAt = Date.now();
+  /** Returns the time after which it is certain whether another page of his still lives. */
+  joined(page: Client): number {
+    const now = Date.now();
+    const device = deviceOf(page);
+    const isChoice = device !== undefined;
+    this.seen.set(page, { joinedAt: now, heardAt: now, chosenAt: isChoice ? now : 0 });
+    return SILENT_MS;
+  }
+
+  /** True when this proves that the page lives beside a newer one that plays too. */
+  heard(page: Client): boolean {
+    const seen = this.of(page);
+    const before = seen.heardAt;
+    seen.heardAt = Date.now();
+    if (page.userData?.aside) return false;
+    return this.pages().some((other) => {
+      const proofFrom = this.of(other).joinedAt + IN_FLIGHT_MS;
+      return userOf(other) === userOf(page) && other !== page && before < proofFrom && seen.heardAt >= proofFrom;
+    });
   }
 
   chosen(page: Client): void {
@@ -51,7 +72,8 @@ export class PlayedPages {
     for (const user of new Set(this.pages().map(userOf))) {
       const own = this.pages().filter((page) => userOf(page) === user && isOpen(page));
       const [played, ...others] = own.sort((left, right) => this.compare(left, right, own));
-      if (played?.userData?.aside) {
+      if (played === undefined) continue;
+      if (played.userData?.aside) {
         played.userData = { ...played.userData, aside: false };
         // He stays with this page, also when the other one is heard again.
         this.chosen(played);
@@ -61,7 +83,9 @@ export class PlayedPages {
       // One that he has left draws no frame, and comes back with a choice.
       for (const page of others.filter((other) => !other.userData?.away)) {
         const isNew = !page.userData?.aside;
+        if (isNew && this.isOpenBetween(played, page)) continue;
         page.userData = { ...page.userData, aside: true };
+        this.of(page).chosenAt = 0;
         if (isNew || again) this.hold(page);
         changed ||= isNew;
       }
@@ -102,16 +126,32 @@ export class PlayedPages {
   private compare(left: Client, right: Client, own: readonly Client[]): number {
     const a = this.of(left);
     const b = this.of(right);
+    const isIdle = (page: Client, { chosenAt }: Seen) => page.userData?.aside === true && chosenAt === 0;
     return (
       Number(left.userData?.away === true) - Number(right.userData?.away === true) ||
+      Number(isIdle(left, a)) - Number(isIdle(right, b)) ||
       Number(this.isSilent(a, own)) - Number(this.isSilent(b, own)) ||
       b.chosenAt - a.chosenAt ||
       a.joinedAt - b.joinedAt
     );
   }
 
+  /** Nothing has been heard of this page since a newer one that plays joined, for so long that it is gone. */
   private isSilent(seen: Seen, own: readonly Client[]): boolean {
-    const isLater = ({ joinedAt }: Seen) => joinedAt > seen.joinedAt && seen.heardAt < joinedAt + IN_FLIGHT_MS;
-    return Date.now() - seen.heardAt > SILENT_MS && own.some((page) => isLater(this.of(page)));
+    return own.some((page) => {
+      const { joinedAt } = this.of(page);
+      return !page.userData?.aside && this.isUnproven(seen, joinedAt) && Date.now() - joinedAt >= SILENT_MS;
+    });
+  }
+
+  /** One of the two has just joined, and the other one may be its dead connection. */
+  private isOpenBetween(played: Client, page: Client): boolean {
+    const [older, newer] = [this.of(played), this.of(page)].sort((a, b) => a.joinedAt - b.joinedAt) as [Seen, Seen];
+    const isChosen = Math.max(older.chosenAt, newer.chosenAt) >= newer.joinedAt;
+    return !isChosen && this.isUnproven(older, newer.joinedAt) && Date.now() - newer.joinedAt < SILENT_MS;
+  }
+
+  private isUnproven(older: Seen, newerJoinedAt: number): boolean {
+    return older.joinedAt < newerJoinedAt && older.heardAt < newerJoinedAt + IN_FLIGHT_MS;
   }
 }

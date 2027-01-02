@@ -81,9 +81,10 @@ export class BenchRoom {
   }
 
   /** A join. The grant is taken as read. */
-  connect(userId: string): BenchTransport {
+  connect(userId: string, deviceId?: string): BenchTransport {
     const sessionId = `s${++this.sessions}-${userId}`;
-    const grant = { sub: userId, name: userId, role: userId === 'host' ? 'owner' : 'player', jti: sessionId };
+    const role = userId === 'host' ? 'owner' : 'player';
+    const grant = { sub: userId, name: userId, role, jti: sessionId, ...(deviceId && { deviceId }) };
     this.room['evaluateV2Join']({}, grant as never);
     const connection: Omit<Connection, 'client'> = {
       toPage: true,

@@ -148,9 +148,10 @@ describe('a player with two pages in sight', () => {
     expect(idle.store.getState().matchPause).toMatchObject({ by: 'guest' });
   });
 
-  it('goes on with the match on the other one when he closes or leaves the first', async () => {
+  it.each(['closes', 'leaves'])('goes on with the match on the other one when he %s the first', async (how) => {
     const { host, phone, laptop } = await twoPages();
-    phone.hide();
+    if (how === 'closes') void phone.client.leave(false, false);
+    else phone.hide();
     await bench.run(3_000);
     await expectOneMatch(host, laptop);
     expect(bench.room.state.matchPausedBy).toBe('');
@@ -169,15 +170,35 @@ describe('a player with two pages in sight', () => {
     expect(phone.store.getState().matchPause).toMatchObject({ by: 'guest' });
   });
 
-  it('is back at once on a page whose old connection is dead', async () => {
+  it('comes back on the page he plays on, and not on the idle one', async () => {
+    const { host, phone, laptop } = await twoPages();
+    const old = phone.connection;
+    phone.loseNetwork();
+    await bench.run(3_000);
+    phone.findNetwork();
+    await bench.run(2_500);
+    bench.notices(old);
+    await expectOneMatch(host, phone);
+    expect(phone.store.getState().matchPause).toBeUndefined();
+    expect(laptop.store.getState().matchPause).toMatchObject({ by: 'guest' });
+  });
+});
+
+describe('a player with one page whose network changes', () => {
+  /* The room still holds his old connection, and heard it a moment ago. */
+  it.each([0, 100, 300, 1_000])('plays on at once after %i ms, and sees no card', async (ms) => {
     const [host, guest] = (await enter('host', 'guest')) as [BenchPage, BenchPage];
     await bench.start();
+    const cards = vi.fn();
+    guest.store.subscribe(({ matchPause }) => matchPause && cards(matchPause));
     guest.loseNetwork();
-    await bench.run(3_000);
+    await bench.run(ms);
     guest.findNetwork();
-    await bench.run(1_000);
+    const from = host.tick;
+    await bench.until('the match goes on', () => host.tick > from + 20 && guest.tick > from + 20, 1_200);
+    await bench.run(3_000);
     await expectOneMatch(host, guest);
-    expect(guest.store.getState().matchPause).toBeUndefined();
+    expect(cards).not.toHaveBeenCalled();
   });
 });
 

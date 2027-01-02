@@ -29,8 +29,9 @@ export function createMatchBench(options: Partial<GameRoomOptions> = {}) {
     }
   }
 
-  async function open(userId: string): Promise<BenchPage> {
-    const page = await new BenchPage(userId, (user) => server.connect(user)).open();
+  /** With `deviceId` the page is that of a paired device. */
+  async function open(userId: string, deviceId?: string): Promise<BenchPage> {
+    const page = await new BenchPage(userId, (user) => server.connect(user, deviceId)).open();
     pages.push(page);
     return page;
   }

@@ -37,9 +37,11 @@ import {
   forfeit,
   freeSeat,
   isFree,
+  lowestFreePlayerIndex,
   markOffline,
   markOnline,
   nobodyPlays,
+  offlineSeats,
   releaseForfeited,
   seatOfUser,
   seatRecords,
@@ -233,7 +235,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       member.userId = grant.sub;
       member.name = grant.name;
       member.role = grant.role;
-      member.playerIndex = grant.role === 'owner' ? 0 : this.lowestFreePlayerIndex();
+      member.playerIndex =
+        grant.role === 'owner'
+          ? 0
+          : (lowestFreePlayerIndex(this.state) ?? rejection({ code: 'ROOM_FULL', max: this.state.maxPlayers }, 429));
       this.state.members.set(grant.sub, member);
     }
     if (!member.sessions.includes(client.sessionId)) member.sessions.push(client.sessionId);
@@ -344,7 +349,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   private registerHandlers(): void {
     this.onMessage('*', (client, type, payload) => {
-      this.played.heard(client);
+      if (this.played.heard(client)) this.settlePages();
       this.requests.heard(client);
       if (typeof type !== 'string') return this.drop(client, String(type));
       const parsed = RoomClientMessageSchema.safeParse({ t: type, ...normalizePayload(type, payload) });
@@ -512,7 +517,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     }
 
     const back = this.kept.returned(grant.sub);
-    this.played.joined(client);
+    this.clock.setTimeout(() => this.settlePages(), this.played.joined(client));
     if (seat !== undefined) {
       this.silence.joined(grant.sub);
       if (this.inLobby) this.matchAwayHolds.delete(grant.sub);
@@ -615,12 +620,15 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (this.state.epoch === '') return;
     if (Date.now() < this.state.startAt) return this.cancelStart('seat-offline');
     if (!this.pauseOnDisconnect || seat.forfeited) return;
-    if (!this.matchAwayHolds.has(seat.userId)) {
-      this.matchAwayHolds.set(seat.userId, Date.now());
-      this.matchLostUsers.add(seat.userId);
-    }
+    this.miss(seat);
     this.matchResumeRequested = false;
     this.pauseSeat(seat, true, () => !seat.forfeited);
+  }
+
+  private miss({ userId }: SeatState): void {
+    if (this.matchAwayHolds.has(userId)) return;
+    this.matchAwayHolds.set(userId, Date.now());
+    this.matchLostUsers.add(userId);
   }
 
   private armRejoinTimer(seat: SeatState, waitMs: number): void {
@@ -747,7 +755,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.matchPausePositions.clear();
     this.matchResumeRequested = false;
     // A lost connection cannot say where its game stands, so then the clock stops at once.
-    this.matchUsesBarrier = this.state.epoch !== '' && this.authorityMode === 'per-seat' && !this.anySeatOffline();
+    this.matchUsesBarrier = this.state.epoch !== '' && this.playsPerSeat && offlineSeats(this.state).length === 0;
     if (this.state.epoch !== '' && this.state.pausedAt === 0) {
       if (this.matchUsesBarrier) this.probeMatchPositions();
       else this.pauseClockNow();
@@ -805,7 +813,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   /** While a seat is offline the others may be waiting for its input, and its own window decides first. */
   private sendAwayOverdue(pages: Client[]): void {
-    for (const page of this.anySeatOffline() ? [] : pages) {
+    for (const page of offlineSeats(this.state).length > 0 ? [] : pages) {
       const { sub } = clientGrant(page);
       const since = this.matchAwayHolds.get(sub);
       if (since !== undefined && this.awayVote.decides) continue;
@@ -832,7 +840,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private prepareMatchWhenPositionsReady(answered = false): void {
     if (!this.matchUsesBarrier || !this.state.matchPausedBy || this.state.pausedAt !== 0) return;
     const players = this.matchPages();
-    if (players.length === 0 || this.anySeatOffline()) return;
+    if (players.length === 0 || offlineSeats(this.state).length > 0) return;
     if (players.some((peer) => !this.matchPausePositions.has(peer.sessionId))) return;
     // The games stand still since they answered, and a stop counted from old answers lies far ahead of them. So the room
     // asks again, but only once for a late answer: a page can always be this slow (#3352).
@@ -916,7 +924,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     )
       return;
     if (this.matchUsesBarrier && this.state.pausedAt === 0) return;
-    if (this.anySeatOffline()) return;
+    if (offlineSeats(this.state).length > 0) return;
     if (this.matchUsesBarrier && this.unstoppedPages().length > 0) return;
     this.scheduleMatchResume();
   }
@@ -971,7 +979,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private resumeIfReady(): void {
     if (this.state.matchPausedBy !== '') return;
     if (this.state.epoch === '' || this.state.pausedAt === 0) return;
-    if (this.anySeatOffline()) return;
+    if (offlineSeats(this.state).length > 0) return;
     this.state.startAt = resumeAt(this.state, Date.now()).startAt;
     this.state.pausedAt = 0;
     this.sendToPlayed('net.resume', resumed(this.state));
@@ -1036,7 +1044,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.broadcast('net.primary', { epoch: minted.epoch, seat: minted.primarySeat });
     for (const peer of this.clients)
       peer.send('net.start', startPayload(this.state, this.authorityMode, this.seatFor(peer)?.seat));
-    this.played.chosen(client);
+    this.played.begin(client);
     this.settlePages();
     this.restartRejoinWindows(this.startLeadMs + this.timings.seatReconnectSec * 1_000);
     this.startTickTimer();
@@ -1184,10 +1192,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.broadcast('net.seat', { event, epoch: this.state.epoch, seat });
   }
 
-  private anySeatOffline(): boolean {
-    return [...this.state.seats].some((seat) => seat.userId !== '' && !seat.connected && !seat.forfeited);
-  }
-
   private startTickTimer(): void {
     this.silence.restart();
     this.clearTickTimer();
@@ -1201,7 +1205,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       const stopping = this.matchUsesBarrier && this.state.pausedAt !== 0 && this.state.matchResumeAt === 0;
       for (const peer of stopping ? this.unstoppedPages() : [])
         peer.send('net.pause.prepare', { epoch: this.state.epoch, tick: this.matchPauseTick });
-      const held = this.state.pausedAt !== 0 || this.state.matchPausedBy !== '' || this.anySeatOffline();
+      const held = this.state.pausedAt !== 0 || this.state.matchPausedBy !== '' || offlineSeats(this.state).length > 0;
       const running = !held && serverTime >= this.state.startAt;
       const seated = [...this.state.seats]
         .filter((seat) => seat.connected && !seat.forfeited)
@@ -1243,12 +1247,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       this.forcedLeaves.set(client.sessionId, 'rate');
       client.leave(4002);
     }
-  }
-
-  private lowestFreePlayerIndex(): number {
-    const used = new Set([...this.state.members.values()].map((member) => member.playerIndex));
-    for (let index = 1; index < this.state.maxPlayers; index += 1) if (!used.has(index)) return index;
-    rejection({ code: 'ROOM_FULL', max: this.state.maxPlayers }, 429);
   }
 
   private editorClient(): Client | undefined {

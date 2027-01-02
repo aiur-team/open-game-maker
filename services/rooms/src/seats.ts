@@ -160,3 +160,14 @@ export const youIn = (seat: SeatState | undefined, userId: string, sessionId: st
   spectator: seat === undefined,
   team: seat?.team ?? 0,
 });
+
+/** The missing players who still have a seat. */
+export const offlineSeats = (state: GameRoomState): SeatState[] =>
+  [...state.seats].filter((seat) => seat.userId !== '' && !seat.connected && !seat.forfeited);
+
+/** The place of a new player in a room of protocol 1, where the owner has the first. */
+export function lowestFreePlayerIndex(state: GameRoomState): number | undefined {
+  const used = new Set([...state.members.values()].map((member) => member.playerIndex));
+  for (let index = 1; index < state.maxPlayers; index += 1) if (!used.has(index)) return index;
+  return undefined;
+}
