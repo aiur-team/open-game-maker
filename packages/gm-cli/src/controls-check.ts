@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { gameManifestSchema } from '@ogm/contracts/game';
-import { readControlInputs, setsWithoutPadMapping } from './controls-manifest.js';
+import { checkedInputs, setsWithoutPadMapping } from './controls-manifest.js';
 
 /* "Press E to open", "Hold X", "TAP A!", "press [e]": a verb, then one letter ending the phrase or followed by "to". */
 const LETTER_PROMPT =
@@ -15,9 +15,9 @@ const KEY_PROMPT =
 export function checkControls(game: string): string[] {
   let inputs: unknown;
   try {
-    inputs = readControlInputs(game);
-  } catch {
-    return ['manifest: unable to resolve static controls'];
+    ({ inputs } = checkedInputs(game));
+  } catch (error) {
+    return [error instanceof Error ? error.message : String(error)];
   }
   const parsed = gameManifestSchema.shape.inputs.safeParse(inputs);
   if (!parsed.success) return ['gm.manifest.json: invalid inputs or forbidden self-drawn touch controls'];

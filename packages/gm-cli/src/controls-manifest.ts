@@ -18,6 +18,49 @@ export function findControlsGame(cwd: string): string | undefined {
   }
 }
 
+/** The manifest builds its inputs while it runs, so its source does not show them. */
+class NotStatic extends Error {}
+
+/** Where the source stops being static, and what is there. */
+function notStatic(node: ts.Node, what: string): NotStatic {
+  const file = node.getSourceFile();
+  const { line } = file.getLineAndCharacterOfPosition(node.getStart());
+  return new NotStatic(`${file.fileName}:${line + 1} ${what}, so \`inputs\` is not static`);
+}
+
+/**
+ * The inputs whose control sets are checked: from the source, or from the built copy where the source builds them while it
+ * runs. `note` says so. Throws with what to change where neither shows them.
+ */
+export function checkedInputs(game: string): { inputs: unknown; note?: string } {
+  try {
+    return { inputs: readControlInputs(game) };
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    const built = error instanceof NotStatic ? builtInputs(game) : undefined;
+    if (built !== undefined)
+      return {
+        inputs: built,
+        note: `control sets checked in the built copy, dist/manifest.json: ${why}. Build again after a change`,
+      };
+    const fix =
+      'declare them as a literal there or in gm.manifest.json, or build the game so that its dist/manifest.json can be checked';
+    throw new Error(`control sets not checked: ${why}${error instanceof NotStatic ? `; ${fix}` : ''}`, {
+      cause: error,
+    });
+  }
+}
+
+function builtInputs(game: string): unknown {
+  const path = join(game, 'dist', 'manifest.json');
+  if (!existsSync(path)) return undefined;
+  try {
+    return (JSON.parse(readFileSync(path, 'utf8')) as { inputs?: unknown } | null)?.inputs;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Read control inputs without executing a game's manifest module. Dynamic expressions fail closed. */
 export function readControlInputs(game: string): unknown {
   const json = join(game, 'gm.manifest.json');
@@ -29,7 +72,7 @@ export function readControlInputs(game: string): unknown {
   for (const name of ['src/manifest.ts', 'src/game.ts']) {
     const path = join(game, name);
     if (!existsSync(path)) continue;
-    const file = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const file = ts.createSourceFile(name, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
     const findInputs = (node: ts.Node): ts.Expression | undefined => {
       if (
         ts.isVariableDeclaration(node) &&
@@ -70,13 +113,13 @@ export function readControlInputs(game: string): unknown {
       if (isJsonImport && jsonInputs !== undefined) return jsonInputs;
       const resolved = literal(value);
       if (jsonInputs !== undefined && !isDeepStrictEqual(jsonInputs, JSON.parse(JSON.stringify(resolved))))
-        throw new Error('manifest control declarations conflict');
+        throw new Error(`inputs in ${name} and in gm.manifest.json differ; keep one of them`);
       return resolved;
     }
-    if (name === 'src/manifest.ts') throw new Error('unable to resolve static manifest inputs');
+    if (name === 'src/manifest.ts') throw new NotStatic(`${name} shows no static \`inputs\``);
   }
   if (jsonInputs !== undefined) return jsonInputs;
-  throw new Error('unable to resolve static manifest inputs');
+  throw new NotStatic('neither src/manifest.ts, src/game.ts nor gm.manifest.json shows static `inputs`');
 }
 
 function unwrap(node: ts.Expression): ts.Expression {
@@ -94,14 +137,14 @@ function property(node: ts.ObjectLiteralExpression, name: string): ts.Expression
   let value: ts.Expression | undefined;
   for (const item of node.properties) {
     // A spread or computed key could override the inputs after the literal we inspected.
-    if (ts.isSpreadAssignment(item) || (item.name && ts.isComputedPropertyName(item.name)))
-      throw new Error('manifest inputs must be static');
+    if (ts.isSpreadAssignment(item)) throw notStatic(item, 'spreads another object');
+    if (item.name && ts.isComputedPropertyName(item.name)) throw notStatic(item, 'has a computed key');
     if (
       ts.isPropertyAssignment(item) &&
       (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) &&
       item.name.text === name
     ) {
-      if (value) throw new Error('manifest inputs must not be duplicated');
+      if (value) throw notStatic(item, `declares ${name} twice`);
       value = item.initializer;
     }
   }
@@ -116,19 +159,20 @@ function literal(expression: ts.Expression): unknown {
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
   if (ts.isArrayLiteralExpression(node))
     return node.elements.map((item) => {
-      if (ts.isSpreadElement(item) || ts.isOmittedExpression(item)) throw new Error('inputs must be static');
+      if (ts.isSpreadElement(item) || ts.isOmittedExpression(item)) throw notStatic(item, 'spreads another list');
       return literal(item);
     });
   if (ts.isObjectLiteralExpression(node)) {
     const value: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const item of node.properties) {
+      if (ts.isSpreadAssignment(item)) throw notStatic(item, 'spreads another object');
       if (!ts.isPropertyAssignment(item) || !(ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)))
-        throw new Error('inputs must be static');
+        throw notStatic(item, 'has a computed or shortened key');
       value[item.name.text] = literal(item.initializer);
     }
     return value;
   }
-  throw new Error('inputs must be static');
+  throw notStatic(node, `uses ${node.getText().split('\n')[0]!.slice(0, 40)}`);
 }
 
 /** The host maps a controller from `externalGamepadMappings` alone once it exists, so a set without an entry gets a dead controller. */

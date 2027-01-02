@@ -5,7 +5,7 @@ import { gameManifestSchema } from '@ogm/contracts/game';
 import type { GmContext } from './command.js';
 import { checkControls } from './controls-check.js';
 import { knownSharedPlaces } from './controls-known.js';
-import { readControlInputs } from './controls-manifest.js';
+import { checkedInputs } from './controls-manifest.js';
 
 type Button = ControlSet['buttons'][number];
 
@@ -279,7 +279,9 @@ export function reportControls(
   const errors = checkControls(game);
   let plan: ControlsPlan = { sets: [], warnings: [], shared: [] };
   try {
-    plan = planControls(gameManifestSchema.shape.inputs.parse(readControlInputs(game)).controls ?? {});
+    const { inputs, note } = checkedInputs(game);
+    plan = planControls(gameManifestSchema.shape.inputs.parse(inputs).controls ?? {});
+    if (note) plan.warnings.unshift(note);
   } catch {
     /* checkControls has reported the manifest. */
   }

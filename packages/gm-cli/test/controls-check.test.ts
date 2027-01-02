@@ -3,9 +3,10 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { checkControls } from '../src/controls-check.js';
+import { reportControls } from '../src/controls-layouts.js';
 
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })));
@@ -200,13 +201,61 @@ it('checks a TypeScript scaffold manifest and fails closed on dynamic inputs', (
   expect(checkControls(root).join(' ')).toMatch(/static|resolve/u);
 });
 
+describe('a manifest that builds its inputs while it runs (#5097)', () => {
+  const shared = {
+    actions: { move: 'stick', attack: 'button', open: 'button' },
+    controls: {
+      ...inputs.controls,
+      shop: {
+        layout: 'stick',
+        stick: 'move',
+        buttons: [{ action: 'open', icon: 'use', label: 'Open', behavior: 'tap' }],
+      },
+    },
+  };
+  const report = (source: string, built?: unknown) => {
+    const root = game(undefined);
+    writeFileSync(join(root, 'src', 'manifest.ts'), source);
+    mkdirSync(join(root, 'dist'));
+    if (built) writeFileSync(join(root, 'dist', 'manifest.json'), JSON.stringify({ inputs: built }));
+    return reportControls({ json: true, err: () => undefined }, root);
+  };
+  const spread = `const base = {};\nexport const manifest = {\n  ...base,\n  inputs: ${JSON.stringify(inputs)},\n};`;
+
+  it.each([
+    ['a spread beside inputs', spread, 'src/manifest.ts:3 spreads another object'],
+    [
+      'a spread in inputs',
+      'export const manifest = { inputs: { ...base } };',
+      'src/manifest.ts:1 spreads another object',
+    ],
+    ['a computed key', 'export const manifest = { inputs: { [name]: 1 } };', 'src/manifest.ts:1 has a computed'],
+    ['a call', 'export const manifest = { inputs: makeInputs() };', 'src/manifest.ts:1 uses makeInputs()'],
+  ])('fails for %s, and says where and what to change', (_what, source, where) => {
+    const { errors } = report(source);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain(`control sets not checked: ${where}`);
+    expect(errors[0]).toContain('declare them as a literal there or in gm.manifest.json');
+  });
+
+  it('checks the sets of the built copy, and says so', () => {
+    const good = report(spread, inputs);
+    expect(good.errors).toEqual([]);
+    expect(good.sets.map(({ set }) => set)).toEqual(['gameplay']);
+    expect(good.warnings[0]).toMatch(
+      /^control sets checked in the built copy, dist\/manifest\.json: src\/manifest\.ts:3/u,
+    );
+    expect(report(spread, shared).errors.join()).toMatch(/holds attack in gameplay and open in shop/u);
+  });
+});
+
 it('rejects conflicting JSON and runtime control declarations', () => {
   const root = game(inputs);
   writeFileSync(
     join(root, 'src', 'manifest.ts'),
     "export const manifest = { inputs: { actions: { move: 'stick' }, touch: 'self' } };",
   );
-  expect(checkControls(root).join(' ')).toMatch(/static|resolve|conflict/u);
+  expect(checkControls(root).join(' ')).toMatch(/inputs in src\/manifest\.ts and in gm\.manifest\.json differ/u);
 });
 
 it('includes TypeScript manifest failures in the main check command', async () => {
