@@ -307,9 +307,15 @@ it('keeps an approved edit from players until nobody plays, also when its promot
   await reaches({ state: 'saving' });
   await vi.waitFor(() => expect(readPromotion(w.studio.db, ids.game, '12')).toMatchObject({ waitsFor: 'somebody' }));
   expect((await w.gmPromote()).players).toEqual({ state: 'saving', version: w.v1.version });
+  /* A save makes a new version of the same build, which still holds the edit that waits. */
+  const save = { ...w.releaseOf(w.v2.buildId), id: 'rel_save', seq: 99, version: '9.9.9', gitTag: 'save' };
+  w.studio.db.insert(schema.releases).values(save).run();
+  w.studio.db.update(schema.games).set({ publishedReleaseId: 'rel_save' }).where(eq(schema.games.id, ids.game)).run();
+  await reaches({ state: 'saving' });
+  expect((await w.gmPromote()).players).toEqual({ state: 'saving', version: w.v1.version });
   expect(w.net.posts).toEqual([]);
   answers(0);
   await w.later(70);
-  await w.until({ state: 'live', version: w.v2.version });
+  await w.until({ state: 'live', version: '9.9.9' });
   expect(readPromotion(w.studio.db, ids.game, '12')).not.toHaveProperty('waitsFor');
 });

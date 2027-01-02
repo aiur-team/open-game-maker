@@ -7,12 +7,14 @@ import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { verifiedManifest } from '../promotions/manifest.js';
 import { playersVersion } from '../promotions/players.js';
+import { releaseFailed } from '../releases/release-check-store.js';
 import { listReleases } from '../releases/release-response.js';
 import { gmBin } from '../releases/rights.js';
 import { createReviewGitHubRequest } from './github.js';
 import {
   StepFailure,
   awaitMerge,
+  contains,
   fileRepair,
   recordStage,
   requestMerge,
@@ -84,12 +86,37 @@ function existingRelease(ctx: PromotionContext, game: GameRow, sha: string) {
     );
 }
 
-async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion> | null> {
+function liveVersion({ deps }: PromotionContext, { publishedReleaseId }: GameRow) {
+  const { releases, builds } = schema;
+  return deps.db
+    .select({ release: releases, sha: builds.gitSha })
+    .from(releases)
+    .innerJoin(builds, eq(builds.id, releases.buildId))
+    .where(eq(releases.id, publishedReleaseId ?? ''))
+    .get();
+}
+
+/** The studio's live version of the game when this edit is in it, however that version was released. */
+async function liveWith(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
+  const live = liveVersion(ctx, game);
+  if (!live?.sha || releaseFailed(ctx.deps, live.release.id)) return undefined;
+  return (await contains(ctx, repo, row.mergeSha!, live.sha)) ? live.release : undefined;
+}
+
+async function publish(
+  ctx: PromotionContext,
+  row: Promotion,
+  game: GameRow,
+  repo: string,
+): Promise<Partial<Promotion> | null> {
   const done = existingRelease(ctx, game, row.mergeSha!);
   if (done) {
     recordStage(ctx, game, row.ticket, 'cdn_verified', new Date(ctx.now()).toISOString(), done.version);
     return { step: 'promoting', version: done.version };
   }
+  // A newer version went out while this edit waited. Publishing it now would take players back behind that one.
+  const newer = await liveWith(ctx, row, game, repo);
+  if (newer) return { step: 'promoting', version: newer.version };
   const waits = await waitForPlayers(ctx, row, game);
   if (waits) return waits;
   if (row.waitsFor) writePromotion(ctx.deps.db, { ...row, waitsFor: undefined });
@@ -106,17 +133,10 @@ async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
   return { step: 'promoting', version: release.version };
 }
 
-const liveBuild = ({ deps }: PromotionContext, { publishedReleaseId }: GameRow) =>
-  deps.db
-    .select()
-    .from(schema.releases)
-    .where(eq(schema.releases.id, publishedReleaseId ?? ''))
-    .get()?.buildId ?? '';
-
 /** While players.ts holds the game's live version, this edit's or a newer one's: what keeps it waiting. */
 function heldForPlayers(ctx: PromotionContext, game: GameRow): Partial<Promotion> | undefined {
   if (playersVersion(ctx.deps, game.id)?.state !== 'saving') return undefined;
-  const held = approvedEdit(ctx.deps.db, game.id, liveBuild(ctx, game));
+  const held = approvedEdit(ctx.deps.db, game.id, liveVersion(ctx, game)?.release.buildId ?? '');
   if (!held?.waitsFor) return undefined;
   const { waitsFor, waitsSince, saidWaiting } = held;
   return { waitsFor, waitsSince, ...(saidWaiting && { saidWaiting }) };
@@ -139,7 +159,7 @@ function advance(ctx: PromotionContext, row: Promotion, game: GameRow, repo: str
   if (row.kind) return advanceFirstBuild(ctx, row, game, repo);
   if (row.step === 'queued') return requestMerge(ctx, row, game, repo);
   if (row.step === 'merging') return awaitMerge(ctx, row, game, repo);
-  if (row.step === 'publishing') return publish(ctx, row, game);
+  if (row.step === 'publishing') return publish(ctx, row, game, repo);
   if (row.step === 'promoting') return promote(ctx, row, game);
   return null;
 }
@@ -233,7 +253,14 @@ export function createPromotions(
         if (!row) continue;
         // One edit of a game at a time, in the order they were merged, or an older version would replace a newer one.
         const isNext = (other: Promotion) => other.gameId === row.gameId && other.step === 'publishing' && !other.kind;
-        if (isNext(row) && rows.find(isNext) !== listed) continue;
+        const first = isNext(row) ? (rows.find(isNext) ?? listed) : listed;
+        if (first !== listed) {
+          // It waits for what the first one waits for, and time behind it is not time it was stuck.
+          const { waitsFor, waitsSince } = readPromotion(deps.db, first.gameId, first.ticket) ?? first;
+          const stepAt = new Date(ctx.now()).toISOString();
+          writePromotion(deps.db, { ...row, ...NOT_WAITING, ...(waitsFor && { waitsFor, waitsSince }), stepAt });
+          continue;
+        }
         if (row.kind && !io.firstBuilds) {
           // Time spent switched off is not time it was stuck.
           writePromotion(deps.db, { ...row, stepAt: new Date(ctx.now()).toISOString() });
