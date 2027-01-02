@@ -394,6 +394,30 @@ describe('controller focus beside what has scrolled away', () => {
     fireEvent.keyDown(close!, { key: 'ArrowDown' });
     expect(row).toHaveFocus();
   });
+
+  it('leaves a list row that is scrolled out of sight for last, except from inside the list', () => {
+    document.body.innerHTML =
+      '<button>Search</button><button>Collapse</button><div style="overflow-y: auto"><input type="range"><button>Row</button><button>Below</button></div>';
+    const [search, collapse, row, below] = document.querySelectorAll('button');
+    const hidden = document.querySelector('input')!;
+    const list = document.querySelector('div')!;
+    Object.defineProperties(list, { scrollHeight: { value: 900 }, clientHeight: { value: 140 } });
+    box(list, 496, 166, 340, 140);
+    box(search!, 732, 71, 44, 38);
+    box(collapse!, 782, 71, 44, 38);
+    box(hidden, 623, 78, 154, 26); // behind the panel's head, and its end is nearer than Search's
+    box(row!, 623, 180, 154, 26);
+    box(below!, 623, 400, 154, 26);
+    dispose = installControllerFocus();
+    collapse!.focus();
+
+    fireEvent.keyDown(collapse!, { key: 'ArrowLeft' });
+    expect(search).toHaveFocus();
+    fireEvent.keyDown(search!, { key: 'ArrowDown' });
+    expect(row).toHaveFocus();
+    fireEvent.keyDown(row!, { key: 'ArrowDown' });
+    expect(below).toHaveFocus();
+  });
 });
 
 describe('controller focus over controls that overlap', () => {
