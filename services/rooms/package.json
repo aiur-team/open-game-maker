@@ -14,7 +14,7 @@
     "build": "tsc -b",
     "dev": "tsx src/main.ts",
     "lint": "eslint src test vitest.config.ts",
-    "pretest": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/health --filter @ogm/room-protocol build",
+    "pretest": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/health --filter @ogm/iframe-bridge --filter @ogm/room-protocol build",
     "pretypecheck": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/health --filter @ogm/room-protocol build",
     "start": "node dist/main.js",
     "test": "vitest run",
