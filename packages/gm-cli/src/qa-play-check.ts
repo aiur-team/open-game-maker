@@ -1,3 +1,5 @@
+import { controlsFor } from '@ogm/contracts/input';
+
 import { nudged } from './qa-play-blend.js';
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
 import { stateMoved, type StateInputChange } from './qa-play-state.js';
@@ -132,17 +134,15 @@ export function startsInPlay(manifest: PlayManifest): boolean {
   return manifest.playArea !== false && manifest.playArea?.directToPlay === true;
 }
 
-/** The host must draw a move stick when the game's gameplay layout has one, and so has the one for a sideways screen. */
-export function expectsHostStick(manifest: PlayManifest): boolean {
+/** The gameplay layout of this screen's shape determines whether the host must draw a move stick. */
+export function expectsHostStick(manifest: PlayManifest, landscape = false): boolean {
   if (manifest.inputs?.touch === 'self') return false;
   const controls = manifest.inputs?.controls;
   if (controls) {
-    const sets = [controls.gameplay, controls[controls.gameplay?.landscape ?? 'gameplay']];
-    return sets.every((set) => set?.layout !== 'tap' && set?.stick === 'move');
+    const set = controlsFor(controls, landscape).gameplay;
+    return set?.layout !== 'tap' && set?.stick === 'move';
   }
-  return (
-    !manifest.inputs?.touchGroups && manifest.inputs?.touch !== 'self' && manifest.inputs?.actions?.move === 'stick'
-  );
+  return !manifest.inputs?.touchGroups && manifest.inputs?.actions?.move === 'stick';
 }
 
 /** The key bound to a move, rightward first: one step of the player when the host draws no stick. */
