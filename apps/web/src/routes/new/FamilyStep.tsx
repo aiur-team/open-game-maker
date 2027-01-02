@@ -68,12 +68,13 @@ function LookChoice({
   const [failure, setFailure] = useState<{ image: string; revision: number }>();
   const image = family.thumbnail?.url ?? `/api/catalog/style-families/${encodeURIComponent(family.id)}/thumbnail`;
   const packCountLabel = `${family.packCount} ${family.packCount === 1 ? 'pack' : 'packs'}`;
+  const name = pack ? `${family.label} · ${pack}` : family.label;
   return (
     <LookTile
       data-style-family={family.id}
-      label={family.label}
-      aria-label={family.label}
-      aria-description={pack ? `${pack}, ${packCountLabel}` : packCountLabel}
+      label={name}
+      aria-label={name}
+      aria-description={packCountLabel}
       art={
         <>
           {failure?.image === image && failure.revision === catalogRevision ? (
