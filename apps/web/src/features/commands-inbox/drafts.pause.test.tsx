@@ -18,13 +18,20 @@ const command = {
 } as unknown as GameCommand;
 
 let puts: { note?: string; keepalive?: boolean }[] = [];
+/** Answers the saves that wait, oldest first; without it each is answered at once. */
+let held: ((status: number) => void)[] | undefined;
 beforeEach(() => {
   puts = [];
+  held = undefined;
   vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
     if (init?.method !== 'PUT') return Response.json({ drafts: [] });
     const { deck } = JSON.parse(String(init.body)) as { deck: { note?: string } };
     puts.push({ note: deck.note, ...(init.keepalive && { keepalive: true }) });
-    return new Response(null, { status: 204 });
+    if (!held) return new Response(null, { status: 204 });
+    return new Promise<Response>((resolve, reject) => {
+      held!.push((status) => resolve(new Response(null, { status })));
+      init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')));
+    });
   });
 });
 afterEach(() => {
@@ -80,4 +87,53 @@ it('saves a vote at once, with the words typed just before it', async () => {
   expect(puts).toEqual([{ note: 'Calm' }]);
   await pass(1_000);
   expect(puts).toHaveLength(1);
+});
+
+it('sends the newest words on leaving, and nothing older after them', async () => {
+  const { type } = await open();
+  held = [];
+  type('one');
+  await pass(500);
+  type('one two');
+  await pass(500);
+  expect(puts.map(({ note }) => note)).toEqual(['one']);
+  type('one two three');
+  act(() => void window.dispatchEvent(new Event('pagehide')));
+  for (const answer of held) answer(204);
+  await pass(1_000);
+  expect(puts.map(({ note }) => note)).toEqual(['one', 'one two three']);
+});
+
+it('saves the newest words once the save before them is done', async () => {
+  const { type } = await open();
+  held = [];
+  type('one');
+  await pass(500);
+  type('one two');
+  await pass(500);
+  type('one two three');
+  await pass(500);
+  held[0]!(204);
+  await pass(0);
+  expect(puts.map(({ note }) => note)).toEqual(['one', 'one two three']);
+});
+
+it('tries a failed save again on leaving', async () => {
+  const { type } = await open();
+  held = [];
+  type('one');
+  await pass(500);
+  held[0]!(503);
+  await pass(1_000);
+  expect(puts).toHaveLength(1);
+  act(() => void window.dispatchEvent(new Event('pagehide')));
+  expect(puts.at(-1)).toEqual({ note: 'one', keepalive: true });
+});
+
+it('saves a note still being typed when the review is sent', async () => {
+  const { type } = await open();
+  type('Send this');
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  await pass(0);
+  expect(puts).toEqual([{ note: 'Send this' }]);
 });

@@ -65,7 +65,7 @@ export function useDeckDraft(command: GameCommand): [DeckState, (action: DeckAct
 
 // A response may arrive after the deck was closed or the signed-in creator changed.
 export function beginDeckSend(command: GameCommand): string {
-  saveWaitingDrafts();
+  saveUnsaved();
   const key = draftKey(command);
   const token = crypto.randomUUID();
   useDraftStore.setState((store) => {
@@ -217,64 +217,83 @@ function serverDeck(deck: DeckState, picture?: string): ReviewDraftDeck {
   };
 }
 
-// What the server last holds for each draft, so a render that changed nothing saves nothing, and each draft's saves
-// queued in order so an older vote never lands after a newer one.
+// What the server last holds for each draft, so a render that changed nothing saves nothing. One save of a draft is under
+// way at a time, and the next one takes the draft as it is by then, so an older vote never lands after a newer one.
 const saved = new Map<string, string>();
-const queues = new Map<string, Promise<unknown>>();
+type Flight = { signature: string; leaving: boolean; stop: AbortController };
+const flights = new Map<string, Flight>();
+/** Drafts the server does not have for certain: still being typed, under way, or failed. */
+const unsaved = new Map<string, { gameId: string; command: GameCommand; timer?: ReturnType<typeof setTimeout> }>();
+const NOTHING = JSON.stringify(serverDeck(initialDeck()));
 
 const draftsPath = (gameId: string) => `/games/${encodeURIComponent(gameId)}/review-drafts`;
 
 /** Words still being typed: one save after a pause instead of one for each letter (#4925). */
 const PAUSE_MS = 500;
-const waiting = new Map<string, { gameId: string; command: GameCommand; timer: ReturnType<typeof setTimeout> }>();
 
 function saveSoon(gameId: string, command: GameCommand): void {
   const key = draftKey(command);
-  clearTimeout(waiting.get(key)?.timer);
-  waiting.set(key, { gameId, command, timer: setTimeout(() => saveDraft(gameId, command), PAUSE_MS) });
+  clearTimeout(unsaved.get(key)?.timer);
+  // Dictation can add its last words when the page is already hidden.
+  if (document.visibilityState === 'hidden') return saveDraft(gameId, command, true);
+  unsaved.set(key, { gameId, command, timer: setTimeout(() => saveDraft(gameId, command), PAUSE_MS) });
 }
 
-/** Saves what waits for a pause. With `leaving` the page may be gone at once, so the save outlives it. */
-export function saveWaitingDrafts(leaving = false): void {
-  for (const { gameId, command } of [...waiting.values()]) saveDraft(gameId, command, leaving);
+/** Saves what the server does not have yet. With `leaving` the page may be gone at once, so the save outlives it. */
+function saveUnsaved(leaving = false): void {
+  for (const { gameId, command } of [...unsaved.values()]) saveDraft(gameId, command, leaving);
 }
 
 /** A note still being typed is saved before its card closes, gives way to another, or goes with the page. */
 function useSaveOnLeave(): void {
   useEffect(() => {
-    const gone = () => saveWaitingDrafts(true);
+    const gone = () => saveUnsaved(true);
     const hidden = () => document.visibilityState === 'hidden' && gone();
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', gone);
     return () => {
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', gone);
-      saveWaitingDrafts();
+      saveUnsaved();
     };
   }, []);
 }
 
+const currentDeck = (key: string) => {
+  const { deck, picture } = useDraftStore.getState().drafts[key] ?? EMPTY;
+  return serverDeck(deck, picture);
+};
+
 export function saveDraft(gameId: string, command: GameCommand, leaving = false): void {
   const key = draftKey(command);
-  clearTimeout(waiting.get(key)?.timer);
-  waiting.delete(key);
-  const { deck, picture } = useDraftStore.getState().drafts[key] ?? EMPTY;
-  const body = serverDeck(deck, picture);
-  const signature = JSON.stringify(body);
-  if ((saved.get(key) ?? JSON.stringify(serverDeck(initialDeck()))) === signature) return;
-  saved.set(key, signature);
-  const send = () =>
-    api(`${draftsPath(gameId)}/${encodeURIComponent(key)}`, {
-      ...{ method: 'PUT', json: { deck: body } },
-      ...(leaving && { keepalive: true }),
-    });
-  const before = queues.get(key) ?? Promise.resolve();
-  // A page that is going cannot wait for the save before this one.
-  const sent = (leaving ? send() : before.then(send)).catch(() => {
-    // The vote stays in this tab's draft; the next vote saves the whole deck again.
-    if (saved.get(key) === signature) saved.delete(key);
-  });
-  queues.set(key, leaving ? Promise.all([before, sent]) : sent);
+  clearTimeout(unsaved.get(key)?.timer);
+  unsaved.set(key, { gameId, command });
+  const deck = currentDeck(key);
+  const signature = JSON.stringify(deck);
+  const before = flights.get(key);
+  // Its end saves what changed meanwhile. A page that is going cannot wait for it, and sends the newest in its place.
+  if (before && (!leaving || (before.leaving && before.signature === signature))) return;
+  if (!before && (saved.get(key) ?? NOTHING) === signature) return void unsaved.delete(key);
+  before?.stop.abort();
+  const flight: Flight = { signature, leaving, stop: new AbortController() };
+  flights.set(key, flight);
+  const ended = (holds: string) => {
+    if (flights.get(key) !== flight) return;
+    flights.delete(key);
+    saved.set(key, holds);
+    const typing = unsaved.get(key)?.timer !== undefined;
+    if (typing) return;
+    // A vote that failed to save stays in this tab's draft, and goes with the next change or on leaving.
+    if (JSON.stringify(currentDeck(key)) !== signature) saveDraft(gameId, command);
+    else if (holds === signature) unsaved.delete(key);
+  };
+  void api(`${draftsPath(gameId)}/${encodeURIComponent(key)}`, {
+    ...{ method: 'PUT', json: { deck }, signal: flight.stop.signal },
+    ...(leaving && { keepalive: true }),
+  }).then(
+    () => ended(signature),
+    () => ended('unknown'),
+  );
 }
 
 // The server's drafts fill in any question this tab has not touched yet, so votes cast elsewhere come back. A question
@@ -331,9 +350,9 @@ export function useServerDrafts(gameId: string) {
 
 // Drafts are the signed-in creator's own: signing out clears them so the next person on the device starts clean.
 export function resetReviewDrafts(): void {
-  for (const { timer } of waiting.values()) clearTimeout(timer);
-  waiting.clear();
+  for (const { timer } of unsaved.values()) clearTimeout(timer);
+  unsaved.clear();
   useDraftStore.setState({ drafts: {} });
   saved.clear();
-  queues.clear();
+  flights.clear();
 }
