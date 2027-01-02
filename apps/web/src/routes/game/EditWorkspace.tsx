@@ -342,9 +342,10 @@ export function GameEditWorkspace({
         barUntilSent={barUntilSent}
         hasSent={hasSent}
         change={
-          conversation.job && (
+          (conversation.job || (editing && !chatDisabledReason)) && (
             <EditChange
-              key={conversation.job.id}
+              key={conversation.job?.id}
+              gameId={conversation.gameId}
               job={conversation.job}
               folded={reviewFolded}
               onReviewOpen={setReviewOpen}

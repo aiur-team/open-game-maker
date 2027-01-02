@@ -1,0 +1,79 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router';
+
+import { GlassEditorGoingLive, GlassEditorLive, GlassEditorNotLive } from '../../components/glass/GlassEditorRelease';
+import { api } from '../../lib/api/client';
+import { timeAgo } from '../../lib/time-ago';
+import { PROMOTION_WAITS } from '../review/usePromotionStep';
+
+type Step = 'queued' | 'merging' | 'publishing' | 'promoting';
+/** What the studio says about the newest change of the editor's chat that was sent to players (#4981). */
+export type ChangeRelease = {
+  roundId: string;
+  jobId: string;
+  title: string;
+  step: Step | 'live' | 'failed';
+  version?: string;
+  liveAt?: string;
+  failedStep?: Step;
+  mayRetry?: boolean;
+  waitsFor?: keyof typeof PROMOTION_WAITS;
+  playersHave?: string;
+};
+
+const gameUrl = (gameId: string) => `/games/${encodeURIComponent(gameId)}`;
+const releaseKey = (gameId: string, creatorId?: string) => ['change-release', gameId, creatorId];
+
+export function useChangeRelease(gameId: string, creatorId: string | undefined) {
+  return useQuery({
+    queryKey: releaseKey(gameId, creatorId),
+    enabled: !!creatorId,
+    queryFn: () => api<{ change?: ChangeRelease | null }>(`${gameUrl(gameId)}/change-release`),
+    refetchInterval: ({ state }) => (state.error ? false : 10_000),
+    retry: false,
+  }).data?.change;
+}
+
+const DONE: Record<Step, number> = { queued: 1, merging: 1, publishing: 2, promoting: 3 };
+const STOPPED: Record<Step, string> = {
+  queued: 'The change could not be merged.',
+  merging: 'The change could not be merged.',
+  publishing: 'The upload to prod stopped.',
+  promoting: 'The last step to prod stopped.',
+};
+
+/** An approved change of the editor's chat on its way to players, with them, or stopped (EditorReviewLoop.dc.html). */
+export function EditRelease({ gameId, change }: { gameId: string; change: ChangeRelease }) {
+  const queries = useQueryClient();
+  const { search } = useLocation();
+  const retry = useMutation({
+    mutationFn: () =>
+      api(`${gameUrl(gameId)}/review-rounds/${encodeURIComponent(change.roundId)}/promotion/retry`, { method: 'POST' }),
+    onSettled: () => queries.invalidateQueries({ queryKey: releaseKey(gameId).slice(0, 2) }),
+  });
+  const { title, step, version, liveAt, waitsFor } = change;
+  if (step === 'live') {
+    const since = [version && `v${version}`, liveAt && timeAgo(liveAt)].filter(Boolean).join(' · ');
+    return <GlassEditorLive title={title} version={since} playUrl={`/g/${encodeURIComponent(gameId)}?mode=play`} />;
+  }
+  if (step === 'failed') {
+    const at = change.failedStep ?? 'publishing';
+    /* When the last step stops, nobody here knows which version players got. */
+    const still = at !== 'promoting' && change.playersHave ? ` Prod still runs v${change.playersHave}.` : '';
+    const report = new URLSearchParams(search);
+    report.set('menu', 'bug');
+    return (
+      <GlassEditorNotLive
+        title={title}
+        reason={retry.isError ? 'It could not start again. Try again in a moment.' : `${STOPPED[at]}${still}`}
+        retrying={retry.isPending}
+        onRetry={change.mayRetry ? () => retry.mutate() : undefined}
+        reportTo={`?${report}`}
+      />
+    );
+  }
+  const last = waitsFor ? PROMOTION_WAITS[waitsFor] : 'Live on prod';
+  /* A listed game waits before its upload, with nothing uploading meanwhile. */
+  const steps = ['Approved', 'Merged', ...(waitsFor ? [] : ['Uploading new files']), last];
+  return <GlassEditorGoingLive title={title} steps={steps} done={waitsFor ? 2 : DONE[step]} />;
+}

@@ -154,7 +154,7 @@ export function StudioMenu() {
   const bugDraft = useBugDraft();
   const [deck, setDeck] = useOwnedDecisionDeck(commandPrincipal, session?.session?.id, decisions.denied);
   const [questions, setQuestions] = useState<{ creatorId: string; session: QueuedSession }>();
-  // `/all?menu=reviews[&review=<card>]` (#2275) opens the Tasks list, and that card, for the creator signed in.
+  // `/all?menu=reviews[&review=<card>]` (#2275) opens the Tasks list, and that card, for the creator signed in; `menu=bug` reports in the editor.
   const [tasksLink, setTasksLink] = useState<{ creatorId: string; card?: string }>();
   const navigate = useNavigate();
   const game = matchPath('/g/:gameId/*', location.pathname);
@@ -331,15 +331,16 @@ export function StudioMenu() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (!libraryMenu || params.get('menu') !== 'reviews' || !canCreate || !creatorId) return;
     const card = params.get('review');
-    setTasksLink({ creatorId, ...(card ? { card } : {}) });
+    if (isEdit && params.get('menu') === 'bug') setSheet('bug');
+    else if (!libraryMenu || params.get('menu') !== 'reviews' || !canCreate || !creatorId) return;
+    else setTasksLink({ creatorId, ...(card ? { card } : {}) });
     setOpen(true);
     params.delete('menu');
     params.delete('review');
     const search = params.toString();
     void navigate({ search: search ? `?${search}` : '', hash: location.hash }, { replace: true });
-  }, [canCreate, creatorId, libraryMenu, location.hash, location.search, navigate, setOpen]);
+  }, [canCreate, creatorId, isEdit, libraryMenu, location.hash, location.search, navigate, setOpen]);
 
   const linkMenuOpen = useRef(false);
   useEffect(() => {
