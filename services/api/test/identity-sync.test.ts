@@ -170,5 +170,38 @@ describe('prod to studio identity sync', () => {
     expect(await write.json()).toEqual({ error: 'identity_from_prod' });
     const invite = await studio.app.request('/api/v1/invites', { method: 'POST', body: '{}' });
     expect(invite.status).toBe(409);
+    for (const method of ['PUT', 'DELETE'])
+      expect((await studio.app.request('/api/v1/games/g_shared/owners/u_ann', { method })).status).toBe(409);
   });
+});
+
+it('copies further owners, and keeps its own beside a prod that does not know them yet (#5063)', async () => {
+  const { prod, studio, pull } = await setup();
+  const owns = (side: Side, game: string, user: string) =>
+    side.sql('INSERT INTO game_owners (game_id, user_id, added_by, added_at) VALUES (?, ?, ?, ?)', game, user, 'x', at);
+  addUser(prod, 'u_ann', 'ann@example.test');
+  addUser(studio, 'u_bo', 'bo@example.test');
+  addUser(prod, 'u_bo', 'bo@example.test');
+  owns(studio, 'g_draft', 'u_bo');
+  owns(studio, 'g_shared', 'u_bo');
+  const current = vi.mocked(globalThis.fetch).getMockImplementation()!;
+  vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+    const body = (await (await current(input, init)).json()) as { rows: { game_owners?: unknown } | null };
+    delete body.rows?.game_owners;
+    return Response.json(body);
+  });
+  const copied = () => rows(studio, 'SELECT game_id, user_id FROM game_owners ORDER BY game_id, user_id');
+  expect(await pull()).toMatchObject({ changed: true });
+  expect(copied()).toEqual([
+    { game_id: 'g_draft', user_id: 'u_bo' },
+    { game_id: 'g_shared', user_id: 'u_bo' },
+  ]);
+
+  vi.mocked(globalThis.fetch).mockImplementation(current);
+  owns(prod, 'g_shared', 'u_ann');
+  await pull();
+  expect(copied()).toEqual([
+    { game_id: 'g_draft', user_id: 'u_bo' },
+    { game_id: 'g_shared', user_id: 'u_ann' },
+  ]);
 });
