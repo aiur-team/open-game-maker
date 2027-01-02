@@ -28,8 +28,9 @@ export class Level extends Phaser.Scene {
     const context = getGameContext();
     this.playerViews.clear();
     this.walkerViews.clear();
+    const top = context.places.top();
     const levelWidth = context.design.globals['level.width'];
-    this.data.set('level.bounds', { x: 0, y: 0, width: levelWidth, height: 480 });
+    this.data.set('level.bounds', { x: 0, y: top, width: levelWidth, height: 480 - top });
 
     if (context.sceneryAssets) {
       const loader = context.sceneryAssets;
@@ -125,6 +126,7 @@ export class Level extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const context = getGameContext();
+    context.places.settle();
     this.syncViews(context);
     this.applyCamera(context);
     this.cameraRigs?.update(delta / 1000, [

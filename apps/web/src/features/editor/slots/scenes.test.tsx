@@ -323,6 +323,24 @@ describe('a new scene', () => {
     expect(search).toBe('?mode=edit&v=b_side');
   });
 
+  it('is for a 2D game too that says its scenes are seen from the side, when its build opens them', async () => {
+    const [chip] = map.subcategories;
+    const side = {
+      categories: [{ ...map, subcategories: [{ ...chip!, view: 'side' }] }] as (typeof map)[],
+      manifest: { dimension: '2d' } as Options['manifest'],
+    };
+    const { unmount } = renderScenes({ ...side, categories: [map] });
+    await screen.findByRole('button', { name: /^Attic/u });
+    expect(screen.queryByRole('button', { name: 'New scene' }), 'its list does not say so').toBeNull();
+    unmount();
+    renderScenes(side);
+    await waitFor(() => expect(button('New scene')).toBeEnabled());
+    cleanup();
+    renderScenes({ ...side, state: { sceneLoading: undefined } });
+    await screen.findByRole('button', { name: /^Attic/u });
+    expect(screen.queryByRole('button', { name: 'New scene' })).toBeNull();
+  });
+
   it('is only for a 3D game whose build opens scenes, outside a room', async () => {
     renderScenes({ state: { sceneLoading: undefined } });
     await screen.findByRole('button', { name: /^Attic/u });

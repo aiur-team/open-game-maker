@@ -1,5 +1,6 @@
 import { cellAt, cellCenter, gridAt, sceneExtent } from '@gm/sdk/iso';
 import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type ScenePackAdapter } from '@ogm/contracts/browser';
+import type { Cell } from './edit';
 import type { MapPack, SceneDrawPiece } from './pack';
 import { ELEVATION_PIXELS_PER_UNIT } from './model-projection';
 
@@ -11,6 +12,27 @@ export const modelSceneAdapter: ScenePackAdapter = {
   snap: ({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }),
   brushes: () => [],
 };
+
+const SIDE_CELL = 64;
+
+/** The pack for a level seen from the side: square cells, and a higher one is further up. */
+export function fromTheSide(pack: MapPack): MapPack {
+  const center = ({ x, y }: Cell) => ({ x: (x + 0.5) * SIDE_CELL, y: (y + 0.5) * SIDE_CELL });
+  return {
+    ...pack,
+    isFixed: true,
+    cellCenter: (_, cell) => center(cell),
+    cellAt({ bounds }, point) {
+      const [x, y] = [Math.floor(point.x / SIDE_CELL), Math.floor(point.y / SIDE_CELL)];
+      const isOutside = bounds && (x < 0 || y < 0 || x >= bounds.width || y >= bounds.height);
+      return isOutside ? undefined : { x, y };
+    },
+    extent({ bounds: { width, height } = { width: 16, height: 16 } }) {
+      return { left: 0, top: 0, width: width * SIDE_CELL, height: height * SIDE_CELL };
+    },
+    draw: (doc) => pack.draw(doc).map((piece) => ({ ...piece, center: center(piece) })),
+  };
+}
 
 export function modelPack(doc: SceneDoc): MapPack {
   let layer = Object.entries(doc.layers).find(([, value]) => value.kind === 'objects' && value.visible !== false)?.[0];

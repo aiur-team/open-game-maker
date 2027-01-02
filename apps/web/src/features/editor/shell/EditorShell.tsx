@@ -33,6 +33,7 @@ import { loadSnapPrefs, saveSnapPrefs } from '../SnapPrefs';
 import { PlayPanel } from '../play/PlayPanel';
 import { usePlayMark } from '../play/PlayAnswer';
 import { showsTests } from '../test-values';
+import { ownLevelCategory, useOwnLevel } from '../scenes/own-level';
 import { showsScenes } from '../scenes/use-waiting-scenes';
 import {
   EditorShellContext,
@@ -77,8 +78,9 @@ const canSetControls = ({ manifest, session }: GameEditorProps) =>
   session.buildId !== NO_BUILD_ID;
 
 /** Which category, chip, gear and thing are open. Each category keeps its last chip. `scene` is the address's. */
-function useEditorPlace(categories: readonly EditorCategory[], scene: string | undefined) {
-  const [categoryId, setCategoryId] = useState<string>();
+function useEditorPlace(gameId: string, categories: readonly EditorCategory[], scene: string | undefined) {
+  const [categoryId, setCategoryId] = useState(() => ownLevelCategory(gameId, scene));
+  const goAlong = useOwnLevel(gameId, categories, scene);
   const [chips, setChips] = useState<Record<string, readonly string[]>>({});
   const [settings, openSettings] = useState<'scene' | 'category'>();
   const [thing, openProperties] = useState<EditorThing>();
@@ -102,6 +104,7 @@ function useEditorPlace(categories: readonly EditorCategory[], scene: string | u
     if (path.length > 0 || category?.id === id) setChips((current) => ({ ...current, [id]: path }));
     setCategoryId(id);
     show(id);
+    goAlong(id);
   };
   return {
     category,
@@ -133,7 +136,7 @@ export function EditorShell({
   const controls = useMemo(() => withHostControls(manifestControls(manifest)), [manifest]);
   const categories = (manifest.editorCategories ?? []).filter(({ id }) => editor.panelState?.[id]?.visible !== false);
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
-  const { group, chip, ...place } = useEditorPlace(categories, scene);
+  const { group, chip, ...place } = useEditorPlace(gameId, categories, scene);
   const { category, settings, thing, openProperties } = place;
   const sceneOpen = showsScenes(category) && scene !== undefined && slots.sceneSettings !== undefined;
   const hasSettings = (of: EditorCategory | undefined) =>

@@ -99,6 +99,26 @@ export const manifest: GameManifest = {
       settings: { controls: ['level.width'] },
     },
     {
+      /* What the creator draws here is read in places.ts, by the ids of these items. */
+      id: 'map',
+      label: 'Map',
+      icon: 'bricks',
+      canvas: 'scene',
+      subcategories: [
+        { id: 'places', label: 'Places', kind: 'scenes', pool: { label: 'In the game' }, view: 'side' },
+        {
+          id: 'pieces',
+          label: 'Pieces',
+          kind: 'assets',
+          brush: true,
+          items: [
+            { id: 'platform', label: 'Platform', block: { color: '#727c91', height: 0 } },
+            { id: 'start', label: 'Start', block: { color: '#e5a34d', height: 0 } },
+          ],
+        },
+      ],
+    },
+    {
       id: 'arena',
       label: 'Arena',
       icon: 'swords-crossed',

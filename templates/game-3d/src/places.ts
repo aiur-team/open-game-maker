@@ -1,3 +1,4 @@
+import { readScenePool, sceneFinder, type PooledScene } from '@gm/sdk/core';
 import { isFree } from '@gm/sdk/motion';
 import type { HostApi, SceneDoc, SceneHead, SceneRef } from '@ogm/contracts';
 
@@ -50,6 +51,10 @@ export function createPlaces() {
       if (!stays(player)) players[player.id] = spawnPlayer(place.plan, player.playerIndex, player.id);
   };
 
+  let find: (scene: string) => void = () => undefined;
+  const asPlace = ({ from, doc }: PooledScene): Place => ({ key: doc.scene, doc, plan: planOf(doc), from });
+  const learn = (one: Place) => !refusal(one.plan) && known.set(one.key, one);
+
   const isFreeHere = ({ position: [x, , y] }: PlayerState) => isFree({ x, y, radius: PLAYER_RADIUS }, { boxes });
 
   return {
@@ -100,17 +105,18 @@ export function createPlaces() {
       toStarts(saved, (player) => !!there && isFreeHere(player));
       return saved;
     },
+    /** As the host of the room says. Everybody stays where it has them, also while its place can't be had here. */
+    follow(snapshot: GameSave): GameSave {
+      const there = known.get(snapshot.place);
+      if (there) show(there);
+      else find(snapshot.place!);
+      return snapshot;
+    },
     /** Reads every place the creator put into the game, and goes to one of them. Answers with its id. */
-    async read({ scenes, rng }: HostApi): Promise<string | undefined> {
-      const pool = (await scenes?.list().catch(() => undefined)) ?? [];
-      const read = async ({ scene, rev, hash }: SceneRef): Promise<Place> => {
-        const { doc } = await scenes!.read({ scene, rev, hash });
-        return { key: doc.scene, doc, plan: planOf(doc), from: { scene, rev, hash } };
-      };
-      const places = await Promise.all(pool.map((entry) => read(entry).catch(() => undefined)));
-      const playable = places.filter((one) => one !== undefined).filter((one) => !refusal(one.plan));
-      for (const one of playable) known.set(one.key, one);
-      const first = playable[playable.length > 1 ? rng.int(playable.length) : 0];
+    async read(host: HostApi): Promise<string | undefined> {
+      find = sceneFinder(host, (one) => learn(asPlace(one)));
+      const playable = (await readScenePool(host)).map(asPlace).filter(learn);
+      const first = playable[playable.length > 1 ? host.rng.int(playable.length) : 0];
       if (first) show(first);
       return first?.key;
     },

@@ -1,5 +1,5 @@
 import type { SceneDoc } from '@ogm/contracts';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { pointOf } from '@ogm/contracts/browser';
 
@@ -60,6 +60,31 @@ it('goes on in the place of a save that comes later, and on a start when that pl
   const later = await running(undefined, { scenes: pool(...places) });
   later.instance.restore(saved);
   expect(later.instance.serialize()).toEqual(saved);
+});
+
+it('keeps a room’s positions and its place while a guest cannot read that one, and reads it again', async () => {
+  vi.useFakeTimers();
+  const scenes = pool(drawn(['s###'], 'one'));
+  const host = await running(undefined, { scenes });
+  host.run(20);
+  const snapshot = host.instance.net!.snapshot();
+  const list = vi.fn(scenes.list).mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('offline'));
+  const guest = await running(undefined, { scenes: { ...scenes, list } });
+  const plans: number[] = [];
+  guest.controller.onPlace(({ cells }) => void plans.push(cells.length));
+  const receive = async () => {
+    for (let index = 0; index < 20; index += 1) guest.instance.net!.applySnapshot(structuredClone(snapshot));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(guest.instance.net!.snapshot()).toEqual(snapshot);
+  };
+  await receive();
+  expect(list, 'once for all of them').toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(5000);
+  await receive();
+  await receive();
+  expect(plans, 'its own room, then the one of the host').toEqual([plans[0], 4]);
+  expect(list).toHaveBeenCalledTimes(3);
+  vi.useRealTimers();
 });
 
 it('plays in its own room when no place can be had', async () => {

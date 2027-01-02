@@ -10,6 +10,7 @@ import { usePanelNavigation } from '../panel-navigation';
 import { useEditorShell, type EditorShell } from '../shell';
 import { usePlacedThings } from '../tools/placed-things';
 import { useItemPictures } from './approved-assets';
+import { useSide } from '../map/use-pack';
 import { itemAttachment, type Item } from './cards';
 
 /** Puts assets and things into the next message, over the words in the bar. Nothing while the chat cannot change the game. */
@@ -56,8 +57,9 @@ export function useThing(id: string | undefined, piece: string | undefined): Ass
   const own = declaredItem(category ? [category, ...categories] : categories, (declared) =>
     piece === undefined ? declared.id === item : declared.asset === piece,
   );
+  const side = useSide();
   const pictures = useItemPictures(gameId, own ? [own.item] : undefined);
-  if (own) return itemAttachment(own.category, own.chip, own.item, pictures);
+  if (own) return itemAttachment(own.category, own.chip, own.item, pictures, side);
   return asset && asBrowserItem(asset);
 }
 

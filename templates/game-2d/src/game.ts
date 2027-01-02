@@ -5,12 +5,11 @@ import { z } from 'zod';
 import { createArena, type Arena } from './arena.js';
 import { controls, manifest } from './manifest.js';
 import { pieceFits, piecesAt, redrawsLevel } from './pieces.js';
+import { createPlaces, placeHooks, type Places } from './places.js';
 import {
   addPlayer,
   applyInput,
   createSimulation,
-  platformsFromDesign,
-  restoreSimulation,
   serializeSimulation,
   startsOf,
   stepSimulation,
@@ -92,6 +91,8 @@ export interface TemplateContext {
   paused: boolean;
   disposed: boolean;
   arena: Arena;
+  /** The levels made on the map, and the game's own. */
+  places: Places;
   lifecycle?: {
     pause(): void;
     resume(): void;
@@ -175,9 +176,9 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
   designSchema,
   controls,
   async mount(host, initialDesign, save): Promise<GameInstance<PlatformDesign, PlatformSave>> {
-    const context: TemplateContext = {
+    const context = {
       design: structuredClone(initialDesign),
-      state: save ? restoreSimulation(initialDesign, save.data) : createSimulation(initialDesign),
+      state: createSimulation(initialDesign),
       paused: false,
       disposed: false,
       arena: createArena(host),
@@ -188,8 +189,11 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         stepSimulation(context.state, context.design, dt);
         context.arena.step(context.state, context.design, dt);
       },
-    };
+    } as TemplateContext;
+    context.places = createPlaces(context);
     activeContext = context;
+    await context.places.read(host);
+    if (save) context.places.goOn(save.data);
 
     return {
       pause() {
@@ -207,23 +211,17 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         if (activeContext === context) activeContext = undefined;
       },
       applyDesign(next: PlatformDesign, patches: Patch[]) {
-        const startsMoved = JSON.stringify(startsOf(next)) !== JSON.stringify(startsOf(context.design));
-        context.design = structuredClone(next);
-        context.state.platforms = platformsFromDesign(next);
-        if (startsMoved)
-          for (const { playerIndex, id } of [...context.state.players.values()])
-            addPlayer(context.state, next, playerIndex, id);
+        context.places.setDesign(structuredClone(next));
         context.updateScenery?.();
         context.updateMusic?.();
         const restart = patches.some(redrawsLevel);
-        if (restart) context.lifecycle?.restartScene({ width: next.globals['level.width'] });
+        if (restart) context.lifecycle?.restartScene({ width: context.design.globals['level.width'] });
         return restart ? 'restart-scene' : 'live';
       },
       rewinds: true, // The whole simulation is in the save, so the editor can offer "Again".
       serialize: () => ({ saveSchemaVersion: 1, data: serializeSimulation(context.state) }),
-      restore(saved) {
-        context.state = restoreSimulation(context.design, saved.data);
-      },
+      restore: (saved) => context.places.goOn(saved.data),
+      ...placeHooks(context.places),
       migrate(previous) {
         const data = previous.data as Partial<SerializedSimulation>;
         return {
@@ -231,6 +229,7 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
           data: {
             tick: Number.isInteger(data.tick) && Number(data.tick) >= 0 ? Number(data.tick) : 0,
             players: Array.isArray(data.players) ? structuredClone(data.players) : [],
+            ...(typeof data.place === 'string' && { place: data.place }),
           },
         };
       },
@@ -295,7 +294,7 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
           }
         }
         const [x, y] = pose.position;
-        if (prefab === 'walker') return context.arena.fits(x, y, context.design);
+        if (prefab === 'walker') return context.arena.fits(x, y, context.design, context.places.top());
         return pieceFits(context, prefab, x, y);
       },
       net: {
@@ -312,7 +311,7 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
           return { tick: context.state.tick, state: serializeSimulation(context.state) };
         },
         applySnapshot(snapshot) {
-          context.state = restoreSimulation(context.design, snapshot.state as SerializedSimulation);
+          context.places.follow(snapshot.state as SerializedSimulation);
         },
         hud(playerIndex) {
           const player = context.state.players.get(playerIndex);

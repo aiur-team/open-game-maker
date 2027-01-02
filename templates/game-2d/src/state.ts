@@ -34,11 +34,14 @@ export interface SimulationState {
   players: Map<number, PlayerState>;
   platforms: Platform[];
   inputs: Map<number, PlayerInput>;
+  /** The level of the map they are in. Without one they are in the game's own. */
+  place?: string;
 }
 
 export interface SerializedSimulation {
   tick: number;
   players: PlayerState[];
+  place?: string;
 }
 
 /** Where players begin: the first player at the first of them, and so on. */
@@ -131,6 +134,7 @@ export function serializeSimulation(state: SimulationState): SerializedSimulatio
     players: [...state.players.values()]
       .sort((left, right) => left.playerIndex - right.playerIndex)
       .map((player) => structuredClone(player)),
+    ...(state.place !== undefined && { place: state.place }),
   };
 }
 
@@ -140,6 +144,7 @@ export function restoreSimulation(design: PlatformDesign, saved: SerializedSimul
     players: new Map(),
     platforms: platformsFromDesign(design),
     inputs: new Map(),
+    ...(saved.place !== undefined && { place: saved.place }),
   };
   for (const player of saved.players) {
     state.players.set(player.playerIndex, structuredClone(player));

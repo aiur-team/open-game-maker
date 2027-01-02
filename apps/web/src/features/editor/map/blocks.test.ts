@@ -63,5 +63,7 @@ it('pictures each block on its card, so that two cards are told apart without re
   expect(shelf).toMatch(/^data:image\/svg/u);
   expect(ground).toMatch(/^data:image\/svg/u);
   expect(shelf).not.toBe(ground);
+  const aside = itemAttachment('yard', 'parts', editorItems(categories[0]!)[0]!, {}, true).image;
+  expect(aside, 'from the side as its map draws it').not.toBe(shelf);
   expect(gate, 'the icon of its chip stands in').toBeUndefined();
 });

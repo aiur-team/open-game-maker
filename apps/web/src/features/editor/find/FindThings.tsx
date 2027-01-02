@@ -6,6 +6,7 @@ import { CatalogueSearch, GlassBoardButton, GlassEditorTrack } from '../../../co
 import '../../../components/glass/glass-editor-find.css';
 import { CardPicture } from '../cards/CardPicture';
 import { useCanvasView } from '../canvas-view';
+import { useSide } from '../map/use-pack';
 import { itemAttachment } from '../place/cards';
 import { useItemPictures } from '../place/approved-assets';
 import { useSceneWork } from '../scenes/scene-work';
@@ -144,9 +145,10 @@ function useKindPictures(kinds: readonly Kind[]) {
   const { category, gameId } = useEditorShell();
   const cardOf = ({ asset, chip, kind, label }: Kind) =>
     chip?.items?.find(({ id }) => id === kind) ?? { id: kind, label, asset };
+  const side = useSide();
   const pictures = useItemPictures(gameId, kinds.map(cardOf));
   return (kind: Kind) => {
-    const { image, imageMode } = itemAttachment('', '', cardOf(kind), pictures);
+    const { image, imageMode } = itemAttachment('', '', cardOf(kind), pictures, side);
     return { image, imageMode, icon: kind.chip?.icon ?? category!.icon };
   };
 }

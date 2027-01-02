@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc } from '@ogm/contracts/browser';
+import { facingOf } from '../tools/scene-changes';
 import { packFor } from './pack';
 
 describe('3D map pack', () => {
@@ -41,6 +42,28 @@ describe('3D map pack', () => {
     expect(piece!.center.y).toBeGreaterThan(box.top);
     expect(piece!.center.x).toBeLessThan(box.left + box.width);
     expect(piece!.center.y).toBeLessThan(box.top + box.height);
+  });
+
+  it('has square cells for a level seen from the side, with the higher one further up', () => {
+    const doc: SceneDoc = {
+      ...{ schemaVersion: 1, game: 'game', scene: 'road', packAdapter: SCENE_MODEL_PACK_ADAPTER, hd2d: {} },
+      bounds: { width: 4, height: 3 },
+      layers: { objects: { kind: 'objects', order: 0 } },
+      objects: {
+        low: { asset: 'item:platform', layer: 'objects', pose: { x: 1, y: 2 } },
+        high: { asset: 'item:platform', layer: 'objects', pose: { x: 1, y: 0 } },
+      },
+    };
+    const pack = packFor(doc, {}, true)!;
+    const [high, low] = pack.draw(doc).map(({ center }) => center);
+    expect(high!.x).toBe(low!.x);
+    expect(high!.y).toBeLessThan(low!.y);
+    expect(pack.cellAt(doc, low!)).toEqual({ x: 1, y: 2 });
+    const { width, height } = pack.extent(doc);
+    expect(width / height).toBe(4 / 3);
+    expect(pack.cellAt(doc, { x: width + 1, y: 1 })).toBeUndefined();
+    expect(facingOf(pack, doc, 'object:low').ways, 'a platform has one way only').toEqual([]);
+    expect(facingOf(packFor(doc, {})!, doc, 'object:low').ways).toHaveLength(4);
   });
 
   it('chooses a visible paint layer or leaves room for a new one', () => {

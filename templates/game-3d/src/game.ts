@@ -233,7 +233,7 @@ export function createGame(): {
           },
           snapshot: () => ({ tick: state.tick, state: cloneSave(state) }),
           applySnapshot(snapshot) {
-            goOn(snapshot.state as GameSave);
+            state = places.follow(cloneSave(snapshot.state as GameSave));
           },
           hud(playerIndex) {
             const player = Object.values(state.players).find((candidate) => candidate.playerIndex === playerIndex);

@@ -427,7 +427,13 @@ at its door. It is called in edit mode and play follows, unless you return `refu
 last opened again.
 
 `host.scenes.list()` returns the game's pool with each scene's `fields`, and `host.scenes.read(entry)` the listed
-revision. Older hosts leave `fields` out.
+revision. Older hosts leave `fields` out. `readScenePool(host)` of `@gm/sdk/core` reads them all, without those it can't
+have. A guest whose host plays in a scene it lacks keeps the snapshot as it is, and asks for that scene with
+`sceneFinder`.
+
+A 2D game whose scenes are levels seen from the side says `view: 'side'` on its `kind: 'scenes'` chip. Its creator then
+gets New scene, and a map with square cells. Such a scene keeps its pieces in `objects`, with the item's id in
+`props.item` and the cell in `pose`; `templates/game-2d/src/places.ts` reads one.
 
 ### Live play and edit
 

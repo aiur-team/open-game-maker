@@ -191,6 +191,11 @@ const scenesSchema = z.looseObject({
   pool: z.looseObject({ label, note: label.optional() }),
   /** Without them a new scene is empty. */
   starts: startsSchema.optional(),
+  /**
+   * Its scenes are levels seen from the side: the map has square cells, and up is up. A 2D game that says so reads the
+   * scenes the editor makes, as every 3D game with scenes does, so its creator can start new ones.
+   */
+  view: z.literal('side').optional(),
   /** The settings of the open scene. The host adds its name and whether it is in the pool. */
   fields,
 });
