@@ -35,22 +35,20 @@ import {
   submitReapply,
   type DesignSnapshot,
 } from '../../features/editor/api';
+import * as Editor from '../../features/editor/lazy-editor';
+import type { EditorBar, GameEditorProps } from '../../features/editor/GameEditor';
 import { manifestControls } from '../../features/editor/manifest-controls';
-import { GameEditor, usesEditorShell, type EditorBar, type GameEditorProps } from '../../features/editor/GameEditor';
+import { useEditorKind } from '../../features/editor/use-editor-kind';
 import { HintStrip } from '../../features/editor/HintStrip';
 import { usePlayAfterSave } from '../../features/editor/play-after-save';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
-import { ReplayControls } from '../../features/editor/ReplayViewer';
 import { defaultsOf } from '../../features/editor/defaults-of';
 import { revertPanel } from '../../features/editor/panel-revert';
 import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
 import { persistAchievement } from '../../features/editor/hud/achievements-api';
 import { loadGameSettings } from '../../features/settings/useGameSettings';
 import { openInGame } from '../../features/editor/scenes/open-in-game';
-import { SceneStrip } from '../../features/editor/scenes/SceneStrip';
-import { AssetLibrary } from '../../features/editor/library/AssetLibrary';
 import { fallbackEditRequest, previewEditRequest } from '../../features/editor/fallback-request';
-import { GizmoOverlay } from '../../features/editor/GizmoOverlay';
 import { changeInstanceCount } from '../../features/editor/instanceCount';
 import {
   hidesHostPause,
@@ -59,7 +57,6 @@ import {
   type GameFrameState,
   type GameLoadMeasurement,
 } from '../../features/editor/frame';
-import { ReapplyCard } from '../../features/editor/ReapplyCard';
 import type { EditorSessionState } from '../../features/editor/session';
 import { useEditorSession } from '../../features/editor/use-editor-session';
 import { mountSceneryPreview } from '../../features/editor/scenery-preview';
@@ -93,7 +90,6 @@ import {
 } from '../../features/editor/transactions';
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
-import { MapEditor } from '../../features/editor/map/MapEditor';
 import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
 import { playsWithOthers, RoomLayer, roomLobby } from '../../features/room/RoomLayer';
 import { useGuestWait } from '../../features/room/useGuestWait';
@@ -1524,7 +1520,7 @@ export function GameScreen({
     savedRev: sessionView?.saved === 'saved' ? sessionView.headRev : undefined,
     onMode: requestRoomMode,
   });
-  const usesShell = useMemo(() => usesEditorShell(frameState.manifest), [frameState.manifest]);
+  const usesShell = useEditorKind(frameState.manifest, mode === 'edit', canEdit && gameShown);
   const playFromEditor = useCallback(() => {
     const currentArena = arenaRef.current;
     if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
@@ -2063,7 +2059,7 @@ export function GameScreen({
       editorManifest !== undefined &&
       sessionStore !== undefined &&
       canvasOptions !== undefined ? (
-        <GizmoOverlay
+        <Editor.GizmoOverlay
           activePrefab={placementDisabledReason ? undefined : canvasOptions.prefab}
           frame={frameRef.current}
           manifest={editorManifest}
@@ -2093,7 +2089,7 @@ export function GameScreen({
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
       {sceneStrip && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
-        <SceneStrip
+        <Editor.SceneStrip
           gameId={gameId}
           dimension={frameState.manifest?.dimension}
           canCreate={canEdit && roomId === undefined && sceneLoading && frameState.manifest?.dimension === '3d'}
@@ -2114,7 +2110,7 @@ export function GameScreen({
       <div className="game-stage" ref={setStageElement}>
         {v1Tools && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
         {v1Tools && !panelEditor && !snapshotsUnavailable && frameController?.seekReplay ? (
-          <ReplayControls frame={frameController} open={replayViewerOpen} onOpenChange={setReplayViewerOpen} />
+          <Editor.ReplayControls frame={frameController} open={replayViewerOpen} onOpenChange={setReplayViewerOpen} />
         ) : null}
         {frameState.bridgeState === 'ready' &&
         frameState.firstFrame &&
@@ -2134,7 +2130,7 @@ export function GameScreen({
         ) : null}
         <div className="game-frame" ref={containerRef} />
         {mode === 'edit' && !externalEmptyEditor && openScene && !(editorShell && (editorPlaying || arena.active)) ? (
-          <MapEditor
+          <Editor.MapEditor
             key={`${gameId}/${openScene}/${sceneReadAttempt}`}
             gameId={gameId}
             scene={openScene}
@@ -2167,7 +2163,7 @@ export function GameScreen({
         ) : null}
         {editorShell ? null : editorCanvas}
         {v1Tools && !mapOpen && !externalGame && !frameState.manifest?.palette?.items.length && (
-          <AssetLibrary gameId={gameId} />
+          <Editor.AssetLibrary gameId={gameId} />
         )}
         {hudShown &&
         frameRef.current !== undefined &&
@@ -2268,7 +2264,7 @@ export function GameScreen({
     editorManifest !== undefined &&
     sessionView !== undefined &&
     sessionStore !== undefined ? (
-      <GameEditor
+      <Editor.GameEditor
         shell={editorShell}
         bar={editorBar}
         canvas={editorCanvas}
@@ -2459,7 +2455,7 @@ export function GameScreen({
       ) : null}
       {canEdit && pendingBuild ? (
         <div style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }} inert={!isGameRoute}>
-          <ReapplyCard
+          <Editor.ReapplyCard
             report={pendingBuild.report}
             onConfirm={(choices) => {
               void submitReapply(gameId, branch, choices)

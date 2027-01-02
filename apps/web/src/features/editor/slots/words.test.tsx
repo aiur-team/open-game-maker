@@ -6,7 +6,7 @@ import type { ChangedLines } from '@ogm/design-log/browser';
 
 import type { GameFrameController } from '../frame';
 import { renderEditor } from '../shell/shell.testing';
-import { panelSlot } from '../shell/slots';
+import { panelSlot } from '../shell/uses-shell';
 import WordsOnCanvas from './canvas.words';
 import Words from './words';
 

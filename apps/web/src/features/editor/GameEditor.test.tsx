@@ -2,9 +2,9 @@ import { afterEach, expect, it } from 'vitest';
 
 import type { GameManifest } from '@ogm/contracts/browser';
 
-import { usesEditorShell } from './GameEditor';
 import { testCategories, testControls } from './shell/shell.testing';
-import { unfilledSlots, type EditorSlots } from './shell/slots';
+import { editorSlots, type EditorSlots } from './shell/slots';
+import { filledPlaces, unfilledSlots, usesEditorShell } from './shell/uses-shell';
 
 const manifest = (editorCategories?: unknown[]) =>
   ({ controls: testControls, editorCategories }) as unknown as GameManifest;
@@ -15,6 +15,11 @@ const every: Partial<EditorSlots> = {
 };
 
 afterEach(() => localStorage.clear());
+
+it('knows the places that have a module without loading them', () => {
+  const named = Object.keys(filledPlaces).filter((name) => !name.startsWith('canvas.'));
+  expect([...named, 'layers'].sort()).toEqual(Object.keys(editorSlots).sort());
+});
 
 it('keeps the v1 editor for a game without categories', () => {
   expect(usesEditorShell(undefined)).toBe(false);

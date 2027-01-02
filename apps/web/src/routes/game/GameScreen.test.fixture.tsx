@@ -291,6 +291,7 @@ vi.mock('./recordPlay', () => ({ recordPlay: vi.fn().mockResolvedValue(undefined
 
 import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
+import '../../test/loaded-editor';
 
 export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }) {
   const { controls, open, setOpen, globalOpen, setGlobalOpen, hostsPlayMenu, moreHost } = useGameMenu();
