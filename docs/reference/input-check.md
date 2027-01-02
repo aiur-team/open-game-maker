@@ -91,8 +91,10 @@ more. A control without an entry is checked as before.
 - **What changes by itself all the time** cannot be told from the press: a falling piece's row says nothing of left, nor does
   a clock. Where the game did the same by itself only now and then, the build passes and the reason says so:
   `"move.down" may also change piece.column: it changed with 8 of 8 presses, but perhaps by itself`.
-- **Not checked, and named in the reason:** every control in a game that reports no state, a field that the state never had,
-  and a control whose presses end play, such as pause. WebKit proves no single control, so it does not check this either.
+  One that changed with too few of the presses is named in the same way.
+- **Not checked, and named in the reason:** every control in a game that reports no state, and one whose presses end play,
+  such as pause. A name that the state never had a value for is named too; the control is checked all the same. WebKit
+  proves no single control, so it does not check this either.
 
 ## Whether the game plays at all
 

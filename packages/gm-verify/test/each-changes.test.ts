@@ -86,13 +86,53 @@ describe('a control changes only what the game says (#4896)', () => {
     );
   });
 
+  /* Each try at the moment starts a round of its own: what comes at a fixed time in it must not always meet the press. */
+  it('does not blame a control at its moment for a piece that lands at a fixed time of each round', async () => {
+    const shut = { turn: { when: 'the piece rests', then: 'host:opens' } };
+    for (let landsAt = 5_000; landsAt <= 12_000; landsAt += 1_000)
+      for (let seed = 1; seed <= 10; seed += 1) {
+        const game = { ...puzzle, landsAt };
+        const said = await padVerdict(seed, game, { ...good, opens: turn }, shut, 2, {}, { turn: ['piece.turn'] });
+        expect(said).toMatch(/^pass.*works after host:opens/u);
+      }
+  });
+
+  /* Its second and third press light a spark, and after the eighth there is none left. */
+  it('goes on without a suspected control that cannot be pressed any more', async () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      let times = 0;
+      const a: Moves = (piece) => {
+        turn(piece);
+        times += 1;
+        if (times === 2 || times === 3) Object.assign(piece, { spark: times });
+      };
+      const game = { ...puzzle, uses: { a: 8 } };
+      expect(await padVerdict(seed, game, { ...good, a }, {}, 1, {}, { a: ['piece.turn'] })).toMatch(/^pass/u);
+      expect(clock).toBeLessThan(200_000);
+    }
+  });
+
+  it('spends little time on a game in which much changes by itself', async () => {
+    let [with_, without] = [0, 0];
+    const noisy = { ...puzzle, pieces: false, noise: { fields: 30, share: 0.2 } };
+    const four: Pad = { 'move.left': 'answers', 'move.right': 'answers', a: 'answers', b: 'answers' };
+    const own = Object.fromEntries(Object.keys(four).map((name) => [name, [name]]));
+    for (let seed = 1; seed <= 20; seed += 1) {
+      expect(await padVerdict(seed, noisy, four, {}, 1, {}, own)).toMatch(/^pass/u);
+      with_ += clock;
+      await padVerdict(seed, noisy, four);
+      without += clock;
+    }
+    expect(with_).toBeLessThan(1.25 * without);
+  });
+
   it('says what it could not check', async () => {
     const plain: Pad = { 'move.left': 'answers', 'move.down': 'answers', pause: 'leaves' };
     const blind = await padVerdict(1, { ...puzzle, state: false, burst: 0 }, plain, {}, 1, {}, says);
     expect(blind).toContain('; not checked what "move.left", "move.down" may change: the game reports no state');
     const wrong = { ...says, turn: ['piece.turn', 'piece.spin'] };
     expect(await padVerdict(1, puzzle, good, {}, 1, {}, wrong)).toMatch(
-      /^pass.*; not checked what "turn" may change: the game's state never had piece\.spin$/u,
+      /^pass: [^;]*; inputs\.changes: the game's state never had a value for piece\.spin$/u,
     );
     const pausing = await padVerdict(
       1,
@@ -145,12 +185,51 @@ describe('the fields beside those a control may change', () => {
     expect(played(press, 8).fault('down', ['x'])).toContain('also changed y');
   });
 
-  it('leaves to a person what the game changes by itself too', () => {
+  it('leaves to a person what the game changes by itself too, or the control only now and then', () => {
     const waits = [look({ y: 1 }, { y: 2 }), ...Array.from({ length: 14 }, () => still)];
-    const effects = played(look({ x: 1, y: 1 }, { x: 2, y: 2 }), 8, waits);
+    const press = look({ x: 1, y: 1 }, { x: 2, y: 2 });
+    const effects = played(press, 8, waits);
     expect(effects.fault('down', ['x'])).toBeUndefined();
     expect(effects.doubt('down', ['x'])).toBe(
       '"down" may also change y: it changed with 8 of 8 presses, but perhaps by itself',
     );
+    const rarely = played(press, 5, [...Array.from({ length: 30 }, () => still)]);
+    for (let time = 0; time < 10; time += 1) rarely.add('down', look({ x: 1, y: 1 }, { x: 2, y: 1 }));
+    expect(rarely.fault('down', ['x'])).toBeUndefined();
+    expect(rarely.doubt('down', ['x'])).toBe(
+      '"down" may also change y: it changed with 5 of 15 presses, too few to be sure',
+    );
+  });
+
+  it('tells a player from the computer player beside it, who always moves', () => {
+    const players = (mine: number, its: number) => sample({ players: [{ x: mine, y: mine }, { x: its }] });
+    const at = (from: number, to: number) => stateLook([players(from, 0), players(from, 1)], players(to, 2))!;
+    const waits = Array.from({ length: 15 }, () => at(1, 1));
+    expect(played(at(1, 2), 8, waits).fault('down', ['players.y'])).toContain('also changed players.0.x from 1 to 2');
+  });
+
+  it('takes a parent that comes with its children, and a rounding, for no change', () => {
+    expect(played(look({ target: null }, { target: { id: 3 } }), 8).fault('down', ['target.id'])).toBeUndefined();
+    expect(played(look({ target: { id: 3 } }, { target: null }), 8).fault('down', ['target.id'])).toBeUndefined();
+    const press = look({ x: 1, y: 5, z: 0 }, { x: 2, y: 5.0000000000001, z: 1e-17 });
+    expect(played(press, 8).fault('down', ['x'])).toBeUndefined();
+  });
+
+  it('shows where two long values differ', () => {
+    const long = 'a'.repeat(60);
+    const fault = played(look({ x: 1, s: long }, { x: 2, s: `${long}b` }), 8).fault('down', ['x'])!;
+    const [, from, to] = / from (.+) to (.+): make/u.exec(fault)!;
+    expect(from).not.toBe(to);
+    expect(fault.length).toBeLessThan(250);
+  });
+
+  it('judges a state of a thousand names in no time', () => {
+    const big = (value: number) =>
+      Object.fromEntries(Array.from({ length: 1_000 }, (_, field) => [`e${field}`, value]));
+    const all = look(big(1), big(2));
+    const effects = played(all, 8, [all, all, ...Array.from({ length: 30 }, () => still)]);
+    const from = performance.now();
+    effects.suspects('down', ['x']);
+    expect(performance.now() - from).toBeLessThan(500);
   });
 });

@@ -18,6 +18,8 @@ const AFTER_MS = 300;
 const AWAY = 5;
 /** One that could be pressed before, as a button that cools down, gets more of them. */
 const AWAY_AGAIN = 30;
+/** A control that seems to change more than it may is tried so often, all its tries counted. */
+const MOST_TRIES = 20;
 /** The game has to answer for its state within this, or too much happens during each look. */
 const PROMPT_MS = 1_000;
 /** One way to a declared moment may end before it is there, as in a round that is over. */
@@ -63,9 +65,6 @@ export async function answersAgain(
   return verdict() === 'proven';
 }
 
-/** Why a control is left open that was proven. */
-const MORE = 'it seems to change more than inputs.changes says';
-
 const quoted = (names: readonly string[]): string => names.map((name) => `"${name}"`).join(', ');
 
 /** In an order left to chance, so that no press always gets the same part of a round of the game. */
@@ -91,6 +90,7 @@ class EachPlay {
   async #look(control?: Offered): Promise<Look | undefined> {
     const { player, state } = this.game;
     const { page } = player;
+    if (control) this.#tries.set(control.name, (this.#tries.get(control.name) ?? 0) + 1);
     /* A key or a button of the controller can be pressed anywhere. The app offers it only where its set is up. */
     if (control?.sets && !control.sets.includes(await controlSet(page))) return undefined;
     player.doing(control ? `proving "${control.name}"` : 'watching play without a press');
@@ -137,6 +137,7 @@ class EachPlay {
   }
 
   readonly effects = new SideEffects();
+  readonly #tries = new Map<string, number>();
 
   /** What a control may change, as the game declares it. */
   #may({ name }: Try): string[] | undefined {
@@ -146,25 +147,28 @@ class EachPlay {
   /** Whether the control has to be pressed on, since it seems to change more than it may. */
   #suspected(control: Try): boolean {
     const may = this.#may(control);
-    return !!may && this.effects.suspects(control.name, may);
+    return !!may && (this.#tries.get(control.name) ?? 0) < MOST_TRIES && this.effects.suspects(control.name, may);
   }
 
   /** What the presses of these controls changed beside what they may. */
   beside(controls: readonly Try[]) {
-    const came = { faults: [] as string[], open: [] as string[], said: [] as string[] };
+    const came = { faults: [] as string[], said: [] as string[] };
     const unchecked = new Map<string, string[]>();
+    const unknown = new Set<string>();
     for (const control of controls) {
       const may = this.#may(control);
       if (!may) continue;
       const fault = this.effects.fault(control.name, may);
       const doubt = this.effects.doubt(control.name, may);
-      const why = this.effects.unchecked(control.name, may);
+      const why = this.effects.unchecked(control.name);
       if (fault) came.faults.push(fault);
-      else if (this.#suspected(control)) came.open.push(control.name);
       else if (doubt) came.said.push(doubt);
+      if (!why) for (const name of this.effects.unknown(may)) unknown.add(name);
       if (!fault && why) unchecked.set(why, [...(unchecked.get(why) ?? []), control.name]);
     }
     for (const [why, names] of unchecked) came.said.push(`not checked what ${quoted(names)} may change: ${why}`);
+    if (unknown.size)
+      came.said.push(`inputs.changes: the game's state never had a value for ${[...unknown].join(', ')}`);
     return came;
   }
 
@@ -277,7 +281,7 @@ class EachPlay {
       }
       /* A brief round has time for one look: of two rounds, one has the press and one a wait. */
       if (!pair.length) pair = shuffled([control, undefined]);
-      const looks = this.game.brief() ? [pair.pop()] : [...WAITS, control];
+      const looks = this.game.brief() ? [pair.pop()] : shuffled([...WAITS, control]);
       for (const one of looks) {
         there &&= await this.game.player.inPlay();
         const look = there ? await this.#look(one) : undefined;
@@ -350,11 +354,9 @@ async function atOtherMoments(game: EachGame, offered: readonly Offered[]) {
       steps.map((step) => places(step)),
     );
     const proven = () => {
-      const { faults, open, said } = moment.beside([control]);
+      const { faults, said } = moment.beside([control]);
       came.faults.push(...faults);
-      came.open.push(...open);
       came.said.push(...said);
-      if (open.length) came.doubt ??= MORE;
     };
     /* Another set has it at another place: the one that is up from the start is proven as any control is. */
     if (verdict === 'away' && places(actionOf(control.name)).length > 1) {
@@ -404,18 +406,14 @@ export async function provesEach(game: EachGame): Promise<string> {
     ...other.faults,
   ];
   if (faults.length) throw new NothingMoved(faults.join('; '));
-  const open = new Set([
-    ...(play.doubt ? found.nothing : []),
-    ...[...found.unclear, ...found.open, ...beside.open, ...other.open],
-  ]);
+  const open = [...(play.doubt ? found.nothing : []), ...found.unclear, ...found.open, ...other.open];
   const proven = found.proven.join(', ') || 'none';
-  if (open.size) {
+  if (open.length) {
     const why =
       (other.open.length ? other.doubt : undefined) ??
       play.doubt ??
-      (beside.open.length ? MORE : undefined) ??
       'the time ran out, or it answers only now and then';
-    throw new Error(`no result for ${quoted([...open])}, a person has to look: ${why}; proven: ${proven}`);
+    throw new Error(`no result for ${quoted(open)}, a person has to look: ${why}; proven: ${proven}`);
   }
   return [
     `each control by itself changed the game: ${proven}`,

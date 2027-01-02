@@ -15,21 +15,33 @@ export type StateLook = {
 };
 
 /** The name without the numbers of lists: a board has hundreds of cells, and chance changes one of them easily. */
-export const fieldName = (path: string): string =>
+const fieldName = (path: string): string =>
   path
     .split('.')
     .filter((part) => !/^\d+$/u.test(part))
     .join('.') || path;
+const namesOf = (paths: Iterable<string>): Set<string> => new Set([...paths].map(fieldName));
 
 /** Whether one of these names is this field, or something it lies in. */
 const covers = (names: readonly string[], path: string): boolean =>
   names.some((name) => [path, fieldName(path)].some((one) => one === name || one.startsWith(`${name}.`)));
 
+/** A rounding is no change. */
+const same = (from = '', to = ''): boolean => {
+  const [left, right] = [Number.parseFloat(from), Number.parseFloat(to)];
+  return from === to || Math.abs(left - right) <= 1e-6 * Math.max(1, Math.abs(left), Math.abs(right));
+};
+
 function changes(before: unknown, after: unknown): Change[] {
   const [left, right] = [fieldValues(before), fieldValues(after)];
-  return [...new Set([...left.keys(), ...right.keys()])]
-    .filter((path) => left.get(path) !== right.get(path))
-    .map((path) => ({ path, from: left.get(path), to: right.get(path) }));
+  const found = [...new Set([...left.keys(), ...right.keys()])]
+    .map((path) => ({ path, from: left.get(path), to: right.get(path) }))
+    .filter(({ from, to }) => !same(from, to));
+  /* A target that was null and now has an id: its fields say so. */
+  const parents = new Set(
+    found.flatMap(({ path }) => [...path.matchAll(/\./gu)].map(({ index }) => path.slice(0, index))),
+  );
+  return found.filter(({ path }) => !parents.has(path));
 }
 
 /** Undefined where the game reported no state with fields. */
@@ -38,7 +50,7 @@ export function stateLook(idle: readonly StateSample[], after: StateSample): Sta
   const has = new Set([...fieldValues(after.state).keys()].filter(Boolean));
   if (!before || idle.length < 2 || !has.size) return undefined;
   const quiet = idle.slice(1).flatMap((sample, index) => changes(idle[index]!.state, sample.state));
-  return { has, quiet: new Set(quiet.map(({ path }) => fieldName(path))), changed: changes(before.state, after.state) };
+  return { has, quiet: new Set(quiet.map(({ path }) => path)), changed: changes(before.state, after.state) };
 }
 
 /** So many presses have to be judged before a control counts as checked. */
@@ -47,55 +59,78 @@ const JUDGED = 4;
 const SHARE = 0.4;
 /** One hit in so many presses is worth pressing on for. */
 const WORTH = 0.2;
-/** So often a control that seems to change more than it may is pressed. */
-const MOST_PRESSES = 20;
 /** What changes by itself in this share of the looks or less is an event, such as a piece that lands. */
 const RARE = 0.5;
-
 /** Chance explains a change so badly that a person should know of it, though it is no fault. */
 const DOUBT = 0.01;
 
 type Extra = { name: string; change: Change; chance: number; hits: number; of: number };
-const value = (json = 'nothing'): string => (json.length > 40 ? `${json.slice(0, 40)}...` : json);
+/** What changed in one look, by path and by name. */
+type Seen = { paths: Set<string>; names: Set<string> };
+
+const LONG = 40;
+/** Both values, of long ones the part where they differ. */
+function fromTo(from = 'nothing', to = 'nothing'): string {
+  let at = 0;
+  while (at < from.length && from[at] === to[at]) at += 1;
+  const start = Math.max(0, at - LONG / 2);
+  const part = (value: string) =>
+    value.length > LONG
+      ? `${start ? '...' : ''}${value.slice(start, start + LONG)}${value.length > start + LONG ? '...' : ''}`
+      : value;
+  return `from ${part(from)} to ${part(to)}`;
+}
+
+/** One of many fields changes by chance more easily than the one that was asked for. */
+const surer = (extras: readonly Extra[], chance: number): Extra[] =>
+  extras.filter((extra) => extra.chance * extras.length <= chance);
+/** As sure as a control is proven. */
+const faulty = (extras: readonly Extra[]): Extra[] =>
+  surer(extras, ALONE.chance).filter(({ hits, of }) => hits >= SHARE * of);
 
 export class SideEffects {
   /** What changed together without a press. */
-  readonly #alone: Set<string>[] = [];
+  readonly #alone: Seen[] = [];
+  /** In how many of those looks each name changed. */
   readonly #times = new Map<string, number>();
   readonly #waits: StateLook[] = [];
-  readonly #presses = new Map<string, StateLook[]>();
+  readonly #presses = new Map<string, (StateLook & { seen: Seen })[]>();
   readonly #has = new Set<string>();
 
   add(control: string | undefined, look: StateLook): void {
     for (const path of look.has) this.#has.add(path);
     for (const { path } of look.changed) this.#has.add(path);
+    const paths = new Set([...look.quiet, ...look.changed.map(({ path }) => path)]);
+    const all = { paths, names: namesOf(paths) };
     if (control === undefined) this.#waits.push(look);
-    else this.#presses.set(control, [...(this.#presses.get(control) ?? []), look]);
-    const alone = control === undefined ? this.#all(look) : look.quiet;
+    else this.#presses.set(control, [...(this.#presses.get(control) ?? []), { ...look, seen: all }]);
+    const alone = control === undefined ? all : { paths: look.quiet, names: namesOf(look.quiet) };
     this.#alone.push(alone);
-    for (const name of alone) this.#times.set(name, (this.#times.get(name) ?? 0) + 1);
-  }
-
-  #all({ quiet, changed }: StateLook): Set<string> {
-    return new Set([...quiet, ...changed.map(({ path }) => fieldName(path))]);
-  }
-
-  /**
-   * Whether the game did the same by itself in this look: a piece that lands brings a new one, which starts in another
-   * column. So most of the rare fields that came with this one without a press have to come with it here too.
-   */
-  #byItself(name: string, look: StateLook): boolean {
-    const now = this.#all(look);
-    return this.#alone.some((event) => {
-      if (!event.has(name)) return false;
-      const came = [...event].filter((other) => other !== name && this.#rare(other));
-      return !came.length || came.filter((other) => now.has(other)).length * 2 > came.length;
-    });
+    for (const name of alone.names) this.#times.set(name, (this.#times.get(name) ?? 0) + 1);
   }
 
   /** A clock changes with everything, so it says nothing of what else happened. */
   #rare(name: string): boolean {
-    return this.#times.get(name)! <= RARE * this.#alone.length;
+    return (this.#times.get(name) ?? 0) <= RARE * this.#alone.length;
+  }
+
+  /**
+   * The names in a look that the game changed by itself: a piece that lands brings a new one, which starts in another
+   * column. So most of the rare fields that came with one without a press have to come with it here too. One that came
+   * alone has to be the very same field: the computer's player moves all the time, and yours does not.
+   */
+  #byItself(extra: Map<string, Change>, { names }: Seen): Set<string> {
+    const found = new Set<string>();
+    for (const event of this.#alone) {
+      const came = [...event.names].filter((name) => this.#rare(name));
+      const here = came.filter((name) => names.has(name)).length;
+      for (const [name, { path }] of extra) {
+        if (!event.names.has(name)) continue;
+        const own = this.#rare(name) ? 1 : 0;
+        if (came.length === own ? event.paths.has(path) : (here - own) * 2 > came.length - own) found.add(name);
+      }
+    }
+    return found;
   }
 
   /**
@@ -103,19 +138,22 @@ export class SideEffects {
    * own doing fell into says nothing, unless `all` count.
    */
   #extras(control: string, may: readonly string[], all = false): Extra[] {
-    const extra = (look: StateLook) =>
+    const extra = ({ changed, quiet }: StateLook) =>
       new Map(
-        look.changed
-          .filter(({ path }) => !covers(may, path) && !look.quiet.has(fieldName(path)))
+        changed
+          .filter(({ path }) => !quiet.has(path) && !covers(may, path))
           .map((change) => [fieldName(change.path), change]),
       );
-    const presses = (this.#presses.get(control) ?? []).map((look) => ({ look, extra: extra(look) }));
+    const presses = (this.#presses.get(control) ?? []).map((look) => {
+      const changed = extra(look);
+      return { changed, own: all ? new Set<string>() : this.#byItself(changed, look.seen) };
+    });
     const waits = this.#waits.map(extra);
-    const names = new Set(presses.flatMap((press) => [...press.extra.keys()]));
+    const names = new Set(presses.flatMap(({ changed }) => [...changed.keys()]));
     return [...names]
       .flatMap((name) => {
-        const judged = presses.filter((press) => all || !press.extra.has(name) || !this.#byItself(name, press.look));
-        const hits = judged.flatMap((press) => press.extra.get(name) ?? []);
+        const judged = presses.filter(({ own }) => !own.has(name));
+        const hits = judged.flatMap(({ changed }) => changed.get(name) ?? []);
         if (!hits.length) return [];
         const changed = hits.length + waits.filter((wait) => wait.has(name)).length;
         const chance = byChance(hits.length, judged.length, changed, judged.length + waits.length);
@@ -126,43 +164,35 @@ export class SideEffects {
 
   /** Whether more presses of this control may show that it changes something else. */
   suspects(control: string, may: readonly string[]): boolean {
-    if ((this.#presses.get(control)?.length ?? 0) >= MOST_PRESSES) return false;
-    return (
-      !this.fault(control, may) &&
-      this.#extras(control, may).some(({ chance, hits, of }) => chance <= NOTHING && hits >= WORTH * of)
-    );
+    const extras = this.#extras(control, may);
+    return !faulty(extras).length && surer(extras, NOTHING).some(({ hits, of }) => hits >= WORTH * of);
   }
 
-  /** One of many fields changes by chance more easily than the one that was asked for. */
-  #sure(extras: readonly Extra[], chance = ALONE.chance): Extra[] {
-    return extras.filter((extra) => extra.chance * extras.length <= chance);
-  }
-
-  /** What is wrong with the control, in words; as sure as a control is proven. */
+  /** What is wrong with the control, in words. */
   fault(control: string, may: readonly string[]): string | undefined {
-    const sure = this.#sure(this.#extras(control, may)).filter(({ hits, of }) => hits >= SHARE * of);
+    const sure = faulty(this.#extras(control, may)).slice(0, 3);
     if (!sure.length) return undefined;
-    const said = sure
-      .slice(0, 3)
-      .map(({ change: { path, from, to } }) => `${path} from ${value(from)} to ${value(to)}`);
-    const names = sure.slice(0, 3).map(({ name }) => name);
+    const said = sure.map(({ change: { path, from, to } }) => `${path} ${fromTo(from, to)}`);
+    const names = sure.map(({ name }) => name);
     return `"${control}" also changed ${said.join(', ')}: make it change only ${may.join(', ')}, or add ${names.join(', ')} to inputs.changes`;
   }
 
-  /** What it may change beside that, where only a person can tell it from what the game does by itself. */
+  /** What it may change beside that, where only a person can tell. */
   doubt(control: string, may: readonly string[]): string | undefined {
-    const [most] = this.#sure(this.#extras(control, may, true), DOUBT);
-    return (
-      most &&
-      `"${control}" may also change ${most.name}: it changed with ${most.hits} of ${most.of} presses, but perhaps by itself`
-    );
+    const [most] = surer(this.#extras(control, may, true), DOUBT);
+    if (!most) return undefined;
+    const why = this.#times.has(most.name) ? 'but perhaps by itself' : 'too few to be sure';
+    return `"${control}" may also change ${most.name}: it changed with ${most.hits} of ${most.of} presses, ${why}`;
   }
 
   /** Why this control is not checked, or undefined. */
-  unchecked(control: string, may: readonly string[]): string | undefined {
+  unchecked(control: string): string | undefined {
     if (!this.#has.size) return 'the game reports no state';
-    if ((this.#presses.get(control)?.length ?? 0) < JUDGED) return 'too few presses in play to tell';
-    const strange = may.filter((name) => ![...this.#has].some((path) => covers([name], path)));
-    return strange.length ? `the game's state never had ${strange.join(', ')}` : undefined;
+    return (this.#presses.get(control)?.length ?? 0) < JUDGED ? 'too few presses in play to tell' : undefined;
+  }
+
+  /** The names that are no field of any state so far. */
+  unknown(may: readonly string[]): string[] {
+    return this.#has.size ? may.filter((name) => ![...this.#has].some((path) => covers([name], path))) : [];
   }
 }

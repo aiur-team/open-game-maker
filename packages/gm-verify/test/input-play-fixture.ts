@@ -51,6 +51,12 @@ export type Game = {
   browser?: 'webkit';
   /** A piece falls instead, and a new one starts in the middle every few seconds: "a" holds it to the wall, "b" turns it. */
   pieces?: boolean;
+  /** The first piece of every round lands then. */
+  landsAt?: number;
+  /** So many more fields of the state (a pad's game), each of which changes by itself in this share of 1.5 s. */
+  noise?: { fields: number; share: number };
+  /** How often a control of a pad can be pressed, by its name. */
+  uses?: Record<string, number>;
   /** The stick moves the piece one column, but for the last part of its fall. */
   steers?: boolean;
   /** A turn-based game: only "move.left" and "move.right" answer, one square each, so many to a side. */
@@ -256,6 +262,10 @@ export function fakePlayer(seed: number, game: Game) {
       for (let draw = 0; draw < (game.shift ?? 0); draw += 1) rand();
       [w.rounds, w.pushes] = [w.rounds + 1, 0];
       w.roundEnd = clock + (game.laterRoundMs ?? game.roundMs);
+      if (game.landsAt) {
+        Object.assign(piece, { id: 0, column: 2, turn: 0, row: 0 });
+        w.lands = game.landsAt;
+      }
       [w.cards, w.faded, state.hp] = [game.cards && rand() < 0.2 ? game.cards : 0, false, 100];
     },
     async goOn(there: () => Promise<boolean>) {

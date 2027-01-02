@@ -31,9 +31,13 @@ export function padPlayer(
   const { grid, state, piece, w } = player.world;
   let openIn = -1;
   const names = Object.keys(pad);
+  const uses = { ...game.uses };
+  const noise = Array<number>(game.noise?.fields ?? 0).fill(0);
+  let heard = 0;
   const press = (name: string) => async (atLeast?: number, before?: () => Promise<void>) => {
     if (pad[name] === 'covered' || pad[name] === 'absent') return false;
     if (pad[name] === 'cools' && clock % 9_000 < 3_000) return false;
+    if (uses[name] !== undefined && (uses[name] -= 1) < 0) return false;
     await player.hold(atLeast, before);
     if (clock >= w.roundEnd) return true;
     if (name === 'opens') openIn = w.rounds;
@@ -52,6 +56,13 @@ export function padPlayer(
   /* Beside the piece, each one that landed fills a cell of the board, and health falls by itself. */
   const inGame = (sample: unknown) => {
     const board = Array.from({ length: 10 }, (_, cell) => Number(cell < piece.id % 10));
+    if (sample && game.noise) {
+      const still = (1 - game.noise.share) ** ((clock - heard) / 1_500);
+      heard = clock;
+      for (const field of noise.keys()) if (Math.random() > still) noise[field]! += 1;
+      const fields = Object.fromEntries(noise.map((value, field) => [`f${field}`, value]));
+      return { ...sample, state: { ...(sample as { state: object }).state, ...fields } };
+    }
     return game.pieces && sample ? { ...sample, state: { piece: { ...piece }, board, hp: state.hp } } : sample;
   };
   const evaluate = async (...[run]: Parameters<typeof player.page.evaluate>) =>
