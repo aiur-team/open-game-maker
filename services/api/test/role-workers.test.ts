@@ -52,6 +52,7 @@ const studioLoops = [
   'api/review-rounds/ready-notifications', // reviews ready
   'api/review-rounds/ready-notifications', // first playable builds
   'api/app/studio-workers', // energy reminders
+  'api/external-games/watch',
   ...Array.from({ length: 4 }, () => 'builder/events/index'), // aiur feed
   'api/budget/aiur-usage',
   'api/review-rounds/delivery-timer',

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import {
   Notification as NotificationSchema,
@@ -78,6 +78,12 @@ function toNotification(row: NotificationRow): Notification {
     createdAt: row.createdAt,
     readAt: row.readAt,
   });
+}
+
+/** The same parts always give the same id, so what they name is told once. */
+export function stableNoticeId(parts: string[]): string {
+  const key = createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+  return `n_${key.slice(0, 8)}-${key.slice(8, 12)}-${key.slice(12, 16)}-${key.slice(16, 20)}-${key.slice(20, 32)}`;
 }
 
 export function insertNotification(

@@ -260,6 +260,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/uploads/:buildId': 'GET',
   '/api/v1/games/:gameId/uploads/:buildId/pictures/:picture': 'GET',
   '/api/v1/games/:gameId/upstream-update': 'GET',
+  '/api/v1/games/:gameId/upstream-update/answer': 'POST',
   '/api/v1/games/:gameId/workers': 'GET',
   '/api/v1/games/:id': 'GET PATCH',
   '/api/v1/games/:id/card-image/:token': 'GET',
