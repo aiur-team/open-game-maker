@@ -87,6 +87,19 @@ describe('review deck drafts', () => {
     expect(await list(ids.owner)).toEqual([{ key: KEY, deck: draft, updated_at: expect.any(String) }]);
   });
 
+  // #5275: the card takes this much, and a longer draft than the server took was lost without a word.
+  it.each([
+    ['a note on the whole card', { cards: [], note: 'n'.repeat(2000) }],
+    [
+      'a note on an option that needs changes',
+      { cards: [{ option_id: 'mo', verdict: 'dislike', reason: `Needs changes: ${'n'.repeat(1000)}` }] },
+    ],
+  ] as const)('keeps %s of the longest length the card takes', async (_what, deck) => {
+    const { put, list } = await setup();
+    expect((await put(ids.owner, deck)).status).toBe(204);
+    expect(await list(ids.owner)).toMatchObject([{ deck }]);
+  });
+
   it('keeps each creator’s votes their own', async () => {
     const { deps } = await setup();
 

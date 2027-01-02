@@ -1,5 +1,5 @@
 import type { Decision } from '@ogm/aiur-client';
-import type { GameCommand } from '@ogm/contracts';
+import type { GameCommand, Principal } from '@ogm/contracts';
 import { aiurOff } from '../app/aiur-switch.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
@@ -8,6 +8,7 @@ import { withPhases } from '../commands/advance.js';
 import { optionMediaFromAiur } from '../commands/aiur-media.js';
 import { toGameCommand } from '../commands/aiur.js';
 import { coreTicketFilter } from '../commands/core-scope.js';
+import { withPlayedGames } from '../commands/played-game.js';
 import { inboxDismissals } from '../commands/dismissals.js';
 import { isForCreator } from '../job-commands/correlate.js';
 
@@ -36,7 +37,13 @@ export function openCoreDecision(decision: Decision): boolean {
   );
 }
 
-export async function listCoreCommands(deps: AppDeps, entries: CoreEntry[], origin?: string, allowPartial = false) {
+export async function listCoreCommands(
+  deps: AppDeps,
+  entries: CoreEntry[],
+  viewer: Extract<Principal, { kind: 'user' }>,
+  origin?: string,
+  allowPartial = false,
+) {
   const hasCore = entries.some(({ id }) => id === 'core');
   if (!hasCore && !allowPartial) throw new HttpError(503, 'core_daemon_unavailable');
   /* Switched off, aiur has no tasks. Nothing failed to load, so the list is complete without them. */
@@ -71,7 +78,7 @@ export async function listCoreCommands(deps: AppDeps, entries: CoreEntry[], orig
               repo ? { ...repo, ticket: decision.ticket.identifier } : undefined,
             ),
           );
-          return command ? { ...command, source: 'core' as const, daemon: id } : null;
+          return command ? { ...withPlayedGames(deps, command, viewer), source: 'core' as const, daemon: id } : null;
         }),
     );
     return withPhases(

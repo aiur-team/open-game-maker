@@ -117,6 +117,7 @@ export function ControlWidget({
   onInstanceCount,
   onPickAsset,
   sliderState,
+  suggested,
   disabled,
 }: {
   context: ControlContext;
@@ -124,6 +125,8 @@ export function ControlWidget({
   onInstanceCount?(change: InstanceCountChange): Promise<PlacementResult>;
   onPickAsset?(context: ControlContext, opener: HTMLButtonElement): void;
   sliderState?: Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset'>;
+  /** The value the chat suggests (#4461). */
+  suggested?: unknown;
   disabled?: boolean;
 }) {
   const { control, targets } = context;
@@ -170,6 +173,11 @@ export function ControlWidget({
               : undefined
           }
           {...sliderState}
+          suggested={
+            typeof suggested === 'number'
+              ? { value: suggested, label: `${suggested}${control.widget.unit ?? ''}` }
+              : undefined
+          }
           onChange={(event) => set(event.currentTarget.valueAsNumber)}
         />
       );
@@ -223,7 +231,7 @@ export function ControlWidget({
           <GlassSegmented
             label={control.label}
             value={typeof context.value === 'string' ? context.value : ''}
-            options={control.widget.options}
+            options={control.widget.options.map((option) => ({ ...option, suggested: option.value === suggested }))}
             disabled={disabled}
             onValueChange={set}
           />

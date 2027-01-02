@@ -2,6 +2,7 @@ import { JobPlan, MAX_STUDIO_STEPS, type BuildChatMessage, type EditorContext, t
 import { z } from 'zod';
 
 import type { ChatSetting } from './settings-list.js';
+import type { ChatPanel } from './panels.js';
 
 export const WorkProposal = z
   .object({
@@ -21,6 +22,8 @@ export const ConversationAnswer = z
     title: z.string().trim().min(1).max(120).optional(),
     /** What the settings on the list should become. `fitChange` reads it: a wrong one must not cost a second call. */
     change: z.unknown().optional(),
+    /** What the answer points at in the editor. `fitShow` reads it, for the same reason (#4461). */
+    show: z.unknown().optional(),
   })
   .strict();
 
@@ -61,6 +64,8 @@ export interface GameConversationAdapter {
     settings?: ChatSetting[];
     /** The page can change placed things: the one the person selected, a kind or a tag (#4482). */
     things?: true;
+    /** The page can show buttons under the answer that open a setting, a panel or a thing (#4461). */
+    panels?: ChatPanel[];
     images?: TurnImage[];
     /** The title of what "stop" would stop, if anything: work this chat started, or the unfinished task it is about. */
     running?: string;

@@ -92,3 +92,13 @@ it('takes one report of what the step did, and no report of settings', async () 
   expect(reported.status).toBe(200);
   expect((await reported.json()).changed).toEqual([did]);
 });
+
+it('moves a thing only beside another selected one', async () => {
+  const two = { ...context, selected: [...context.selected, { mark: 2, canvas: 'arena', id: 'door', kind: 'gate' }] };
+  const there = { move: true, who: { marks: [1] }, near: { marks: [2] } };
+  const { run, send } = await setup([there]);
+  expect((await send({ things: true, context: two })).change).toMatchObject([{ ids: ['p2'], nearId: 'door' }]);
+  expect(run.mock.calls[0]![0]).toContain('"move": true');
+  const nowhere = await setup([{ move: true, who: { marks: [1] } }]);
+  expect((await nowhere.send({ things: true, context: two })).change).toEqual([]);
+});

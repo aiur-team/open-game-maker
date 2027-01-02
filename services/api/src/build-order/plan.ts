@@ -18,6 +18,7 @@ import {
   workRef,
 } from '../worker-progress/work-view.js';
 import { liveCommits } from './live.js';
+import { inMakersOrder } from './plan-order.js';
 
 /** The one build order OGM publishes itself: a planned game's, while aiur is off (#3661). */
 export const PLAN_FEATURE = 'plan';
@@ -201,7 +202,7 @@ function stepStatus(facts: WorkFacts, row: TrackerTicket | null, slugs: Readonly
  * which marks the whole document incomplete instead of hiding the rest.
  */
 export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
-  const issues = plannedIssues(deps.db, game);
+  const issues = inMakersOrder(deps.db, game, plannedIssues(deps.db, game));
   if (issues.length === 0) throw new HttpError(404, 'build_order_not_found');
   const runner = workReader(deps);
   if (!runner || !game.slug || !game.githubOwner || !game.githubRepo || !deps.registry.trackerTickets)

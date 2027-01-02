@@ -124,10 +124,18 @@ async function routes(page: Page, { drawsHeld = false, drawsRings, rewinds = fal
 }
 
 /** The arena game in the editor, with its cards. */
-export const openArena = (page: Page, manifest: Record<string, unknown> = {}, build: Build = {}) =>
+export const openArena = (
+  page: Page,
+  manifest: Record<string, unknown> = {},
+  build: Build = {},
+  more?: (page: Page) => Promise<void>,
+) =>
   openShell(page, 'Goblin Cellar', {
     manifest: { capabilities: ['live-edit'], ...manifest },
-    routes: (opened) => routes(opened, build),
+    async routes(opened) {
+      await routes(opened, build);
+      await more?.(opened);
+    },
   });
 /** What the game itself has in its arena, and how far the creator's own run is. */
 export const arenaGame = (page: Page) =>
