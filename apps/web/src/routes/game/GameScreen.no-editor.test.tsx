@@ -153,8 +153,9 @@ describe('GameScreen editor chat of the private conversation', () => {
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'QA Review', canEdit: true, ownerId });
     const view = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 8_000 });
-    const chat = view.getByRole('button', { name: 'Chat' });
-    expect(chat.hasAttribute('disabled')).toBe(ownerId !== 'owner');
-    expect(chat.getAttribute('title')).toBe(ownerId === 'owner' ? null : OWNER_ONLY_CHAT);
+    const bar = () => view.container.querySelector<HTMLElement & { disabled?: boolean }>('#edit-chat aiur-composer');
+    await waitFor(() => expect(bar()?.disabled ?? false).toBe(ownerId !== 'owner'));
+    const isOff = bar()!.getAttribute('placeholder') === OWNER_ONLY_CHAT;
+    expect(isOff).toBe(ownerId !== 'owner');
   });
 });

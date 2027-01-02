@@ -300,8 +300,9 @@ it('plays a scene test in the editor’s frame, without the player’s save', as
   await readyPlayFrame(undefined, true, [], false, true);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
-  await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('mode=play'));
+  await waitFor(() => expect(host.controller.setMode).toHaveBeenLastCalledWith('play'));
   expect(screen.getByTestId('location-search')).toHaveTextContent('scene=room');
+  expect(editorApi.getOptionalSaves).not.toHaveBeenCalled();
   expect(host.mountGameFrame).toHaveBeenCalledOnce();
 });
 

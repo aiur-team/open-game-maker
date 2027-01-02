@@ -1,6 +1,7 @@
 import { act, fireEvent } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { createIntent } from '../transactions';
 import {
   cleanUp,
   crates,
@@ -211,4 +212,60 @@ it('leaves the level alone while a test chip has the arena open', async () => {
   await tap(editor, ...on(0.5, 0.5));
   expect(editor.arena().layout).toEqual([]);
   expect(Object.keys(poses(editor))).toEqual(['one']);
+});
+
+/** Only a refusal that nobody takes ends the game. */
+it('goes on with a move when the game refuses a place on the way, and when it refuses the one it goes back to', async () => {
+  const editor = await level();
+  const ended = vi.fn();
+  editor.game.applyDesign.mockImplementation((_rev, next, _patches, refused) => (refused ?? ended)('A rock', next));
+  act(() => editor.session().setSelection(['one']));
+  const finger = pointer(editor.surface());
+  finger.down(...on(0.25, 0.25));
+  finger.move(140, 214);
+  await vi.waitFor(() => expect(editor.game.applyDesign).toHaveBeenCalled());
+  finger.cancel();
+  await settle();
+  finger.down(...on(0.25, 0.25));
+  finger.move(180, 414);
+  finger.up(180, 414);
+  await saved(editor, 1);
+  expect(poses(editor).one).toEqual({ position: [5, 0, 10] });
+  expect(ended).not.toHaveBeenCalled();
+});
+
+it('takes a move back when editing ends while it is in hand', async () => {
+  const editor = await level();
+  const { doc } = editor.session();
+  act(() => editor.session().setSelection(['one']));
+  const finger = pointer(editor.surface());
+  finger.down(...on(0.25, 0.25));
+  finger.move(140, 214);
+  await vi.waitFor(() => expect(editor.game.applyDesign).toHaveBeenCalled());
+  await act(() => editor.session().loseLease('creator'));
+  finger.up(180, 414);
+  await vi.waitFor(() => expect(editor.game.applyDesign).toHaveBeenLastCalledWith(1, doc, [], expect.any(Function)));
+  expect(editor.posted).not.toHaveBeenCalled();
+});
+
+it('goes on with a move while a picked asset turns out to be gone, without that asset', async () => {
+  const editor = await level();
+  let answer!: (result: never) => void;
+  editor.posted.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  const song = { op: 'set', control: 'floor.music', targets: 'global', value: { id: 'gone' } } as const;
+  const { doc, setSelection, submit } = editor.session();
+  act(() => void submit(createIntent(doc, [song], 'Change music')));
+  act(() => setSelection(['one']));
+  const finger = pointer(editor.surface());
+  finger.down(...on(0.25, 0.25));
+  finger.move(140, 214);
+  await vi.waitFor(() =>
+    expect(editor.game.applyDesign.mock.lastCall?.[1].globals).toEqual({ 'floor.music': song.value }),
+  );
+  await act(async () => answer({ ok: false, kind: 'asset-unavailable', message: 'Nothing was changed.' } as never));
+  finger.move(180, 414);
+  finger.up(180, 414);
+  await saved(editor, 2);
+  expect(poses(editor).one).toEqual({ position: [5, 0, 10] });
+  expect(editor.session()).toMatchObject({ doc: { globals: {} }, saved: 'saved', readOnly: false });
 });

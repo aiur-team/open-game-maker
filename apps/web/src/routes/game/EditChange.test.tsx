@@ -86,7 +86,6 @@ const show = (job: Partial<MemberJob> = {}, chat?: string) =>
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <EditWorkspace
-          shell
           game={<div />}
           chat={<button type="button">Message bar</button>}
           chatDisabledReason={chat}
@@ -154,7 +153,7 @@ const workspace = () =>
       <MemoryRouter>
         <GameEditWorkspace
           editing
-          shell
+
           game={<div />}
           conversation={{
             gameId: 'game',

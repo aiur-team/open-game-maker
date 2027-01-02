@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { GameManifest } from '@ogm/contracts/browser';
 
-import { EditorChrome } from './EditorChrome';
-import type { EditorSessionState } from './session';
+import { GameEditor } from './GameEditor';
+import { renderEditor } from './shell/shell.testing';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 
@@ -54,35 +55,31 @@ it('approves a track from all assets and uses it, without leaving the editor', a
     }),
   );
   const onCommand = vi.fn();
-  const unused = { onTool: vi.fn(), onUndo: vi.fn(), onRedo: vi.fn(), onDelete: vi.fn(), onDuplicate: vi.fn() };
+  const sound = { id: 'music', label: 'Tracks', kind: 'controls', controls: ['scene.music', 'scene.ambient'] } as const;
+  const { shell, unmount } = renderEditor({ onCommand });
+  unmount();
+  /* Its panels are the real ones. */
+  const own = { ...shell, slots: undefined };
+  const manifest = {
+    ...shell.manifest,
+    controls: [slot('scene.music', 'Music'), slot('scene.ambient', 'Ambient music')],
+    editorCategories: [
+      { id: 'sound', label: 'Sound', icon: 'music-note', subcategories: [{ ...sound, controls: [...sound.controls] }] },
+    ],
+  } as GameManifest;
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <EditorChrome
-        gameId="game"
-        manifest={
-          {
-            palette: { categories: [], items: [] },
-            tools: [],
-            controls: [slot('scene.music', 'Music'), slot('scene.ambient', 'Ambient music')],
-          } as unknown as GameManifest
-        }
-        session={
-          {
-            doc: { schemaVersion: 1, globals: {}, entities: {} },
-            selection: [],
-            readOnly: false,
-            tool: 'select',
-          } as unknown as EditorSessionState
-        }
-        onCommand={onCommand}
-        onInstanceCount={vi.fn()}
-        {...unused}
-      />
+      <MemoryRouter>
+        <GameEditor {...own} manifest={manifest} compareRoot={document.body} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
+  const add = (place: string) =>
+    fireEvent.click(
+      within(screen.getByRole('region', { name: place })).getByRole('button', { name: 'Add from the catalogue' }),
+    );
 
-  press('Settings');
-  press('Music');
+  add('Music');
   expect(await screen.findByRole('checkbox', { name: /^Select Current/u })).toBeVisible();
   expect(screen.queryByRole('checkbox', { name: 'Select New track' })).toBeNull();
 
@@ -103,7 +100,7 @@ it('approves a track from all assets and uses it, without leaving the editor', a
   expect(screen.queryByRole('region', { name: 'Use for Music' })).toBeNull();
 
   // The other slot starts over, at what the game now approves.
-  press('Ambient music');
+  add('Ambient music');
   expect(await screen.findByRole('checkbox', { name: /^Select New track/u })).toHaveAttribute('aria-checked', 'false');
   expect(screen.getByRole('button', { name: 'Allowed' })).toHaveAttribute('aria-pressed', 'true');
 });

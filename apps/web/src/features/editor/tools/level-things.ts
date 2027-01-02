@@ -429,12 +429,11 @@ export function levelThings(shell: EditorShell): PlacedThings {
     marked: (is) => idsOf((entity) => is(thingOf(entity))),
     remove(ids) {
       const { readOnly, setSelection } = sessionStore.getState();
+      if (readOnly) return;
       const [first, ...others] = ids.flatMap((id) => entities[id] ?? []);
       const rest = session.selection.filter((id) => !ids.includes(id));
       setSelection(rest);
       frame?.select(rest);
-      /* Where only the agent can change the design, each is asked of it. */
-      if (readOnly) return ids.forEach((id) => editor.onDelete(id));
       const more = others.length ? ` and ${others.length} more` : '';
       const label = `Removed ${first && labelOf(shell, first.prefab)}${more}`;
       const removed = chain(designOf(shell), ids, (now, id) => deleteEntityIntent(now, id, label));

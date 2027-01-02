@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetSta
 import type { StoreApi } from 'zustand/vanilla';
 import {
   acquireLease,
-  getDesignSnapshot,
   heartbeatLease,
   NO_BUILD_ID,
   releaseLease,
@@ -12,12 +11,10 @@ import {
 import { designApi } from './design-api';
 import { firstScenery } from './first-scenery';
 import type { GameFrameController } from './frame';
-import { showDesign } from './frame-designs';
-import { keepEdits, leftEdits } from './kept-edits';
-import { LeaseController } from './lease';
-import { bootstrapScenery } from './scenery-bootstrap';
-import { editorSfx } from './sfx';
-import { createEditorSession, type EditorSessionState } from './session';
+import { leftEdits } from './kept-edits';
+import { LeaseController, lostTo } from './lease';
+import { createSession, openPreview, viewOnly } from './page-session';
+import type { EditorSessionState } from './session';
 import { connectTransactionStream } from './stream';
 import { soon } from './unsent-edits';
 
@@ -56,24 +53,19 @@ export function useEditorSession({
   /** The session before is done. */
   const left = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
+    setEditStartup(undefined);
     if (mode === 'edit' && role !== 'peer' && requestOnlySnapshot && gameId !== '') {
-      let active = true;
-      setEditStartup(undefined);
-      void (async () => {
-        const intent = source ? await bootstrapScenery(requestOnlySnapshot.doc, source.scene) : undefined;
-        if (!active) return;
-        const initial = intent ? { ...requestOnlySnapshot, doc: intent.doc } : requestOnlySnapshot;
-        if (source) frameRef.current?.applyDesign(initial.rev, initial.doc, []);
-        const editor = createSession(gameId, branch, 'preview', null, initial, frameRef, previewOnly, () => active);
-        if (!previewOnly) editor.setState({ readOnly: true });
-        setSessionStore(editor);
-      })().catch(() => {
-        if (active) setEditStartup('not-saved');
-      });
+      const opening = { gameId, branch, snapshot: requestOnlySnapshot, previewOnly, source, frameRef };
+      const close = openPreview(opening, setSessionStore, () => setEditStartup('not-saved'));
       return () => {
-        active = false;
+        close();
         setSessionStore(undefined);
       };
+    }
+    if (mode === 'edit' && role === 'peer' && activeSnapshot && activeSnapshot.buildId !== NO_BUILD_ID) {
+      /* The host has the game in hand. The others see its editor. */
+      setSessionStore(viewOnly(gameId, branch, activeSnapshot, frameRef, 'read-only'));
+      return () => setSessionStore(undefined);
     }
     if (
       mode !== 'edit' ||
@@ -83,7 +75,6 @@ export function useEditorSession({
       (activeSnapshot.buildId === NO_BUILD_ID && source === undefined)
     ) {
       setSessionStore(undefined);
-      setEditStartup(undefined);
       return;
     }
     setEditStartup('saving');
@@ -92,6 +83,15 @@ export function useEditorSession({
     let active = true;
     let stream: ReturnType<typeof connectTransactionStream> | undefined;
     let editor: StoreApi<EditorSessionState> | undefined;
+    let viewer: StoreApi<EditorSessionState> | undefined;
+    /* The tools show and are off, with the reason, until there is a lease. */
+    const showOnly = (saved: 'read-only' | 'not-saved', error?: string) => {
+      if (!active) return;
+      setEditStartup(saved);
+      if (viewer || editor || snapshot.buildId === NO_BUILD_ID) return;
+      viewer = viewOnly(gameId, branch, snapshot, frameRef, saved, error);
+      setSessionStore(viewer);
+    };
     const lease = new LeaseController({
       api: {
         acquire: async () => {
@@ -103,11 +103,8 @@ export function useEditorSession({
         release: (token) => releaseLease(gameId, branch, sessionId, token),
       },
       onLost: (holder) => {
-        if (editor === undefined) {
-          if (active) setEditStartup('read-only');
-        } else {
-          void editor.getState().loseLease(holder);
-        }
+        if (editor === undefined) showOnly('read-only', lostTo(holder));
+        else void editor.getState().loseLease(holder);
       },
       onError: () => {
         if (active) setEditStartup(editor === undefined ? 'not-saved' : 'retrying');
@@ -124,7 +121,7 @@ export function useEditorSession({
           await lease.stop();
           return;
         }
-        if (!result.ok) return;
+        if (!result.ok) return showOnly('not-saved');
         const { token } = result.lease;
         let initial =
           snapshot.buildId === NO_BUILD_ID ? await firstScenery(gameId, branch, source!, sessionId, token) : snapshot;
@@ -150,7 +147,7 @@ export function useEditorSession({
         });
       })
       .catch(() => {
-        if (active) setEditStartup('not-saved');
+        showOnly('not-saved');
         void lease.stop();
       });
 
@@ -170,36 +167,4 @@ export function useEditorSession({
   }, [editing, sessionStore]);
 
   return { sessionStore, sessionView, editStartup };
-}
-
-function createSession(
-  gameId: string,
-  branch: string,
-  sessionId: string,
-  lease: LeaseController | null,
-  snapshot: DesignSnapshot,
-  frameRef: RefObject<GameFrameController | undefined>,
-  previewOnly = false,
-  isActive?: () => boolean,
-) {
-  let previewRev = snapshot.rev;
-  return createEditorSession({
-    sessionId,
-    leaseToken: lease?.token ?? 0,
-    snapshot,
-    ephemeral: previewOnly,
-    /* A session with a lease ends when it has left, and saves what it still can. */
-    isActive: lease ? undefined : isActive,
-    keep: lease?.token === undefined ? undefined : keepEdits(`${gameId}/${branch}`, lease.token),
-    api: lease
-      ? designApi(gameId, branch, lease)
-      : {
-          postTransaction: async () => ({ ok: true, rev: ++previewRev }),
-          getSnapshot: (signal) => getDesignSnapshot(gameId, branch, signal),
-        },
-    applyDesign: (doc, patches, rev, refused) => {
-      if (isActive?.() !== false) showDesign(frameRef.current, rev, doc, patches, refused);
-    },
-    sound: editorSfx,
-  });
 }

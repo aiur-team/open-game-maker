@@ -1,17 +1,21 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 
-import type { DesignDoc, EditorCommand, GameManifest } from '@ogm/contracts/browser';
+import type { DesignDoc, EditorCommand, GameManifest, PlacementResult } from '@ogm/contracts/browser';
 
-import { EditorChrome, type EditorChromeProps } from './EditorChrome';
+import type { EditorChat } from '../build-chat/context-draft';
+import type { ArenaControls } from './arena';
 import type { GameFrameController } from './frame';
-import { manifestControls } from './manifest-controls';
+import type { InstanceCountChange } from './instanceCount';
+import { noGame } from './no-game';
+import type { PanelChange } from './panel-changes';
 import type { EditorSessionState } from './session';
 import { EditorShell } from './shell/EditorShell';
-import { unfilledSlots, type EditorSlots } from './shell/slots';
 import { useSceneSteps } from './tools/scene-steps';
+import type { EditorGame } from './UiLibraryPanel';
+import './editor.css';
 
-/** The top bar's state, whichever editor draws it. */
+/** The top bar's state. */
 export type EditorBar = {
   disabled: boolean;
   /** The game is running from the editor. */
@@ -25,40 +29,62 @@ export type EditorBar = {
   title?: string;
 };
 
-export type GameEditorProps = EditorChromeProps & {
+export type GameEditorProps = EditorChat & {
+  gameId: string;
+  game?: EditorGame;
+  manifest: GameManifest;
+  session: EditorSessionState;
+  sessionStore: StoreApi<EditorSessionState>;
   bar: EditorBar;
   frame?: GameFrameController;
-  sessionStore: StoreApi<EditorSessionState>;
+  /** The arena's surface over the running game, while one of its cards is picked. */
+  canvas?: ReactNode;
+  /** Where the editor draws over the game. */
+  compareRoot?: HTMLElement | null;
+  arena?: ArenaControls;
+  panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
+  agentEditDisabledReason?: string;
+  defaults?: DesignDoc;
+  propertyDefaults?: DesignDoc;
+  baselineReady?: boolean;
+  overrideKeys?: string[];
+  liveKeys?: readonly string[];
+  baselineError?: string;
+  editorSearch?: string;
+  suspendEditorPortals?: boolean;
+  onPanelAction?(id: string): void;
+  onPanelRevert?(changes: readonly PanelChange[]): void;
+  onPanelSave?(): void;
+  captureLook?(): Promise<string | undefined>;
+  onCommand(command: EditorCommand): void;
   /** Several changes as one step for Undo. They are worked out from the design, which may have moved on until they are saved. */
   onCommands(make: (doc: DesignDoc) => readonly EditorCommand[], label: string): void;
-  /** The arena surface and entity handles over the running game. */
-  canvas?: ReactNode;
+  onInstanceCount(change: InstanceCountChange): Promise<PlacementResult>;
+  onUndo(): void;
+  onRedo(): void;
 };
 
-/**
- * Whether a game gets Editor v2: it declares its categories, `[]` included, and every place they use has its module. Until
- * then it keeps the v1 editor, so a player never meets a stand-in. `ogm.editor.shell` set to `preview` in the device's
- * storage opens it early, for browser specs and for looking at a place in progress.
- */
-export function usesEditorShell(manifest: GameManifest | undefined, slots?: Partial<EditorSlots>): boolean {
-  if (!manifest?.editorCategories) return false;
-  return previewsShell() || unfilledSlots(manifest.editorCategories, manifestControls(manifest), slots).length === 0;
-}
-
-function previewsShell(): boolean {
-  try {
-    return localStorage.getItem('ogm.editor.shell') === 'preview';
-  } catch {
-    return false;
-  }
-}
+/** What is known only once the game runs and its design can be edited. */
+type Later = 'manifest' | 'session' | 'sessionStore';
 
 /** Why the editor the game declares is not here (`parseInbound` in `@gm/host`). */
-const editorProblem = ({ manifest }: GameEditorProps) =>
-  typeof manifest.editorProblem === 'string' ? manifest.editorProblem : undefined;
+const editorProblem = ({ editorProblem: problem }: GameManifest) => (typeof problem === 'string' ? problem : undefined);
 
-export function GameEditor({ shell, ...given }: GameEditorProps & { shell: boolean }) {
-  const props = { ...given, baselineError: given.baselineError ?? editorProblem(given) };
-  const editor = useSceneSteps(props);
-  return shell ? <EditorShell {...editor} /> : <EditorChrome {...props} />;
+/**
+ * The editor of every game. It shows the categories its build declares; without any, and until they are known, it is
+ * Play and the chat.
+ */
+export function GameEditor({
+  manifest,
+  session,
+  sessionStore,
+  ...given
+}: Omit<GameEditorProps, Later> & { [K in Later]: GameEditorProps[K] | undefined }) {
+  const [nothing] = useState(noGame);
+  const isReady = manifest !== undefined && session !== undefined && sessionStore !== undefined;
+  const game = isReady ? { manifest, session, sessionStore } : nothing;
+  const baselineError = given.baselineError ?? editorProblem(game.manifest);
+  const editor = useSceneSteps({ ...given, ...game, baselineError });
+  /* The shell opens its first category and a linked scene once, so it starts with those of the game. */
+  return <EditorShell key={isReady ? 'game' : 'loading'} {...editor} />;
 }

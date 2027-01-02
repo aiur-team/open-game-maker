@@ -14,7 +14,6 @@ import { createEditorSession } from '../session';
 import type { EditorThing } from '../shell';
 import { EditorShell } from '../shell/EditorShell';
 import { renderEditor } from '../shell/shell.testing';
-import { deleteEntityIntent } from '../transactions';
 import { Canvas } from './Canvas';
 import { Tools } from './Tools';
 
@@ -247,7 +246,6 @@ export async function openTools({
         compareRoot={stage}
         onUndo={() => void session().undo()}
         onRedo={() => void session().redo()}
-        onDelete={(id) => void session().submit(deleteEntityIntent(session().doc, id, 'Removed'))}
         slots={{
           tools: Tools,
           canvas: Canvas,

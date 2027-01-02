@@ -352,12 +352,6 @@
       "component DevPanelHost": 270
     }
   },
-  "apps/web/src/features/editor/EditorAssetFlow.integration.test.tsx": {
-    "lines": 185,
-    "spans": {
-      "function it('adds a catalogue track and swaps it into the restored editor slot')": 166
-    }
-  },
   "apps/web/src/features/editor/EditorChrome.test.tsx": {
     "lines": 417,
     "spans": {
@@ -365,9 +359,9 @@
     }
   },
   "apps/web/src/features/editor/EditorChrome.tsx": {
-    "lines": 490,
+    "lines": 315,
     "spans": {
-      "component EditorChrome": 406
+      "component EditorChrome": 279
     }
   },
   "apps/web/src/features/editor/GizmoOverlay.read-only.test.tsx": {
@@ -418,9 +412,9 @@
     }
   },
   "apps/web/src/features/editor/frame.test.ts": {
-    "lines": 1834,
+    "lines": 1737,
     "spans": {
-      "function describe('game frame adapter')": 1814,
+      "function describe('game frame adapter')": 1717,
       "function describe('game frame adapter') > it('mounts through @gm/host, forwards mode, and counts rejected origins')": 121
     }
   },
@@ -503,11 +497,11 @@
     }
   },
   "apps/web/src/features/editor/session.ts": {
-    "lines": 631,
+    "lines": 586,
     "spans": {
-      "function createEditorSession": 528,
-      "function createEditorSession > persist": 209,
-      "function createEditorSession > store": 192
+      "function createEditorSession": 497,
+      "function createEditorSession > persist": 137,
+      "function createEditorSession > store": 159
     }
   },
   "apps/web/src/features/editor/terrain-stroke.ts": {
@@ -523,10 +517,10 @@
     }
   },
   "apps/web/src/features/editor/use-editor-session.ts": {
-    "lines": 208,
+    "lines": 170,
     "spans": {
-      "function useEditorSession": 141,
-      "function useEditorSession > useEffect callback 1": 114
+      "function useEditorSession": 134,
+      "function useEditorSession > useEffect callback 1": 107
     }
   },
   "apps/web/src/features/executor-thread/ExecutorThread.test.tsx": {
@@ -813,23 +807,22 @@
     }
   },
   "apps/web/src/routes/game/GameScreen.preview.test.tsx": {
-    "lines": 1027,
+    "lines": 504,
     "spans": {
-      "function describe('GameScreen previews')": 827
+      "function describe('GameScreen previews')": 497
     }
   },
   "apps/web/src/routes/game/GameScreen.test.tsx": {
-    "lines": 4600,
+    "lines": 3577,
     "spans": {
-      "function describe('GameScreen')": 3613,
+      "function describe('GameScreen')": 3067,
       "function describe('loading music')": 234
     }
   },
   "apps/web/src/routes/game/GameScreen.tsx": {
-    "lines": 2740,
+    "lines": 2210,
     "spans": {
-      "component GameScreen": 2535,
-      "function GameScreen > useEffect callback 1 (occurrence 14)": 188
+      "component GameScreen": 2030
     }
   },
   "apps/web/src/routes/game/LoadingLayer.test.tsx": {
@@ -881,7 +874,7 @@
     }
   },
   "apps/web/src/routes/game/game-prototype.css": {
-    "lines": 788,
+    "lines": 691,
     "spans": {}
   },
   "apps/web/src/routes/game/usePlatformSaves.ts": {

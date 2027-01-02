@@ -89,7 +89,7 @@ function openEditor(answer: (sent: Sent) => Promise<GameConversationTurn>, histo
     <QueryClientProvider client={new QueryClient()}>
       <GameEditWorkspace
         editing
-        shell
+
         game={<div />}
         conversation={{ gameId: 'g_1', branchId: 'main', title: 'Cellar', reading: 'inline', onAdmitted: vi.fn() }}
       />

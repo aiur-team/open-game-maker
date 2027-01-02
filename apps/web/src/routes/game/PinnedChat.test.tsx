@@ -46,7 +46,7 @@ const chat = (submitDraft = vi.fn(() => Promise.resolve())) => (
 const sheet = () => document.getElementById('edit-chat')!;
 
 it('pins the message bar under the shell and opens the conversation from its text field', () => {
-  const { container } = render(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} />);
+  const { container } = render(<EditWorkspace game={<div />} editor={shell} chat={chat()} />);
   expect(screen.getByText('Navs').parentElement).toHaveClass('edit-workspace');
   expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
   expect(sheet()).toBeVisible();
@@ -72,7 +72,7 @@ it('opens on a computer only once a message is sent, slides to the right, and it
   const animate = vi.fn((frames: Keyframe[]) => (slides.push(frames), { cancel: vi.fn() }));
   Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
   const workspace = (lastSent: number) => (
-    <EditWorkspace shell game={<div />} editor={shell} chat={chat()} lastSent={lastSent} />
+    <EditWorkspace game={<div />} editor={shell} chat={chat()} lastSent={lastSent} />
   );
   const { container, rerender } = render(workspace(0));
   const composer = container.querySelector('aiur-composer');
@@ -88,8 +88,8 @@ it('opens on a computer only once a message is sent, slides to the right, and it
   expect(sheet()).toHaveClass('library-composer');
   expect(slides).toHaveLength(2);
   expect(container.querySelector('aiur-composer')).toBe(composer);
-  /* Play has no panel chat; back from it, the chat is still closed. */
-  rerender(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} lastSent={1} panelChat={false} />);
+  /* Play has no chat; back from it, the chat is still closed. */
+  rerender(<EditWorkspace game={<div />} editor={shell} chat={chat()} lastSent={1} editing={false} />);
   rerender(workspace(1));
   expect(sheet()).toHaveClass('library-composer');
   /* Another message opens it again. */
@@ -110,9 +110,7 @@ it('on a computer stays beside what it points at, or makes way until a click on 
       removeEventListener: vi.fn(),
     }));
   at(1440);
-  const { container } = render(
-    <EditWorkspace shell panelChat game={<div />} editor={<Show />} chat={chat()} lastSent={1} />,
-  );
+  const { container } = render(<EditWorkspace game={<div />} editor={<Show />} chat={chat()} lastSent={1} />);
   fireEvent.click(screen.getByRole('button', { name: 'Shield window' }));
   expect(sheet()).not.toHaveClass('library-composer');
 
@@ -130,19 +128,19 @@ it('on a computer stays beside what it points at, or makes way until a click on 
 
 it('leaves the conversation folded for a dialog over the page that hangs in the bar', () => {
   const dialog = createPortal(<textarea aria-label="Note" />, document.body);
-  render(<EditWorkspace shell game={<div />} editor={shell} chat={dialog} />);
+  render(<EditWorkspace game={<div />} editor={shell} chat={dialog} />);
   fireEvent.click(screen.getByRole('textbox', { name: 'Note' }));
   expect(sheet()).toHaveClass('library-composer');
 });
 
 it('leaves the conversation folded for the bar’s own buttons', () => {
-  const { container } = render(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} />);
+  const { container } = render(<EditWorkspace game={<div />} editor={shell} chat={chat()} />);
   fireEvent.click(container.querySelector('aiur-composer')!.shadowRoot!.querySelector('[part="mic"]')!);
   expect(sheet()).toHaveClass('library-composer');
 });
 
 it('tells the navs the bar’s real height, so they sit above a long draft or an error', () => {
-  const { container } = render(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} />);
+  const { container } = render(<EditWorkspace game={<div />} editor={shell} chat={chat()} />);
   vi.spyOn(sheet(), 'offsetHeight', 'get').mockReturnValue(96);
   observed.forEach((notify) => notify());
   expect(container.querySelector<HTMLElement>('.edit-workspace')!.style.getPropertyValue('--edit-chat-height')).toBe(
@@ -153,24 +151,19 @@ it('tells the navs the bar’s real height, so they sit above a long draft or an
 it('keeps the bar, switched off, where agent edits are not available', async () => {
   const reason = 'Agent edits are only available on the main version.';
   const conversation = { gameId: 'game', branchId: 'side', title: 'Game', onAdmitted: vi.fn(), reading: 'inline' };
-  const workspace = (shown: boolean) => (
+  const { container } = render(
     <GameEditWorkspace
       editing
-      shell={shown}
       game={<div />}
       editor={shell}
       chatDisabledReason={reason}
       conversation={conversation as never}
-    />
+    />,
   );
-  const { container, rerender } = render(workspace(true));
   await waitFor(() => expect(composerControls(container).input).toBeDisabled());
   expect((container.querySelector('aiur-composer') as ComposerElement).getAttribute('placeholder')).toBe(reason);
   fireEvent.click(composerControls(container).input);
   expect(sheet()).toHaveClass('library-composer');
-  /* The v1 editor has its own switched-off chat bubble. */
-  rerender(workspace(false));
-  expect(container.querySelector('aiur-composer')).toBeNull();
 });
 
 /* Conversation.dc.html */
@@ -180,16 +173,16 @@ it.each([
 ])('names the game over its own chat: %s', (_, flag, head) => {
   vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', flag);
   const conversation = { gameId: 'game', branchId: 'main', title: 'Goblin Cellar', onAdmitted: vi.fn() };
-  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
+  render(<GameEditWorkspace editing game={<div />} editor={shell} conversation={conversation as never} />);
   expect(within(sheet()).queryByRole('heading')).toBeNull();
   fireEvent.click(screen.getByRole('textbox', { name: 'Message' }));
   expect(within(sheet()).getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
   expect(sheet().querySelector('.chat-head')).toHaveTextContent(head);
 });
 
-it('words the shell’s bar as the boards do', () => {
+it('words the bar as the boards do', () => {
   const conversation = { gameId: 'game', branchId: 'main', title: 'Game', onAdmitted: vi.fn(), reading: 'inline' };
-  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
+  render(<GameEditWorkspace editing game={<div />} editor={shell} conversation={conversation as never} />);
   expect(placeholder).toHaveBeenLastCalledWith('Ask for a change');
 });
 
@@ -204,7 +197,7 @@ it.each([
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />
+      <GameEditWorkspace editing game={<div />} editor={shell} conversation={conversation as never} />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('textbox', { name: 'Message' }));
@@ -213,7 +206,7 @@ it.each([
 });
 
 it('folds the open conversation back to the bar on Escape, unless a nearer layer takes the key', () => {
-  const { container } = render(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} />);
+  const { container } = render(<EditWorkspace game={<div />} editor={shell} chat={chat()} />);
   const composer = container.querySelector('aiur-composer')!;
   fireEvent.click(composerControls(container).input);
   expect(sheet()).not.toHaveClass('library-composer');

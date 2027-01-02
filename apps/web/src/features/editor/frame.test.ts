@@ -299,11 +299,8 @@ describe('game frame adapter', () => {
       },
       onState: (state) => states.push(state),
     });
-    frameOptions!.onReady!(
-      { ...manifest, editorPanels: [{ id: 'tuning', controls: ['hero.speed'] }] } as GameManifest,
-      [],
-      false,
-    );
+    const tuning = { id: 'tuning', subcategories: [], settings: { controls: ['hero.speed'] } };
+    frameOptions!.onReady!({ ...manifest, editorCategories: [tuning] } as unknown as GameManifest, [], false);
     listeners.get('editor.panels.set')!({
       panels: [
         { id: 'tuning', visible: false, values: { 'hero.speed': 7, 'hero.unknown': 9 } },

@@ -217,21 +217,24 @@ it('shows the controls but changes none while the shipped defaults are missing',
 
 describe('snap and grid', () => {
   it('end the gear’s list where things are placed, and are kept for the game', () => {
-    const onCanvasChange = vi.fn();
-    const { unmount } = renderEditor({ onCanvasChange });
-    expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: true, grid: 1 } });
-    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Snap' }));
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Grid size' }), { target: { value: '0.5' } });
-    expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: false, grid: 0.5 } });
+    const settings = () => fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    const snap = () => screen.getByRole('switch', { name: 'Snap' });
+    const grid = () => screen.getByRole('spinbutton', { name: 'Grid size' });
+    const { unmount } = renderEditor();
+    settings();
+    expect(snap()).toBeChecked();
+    expect(grid()).toHaveValue(1);
+    fireEvent.click(snap());
+    fireEvent.change(grid(), { target: { value: '0.5' } });
     unmount();
-    renderEditor({ onCanvasChange });
-    expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: false, grid: 0.5 } });
+    renderEditor();
+    settings();
+    expect(snap()).not.toBeChecked();
+    expect(grid()).toHaveValue(0.5);
   });
 
   it('let a size be typed digit by digit, and take only one a grid can have', () => {
-    const onCanvasChange = vi.fn();
-    renderEditor({ onCanvasChange });
+    const { unmount } = renderEditor();
     fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
     const size = screen.getByRole('spinbutton', { name: 'Grid size' });
     for (const value of [0, 2000]) {
@@ -240,7 +243,10 @@ describe('snap and grid', () => {
     }
     fireEvent.blur(size);
     expect(size).toHaveValue(1);
-    expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: true, grid: 1 } });
+    unmount();
+    renderEditor();
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('spinbutton', { name: 'Grid size' })).toHaveValue(1);
   });
 
   it('give a category with a canvas its gear, and a category without one nothing', () => {

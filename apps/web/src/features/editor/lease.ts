@@ -5,6 +5,9 @@ import type { Lease, LeaseResult } from './api';
 const INITIAL_ACQUIRE_RETRIES = 2;
 const INITIAL_ACQUIRE_RETRY_MS = 250;
 
+/** Why nothing can be edited here any more. */
+export const lostTo = (holder?: string) => (holder ? `Editing moved to ${holder}` : 'The edit lease was lost');
+
 type LeaseApi = {
   acquire(): Promise<LeaseResult>;
   heartbeat(token: number, signal: AbortSignal): Promise<LeaseResult>;

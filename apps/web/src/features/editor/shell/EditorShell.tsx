@@ -161,8 +161,6 @@ export function EditorShell({
   }, [session.readOnly]);
 
   const [snap, setSnap] = useState(() => loadSnapPrefs(gameId, manifest.grid?.size ?? 1));
-  const { onCanvasChange } = editor;
-  useLayoutEffect(() => onCanvasChange?.({ snap }), [onCanvasChange, snap]);
   const setTool = useCallback((tool: string) => sessionStore.getState().setTool(tool), [sessionStore]);
   const shell: EditorShell = {
     gameId,

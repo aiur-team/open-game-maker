@@ -69,7 +69,7 @@ async function openEditor(changes: Partial<MemberJob> = {}, reads: Record<string
     <QueryClientProvider client={queries}>
       <GameEditWorkspace
         editing={editing}
-        shell
+
         game={<button>Play or edit</button>}
         editor={<Navs />}
         conversation={{ gameId: 'g_1', branchId: 'main', title: 'Blobs', reading: 'inline', onAdmitted: vi.fn() }}

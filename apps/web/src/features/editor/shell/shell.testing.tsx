@@ -135,11 +135,8 @@ export function renderEditor({
     bar: { disabled: false, playing: false, onPlay: vi.fn(), onEdit: vi.fn(), saved: 'Saved', ...bar },
     slots: {},
     onCommand: vi.fn(),
-    onTool: vi.fn(),
     onUndo: vi.fn(),
     onRedo: vi.fn(),
-    onDelete: vi.fn(),
-    onDuplicate: vi.fn(),
     onInstanceCount: vi.fn(),
     defaults: doc,
     /* A test that only counts the changes needs no second spy. */

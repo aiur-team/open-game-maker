@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { buildChatJob } from '../../features/build-chat/test-fixtures';
 import { EditConversation } from './EditConversation';
@@ -77,7 +77,6 @@ it('opens the in-game chat without a model settings orb', () => {
       />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
   expect(screen.getByRole('textbox', { name: 'Draft' })).toBeVisible();
 });
 

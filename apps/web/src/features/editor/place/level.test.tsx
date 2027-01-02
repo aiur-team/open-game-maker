@@ -125,11 +125,8 @@ describe('a card on the level', () => {
     expect(screen.queryByText('Open a scene first.')).toBeNull();
   });
 
-  it.each([
-    ['for someone who can only look', { session: { readOnly: true } }],
-    ['while the game cannot be changed', { placementDisabledReason: 'Sign in to edit.' }],
-  ])('cannot be picked %s', (_when, props) => {
-    openLevel(props);
+  it('cannot be picked by someone who can only look', () => {
+    openLevel({ session: { readOnly: true } });
     expect(button('Crate')).toBeDisabled();
   });
 

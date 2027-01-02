@@ -5,7 +5,7 @@ import type { GameManifest } from '@ogm/contracts/browser';
 import { declaredPanelState } from './panel-reports';
 import { testCategories } from './shell/shell.testing';
 
-it('keeps the panels and categories a game declares, with the controls each names, and drops the rest', () => {
+it('keeps the categories a game declares, with the controls each names, and drops its old panels and the rest', () => {
   const manifest = {
     editorPanels: [{ id: 'tuning', controls: ['hero.speed'] }],
     editorCategories: testCategories,
@@ -20,6 +20,5 @@ it('keeps the panels and categories a game declares, with the controls each name
   expect(declaredPanelState(manifest, reports)).toEqual({
     arena: { visible: false, values: { 'enemy.speed': 4 } },
     sound: { visible: true, values: { 'enemy.speed': 4, 'world.music': 'cave' } },
-    tuning: { visible: true, values: { 'hero.speed': 7 } },
   });
 });

@@ -14,6 +14,7 @@ import {
   rings,
   settle,
   TRASH,
+  crates,
 } from './tools.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
@@ -238,4 +239,22 @@ it('places a test’s card with a tap, which is one step for Undo', async () => 
   expect(editor.arena().layout).toEqual([expect.objectContaining({ enemy: 'chief', position: [5, 0, 10] })]);
   await editor.press('Undo');
   expect(editor.arena().layout).toEqual([]);
+});
+
+/* Somebody else has the edit lease. */
+it.each([
+  ['an arena', { placed: { one: [0.25, 0.25] } }],
+  ['a level', { at: 'stage', doc: crates({ one: [0.25, 0.25] }), manifest: { gizmos: { crate: ['translate'] } } }],
+] as const)('moves and removes nothing in %s for someone who can only look', async (_, props) => {
+  const { drag, tap } = creator('mouse');
+  const editor = await openTools(props as never);
+  await act(() => editor.session().loseLease('creator'));
+  const before = { doc: editor.session().doc, layout: editor.arena().layout };
+  editor.game.applyDesign.mockClear();
+  await drag(editor, on(0.25, 0.25), on(0.25, 0.5));
+  editor.choose('Trash');
+  await tap(editor, ...on(0.25, 0.25));
+  expect({ doc: editor.session().doc, layout: editor.arena().layout }).toEqual(before);
+  expect(editor.game.applyDesign).not.toHaveBeenCalled();
+  expect(editor.posted).not.toHaveBeenCalled();
 });

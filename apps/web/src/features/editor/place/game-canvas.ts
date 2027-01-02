@@ -47,7 +47,7 @@ export function arenaCanvas(shell: EditorShell): CardCanvas | undefined {
 /** The level the game is showing. What a card adds to it is saved with the game's design. */
 export function levelCanvas(shell: EditorShell): CardCanvas {
   const { editor, playing, sessionStore, snap } = shell;
-  const { compareRoot, frame, manifest, placementDisabledReason, session } = editor;
+  const { compareRoot, frame, manifest, session } = editor;
   const projects = manifest.capabilities?.includes('editor.project');
   const prefabOf = (card: PlaceCard) => (card.asset === undefined ? card.item.id : `scenery:${card.asset}`);
   const spot = (prefab: string, pose: Pose): Spot => ({
@@ -60,7 +60,7 @@ export function levelCanvas(shell: EditorShell): CardCanvas {
     },
   });
   return {
-    ready: frame !== undefined && !playing && !session.readOnly && !placementDisabledReason,
+    ready: frame !== undefined && !playing && !session.readOnly,
     contents: session.doc.entities,
     /* Only a game with its own floor can stand a thing on it. */
     draws: projects && (frame?.drawsHeld?.() ?? false),

@@ -7,6 +7,7 @@ import { pushToast } from '../../lib/notify/slice';
 import { replayChecked, selectsCatalogueAsset } from './asset-selection';
 import type { DesignRefused } from './frame-designs';
 import type { KeptEdits, LeftEdits } from './kept-edits';
+import { lostTo } from './lease';
 import { previewInstanceReset } from './preview-instance-reset';
 import { takeBackRefused } from './refused-edits';
 import { inverseIntent, isLocal, rewound, withCreated, type HistoryEntry, type LocalChange } from './session-history';
@@ -563,13 +564,12 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     const isLost = queued > 0 || (pending !== undefined && pending.logged === undefined);
     pending = undefined;
     unsent.drop(isLost, holder ?? true);
-    const error = holder ? `Editing moved to ${holder}` : 'The edit lease was lost';
     const readOnly = {
       saved: 'read-only',
       readOnly: true,
       steps: [],
       line,
-      error,
+      error: lostTo(holder),
     } satisfies Partial<EditorSessionState>;
     store.setState(readOnly);
     const snapshot = await unsent.newest();

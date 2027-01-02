@@ -336,6 +336,17 @@ describe('changing what plays', () => {
   });
 });
 
+it.each(['Back to the editor', 'Escape'])('leaves the asset browser with %s, and changes nothing', async (way) => {
+  const { postTransaction } = open('Goblin Cellar');
+  const browser = await browse('Floors', 'Add to Floors');
+  press(browser, /^Select Three Red Hearts/u);
+  if (way === 'Escape') fireEvent.keyDown(region('Add to Floors'), { key: way });
+  else fireEvent.click(screen.getByRole('button', { name: way }));
+  expect(screen.queryByRole('region', { name: 'Add to Floors' })).toBeNull();
+  expect(card('Floors').getByRole('button', { name: 'Add from the catalogue' })).toHaveFocus();
+  expect(postTransaction).not.toHaveBeenCalled();
+});
+
 describe('when nothing can change', () => {
   it('still plays, and keeps the focus on the button', async () => {
     const { postTransaction } = open('Goblin Cellar', { session: { readOnly: true } });

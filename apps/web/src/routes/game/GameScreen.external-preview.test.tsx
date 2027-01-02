@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import { testCategories, testControls } from '../../features/editor/shell/shell.testing';
 import { editorApi, host, renderGame } from './GameScreen.preview.test.fixture';
 
 it('keeps an external preview and chat free of invented editing tools', async () => {
@@ -35,18 +36,18 @@ it('keeps an external preview and chat free of invented editing tools', async ()
       },
     }),
   );
-  await screen.findByRole('button', { name: 'Chat' });
+  await waitFor(() => expect(view.container.querySelector('.ev')).toBeVisible());
+  expect(view.container.querySelector('#edit-chat')).toHaveClass('library-composer');
   expect(view.container.querySelector('.game-frame')).not.toBeNull();
-  expect(screen.queryByLabelText('Game editor')).toBeNull();
-  expect(screen.queryByLabelText('Library')).toBeNull();
-  expect(screen.queryByLabelText('Editor canvas')).toBeNull();
+  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(screen.queryByRole('application')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Replay' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Scenes' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   expect(screen.queryByRole('button', { name: 'Share this moment' })).toBeNull();
   expect(editorApi.getFallbackPalette).not.toHaveBeenCalled();
 });
-it('keeps external preview input active after replacing a preview with an editor tool selected', async () => {
+it('leaves the tools of a preview behind when one without them replaces it', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const firstPreview = {
     ticket: '12',
@@ -80,16 +81,15 @@ it('keeps external preview input active after replacing a preview with an editor
       manifest: {
         ...manifest,
         capabilities: [],
-        palette: {
-          categories: [{ id: 'actors', label: 'Actors', kind: 'items' }],
-          items: [{ prefab: 'skeleton', label: 'Skeleton', category: 'actors' }],
-        },
+        editorCategories: testCategories,
+        controls: testControls,
+        palette: { categories: [], items: [] },
         tools: ['place'],
       },
     }),
   );
-  fireEvent.pointerDown(await screen.findByRole('button', { name: 'Skeleton' }), { pointerId: 1 });
-  expect(screen.getByLabelText('Editor canvas')).toBeInTheDocument();
+  expect(await screen.findByRole('navigation', { name: 'Categories' })).toBeVisible();
+  expect(screen.getByRole('application')).toBeInTheDocument();
   expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');
 
   act(() => {
@@ -113,8 +113,10 @@ it('keeps external preview input active after replacing a preview with an editor
     }),
   );
 
-  expect(screen.queryByLabelText('Editor canvas')).toBeNull();
-  expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
+  await waitFor(() => expect(screen.queryByRole('application')).toBeNull());
+  expect(screen.queryByRole('navigation')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await waitFor(() => expect(host.controller.setMode).toHaveBeenLastCalledWith('play'));
   const menu = screen.getByRole('button', { name: 'Menu' });
   fireEvent.click(menu);
   fireEvent.click(menu);

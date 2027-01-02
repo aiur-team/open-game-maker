@@ -1,21 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { type EditorCommand, type DesignDoc, type GameManifest, type PlacementResult } from '@ogm/contracts/browser';
-
 import { GlassButton } from '../../components/glass';
-import type { EditorChat } from '../build-chat/context-draft';
-import type { EditorSessionState } from './session';
 import { DevPanelHost } from './DevPanelHost';
 import { manifestControls } from './manifest-controls';
-import type { PanelChange } from './panel-changes';
-import { uiLibraryGallery, type EditorGame } from './UiLibraryPanel';
-import type { ArenaControls } from './arena';
+import { uiLibraryGallery } from './UiLibraryPanel';
+import type { GameEditorProps } from './GameEditor';
 import { HintStrip } from './HintStrip';
 import { controlContext, type ControlContext } from './control-context';
 import { Inspector } from './Inspector';
 import { useCloseWhenAssetSlotUnavailable } from './EditorAssetOverlay';
-import type { InstanceCountChange } from './instanceCount';
 import { Palette } from './Palette';
 import { Rail } from './Rail';
 import { loadSnapPrefs, saveSnapPrefs, type SnapPrefs } from './SnapPrefs';
@@ -25,41 +19,17 @@ import { TopHistory } from './Tools';
 import { createIntent, sceneryLightIntent } from './transactions';
 import './editor.css';
 
-export type EditorChromeProps = EditorChat & {
-  gameId: string;
-  game?: EditorGame;
-  manifest: GameManifest;
-  session: EditorSessionState;
-  agentEditDisabledReason?: string;
+export type EditorChromeProps = Omit<GameEditorProps, 'bar' | 'canvas' | 'frame' | 'onCommands' | 'sessionStore'> & {
   designRequestDisabledReason?: string;
   placementDisabledReason?: string;
   sceneryAssets?: readonly { id: string; sha256: string; url: string }[];
   buildPinnedAssets?: boolean;
-  defaults?: DesignDoc;
-  propertyDefaults?: DesignDoc;
-  baselineReady?: boolean;
-  overrideKeys?: string[];
-  liveKeys?: readonly string[];
-  baselineError?: string;
-  onPanelAction?(id: string): void;
-  arena?: ArenaControls;
-  onPanelRevert?(changes: readonly PanelChange[]): void;
-  onPanelSave?(): void;
-  panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
-  captureLook?(): Promise<string | undefined>;
-  compareRoot?: HTMLElement | null;
-  onCommand(command: EditorCommand): void;
   onTool(tool: string): void;
-  onUndo(): void;
-  onRedo(): void;
   onDelete(entityId: string): void;
   onDuplicate(entityId: string): void;
-  onInstanceCount(change: InstanceCountChange): Promise<PlacementResult>;
   onSelection?(ids: string[]): void;
   onCanvasChange?(value: { prefab?: string; snap: SnapPrefs }): void;
   onRequestLight?(preset: 'warm-forest' | 'night' | 'cave'): void;
-  editorSearch?: string;
-  suspendEditorPortals?: boolean;
 };
 
 const noop = () => undefined;

@@ -42,14 +42,14 @@ export function usePinnedChat(pinned: boolean, openChat?: () => void) {
 export const panelFitsBeside = () => window.matchMedia?.('(min-width: 1200px)').matches ?? false;
 
 /** Each message opens the chat once: closed again, it stays closed over Play and back. */
-export function useOpenOnSend(lastSent: number, ready: boolean, open: () => void) {
+export function useOpenOnSend(lastSent: number, open: () => void) {
   const openedFor = useRef(0);
   const show = useEffectEvent(open);
   useEffect(() => {
-    if (lastSent === openedFor.current || !ready) return;
+    if (lastSent === openedFor.current) return;
     openedFor.current = lastSent;
     show();
-  }, [lastSent, ready]);
+  }, [lastSent]);
 }
 
 /**

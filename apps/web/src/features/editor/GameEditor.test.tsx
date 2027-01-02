@@ -1,50 +1,59 @@
-import { afterEach, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { expect, it } from 'vitest';
 
-import type { GameManifest } from '@ogm/contracts/browser';
+import { GameEditor } from './GameEditor';
+import { renderEditor, testCategories, testControls } from './shell/shell.testing';
+import { editorSlots, unfilledSlots } from './shell/slots';
 
-import { usesEditorShell } from './GameEditor';
-import { testCategories, testControls } from './shell/shell.testing';
-import { unfilledSlots, type EditorSlots } from './shell/slots';
+const scenes = { id: 'scenes', label: 'Scenes', kind: 'scenes' as const, pool: { label: 'Pool' } };
+const words = { id: 'words', label: 'Words', kind: 'controls' as const, controls: ['hero.name'] };
+const look = { id: 'look', label: 'Look', kind: 'look' as const, controls: [] };
 
-const manifest = (editorCategories?: unknown[]) =>
-  ({ controls: testControls, editorCategories }) as unknown as GameManifest;
-const Module = () => null;
-const every: Partial<EditorSlots> = {
-  ...{ tools: Module, assets: Module, test: Module, controls: Module },
-  ...{ sound: Module, settings: Module, properties: Module, scenes: Module },
-};
-
-afterEach(() => localStorage.clear());
-
-it('keeps the v1 editor for a game without categories', () => {
-  expect(usesEditorShell(undefined)).toBe(false);
-  expect(usesEditorShell(manifest())).toBe(false);
-});
-
-it('keeps the v1 editor until every place the categories use has its module', () => {
-  expect(unfilledSlots(testCategories, testControls, {}).sort()).toEqual(
-    ['assets', 'controls', 'properties', 'settings', 'sound', 'test', 'tools'].sort(),
+/** The editor as the page opens it, with what is known so far of a game. */
+function open(known: 'nothing' | 'the game', editorCategories?: unknown) {
+  const { shell, unmount } = renderEditor();
+  unmount();
+  const { manifest, session, sessionStore, ...given } = { ...shell, slots: undefined };
+  const tree = (now: typeof known) => (
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { queryFn: () => ({}) } } })}>
+      <MemoryRouter>
+        <GameEditor
+          {...given}
+          manifest={now === 'nothing' ? undefined : ({ ...manifest, editorCategories } as typeof manifest)}
+          session={now === 'nothing' ? undefined : session}
+          sessionStore={now === 'nothing' ? undefined : sessionStore}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
-  expect(usesEditorShell(manifest(testCategories), {})).toBe(false);
-  for (const slot of Object.keys(every)) {
-    if (slot === 'scenes') continue; /* this game has none */
-    expect(usesEditorShell(manifest(testCategories), { ...every, [slot]: undefined }), `without ${slot}`).toBe(false);
-  }
-  expect(usesEditorShell(manifest(testCategories), { ...every, scenes: undefined })).toBe(true);
+  const { rerender } = render(tree(known));
+  return { start: () => rerender(tree('the game')) };
+}
+const navs = () => screen.queryAllByRole('navigation').map((nav) => nav.getAttribute('aria-label'));
+
+it('has a module of its own for every place a game can fill', () => {
+  const [first, ...rest] = testCategories;
+  const categories = [{ ...first!, subcategories: [...first!.subcategories, scenes, words, look] }, ...rest];
+  expect(unfilledSlots(categories, testControls, editorSlots)).toEqual([]);
+  expect(unfilledSlots(categories, testControls, {})).toContain('scenes');
 });
 
-it('has a panel for a look chip', () => {
-  const look = { id: 'look', label: 'Look', kind: 'look' as const, controls: [] };
-  const [first] = testCategories;
-  expect(unfilledSlots([{ ...first!, canvas: undefined, settings: undefined, subcategories: [look] }], [])).toEqual([]);
+it.each([
+  ['no categories', undefined],
+  ['an empty list of them', []],
+])('is Play alone for a game with %s', (_, none) => {
+  open('the game', none);
+  expect(screen.getByRole('button', { name: /^Play$/ })).toBeEnabled();
+  expect(navs()).toEqual([]);
 });
 
-it('needs no module for a game with no categories', () => {
-  expect(usesEditorShell(manifest([]), {})).toBe(true);
-});
-
-it('opens early only on a device set to preview it', () => {
-  localStorage.setItem('ogm.editor.shell', 'preview');
-  expect(usesEditorShell(manifest(testCategories), {})).toBe(true);
-  expect(usesEditorShell(manifest(), {})).toBe(false);
+it('shows no tool until it knows the game, and then starts at its first category', () => {
+  const { start } = open('nothing', testCategories);
+  expect(screen.getByRole('button', { name: /^Play$/ })).toBeVisible();
+  expect(navs()).toEqual([]);
+  start();
+  const categories = within(screen.getByRole('navigation', { name: 'Categories' }));
+  expect(categories.getByRole('button', { name: 'Arena' })).toHaveAttribute('aria-pressed', 'true');
 });

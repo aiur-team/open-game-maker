@@ -128,10 +128,7 @@ function Properties() {
       doc={editor.session.doc}
       selectedIds={editor.session.selection}
       controls={controls}
-      editDisabledReason={editor.designRequestDisabledReason}
       onCommand={editor.onCommand}
-      onDelete={editor.onDelete}
-      onDuplicate={editor.onDuplicate}
       onInstanceCount={editor.onInstanceCount}
     />
   );
