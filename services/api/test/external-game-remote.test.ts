@@ -1,10 +1,8 @@
-import { randomUUID } from 'node:crypto';
-
 import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { createGameRow } from '../src/games/games.js';
 import { X, seededApp } from './admin-fixture.js';
+import { importGame } from './external-game-fixture.js';
 import { asUser } from './helpers.js';
 
 const imported = 'a'.repeat(40);
@@ -13,38 +11,7 @@ const latest = 'c'.repeat(40);
 
 async function fixture() {
   const { app, deps } = await seededApp();
-  const game = createGameRow(deps.db, {
-    ownerId: X.creator.userId,
-    title: 'Imported game',
-    repoVisibility: 'private',
-    repository: { owner: 'alice', name: 'game' },
-  });
-  const id = `imp_${randomUUID()}`;
-  deps.db
-    .insert(schema.gameImports)
-    .values({
-      id,
-      requestedBy: X.admin.userId,
-      idempotencyKey: 'remote-fixture',
-      request: { upstreamUrl: 'https://github.com/upstream/example', slug: 'game', title: game.title },
-      revision: 1,
-      view: {
-        schemaVersion: 1,
-        id,
-        revision: 1,
-        attempt: 1,
-        status: 'complete',
-        currentStage: 'complete',
-        source: { repository: 'upstream/example', id: 123, revision: imported },
-        target: { repository: 'alice/game', visibility: 'private', id: 456, revision: 'd'.repeat(40) },
-        blockers: [],
-        receipts: [],
-        gameId: game.id,
-        cancelRequested: false,
-        updatedAt: '2026-12-15T12:00:00.000Z',
-      },
-    })
-    .run();
+  const game = importGame(deps);
   return { app, deps, game, path: `/api/v1/games/${game.id}/upstream-update` };
 }
 
@@ -71,6 +38,7 @@ it('checks the recorded remote identities without relying on a local checkout', 
     sourceId: 123,
     targetId: 456,
     importedRevision: imported,
+    publicOnly: true,
   });
   expect((await app.request(path, { headers: asUser(X.player.userId) })).status).toBe(404);
   expect(fetcher).toHaveBeenCalledOnce();

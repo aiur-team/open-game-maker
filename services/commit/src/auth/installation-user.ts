@@ -1,4 +1,8 @@
-export type Installation = { id: number; account?: { login?: string; type?: string } | null };
+export type Installation = {
+  id: number;
+  account?: { login?: string; type?: string } | null;
+  permissions?: Record<string, string>;
+};
 
 export async function installationForUser(
   fetcher: typeof fetch,

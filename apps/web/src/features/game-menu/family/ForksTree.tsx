@@ -89,6 +89,7 @@ export function ForksTree({
   onSelect,
   onFork,
   forking,
+  checking,
   copyOf,
 }: {
   history: ForkHistory[];
@@ -98,6 +99,8 @@ export function ForksTree({
   onSelect(fork: ForkNode): void;
   onFork?(): void;
   forking?: boolean;
+  /** Whether the game can be copied is still being read. */
+  checking?: boolean;
 }) {
   if (!forks.length)
     return (
@@ -124,7 +127,7 @@ export function ForksTree({
           <p>{onFork ? 'Fork this game to make your own version.' : 'No forks have been shared yet.'}</p>
         )}
         {onFork && (
-          <GlassButton tone="create" className="btn new" block disabled={forking} onClick={onFork}>
+          <GlassButton tone="create" className="btn new" block disabled={forking || checking} onClick={onFork}>
             {forking ? 'Creating fork…' : 'Fork this game'}
           </GlassButton>
         )}

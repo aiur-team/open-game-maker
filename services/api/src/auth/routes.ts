@@ -59,8 +59,7 @@ export function setup(deps: AppDeps): void {
   if (countAllowedUsers(deps.db) === 0) deps.log({ event: 'auth-allow-list-empty', level: 'warn' });
 }
 
-// The users context sends an invited address its sign-in link through the same Better Auth handler
-// the browser posts to, so it gets the same rate limit and mail path.
+/** The app's Better Auth and its settings, for the contexts that read or make sessions. */
 export function authContextFor(deps: AppDeps): { auth: Auth; env: AuthEnv } | undefined {
   return contexts.get(deps);
 }

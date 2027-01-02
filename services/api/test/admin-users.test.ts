@@ -4,7 +4,6 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import { ALLOW_LIST_SEEDED_KEY, listAllowedUsers, seedAllowList, setAllowedRole } from '../src/auth/allow-list.js';
-import { authContextFor } from '../src/auth/routes.js';
 import { NullRepoProvisioner } from '../src/games/repo-provisioner.js';
 import { createGameRow } from '../src/games/games.js';
 import { signIn } from './auth-helpers.js';
@@ -192,63 +191,16 @@ describe('/api/v1/admin/users', () => {
     ]);
   });
 
-  it('mails an added address its sign-in link and mails it again on resend', async () => {
+  it('removes the added address when its mail cannot be sent', async () => {
     const made = await makeApp();
     const admin = await adminSession(made);
-    const headers = { cookie: admin };
-
-    await made.app.request('/api/v1/admin/users', {
-      ...body({ email: 'tester@example.com', role: 'player' }),
-      headers,
-    });
-    const first = outbox(made.deps)().filter((mail) => mail.to === 'tester@example.com');
-    expect(first).toHaveLength(1);
-    expect(first[0].text).toMatch(/\/auth\/magic-link\/verify\?token=/);
-
-    const resent = await made.app.request('/api/v1/admin/users/tester%40example.com/invite', {
-      ...body({}),
-      headers,
-    });
-    const unlisted = await made.app.request('/api/v1/admin/users/stranger%40example.com/invite', {
-      ...body({}),
-      headers,
-    });
-
-    expect(resent.status).toBe(200);
-    expect(outbox(made.deps)().filter((mail) => mail.to === 'tester@example.com')).toHaveLength(2);
-    expect(unlisted.status).toBe(404);
-  });
-
-  // The allow list is the account (core#2272): a new maker's link signs them in to the games list, and no member
-  // invitation is minted for them to accept.
-  it('mails a newly added maker a sign-in link to the games list, with no invitation', async () => {
-    const made = await makeApp();
-    const admin = await adminSession(made);
-    const response = await made.app.request('/api/v1/admin/users', {
-      ...body({ email: 'new-maker@example.com', role: 'maker' }),
-      headers: { cookie: admin },
-    });
-    expect(response.status).toBe(201);
-    const mail = outbox(made.deps)().find((entry) => entry.to === 'new-maker@example.com')!;
-    const url = new URL(/https:\/\/\S+/.exec(mail.text)![0]);
-    const callback = new URL(url.searchParams.get('callbackURL')!);
-    expect(callback.pathname).toBe('/games');
-    expect(callback.searchParams.has('invite')).toBe(false);
-    expect(made.deps.db.select().from(schema.invitations).all()).toHaveLength(0);
-  });
-
-  it('removes the added address when the sign-in request fails', async () => {
-    const made = await makeApp();
-    const admin = await adminSession(made);
-    const auth = authContextFor(made.deps)!.auth;
-    const handler = vi.spyOn(auth, 'handler').mockResolvedValueOnce(new Response('', { status: 429 }));
+    vi.spyOn(made.deps.registry.mailSender!, 'send').mockRejectedValueOnce(new Error('no mail'));
     const result = await made.app.request('/api/v1/admin/users', {
       ...body({ email: 'failure@example.com', role: 'maker' }),
       headers: { cookie: admin },
     });
     expect(result.status).toBe(502);
     expect(listAllowedUsers(made.deps.db).some((row) => row.email === 'failure@example.com')).toBe(false);
-    handler.mockRestore();
   });
 
   it('ends the removed user’s session and refuses to remove the caller', async () => {

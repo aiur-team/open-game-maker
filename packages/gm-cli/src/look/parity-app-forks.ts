@@ -67,6 +67,7 @@ const forks = ({ player, empty, cost }: State, arrive: (page: Page) => Promise<v
           '/api/v1/games/g_blobs/access': { users: [] },
           '/api/v1/games/g_blobs/external-source': { imported: false },
         }),
+    '/api/v1/games/g_blobs/fork-check': { state: 'ready', refusal: null },
     '/api/v1/games/g_blobs/forks': new Answer(
       {
         ...{ gameTitle: 'Blobs VS Blocks', publicLiveReleaseId: 'r10', forkedFrom: null, forkReleaseId: 'r10' },

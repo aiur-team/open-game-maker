@@ -1,4 +1,4 @@
-import type { BoundaryVerdict } from '@ogm/contracts';
+import type { BoundaryVerdict, Build } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 
@@ -22,6 +22,18 @@ export class ForkError extends Error {
     this.name = 'ForkError';
   }
 }
+
+export type ForkResult = {
+  game: {
+    id: string;
+    name: string;
+    ownerId: string;
+    visibility: 'public' | 'private';
+    forkedFrom: { gameId: string; releaseId: string };
+  };
+  build: Build;
+  release: null;
+};
 
 /**
  * A game made by someone else is copied only under recorded terms that allow it (#4714). The commit service also looks

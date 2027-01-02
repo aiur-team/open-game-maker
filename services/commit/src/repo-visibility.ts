@@ -3,6 +3,22 @@ import { GitHubRateLimitError } from './github-request.js';
 import type { RepositoryResolver } from './ops/context.js';
 import type { GitHubApp, Repository, Visibility } from './types.js';
 
+/** What GitHub says right now; `unknown` when its answer is not clear. */
+async function reportedVisibility(
+  app: GitHubApp,
+  repository: { owner: string; name: string },
+): Promise<Visibility | 'unknown'> {
+  const github = await app.forOwner(repository.owner);
+  const response = await github.request<{ private?: unknown; visibility?: unknown }>('GET /repos/{owner}/{repo}', {
+    owner: repository.owner,
+    repo: repository.name,
+  });
+  const { private: isPrivate, visibility } = response.data;
+  if (isPrivate === true && (visibility === undefined || visibility === 'private' || visibility === 'internal'))
+    return 'private';
+  return isPrivate === false && (visibility === undefined || visibility === 'public') ? 'public' : 'unknown';
+}
+
 /*
  * A game's recorded visibility is only what its creator asked for: every game is a folder in the shared instance
  * repository, whose real visibility the operator controls. Private-licensed assets are safe only when the game asks
@@ -15,19 +31,16 @@ export async function actualVisibility(
   repository: { owner: string; name: string },
 ): Promise<Visibility> {
   try {
-    const github = await app.forOwner(repository.owner);
-    const response = await github.request<{ private?: unknown; visibility?: unknown }>('GET /repos/{owner}/{repo}', {
-      owner: repository.owner,
-      repo: repository.name,
-    });
-    const { private: isPrivate, visibility } = response.data;
-    return isPrivate === true && (visibility === undefined || visibility === 'private' || visibility === 'internal')
-      ? 'private'
-      : 'public';
+    return (await reportedVisibility(app, repository)) === 'private' ? 'private' : 'public';
   } catch (error) {
     if (error instanceof GitHubRateLimitError) throw error;
     return 'public';
   }
+}
+
+/** For the studio's record, which only a clear answer may change. */
+export function clearVisibility(app: GitHubApp, repository: { owner: string; name: string }) {
+  return reportedVisibility(app, repository).catch(() => 'unknown' as const);
 }
 
 export async function verifiedRepository<T extends Repository>(app: GitHubApp, repository: T): Promise<T> {

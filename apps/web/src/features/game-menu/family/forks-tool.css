@@ -437,3 +437,15 @@
 .fork-screen .mf-rows ~ .mf-note {
   margin-top: 10px;
 }
+
+/* It stays in the page, so that a screen reader says what comes into it. */
+.fork-screen .mf-note:empty {
+  position: absolute;
+}
+
+.fork-screen .mf-note ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}

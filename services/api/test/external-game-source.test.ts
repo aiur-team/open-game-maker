@@ -14,6 +14,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('returns an imported game’s recorded source only to its editors', async () => {
   const { app, deps } = await seededApp();
+  /* The owner may read a private original, so the name is there. */
+  deps.config.instanceOwnerId = X.creator.userId;
   const game = createGameRow(deps.db, {
     ownerId: X.creator.userId,
     title: 'Imported game',

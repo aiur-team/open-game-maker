@@ -127,17 +127,19 @@ function renderCog(game: Partial<ToolGame> = {}) {
                       : { rights: [{ asset: 'pack/hero.png' }] }
                     : url.endsWith('/forks')
                       ? forks_
-                      : url.includes('/access')
-                        ? { users }
-                        : url.endsWith('/branches')
-                          ? { branches: branches_ }
-                          : url.endsWith('/offerable')
-                            ? { versions: [{ id: 'main', name: 'main', fromRev: 1, blocked: null }] }
-                            : url.endsWith('/builds')
-                              ? { builds: [] }
-                              : url.endsWith('/releases')
-                                ? { releases }
-                                : game_,
+                      : url.endsWith('/fork-check')
+                        ? { state: 'ready', refusal: null }
+                        : url.includes('/access')
+                          ? { users }
+                          : url.endsWith('/branches')
+                            ? { branches: branches_ }
+                            : url.endsWith('/offerable')
+                              ? { versions: [{ id: 'main', name: 'main', fromRev: 1, blocked: null }] }
+                              : url.endsWith('/builds')
+                                ? { builds: [] }
+                                : url.endsWith('/releases')
+                                  ? { releases }
+                                  : game_,
         ),
         {
           status: url.endsWith('/fork') ? forkStatus : 200,
@@ -169,6 +171,8 @@ function renderCog(game: Partial<ToolGame> = {}) {
 }
 
 // Ticket 2155: Activity expands where the cog is. #3956: Versions opens in a window over the list.
+const forkButton = () => screen.findByText('Fork this game', { selector: 'button:enabled, button:enabled *' });
+
 it('opens Activity in place and Versions in a window, with Back and Escape returning', () => {
   const { onEscape, path } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
@@ -421,7 +425,7 @@ it('lists the original and the forks, and makes your own version from the publis
   expect(screen.getByRole('button', { name: 'Play this fork' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Back to forks' }));
   expect(screen.getByRole('button', { name: /Blobs Night/ })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Fork this game' }));
+  fireEvent.click(await forkButton());
   await waitFor(() => expect(path()).toBe('/g/g9'));
   expect(fetcher).toHaveBeenCalledWith(
     '/api/v1/games/g1/fork',
@@ -433,7 +437,7 @@ it('says why a game whose assets are protected cannot be copied', async () => {
   forkStatus = 422;
   renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Fork this game' }));
+  fireEvent.click(await forkButton());
   expect(await screen.findByRole('alert')).toHaveTextContent('This game uses assets that can’t be copied');
 });
 
