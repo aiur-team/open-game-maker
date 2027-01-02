@@ -3,7 +3,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { landMergePlan, previewMergePlan, resolveMergeConflict } from '../src/branches/merge.js';
+import { createMergePlan, landMergePlan, previewMergePlan, resolveMergeConflict } from '../src/branches/merge.js';
 import { setStatus } from '../src/branches/service.js';
 import { acquireLease } from '../src/design/lease.js';
 import { getDesignRuntime } from '../src/design/routes.js';
@@ -11,7 +11,9 @@ import { snapshotAt } from '../src/design/snapshot.js';
 import { resolveBranch } from '../src/design/store.js';
 import { landInGit } from '../src/editor-commits/land-offer.js';
 import { versionCommitter } from '../src/editor-commits/versions.js';
+import * as alias from '../src/forks/alias-artifact.js';
 import { offersAsCommits } from '../src/forks/offer-switch.js';
+import { sceneryKnown } from '../src/forks/scenery-known.js';
 import { unreleasedInRepository } from '../src/operator/unreleased-work.js';
 import { foldSha, releaseId } from './forks-fixtures.js';
 import { forker, viewer } from './forks-offer-fixtures.js';
@@ -34,14 +36,20 @@ afterEach(() => {
 });
 
 /** The copy has gravity 4, the original released 9.8. `shared` is what both had last. */
-async function world({ shared = 4, saved = [] }: { shared?: number; saved?: SavedClash[] } = {}) {
+async function world({
+  shared = 4,
+  others = [],
+  saved = [],
+}: { shared?: number; others?: number[]; saved?: SavedClash[] } = {}) {
   const context = await ownRepositories();
   const { deps, forkId, answers, operations, app, commit } = context;
   const { source } = getDesignRuntime(deps);
   const { doc } = await snapshotAt(deps.sqlite, source, ids.main);
-  const design: DesignDoc = { ...doc, globals: { ...doc.globals, 'world.gravity': shared } };
+  const [design, ...more] = [shared, ...others].map((gravity) =>
+    JSON.stringify({ ...doc, globals: { ...doc.globals, 'world.gravity': gravity } } satisfies DesignDoc),
+  );
   answers.take_over = { ok: true, sha: TAKEN, contents };
-  answers.compare_offer = { ok: true, sha: TAKEN, comparison: { design: JSON.stringify(design), saved } };
+  answers.compare_offer = { ok: true, sha: TAKEN, comparison: { design: design!, others: more, saved } };
   const url = `/api/v1/games/${forkId}/takeover`;
   const read = async (userId = forker.userId) => {
     const response = await app.request(url, { headers: asUser(userId) });
@@ -59,10 +67,15 @@ async function world({ shared = 4, saved = [] }: { shared?: number; saved?: Save
     await landMergePlan(deps.sqlite, source, forkId, id, { actor: forker.userId, sessionId: 's', token });
     await versionCommitter(deps, { commit: { execute: commit }, source })(targetBranchId);
   };
+  const mergeIntoMain = async ({ targetBranchId }: MergePlan) => {
+    const main = resolveBranch(deps.sqlite, forkId, 'main').id;
+    const pair = { gameId: forkId, sourceBranchId: targetBranchId, targetBranchId: main };
+    await land({ ...(await createMergePlan(deps.sqlite, source, pair)), targetBranchId: main });
+  };
   const last = <K extends CommitOp['kind']>(kind: K) =>
     operations.filter((op): op is Extract<CommitOp, { kind: K }> => op.kind === kind).at(-1)!;
   const versions = () => deps.db.select().from(schema.branches).where(eq(schema.branches.gameId, forkId)).all();
-  return { ...context, read, take, land, last, versions };
+  return { ...context, read, take, land, mergeIntoMain, last, versions };
 }
 
 it('shows the copy’s maker what the original’s live release brings, and changes nothing', async () => {
@@ -106,6 +119,40 @@ it('asks about each value and file of code that both changed, and keeps what its
   const op = last('save_version');
   expect(op.taken).toEqual({ sha: TAKEN, keep: ['code/src/main.js'] });
   expect((JSON.parse(op.design) as DesignDoc).globals['world.gravity']).toBe(4);
+});
+
+it('asks about a value that the copy’s maker offered and the original has otherwise, and not about one that was known', async () => {
+  /* The copy offered its 4, the original's owner kept 9.8. */
+  const declined = await world({ shared: 4, others: [7] });
+  expect((await declined.take()).body.plan.conflicts).toMatchObject([
+    { path: '/globals/world.gravity', ours: { after: 9.8 }, theirs: { after: 4 } },
+  ]);
+  const known = await world({ shared: 7, others: [9.8] });
+  expect((await known.take()).body.plan).toMatchObject({ conflicts: [], auto: [] });
+});
+
+it('compares scenery with what was taken over last, not with how the copy started', async () => {
+  const { deps, forkId, take, land, mergeIntoMain } = await world();
+  const { source } = getDesignRuntime(deps);
+  const sides = { copyId: forkId, originalId: ids.game, into: 'copy' as const };
+  const start = await snapshotAt(deps.sqlite, source, resolveBranch(deps.sqlite, forkId, 'main').id, 0);
+  expect(await sceneryKnown(deps.sqlite, source, sides)).toEqual([start.doc]);
+  const { plan } = (await take()).body;
+  await land(plan);
+  /* Not before it is in Main. */
+  expect(await sceneryKnown(deps.sqlite, source, sides)).toEqual([start.doc]);
+  await mergeIntoMain(plan);
+  const released = await snapshotAt(deps.sqlite, source, ids.main, plan.sourceHeadRev);
+  for (const into of ['copy', 'original'] as const)
+    expect(await sceneryKnown(deps.sqlite, source, { ...sides, into })).toEqual([released.doc]);
+});
+
+it('leaves nothing in the copy when the released design can’t be read', async () => {
+  const { take, rows, kinds } = await world();
+  vi.spyOn(alias, 'releasedDesign').mockRejectedValue(new Error('gone'));
+  expect((await take()).status).toBe(500);
+  expect(rows()).toEqual([]);
+  expect(kinds()).not.toContain('take_over');
 });
 
 it('opens the same version when it is pressed twice, and a new one after that was archived', async () => {

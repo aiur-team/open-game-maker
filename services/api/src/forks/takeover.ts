@@ -152,13 +152,14 @@ export async function takeOver(
   const main = getBranch(deps.sqlite, copy.id, 'main');
   const forkGitSha = await forkGitShaFor(deps, copy, main);
   const offerId = stableId('offer', runtime.now());
+  /* Read before anything is brought: what fails here leaves nothing behind. */
+  const [from, design] = [releasedFrom(deps, sides), await releasedDesign(deps, source.release)];
   const sent = await bring(deps, runtime, sides, offerId);
-  const from = releasedFrom(deps, sides);
   const row = { id: offerId, sourceGameId: original.id, targetGameId: copy.id, ...from, ...sent };
   const prepared = await planCommittedOffer(
     deps,
     runtime,
-    { ...row, design: await releasedDesign(deps, source.release), startGameId: copy.id },
+    { ...row, design },
     { targetBranchId: main.id, from: forkGitSha },
   ).catch(async (error: unknown) => {
     await dropUnsent(deps, runtime, placeOf(sides, offerId));

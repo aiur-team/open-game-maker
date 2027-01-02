@@ -5,13 +5,13 @@ import { join } from 'node:path';
 
 /**
  * Joins two changed states of a file as git does; undefined where it isn't text or both changed the same place, unless
- * `favour` says whose counts there.
+ * `favour` says whose counts there, or that both are to stand there, between git's marks.
  */
 export async function mergeText(
   base: string,
   ours: string,
   theirs: string,
-  favour?: 'ours' | 'theirs',
+  favour?: 'ours' | 'theirs' | 'both',
 ): Promise<string | undefined> {
   /* A null byte is git's own sign of a binary file, and bytes that aren't UTF-8 would not survive being text. */
   if ([base, ours, theirs].some((text) => text.includes('\0') || text.includes('\uFFFD'))) return undefined;
@@ -22,7 +22,7 @@ export async function mergeText(
     const clean = await new Promise<boolean>((resolve, reject) => {
       execFile(
         'git',
-        ['merge-file', '--quiet', ...(favour ? [`--${favour}`] : []), ...names],
+        ['merge-file', '--quiet', ...(favour && favour !== 'both' ? [`--${favour}`] : []), ...names],
         { cwd: directory },
         (error) => {
           if (error === null) return resolve(true);
@@ -32,7 +32,7 @@ export async function mergeText(
         },
       );
     });
-    return clean ? await readFile(join(directory, 'ours'), 'utf8') : undefined;
+    return clean || favour === 'both' ? await readFile(join(directory, 'ours'), 'utf8') : undefined;
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -16,15 +16,14 @@ import { offerBranch } from '../editor-commits/offers.js';
 import { reasonOf } from '../editor-commits/retry.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { ForkError } from './fork-source.js';
+import { sceneryKnown } from './scenery-known.js';
 
 type Offer = Pick<
   typeof schema.forkOffers.$inferSelect,
   'id' | 'targetGameId' | 'sourceGameId' | 'sourceBranchId' | 'toRev' | 'offeredCommit' | 'sourceBuildId' | 'contents'
 > & {
-  /** For a takeover: the design that was released, which its version may have gone on from since. */
+  /** Only for a takeover: the design that was released, which its version may have gone on from since. */
   design?: DesignDoc;
-  /** The game of the two that is the copy. */
-  startGameId?: string;
 };
 
 /** Why a commit can't be merged into the original, for the one who asked: whose code clashes, or what it may not hold. */
@@ -58,8 +57,12 @@ export async function planCommittedOffer(
       deps.log({ event: 'offer_take_failed', gameId, copyId: sourceGameId, reason: reasonOf(result) });
     throw refusal;
   }
-  const { design, saved } = result.comparison!;
-  const base = DesignDocSchema.parse(JSON.parse(design));
+  const { design, others = [], saved } = result.comparison!;
+  const known = [design, ...others].map((doc) => DesignDocSchema.parse(JSON.parse(doc)));
+  const { source } = getDesignRuntime(deps);
+  const sides = offer.design
+    ? { copyId: gameId, originalId: sourceGameId, into: 'copy' as const }
+    : { copyId: sourceGameId, originalId: gameId, into: 'original' as const };
   const input = {
     gameId,
     targetBranchId,
@@ -68,13 +71,13 @@ export async function planCommittedOffer(
     toRev,
     sourceBuildId,
     offeredCommit,
-    base,
+    known,
+    scenery: await sceneryKnown(deps.sqlite, source, sides),
     saved,
-    startGameId: offer.startGameId ?? sourceGameId,
     ...(offer.design ? { end: offer.design } : {}),
   };
   try {
-    return await prepareTakenPlan(deps.sqlite, getDesignRuntime(deps).source, input, runtime.now());
+    return await prepareTakenPlan(deps.sqlite, source, input, runtime.now());
   } catch (error) {
     if (error instanceof UnsafeOfferDelta) throw new ForkError('offer_merge_unavailable', 409);
     throw error;

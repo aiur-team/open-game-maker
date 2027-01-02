@@ -7,10 +7,11 @@ import { holds } from '../source/commit-place.js';
 import type { BoundaryVerdict, CommitResult, GitHubRequest } from '../types.js';
 import { repositoriesOf } from './bring-offer.js';
 import type { OperationContext } from './context.js';
-import { sharedWith, sideAt, takeoverMessage, unrelated, type Repositories, type Shared } from './exchanged.js';
-import { changedPaths } from './game-folder.js';
+import { takeoverMessage } from './exchange-messages.js';
+import { sharedWith, sideAt, unrelated, type Repositories, type Shared } from './exchanged.js';
+import { allOf, knownAt, newsIn } from './known-states.js';
 import { travels } from './merge-files.js';
-import { digestOf, offerContents } from './offer-contents.js';
+import { digestOf, offerContents, type State } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { findCommit } from './stored-commit.js';
 import { checkOffered } from './take-offer.js';
@@ -66,9 +67,13 @@ export async function takeOver(op: TakeOver, context: OperationContext): Promise
   if (both === undefined) return unrelated;
   if (both === null) return { ok: true, sha: op.sha, contents: NOTHING };
   const last = both.shared[0]!;
-  const [before, after] = [await sideAt(request, original, last.there), await sideAt(request, original, op.sha)];
-  const changed = changedPaths(before.state.entries, after.state.entries).filter(travels);
-  const contents = await offerContents({ before, after, changed });
+  const own = { request: (await context.app.forOwner(copy.owner)).request, repository: copy };
+  const parents = both.shared.map(({ here }) => here);
+  const known = await knownAt(own, parents, true);
+  const [state, ...others] = allOf(known) as [State, ...State[]];
+  const after = await sideAt(request, original, op.sha);
+  const changed = newsIn(known, after.state).filter(travels);
+  const contents = await offerContents({ before: { ...own, state }, known: others, after, changed });
   const { offer } = op;
   if (!offer || !changed.length) return { ok: true, sha: op.sha, contents };
 
@@ -82,7 +87,7 @@ export async function takeOver(op: TakeOver, context: OperationContext): Promise
   };
   const { sha, changes } = await carrier.carry({ ...original, sha: op.sha }, copy, {
     ...{ identity: await context.app.identity(), message: takeoverMessage(op.sha), to },
-    parents: both.shared.map(({ here }) => here),
+    parents,
   });
   if (verdict && !verdict.allowed) return { ok: false, verdict };
   return { ok: true, sha, contents: { ...contents, digest: digestOf(changes) } };

@@ -2,6 +2,7 @@ import type { Ancestor, OfferCarrier } from '../offer-carrier.js';
 import { holds } from '../source/commit-place.js';
 import type { CommitResult, GameRepository, GitHubRequest } from '../types.js';
 import type { OperationContext } from './context.js';
+import { madeFrom, tookOver } from './exchange-messages.js';
 import { changedPaths } from './game-folder.js';
 import { travels } from './merge-files.js';
 import { stateAt, type Side } from './offer-contents.js';
@@ -15,16 +16,6 @@ export const unrelated: CommitResult = {
   unrelated: true,
   verdict: { allowed: false, reasons: [{ code: 'denylist', detail: 'the copy and its original share no history' }] },
 };
-
-/** The commit of the copy that an offer was made from: it says what the original has once it took the offer. */
-export const madeFrom = (message: string) =>
-  /^offer: what is offered\n\nOffered-From: ([0-9a-f]{40})(?:\nOnto: [0-9a-f ]+)?$/u.exec(message.trim())?.[1];
-
-/** The commit of the original that a takeover holds the files of. */
-export const tookOver = (message: string) =>
-  /^takeover: what the original released\n\nTaken-From: ([0-9a-f]{40})$/u.exec(message.trim())?.[1];
-export const takeoverMessage = (released: string) =>
-  `takeover: what the original released\n\nTaken-From: ${released}\n`;
 
 export const sideAt = async (request: GitHubRequest, repository: GameRepository, sha: string): Promise<Side> => ({
   ...{ request, repository },

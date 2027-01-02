@@ -8,11 +8,12 @@ import type { GameRepository, GitHubRequest } from '../types.js';
 import { canonical, designFiles } from './distribute-design.js';
 import { changedPaths, excludedFromCopy, type FolderEntry } from './game-folder.js';
 import type { InlineEntry, TreeEntry } from './git-data.js';
+import { allOf, knownAt, lastShared, newsIn, type Known } from './known-states.js';
 import { mergeJson, type Settle } from './merge-json.js';
 import { isAssetFile, nameOf, savedItem, stateAt, type State } from './offer-contents.js';
 
 type Target = { request: GitHubRequest; repository: GameRepository };
-type States = { before: State; here: State; offered: State };
+type States = { known: Known; here: State; offered: State };
 export type MergedFiles = {
   /** What changes in the repository's own files. */
   entries: (TreeEntry | InlineEntry)[];
@@ -20,8 +21,8 @@ export type MergedFiles = {
   saved: SavedClash[];
   /** Files of code that both changed at the same place, and nobody can choose between. */
   code: string[];
-  /** The last state that both have. */
-  before: State;
+  /** What both had of each other before. */
+  known: Known;
   offered: State;
 };
 
@@ -33,11 +34,18 @@ export const isAutomation = (path: string) => path.startsWith('.github/');
 /** What a copy and its original give each other. The rest stays as each has it. */
 export const travels = (path: string) => !excludedFromCopy(path) && !isAutomation(path);
 const isCredits = (path: string) => /^(?:ogm\/)?CREDITS\.md$/u.test(path);
+const fact = (entry: FolderEntry | undefined) => entry && `${entry.mode} ${entry.sha}`;
 const isPlainFile = (entry: FolderEntry | undefined) => entry?.type === 'blob' && entry.mode !== '120000';
 
-function look({ before, here, offered }: States) {
-  const maps = [before, here, offered].map(({ entries }) => new Map(entries.map((entry) => [entry.path, entry])));
-  return (path: string) => maps.map((map) => map.get(path)) as (FolderEntry | undefined)[];
+type Entry = FolderEntry | undefined;
+type Found = { before: Entry[]; here: Entry; offered: Entry };
+function look({ known, here, offered }: States): (path: string) => Found {
+  const at = ({ entries }: State) => new Map(entries.map((entry) => [entry.path, entry]));
+  const [before, mine, theirs] = [allOf(known).map(at), at(here), at(offered)];
+  return (path) => ({
+    ...{ before: before.map((entries) => entries.get(path)) },
+    ...{ here: mine.get(path), offered: theirs.get(path) },
+  });
 }
 
 const asOffered = (path: string, entry: FolderEntry | undefined, here: FolderEntry | undefined): TreeEntry =>
@@ -47,8 +55,9 @@ const asOffered = (path: string, entry: FolderEntry | undefined, here: FolderEnt
 
 /** Scenes, presets and fights are taken or kept as a whole: half of one and half of another is neither's. */
 async function mergeSaved(states: States, paths: string[], keep: Keep) {
-  const { before, here, offered } = states;
-  const changedHere = new Set(changedPaths(before.entries, here.entries).filter(isEditorSave).map(savedItem));
+  const { known, here, offered } = states;
+  const since = allOf(known).flatMap((before) => changedPaths(before.entries, here.entries));
+  const changedHere = new Set(since.filter(isEditorSave).map(savedItem));
   const differs = changedPaths(here.entries, offered.entries).filter(isEditorSave);
   const entries: TreeEntry[] = [];
   const saved: SavedClash[] = [];
@@ -65,7 +74,7 @@ async function mergeSaved(states: States, paths: string[], keep: Keep) {
       saved.push(clash);
       if (keep(clash)) continue;
     }
-    for (const path of files) entries.push(asOffered(path, at(path)[2], at(path)[1]));
+    for (const path of files) entries.push(asOffered(path, at(path).offered, at(path).here));
   }
   return { entries, saved };
 }
@@ -103,21 +112,34 @@ class AssetClashes {
   }
 }
 
+/** A file of code, by the last state that both have; undefined when git can't join it, and `favour` doesn't say whose counts. */
+async function joinedCode(
+  { known, here: mine, offered: theirs }: States,
+  path: string,
+  { before, here, offered }: Found,
+  favour?: 'ours' | 'theirs',
+) {
+  const [base, other] = before;
+  /* Two that differ: there is no one text to compare with. */
+  if (known.last.length > 1 && fact(base) !== fact(other)) return undefined;
+  if (!base || !here || !offered || ![base, here, offered].every(isPlainFile)) return undefined;
+  const texts = await Promise.all([known.last[0]!.text(base), mine.text(here), theirs.text(offered)]);
+  const content = await mergeText(...(texts as [string, string, string]), favour);
+  const mode = here.mode === base.mode ? offered.mode : here.mode;
+  return content === undefined ? undefined : { path, mode, type: 'blob' as const, content };
+}
+
 /** A file that both changed; undefined when git can't join it. */
-async function mergeFile(states: States, path: string, found: (FolderEntry | undefined)[], settle: Settle) {
-  const [base, here, offered] = found;
-  const asset = isAssetFile(path);
-  if ((!asset && !base) || !here || !offered || !found.every((entry) => !entry || isPlainFile(entry))) return undefined;
-  const texts = [base && states.before.text(base), states.here.text(here), states.offered.text(offered)];
-  const [was, ours, theirs] = await Promise.all(texts);
-  const mode = here.mode === base?.mode ? offered.mode : here.mode;
-  if (!asset) {
-    const content = await mergeText(was!, ours!, theirs!);
-    return content === undefined ? undefined : { path, mode, type: 'blob' as const, content };
-  }
+async function mergeFile(states: States, path: string, found: Found, settle: Settle) {
+  const { before, here, offered } = found;
+  if (!isAssetFile(path)) return joinedCode(states, path, found);
+  if (!here || !offered || ![...before, here, offered].every((entry) => !entry || isPlainFile(entry))) return undefined;
+  const were = await Promise.all(before.map((entry, at) => entry && allOf(states.known)[at]!.text(entry)));
+  const [ours, theirs] = [await states.here.text(here), await states.offered.text(offered)];
+  const mode = here.mode === before[0]?.mode ? offered.mode : here.mode;
   try {
-    const [from, mine, other] = [was, ours, theirs].map((text) => text && (JSON.parse(text) as unknown));
-    const content = `${JSON.stringify(mergeJson(from, mine, other, settle), null, 2)}\n`;
+    const parsed = were.map((text) => text && (JSON.parse(text) as unknown));
+    const content = `${JSON.stringify(mergeJson(parsed, JSON.parse(ours), JSON.parse(theirs), settle), null, 2)}\n`;
     return { path, mode, type: 'blob' as const, content };
   } catch {
     return undefined;
@@ -125,22 +147,17 @@ async function mergeFile(states: States, path: string, found: (FolderEntry | und
 }
 
 /** A file of code that both changed at the same place, as it is once its maker chose whose counts there. */
-async function chosenFile(states: States, path: string, found: (FolderEntry | undefined)[], keep: Keep) {
-  const [base, here, offered] = found;
-  const change = (entry: FolderEntry | undefined) => (entry ? 'changed' : 'deleted');
+async function chosenFile(states: States, path: string, found: Found, keep: Keep) {
+  const { here, offered } = found;
+  const change = (entry: Entry) => (entry ? 'changed' : 'deleted');
   const seen = createHash('sha256')
     .update(here ? `${here.mode} ${here.sha}` : '')
     .digest('hex');
   const clash: SavedClash = { kind: 'code', id: path, name: path, here: change(here), offered: change(offered), seen };
   const ours = keep(clash);
   /* Only where both changed the same place does one of them count: the rest of both stays. */
-  if (base && here && offered && found.every(isPlainFile)) {
-    const texts = [states.before.text(base), states.here.text(here), states.offered.text(offered)];
-    const [was, mine, theirs] = (await Promise.all(texts)) as [string, string, string];
-    const content = await mergeText(was, mine, theirs, ours ? 'ours' : 'theirs');
-    const mode = here.mode === base.mode ? offered.mode : here.mode;
-    if (content !== undefined) return { clash, entry: { path, mode, type: 'blob' as const, content } };
-  }
+  const joined = await joinedCode(states, path, found, ours ? 'ours' : 'theirs');
+  if (joined) return { clash, entry: joined };
   return ours ? { clash } : { clash, entry: asOffered(path, offered, here) };
 }
 
@@ -173,14 +190,8 @@ function bothFileAndFolder({ here }: States, entries: (TreeEntry | InlineEntry)[
   return [...new Set(folders)].filter((path) => after.has(path));
 }
 
-async function lastShared({ request, repository }: Target, ours: string, theirs: string): Promise<string> {
-  const at = { owner: repository.owner, repo: repository.name, basehead: `${ours}...${theirs}`, per_page: 1 };
-  const route = 'GET /repos/{owner}/{repo}/compare/{basehead}';
-  return (await request<{ merge_base_commit: { sha: string } }>(route, at)).data.merge_base_commit.sha;
-}
-
 /**
- * Merges `theirs` into `ours` by the last commit that both have, or by `base`, as git does, with the rules of a game (#4912). The
+ * Merges `theirs` into `ours` by the last commit that both have, or by what is `known`, as git does, with the rules of a game (#4912). The
  * design is not in it: its values are merged in the studio, where its makers choose.
  */
 export async function mergeFiles(
@@ -189,46 +200,48 @@ export async function mergeFiles(
     ours,
     theirs,
     keep,
-    base,
+    known: given,
     chooseCode,
   }: {
     ours: string;
     theirs: string;
     keep: Keep;
-    base?: string;
+    known?: Known;
     /** Its maker chooses between two states of a file of code. Otherwise such a clash refuses it. */
     chooseCode?: boolean;
   },
 ): Promise<MergedFiles> {
-  const [before, here, offered] = await Promise.all(
-    [base ?? (await lastShared({ request, repository }, ours, theirs)), ours, theirs].map((sha) =>
-      stateAt(request, repository, sha),
-    ),
-  );
-  const states: States = { before: before!, here: here!, offered: offered! };
+  const target = { request, repository };
+  const shared = async () => knownAt(target, [(await lastShared(target, ours, theirs))!], false);
+  const [known, here, offered] = await Promise.all([
+    given ?? shared(),
+    stateAt(request, repository, ours),
+    stateAt(request, repository, theirs),
+  ]);
+  const states: States = { known, here, offered };
   const design = await Promise.all(
-    [here!, offered!].map(async ({ entries }) => (await designFiles(request, repository, entries)).entries),
+    [here, offered].map(async ({ entries }) => (await designFiles(request, repository, entries)).entries),
   );
   const stays = new Set(design.flat().map(({ path }) => path));
-  const changed = changedPaths(states.before.entries, states.offered.entries).filter(
-    (path) => !stays.has(path) && travels(path),
-  );
+  const changed = newsIn(known, offered).filter((path) => !stays.has(path) && travels(path));
   const { entries: saves, saved } = await mergeSaved(states, changed.filter(isEditorSave), keep);
   const entries: (TreeEntry | InlineEntry)[] = [...saves];
   const code: string[] = [];
-  const fact = (entry: FolderEntry | undefined) => entry && `${entry.mode} ${entry.sha}`;
+  const at = look(states);
+  /* What the copy's maker gave to the original is theirs to choose, but a line of code that the original improved isn't asked. */
+  const untouched = (path: string, { before, here: mine }: Found) =>
+    before.slice(0, isAssetFile(path) ? undefined : known.last.length).every((entry) => fact(entry) === fact(mine));
   const clashes = new AssetClashes();
   /* Once to find what both changed, because the same asset can stand in several files. */
   for (const path of changed.filter(isAssetFile)) {
-    const found = look(states)(path);
-    if (!isCredits(path) && new Set(found.map(fact)).size === 3)
+    const found = at(path);
+    if (!isCredits(path) && fact(found.here) !== fact(found.offered) && !untouched(path, found))
       await mergeFile(states, path, found, clashes.settle(path));
   }
   for (const path of changed.filter((each) => !isEditorSave(each))) {
-    const found = look(states)(path);
-    const [was, mine, other] = found.map(fact);
-    if (mine === other) continue;
-    if (mine === was) entries.push(asOffered(path, found[2], found[1]));
+    const found = at(path);
+    if (fact(found.here) === fact(found.offered)) continue;
+    if (untouched(path, found)) entries.push(asOffered(path, found.offered, found.here));
     /* The studio writes `scenery.json` from the design, and credits from the lock. */
     else if (path !== 'scenery.json' && !isCredits(path)) {
       const merged = await mergeFile(states, path, found, clashes.settle(path, keep));
@@ -250,6 +263,6 @@ export async function mergeFiles(
     entries: written,
     saved: [...saved, ...clashes.all],
     code: [...code, ...bothFileAndFolder(states, written)],
-    ...{ before: states.before, offered: states.offered },
+    ...{ known, offered },
   };
 }

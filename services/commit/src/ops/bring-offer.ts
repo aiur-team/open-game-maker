@@ -8,9 +8,11 @@ import type { OperationContext } from './context.js';
 import { distributeDesign } from './distribute-design.js';
 import { changedPaths, readGameFolder } from './game-folder.js';
 import { createCommit, createTree, type TreeEntry } from './git-data.js';
+import { knownAt, newsIn } from './known-states.js';
 import { isAutomation, travels } from './merge-files.js';
-import { madeFrom, sharedWith, sideAt, unrelated, type Both, type Repositories } from './exchanged.js';
-import { digestOf, offerContents, withChanges } from './offer-contents.js';
+import { madeFrom } from './exchange-messages.js';
+import { sharedWith, sideAt, unrelated, type Both, type Repositories } from './exchanged.js';
+import { digestOf, offerContents, withChanges, type State } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { statusOf, tipOf } from './save-version.js';
 import { findCommit, keepOffered, offeredHere } from './stored-commit.js';
@@ -86,13 +88,32 @@ async function prepare(op: BringOffer | ReadOffer, context: OperationContext, re
   const saves = op.from === undefined ? [] : await savedSince(request, copy, base);
   const [last] = both.shared as [Both];
   const theirs = await context.app.forOwner(original.owner);
-  const [before, started, now] = await Promise.all([
-    sideAt(theirs.request, original, last.there),
+  const there = { request: theirs.request, repository: original };
+  const [known, started, now] = await Promise.all([
+    knownAt(
+      there,
+      both.shared.map((each) => each.there),
+      false,
+    ),
     sideAt(request, copy, last.here),
     sideAt(request, copy, base),
   ]);
   const after = { ...now, state: withChanges(now.state, { files, saves }) };
-  return { request, copy, base, files, saves, ...both, before, started, after };
+  const [state, ...others] = known.last as [State, ...State[]];
+  const news = newsIn(known, after.state).filter(travels);
+  return {
+    request,
+    copy,
+    base,
+    files,
+    saves,
+    ...both,
+    before: { ...there, state },
+    known: others,
+    news,
+    started,
+    after,
+  };
 }
 type Prepared = Exclude<Awaited<ReturnType<typeof prepare>>, CommitResult>;
 
@@ -109,10 +130,10 @@ function asBefore({ started, after }: Prepared): TreeEntry[] {
 }
 
 /** What the makers of both games read about the offer: its files, and the copy's workflows, which stay behind. */
-function contentsOf(prepared: Prepared, files: string[]) {
-  const { started, after } = prepared;
+function contentsOf(prepared: Prepared) {
+  const { started, after, news } = prepared;
   const automation = changedPaths(started.state.entries, after.state.entries).filter(isAutomation);
-  return offerContents({ ...prepared, changed: [...files, ...automation].sort() });
+  return offerContents({ ...prepared, changed: [...news, ...automation].sort() });
 }
 
 /**
@@ -181,10 +202,7 @@ export async function bringOffer(op: BringOffer, context: OperationContext): Pro
   });
   if (verdict && !verdict.allowed) return { ok: false, verdict };
   if (sha !== here) await keepOffered(request, copy, sha, here);
-  const contents = await contentsOf(
-    prepared,
-    changes.map(({ path }) => path),
-  );
+  const contents = await contentsOf(prepared);
   return { ok: true, sha, contents: { ...contents, digest: digestOf(changes) }, ...(stays ? { stays } : {}) };
 }
 
@@ -194,9 +212,7 @@ export async function readOffer(op: ReadOffer, context: OperationContext): Promi
   if (!repositories) return unrelated;
   const prepared = await prepare(op, context, repositories);
   if (!('base' in prepared)) return prepared;
-  const { before, after } = prepared;
-  const files = changedPaths(before.state.entries, after.state.entries).filter(travels);
-  return { ok: true, sha: prepared.base, contents: await contentsOf(prepared, files) };
+  return { ok: true, sha: prepared.base, contents: await contentsOf(prepared) };
 }
 
 export async function dropOffer(op: DropOffer, context: OperationContext): Promise<CommitResult> {

@@ -21,12 +21,19 @@ export const isAssetFile = (path: string) =>
 /** `scenes/cave.revs.jsonl` and its other files are the scene `cave`; `editor/fights/x.json` is a fight. */
 const SAVED = /^(?:ogm\/)?(?:(scenes)\/([^/.]+)\.|editor\/(preset|fight)s\/([^/.]+)\.)/u;
 
-export type State = { entries: FolderEntry[]; text(entry: FolderEntry): Promise<string> };
+export type State = {
+  entries: FolderEntry[];
+  text(entry: FolderEntry): Promise<string>;
+  /** Set for a state that no commit holds: its design, and the files that design is in. */
+  design?: { doc: DesignDoc; paths: string[] };
+};
 /** The files of one repository at one time. */
 export type Side = { request: GitHubRequest; repository: GameRepository; state: State };
 type Offered = {
   /** The commit of the original that the offer goes on top of. */
   before: Side;
+  /** Other states that the one it goes to knows: a value that one of them has isn't counted. */
+  known?: State[];
   /** What the copy offers. */
   after: Side;
   /** The files that differ. */
@@ -66,8 +73,18 @@ export function withChanges(
   };
 }
 
+/** The files that hold the design. */
+export async function designPathsOf(
+  request: GitHubRequest,
+  repository: GameRepository,
+  state: State,
+): Promise<string[]> {
+  return state.design?.paths ?? (await designFiles(request, repository, state.entries)).entries.map(({ path }) => path);
+}
+
 /** The design in one document, whichever files hold it. */
 export async function designOf(request: GitHubRequest, repository: GameRepository, state: State): Promise<DesignDoc> {
+  if (state.design) return state.design.doc;
   const { entries } = await designFiles(request, repository, state.entries);
   const docs = await Promise.all(
     entries.map(async (entry): Promise<DesignDoc> => StrictDesignDocSchema.parse(JSON.parse(await state.text(entry)))),
@@ -157,25 +174,25 @@ async function onlyBudgets(path: string, before: State, after: State): Promise<b
 
 /** Says in the words of its makers what an offer changes. */
 export async function offerContents(offered: Offered): Promise<OfferContents> {
-  const { before: from, after: to, changed } = offered;
+  const { before: from, after: to, known = [], changed } = offered;
   const [before, after] = [from.state, to.state];
-  const [was, is] = [
-    valuesOf(await designOf(from.request, from.repository, before)),
-    valuesOf(await designOf(to.request, to.repository, after)),
-  ];
-  const design = new Set(
-    [
-      ...(await designFiles(from.request, from.repository, before.entries)).entries,
-      ...(await designFiles(to.request, to.repository, after.entries)).entries,
-    ].map(({ path }) => path),
+  const states = [before, ...known];
+  const was = await Promise.all(
+    states.map(async (state) => valuesOf(await designOf(from.request, from.repository, state))),
   );
+  const is = valuesOf(await designOf(to.request, to.repository, after));
+  const design = new Set([
+    ...(await designPathsOf(from.request, from.repository, before)),
+    ...(await designPathsOf(to.request, to.repository, after)),
+  ]);
   const scenery = 'scenery.json';
   const rest = changed.filter(
     (path) => !design.has(path) && !isEditorSave(path) && !isAssetFile(path) && path !== scenery,
   );
   const budgets = await Promise.all(rest.map((path) => onlyBudgets(path, before, after)));
   const code = rest.filter((_, at) => !budgets[at]);
-  const values = [...new Set([...was.keys(), ...is.keys()])].filter((key) => was.get(key) !== is.get(key)).length;
+  const keys = new Set([...was.flatMap((each) => [...each.keys()]), ...is.keys()]);
+  const values = [...keys].filter((key) => was.every((each) => each.get(key) !== is.get(key))).length;
   return {
     values: values + (changed.includes(scenery) ? 1 : 0),
     saved: await savedChanges(changed.filter(isEditorSave), before, after),

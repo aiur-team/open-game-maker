@@ -1,6 +1,6 @@
 import type { DesignDoc, MergeConflict, MergePlan, SavedClash } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
-import { apply, applyResolutions, docDelta, externalSideDelta, planMerge } from '@ogm/design-log';
+import { apply, applyResolutions, docDelta, externalSideDelta, lastKnown, planMerge } from '@ogm/design-log';
 
 import type { BaseDocSource } from '../design/base-doc.js';
 import { snapshotAt } from '../design/snapshot.js';
@@ -95,7 +95,7 @@ export async function prepareOfferMergePlan(
 
 const SCENERY = /^scenery\.(?:settings|lighting|terrain|backdrop)$/u;
 
-/** A repository holds scenery as the studio wrote it, not as values: those are compared with how the copy started. */
+/** A repository holds scenery as the studio wrote it, not as values: the studio knows those itself. */
 function withScenery(base: DesignDoc, start: DesignDoc): DesignDoc {
   const globals = Object.entries(start.globals).filter(([key]) => SCENERY.test(key));
   const entities = Object.entries(start.entities).filter(([, { prefab }]) => prefab.startsWith('scenery:'));
@@ -132,11 +132,11 @@ export async function prepareTakenPlan(
     toRev: number;
     sourceBuildId: string;
     offeredCommit: string;
-    /** The design of the last commit that both have. */
-    base: DesignDoc;
+    /** The designs that both have of each other. */
+    known: DesignDoc[];
+    /** The same for the scenery in them. */
+    scenery: DesignDoc[];
     saved: SavedClash[];
-    /** The copy: its first design holds the scenery that both started with. */
-    startGameId: string;
     /** What is offered, when it isn't the source version's design at `toRev`. */
     end?: DesignDoc;
   },
@@ -144,13 +144,12 @@ export async function prepareTakenPlan(
 ): Promise<MergePlan> {
   const sourceBranch = resolveBranch(sqlite, input.sourceGameId, input.sourceBranchId);
   const targetBranch = resolveBranch(sqlite, input.gameId, input.targetBranchId);
-  const [start, end, { doc: target }, manifest] = await Promise.all([
-    snapshotAt(sqlite, source, resolveBranch(sqlite, input.startGameId, 'main').id, 0),
+  const [end, { doc: target }, manifest] = await Promise.all([
     input.end ? { doc: input.end } : snapshotAt(sqlite, source, sourceBranch.id, input.toRev),
     snapshotAt(sqlite, source, targetBranch.id),
     manifestFor(source, targetBranch),
   ]);
-  const baseDoc = withScenery(input.base, start.doc);
+  const baseDoc = withScenery(lastKnown(input.known, end.doc, target), lastKnown(input.scenery, end.doc, target));
   const ours = docDelta(baseDoc, end.doc);
   const theirs = externalSideDelta(baseDoc, target, ours);
   const merge = planMerge({ baseDoc, ours, theirs, oursManifest: manifest, theirsManifest: manifest });

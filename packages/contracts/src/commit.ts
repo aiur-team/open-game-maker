@@ -376,9 +376,10 @@ export const CommitResult = z.discriminatedUnion('ok', [
       stays: z.literal(true).optional(),
       // What is in the offer of a `bring_offer` or a `read_offer`, or what a `take_over` brings.
       contents: OfferContents.optional(),
-      // What a `compare_offer` met: the design of the last commit that both have, and what its owner has to choose.
+      // What a `compare_offer` met: the design of the last commit that both have, other designs that they gave each other
+      // and that differ from it, and what its owner has to choose.
       comparison: z
-        .object({ design: z.string(), saved: z.array(SavedClash) })
+        .object({ design: z.string(), others: z.array(z.string()).optional(), saved: z.array(SavedClash) })
         .strict()
         .optional(),
       // What a `land_offer` with `check` would bring into Main, which of it changed there too, and whether it takes a build.
