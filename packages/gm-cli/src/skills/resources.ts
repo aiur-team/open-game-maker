@@ -29,8 +29,17 @@ const USABLE = ['preferred', 'in-use', 'available', 'in-bake-off', 'deprioritize
 const isUsable = ({ status }: Resource) => USABLE.includes(status);
 
 /* A game runs in the browser unless the text names another engine. */
-const ENGINES = ['godot', 'unity', 'unreal', 'gba'];
-const engineIn = (text: string) => ENGINES.find((name) => phraseIn(text, name)) ?? 'browser';
+const ENGINE_NAMES = {
+  browser: [],
+  godot: ['godot'],
+  unity: ['unity'],
+  unreal: ['unreal'],
+  gba: ['gba', 'game boy advance'],
+};
+export const ENGINES = Object.keys(ENGINE_NAMES);
+export const STYLES = ['pixel', 'drawn', '3d'];
+const engineIn = (text: string) =>
+  Object.entries(ENGINE_NAMES).find(([, names]) => names.some((name) => phraseIn(text, name)))?.[0] ?? 'browser';
 
 /** None in a game whose installed skills are older than the list. */
 export function readResources(pack: string): Resource[] {
@@ -40,10 +49,12 @@ export function readResources(pack: string): Resource[] {
   return sections.flatMap(({ entries }) => entries);
 }
 
-/** What names no engine or style fits them all, but only a usable entry has been looked at for that. */
+/** What names no engine or style fits them all; for an entry we only study, or put off, nobody has looked at that. */
 function fits(resource: Resource, fit: Fit): boolean {
   return (['engine', 'style'] as const).every(
-    (field) => !fit[field] || (resource[field] ? resource[field] === fit[field] : isUsable(resource)),
+    (field) =>
+      !fit[field] ||
+      (resource[field] ? resource[field] === fit[field] : isUsable(resource) || resource.status === 'rejected'),
   );
 }
 
@@ -89,7 +100,7 @@ export function resourceLines(resources: Resource[], title: string, labels: stri
       resource,
       said: Math.max(...resource.words!.map((phrase) => phraseIn(title, phrase))),
       style: resource.style && phraseIn(title, resource.style) ? 1 : 0,
-      own: resource.engine === engine ? 1 : 0,
+      own: engine !== 'browser' && resource.engine === engine ? 1 : 0,
     }))
     .filter(({ said }) => said > 0)
     .sort(

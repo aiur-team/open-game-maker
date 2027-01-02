@@ -4,7 +4,7 @@ import { readConcepts, readMechanics, searchConcepts, searchMechanics } from '..
 import { inOrder, KINDS, type Kind, type Scored } from '../../skills/match.js';
 import { locateSkillPack } from '../../skills/pack.js';
 import { searchPages } from '../../skills/pages.js';
-import { readResources, searchResources } from '../../skills/resources.js';
+import { ENGINES, readResources, searchResources, STYLES } from '../../skills/resources.js';
 
 /* Beside roles and skills, a search of everything shows a few of the others. */
 const SHOWN = 5;
@@ -18,8 +18,8 @@ export const command: GmCommand = {
   example: 'skills search risk and reward',
   flags: {
     kind: { type: 'string', help: `only ${KIND_LIST}` },
-    engine: { type: 'string', help: 'only resources for this engine: browser, godot, unity, unreal or gba' },
-    style: { type: 'string', help: 'only resources for this art style: pixel, drawn or 3d' },
+    engine: { type: 'string', help: `only resources for this engine: ${ENGINES.join(', ')}` },
+    style: { type: 'string', help: `only resources for this art style: ${STYLES.join(', ')}` },
     rejected: { type: 'boolean', help: 'also resources we turned down, with the reason' },
   },
   async run(ctx, args, flags) {
@@ -29,6 +29,12 @@ export const command: GmCommand = {
     if (args.length === 0) throw new UsageError('gm skills search needs at least one word', 'gm help skills search');
     if (only !== undefined && !KINDS.includes(only))
       throw new UsageError(`--kind ${only} is not ${KIND_LIST}`, 'gm help skills search');
+    for (const [flag, value, known] of [
+      ['engine', fit.engine, ENGINES],
+      ['style', fit.style, STYLES],
+    ] as const)
+      if (value !== undefined && !known.includes(value))
+        throw new UsageError(`--${flag} ${value} is not one of ${known.join(', ')}`, 'gm help skills search');
     const pack = locateSkillPack(ctx.cwd, ctx.skillsDir);
     const catalog = layeredCatalog(ctx);
     const concepts = readConcepts(pack);

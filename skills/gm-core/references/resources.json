@@ -23,7 +23,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:sprite", "role:assets"],
-          "words": ["cut out", "remove the background", "transparent background"]
+          "words": ["cut out of a photo", "background of the photo", "transparent background"]
         },
         {
           "name": "jscanify",
@@ -52,7 +52,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:sprite", "role:assets"],
-          "words": ["remove the background", "cut out", "paper drawing to sprite"]
+          "words": ["background of the photo", "cut out of a photo", "paper drawing to sprite"]
         },
         {
           "name": "U2-Net / IS-Net models",
@@ -61,7 +61,7 @@
           "status": "available",
           "date": "2026-10-21",
           "roles": ["role:sprite"],
-          "words": ["remove the background", "cut out"]
+          "words": ["background of the photo", "cut out of a photo"]
         },
         {
           "name": "Universal LPC Spritesheet Character Generator",
@@ -3848,8 +3848,7 @@
           "date": "2026-12-01",
           "note": "used by game:house-of-loki",
           "roles": ["role:import-game"],
-          "words": ["play a gba game", "game boy advance", "emulator"],
-          "engine": "gba"
+          "words": ["play a gba game", "game boy advance", "emulator"]
         },
         {
           "name": "OpenRouter",
@@ -3932,8 +3931,7 @@
           "date": "2026-12-01",
           "note": "used by House of Loki",
           "roles": ["role:import-game"],
-          "words": ["play a gba game", "emulator in the browser"],
-          "engine": "gba"
+          "words": ["play a gba game", "emulator in the browser"]
         },
         {
           "name": "Openverse API",

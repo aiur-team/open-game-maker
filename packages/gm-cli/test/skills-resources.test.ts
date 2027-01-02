@@ -137,6 +137,14 @@ describe('what a game maker asks for', () => {
     /* One word of a phrase, or a word that only starts like it, is not the phrase. */
     const chance = 'A reload can lose 30 seconds of a run, and the file type is refused with no sign of why';
     expect(toolsOf(await startText(chance, ['area:unsure']))).toEqual([]);
+    const photo = 'Remove the old background job, and the photo is cut off at the feet';
+    expect(toolsOf(await startText(photo, ['area:unsure']))).toEqual([]);
+  });
+
+  it('knows the GBA by its full name, and puts a tool in use before one that is only available', async () => {
+    const port = await startText('Port the game to Game Boy Advance', ['area:plan', 'role:import-game']);
+    expect(toolsOf(port)).toEqual(expect.arrayContaining(['Butano', 'mGBA']));
+    expect(toolsOf(await startText('The gem icons are blurry', ['area:look', 'role:ui']))[0]).toBe('game-icons.net');
   });
 });
 
@@ -145,6 +153,15 @@ describe('gm skills search --kind resource', () => {
     expect(await search('Retro Diffusion', '--kind', 'resource')).not.toContain('Retro Diffusion');
     const { out } = await gm(['skills', 'search', 'Retro', 'Diffusion', '--rejected']);
     expect(out[0]).toMatch(/^Retro Diffusion {2}resource {2}.*\(rejected: 48 px default too small/u);
+    expect((await search('Retro Diffusion', '--rejected', '--style', 'pixel'))[0]).toBe('Retro Diffusion');
+  });
+
+  it('refuses an engine or style it does not know', async () => {
+    for (const [flag, value] of [
+      ['--engine', 'phaser'],
+      ['--style', 'pixel-art'],
+    ] as const)
+      expect(await gm(['skills', 'search', 'rain', flag, value])).toMatchObject({ code: 2, out: [] });
   });
 
   it('keeps one art style', async () => {
