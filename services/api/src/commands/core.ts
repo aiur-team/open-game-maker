@@ -109,7 +109,7 @@ export default new Hono<ApiBindings>()
       commands: visible,
       allCommands,
       unavailable: daemonUnavailable,
-    } = await listCoreCommands(deps, entries, resourceOrigin(deps.config, c.req.raw));
+    } = await listCoreCommands(deps, entries, requirePrincipal(c, ['user']), resourceOrigin(deps.config, c.req.raw));
     await logReviewFeedRefresh(
       'core_commands',
       'core',

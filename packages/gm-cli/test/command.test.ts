@@ -24,6 +24,7 @@ function workspace(): string {
   execFileSync('git', ['init', '-q'], { cwd: root });
   mkdirSync(join(root, '.gm', 'context'), { recursive: true });
   writeFileSync(join(root, '.gm', 'context', 'ticket'), '71');
+  writeFileSync(join(root, '.ogm-build.json'), '{}');
   return root;
 }
 
