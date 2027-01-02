@@ -3,6 +3,14 @@
   position: relative;
 }
 
+/* In the editor its whole screen fits between the panel's chips and the chat. */
+.ev[data-size='portrait'] .ogm-designer {
+  --ogm-design-height: 42svh;
+}
+.ev[data-size='landscape'] .ogm-designer {
+  --ogm-design-height: 32svh;
+}
+
 /* Hide keeps the designer mounted with its work; the editor's flex display would otherwise outrank [hidden]. */
 .ogm-controller-editor.ogm-designer[hidden] {
   display: none;
