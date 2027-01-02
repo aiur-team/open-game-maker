@@ -4,6 +4,7 @@ import { DesignDocSchema } from '@ogm/contracts';
 import { sceneryFromDesign } from '@gm/sdk/scenery';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { readLock } from '../../lock.js';
+import { overlayFolder } from '../../outbox.js';
 import { writeScene } from '../../scenery/files.js';
 
 export const command: GmCommand = {
@@ -14,12 +15,13 @@ export const command: GmCommand = {
   async run(ctx, args, flags) {
     if (args.length || typeof flags.design !== 'string')
       throw new UsageError('give a design snapshot', 'gm scenery sync --design .gm/context/design.json');
-    const lock = await readLock(ctx.cwd);
+    const folder = overlayFolder(ctx.cwd) ?? ctx.cwd;
+    const lock = await readLock(folder);
     if (!lock) throw new CommandError('assets.lock.json is required to sync scenery');
     try {
       const input: unknown = JSON.parse(await readFile(resolve(ctx.cwd, flags.design), 'utf8'));
       const doc = DesignDocSchema.parse(input && typeof input === 'object' && 'doc' in input ? input.doc : input);
-      await writeScene(ctx.cwd, sceneryFromDesign(doc, lock.assets), lock.assets);
+      await writeScene(folder, sceneryFromDesign(doc, lock.assets), lock.assets);
     } catch (error) {
       throw new CommandError(`cannot sync scenery: ${error instanceof Error ? error.message : String(error)}`);
     }

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   closeQaDraft,
+  endQaUnfinishedGame,
   latestTerminalJob,
+  qaMakerId,
   requireChatAvailable,
   requireQaChatIdentity,
   resolveOpenTask,
@@ -130,6 +132,19 @@ describe('unfinished task', () => {
   });
 });
 
+it('ends the New Game an earlier check left, and reports when it could not', async () => {
+  const request = response({ error: 'forbidden' }, 403);
+  await expect(endQaUnfinishedGame(origin, 'u_qa', qa, request)).rejects.toThrow('returned HTTP 403');
+  expect(request).toHaveBeenCalledWith(
+    `${origin}/api/v1/new-game/unfinished`,
+    expect.objectContaining({
+      method: 'DELETE',
+      headers: { cookie: 'session=test-cookie', 'x-ogm-expected-user-id': 'u_qa' },
+      redirect: 'error',
+    }),
+  );
+});
+
 it('reports a New Game draft it could not close', async () => {
   const request = response({ error: 'draft_already_finished' }, 409);
   await expect(closeQaDraft(origin, 'd_1', qa, request)).rejects.toThrow('returned HTTP 409');
@@ -168,4 +183,11 @@ describe('QA game owner identity', () => {
       'QA session returned HTTP 401',
     );
   });
+});
+
+it('names the QA maker only for its own session', async () => {
+  const user = { id: 'u_qa', email: qa.OGM_QA_EMAIL };
+  await expect(qaMakerId(origin, qa, response({ user, capability: 'creator' }))).resolves.toBe('u_qa');
+  const other = { user: { id: 'u_other', email: 'someone@example.test' }, capability: 'creator' };
+  await expect(qaMakerId(origin, qa, response(other))).rejects.toThrow('does not match');
 });
