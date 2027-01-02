@@ -13,6 +13,7 @@ import { internalCallerGuard, registerGameRoutes } from './internal-routes.js';
 import type { OperationContext, RepositoryResolver } from './ops/context.js';
 import { executeOperation } from './ops/registry.js';
 import type { CommitOp, CommitResult, GameRepository, GitHubInstallations } from './types.js';
+import { registerPublicRepositoryRoutes, type PublicRepositories } from './public-repositories.js';
 import type { QaCreateFence } from './qa-create-fence.js';
 
 type ServerDependencies = {
@@ -23,6 +24,7 @@ type ServerDependencies = {
   audit: AuditWriter;
   qaCreateFence?: QaCreateFence;
   installations?: GitHubInstallations;
+  publicRepositories?: PublicRepositories;
   remoteAddress?: (context: Context) => string | undefined;
   execute?: (op: CommitOp, context: OperationContext) => Promise<CommitResult>;
   now?: () => Date;
@@ -138,6 +140,7 @@ export function createCommitApp(dependencies: ServerDependencies): Hono {
     }
   });
 
+  registerPublicRepositoryRoutes(app, refuseCaller, dependencies.publicRepositories);
   registerInstallationRoutes(app, dependencies.installations, refuseCaller);
 
   app.post('/internal/commit', async (context) => {

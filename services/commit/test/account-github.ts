@@ -17,6 +17,10 @@ export type FakeRepository = {
   trees: Map<string, Record<string, unknown>[]>;
   blobs: Map<string, Buffer>;
   labels: Set<string>;
+  /** Whether workflows may run. */
+  actions: boolean;
+  /** Who was let in, and how far. */
+  collaborators: Map<string, string>;
 };
 
 export class Killed extends Error {}
@@ -29,6 +33,8 @@ export class AccountGitHub {
   initialBranch = 'main';
   /** Stops the service at this write or read, before GitHub handles it or after. */
   kill: { at: number; when: 'before' | 'after' } | undefined;
+  /** What GitHub answers for repositories of other accounts, by `owner/name`, and the newest commit of each. */
+  readonly others = new Map<string, { view: object; head?: string }>();
   /** Names GitHub says are taken without showing the repository. */
   readonly hidden = new Set<string>();
   #handled = 0;
@@ -49,6 +55,8 @@ export class AccountGitHub {
       trees: new Map(),
       blobs: new Map(),
       labels: new Set(),
+      actions: true,
+      collaborators: new Map(),
       ...fields,
     };
     const sha = this.#commit(repository, { message: 'Initial commit', tree: 'initial', parents: [] });
@@ -122,6 +130,12 @@ export class AccountGitHub {
     const text = (name: string) => String(data[name]);
     if (route === 'GET /user') return { login: this.owner };
     if (route === 'POST /user/repos' || route === 'POST /orgs/{org}/repos') return this.#create(data);
+    const other = this.others.get(`${text('owner')}/${text('repo')}`.toLowerCase());
+    if (other && route === 'GET /repos/{owner}/{repo}') return other.view;
+    if (other && route === 'GET /repos/{owner}/{repo}/commits/{ref}') {
+      if (!other.head) throw new GitHubRequestError('empty', 409);
+      return { sha: other.head };
+    }
     const repository = this.get(text('repo'));
     if (!repository) throw new GitHubRequestError('missing', 404);
     if (route === 'GET /repos/{owner}/{repo}') return this.#view(repository);
@@ -158,6 +172,17 @@ export class AccountGitHub {
         repository.trees.set(sha, data.tree as Record<string, unknown>[]);
         return { sha };
       }
+      case 'PUT actions/permissions':
+        repository.actions = data.enabled === true;
+        return undefined;
+      case 'PUT collaborators/{username}':
+        repository.collaborators.set(text('username'), text('permission'));
+        return {};
+      case 'GET git/commits/{commit_sha}': {
+        const commit = repository.commits.get(text('commit_sha'));
+        if (!commit) throw new GitHubRequestError('missing', 404);
+        return { tree: { sha: commit.tree } };
+      }
       case 'POST git/commits':
         return {
           sha: this.#commit(repository, {
@@ -169,7 +194,11 @@ export class AccountGitHub {
       case 'PATCH git/refs/{ref}': {
         const branch = text('ref').replace('heads/', '');
         const next = repository.commits.get(text('sha'))!;
-        if (next.parents[0] !== repository.refs.get(branch) && next.sha !== repository.refs.get(branch))
+        if (
+          data.force !== true &&
+          next.parents[0] !== repository.refs.get(branch) &&
+          next.sha !== repository.refs.get(branch)
+        )
           throw new GitHubRequestError('reference update failed', 422);
         repository.refs.set(branch, next.sha);
         return {};

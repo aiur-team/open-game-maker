@@ -119,3 +119,34 @@ export function historyCopier(options: GitAccess & Lists): CopyHistory {
     }
   };
 }
+
+export type CopyUpstream = (from: Place & { sha: string }, to: Place) => Promise<void>;
+
+/** GitHub does not let the App write this copy. */
+export class CopyRefusedError extends Error {}
+
+/** Whether a failed push says that the App may not add workflow files, or may not write there at all. */
+export const refusesTheApp = (message: string): boolean =>
+  /without `?workflows?`? permission|returned error: 403/iu.test(message);
+
+/**
+ * Brings one commit of a public repository, with its history, into an import's repository. It is read without any
+ * credential, so nothing that only the App can see is ever copied.
+ */
+export function upstreamCopier(options: GitAccess): CopyUpstream {
+  const url = options.url ?? repositoryUrl;
+  return async (from, to) => {
+    const directory = options.temporary?.() ?? mkdtempSync(join(tmpdir(), 'ogm-import-'));
+    try {
+      await git(directory, '', ['init', '--quiet', '--bare']);
+      await git(directory, '', ['fetch', '--quiet', '--no-tags', url(from), from.sha]);
+      const push = ['push', '--quiet', url(to), `+${from.sha}:${FORKED_FROM}`];
+      await git(directory, await options.token(to.owner), push).catch((error: unknown) => {
+        const { message } = error as Error;
+        throw refusesTheApp(message) ? new CopyRefusedError(message) : error;
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  };
+}

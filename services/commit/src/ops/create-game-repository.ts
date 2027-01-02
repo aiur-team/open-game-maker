@@ -4,7 +4,7 @@ import { LABELS } from '@ogm/game-repo-template';
 import type { GameRepositoryRecord } from '../game-repository-record.js';
 import { GitHubRequestError, NAME_TAKEN } from '../github-request.js';
 import { normalizeCommitPath, normalizeGameSlug } from '../paths.js';
-import { refused } from '../result.js';
+import { allowed, refused } from '../result.js';
 import type { AuthenticatedGitHub, CommitResult, GitHubRequest } from '../types.js';
 import type { OperationContext, OwnRepositories, RepositoryFile } from './context.js';
 import { ensureGameLabel } from './create-game.js';
@@ -15,7 +15,7 @@ import { isMarked, readRepository, repositoryMarker, type RemoteRepository } fro
 import type { ExtractCommitOp } from './operation-types.js';
 
 type CreateOp = ExtractCommitOp<'create_game'>;
-type Refusal = Extract<CommitResult, { ok: false }>;
+export type Refusal = Extract<CommitResult, { ok: false }>;
 type Run = {
   op: CreateOp;
   own: OwnRepositories;
@@ -27,8 +27,9 @@ const MAX_NAMES = 20;
 /** GitHub can take some seconds to show a new repository, and the App's token up to 30 to reach it. */
 const REACH_WAITS_MS = [0, 1_000, 2_000, 5_000, 10_000, 20_000];
 
-const refuse = (detail: string, path?: string): Refusal => refused('denylist', detail, path) as Refusal;
-const NOT_SET_UP = 'This studio can’t make a repository for the game yet. Whoever runs it has to set that up first.';
+export const refuse = (detail: string, path?: string): Refusal => refused('denylist', detail, path) as Refusal;
+export const NOT_SET_UP =
+  'This studio can’t make a repository for the game yet. Whoever runs it has to set that up first.';
 
 /** The game's slug, then `<slug>-game`, then a number. */
 const candidate = (slug: string, index: number): string => [slug, `${slug}-game`][index] ?? `${slug}-game-${index}`;
@@ -153,6 +154,8 @@ async function treeOf(request: GitHubRequest, at: { owner: string; repo: string 
   return data.sha;
 }
 
+/** A public repository of someone else, at one commit. */
+export type Upstream = { owner: string; name: string; sha: string };
 type FirstCommit = { subject: string; tree: string; parents: string[] };
 
 /**
@@ -194,6 +197,19 @@ async function forkedCommit(run: Run, context: OperationContext, source: ForkSou
   return { subject, tree, parents: [sha] };
 }
 
+/** Someone else's game as it is, with its history below one commit that says where it came from. */
+async function importedCommit(run: Run, upstream: Upstream): Promise<FirstCommit> {
+  const { own, github } = run;
+  const { owner, name } = run.record;
+  const at = { owner, repo: name };
+  /* The workflows that come with the game must not run here. */
+  await github.request('PUT /repos/{owner}/{repo}/actions/permissions', { ...at, enabled: false });
+  await own.copyUpstream(upstream, { owner, name });
+  const commit = await eventually(own, () => readCommit(github.request, at, upstream.sha));
+  const subject = `import: ${upstream.owner}/${upstream.name}@${upstream.sha}`;
+  return { subject, tree: commit.tree.sha, parents: [upstream.sha] };
+}
+
 async function readCommit(request: GitHubRequest, at: { owner: string; repo: string }, sha: string) {
   try {
     const route = 'GET /repos/{owner}/{repo}/git/commits/{commit_sha}';
@@ -224,34 +240,37 @@ async function commitGame(
   const message = `${subject}${op.from ? '\n' : '\n\n'}${marker}`;
   const identity = await context.app.identity();
   const sha = await createCommit(github.request, { owner, name }, message, tree, identity, parents);
-  const verdict = await context.gate.evaluate({
-    kind: op.kind,
-    gameId: op.gameId,
-    repository: { owner, name, visibility: 'private', slug: op.slug },
-    targetVisibility: 'private',
-    sha,
-    gamePath: ROOT_GAME_PATH,
-  });
+  /* An import is not our game yet: it is private, and the gate checks it before anything is merged or released. */
+  const verdict = op.importFrom
+    ? allowed()
+    : await context.gate.evaluate({
+        kind: op.kind,
+        gameId: op.gameId,
+        repository: { owner, name, visibility: 'private', slug: op.slug },
+        targetVisibility: 'private',
+        sha,
+        gamePath: ROOT_GAME_PATH,
+      });
   if (!verdict.allowed) {
     /* A refused fork is not tried again, so nobody would come back to its repository. */
     if (op.from) await github.request('PATCH /repos/{owner}/{repo}', { ...at, archived: true });
     return { ok: false, verdict };
   }
-  /* A fork's history does not start at the commit GitHub made; only that one is on main, as checked above. */
-  const force = op.from !== undefined;
+  /* A fork's or an import's history does not start at the commit GitHub made; only that one is on main, as checked above. */
+  const force = op.from !== undefined || op.importFrom !== undefined;
   await github.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', { ...at, ref: 'heads/main', sha, force });
   return sha;
 }
 
 /**
- * Makes a private repository for one new game (#4708) or for a fork of `source` (#4714). Every step first looks at what
- * is already there, so a create that stopped anywhere continues with the same repository. The server runs one create per
- * game at a time.
+ * Makes a private repository for one new game (#4708), for a fork of `source` (#4714) or for an import (#4030). Every
+ * step first looks at what is already there, so a create that stopped anywhere continues with the same repository. The
+ * server runs one create per game at a time.
  */
 export async function createGameRepository(
   op: CreateOp,
   context: OperationContext,
-  source?: ForkSource,
+  source?: ForkSource | Upstream,
 ): Promise<CommitResult> {
   const own = context.ownRepositories;
   if (!own) return refuse('this service cannot make game repositories');
@@ -268,13 +287,14 @@ export async function createGameRepository(
   if (run.record.id === undefined) await save(run, { step: 'created', id: remote.id });
 
   const { name } = run.record;
-  const { files, labels } = source
-    ? { files: [], labels: LABELS }
-    : await own.render(op.templateRef, { slug: op.slug, repo: `${owner}/${name}` });
+  const { files, labels } =
+    source || op.importFrom
+      ? { files: [], labels: LABELS }
+      : await own.render(op.templateRef, { slug: op.slug, repo: `${owner}/${name}` });
   if (run.record.sha === undefined) {
     const sha = await commitGame(run, context, remote, async (initial) =>
       source
-        ? await forkedCommit(run, context, source)
+        ? await ('entries' in source ? forkedCommit(run, context, source) : importedCommit(run, source))
         : {
             subject: `chore: add game ${op.slug}`,
             tree: await treeOf(run.github.request, { owner, repo: name }, files),

@@ -215,6 +215,11 @@ export const CommitOp = z.discriminatedUnion('kind', [
         .object({ gameId: Identifier, sha: Sha, copyAllowed: z.literal(true).optional() })
         .strict()
         .optional(),
+      // The game starts as a copy of this public GitHub repository, with its history, in a private repository of its own.
+      importFrom: z
+        .string()
+        .regex(/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/(?!\.{1,2}$)[a-z0-9._-]{1,100}$/u)
+        .optional(),
       // The game gets a private repository of its own, named in the result, instead of a folder.
       ownRepository: z.literal(true).optional(),
     })

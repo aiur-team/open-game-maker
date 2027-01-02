@@ -11,6 +11,7 @@ import { createGame } from './create-game.js';
 import { createGameRepository } from './create-game-repository.js';
 import { forkGame } from './fork-game.js';
 import { fileIssue } from './file-issue.js';
+import { importGameRepository } from './import-game-repository.js';
 import { foldDesign } from './fold-design.js';
 import { landOffer } from './land-offer.js';
 import { lockSlotAssets } from './lock-slot-assets.js';
@@ -46,6 +47,7 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
       case 'drop_offer':
         return await dropOffer(op, context);
       case 'create_game':
+        if (op.importFrom) return await importGameRepository(op, op.importFrom, context);
         if (op.ownRepository) return await createGameRepository(op, context);
         return op.from ? await forkGame(op, op.from, context) : await createGame(op, context);
       case 'archive_game_repository':
