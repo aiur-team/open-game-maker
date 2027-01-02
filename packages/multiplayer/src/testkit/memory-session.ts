@@ -68,6 +68,9 @@ export class MemorySession implements Session {
   match: Match | null = null;
   paused = false;
   private connected = true;
+  /** What reached a sleeping device. It hears of it when it wakes. */
+  private asleep: RoomEvent[] | undefined;
+  private link: LinkQuality;
   /** Back in a running match, but not told yet where it stands. */
   private returning = false;
   private isClosed = false;
@@ -83,6 +86,7 @@ export class MemorySession implements Session {
 
   constructor(private readonly options: SessionOptions) {
     this.mySeat = options.mySeat;
+    this.link = options.link;
     this.channels = allChannels(options.manifest);
     this.limits = new SendLimits(this.channels, options.manifest.seats.max, 1);
   }
@@ -90,7 +94,7 @@ export class MemorySession implements Session {
   clock(): RoomClock {
     const roomMs = this.options.clock.nowMs;
     const step = this.match ? stepAt(this.timing, roomMs, this.options.manifest.play.stepsPerSecond) : 0;
-    return { roomMs, step, roundTripMs: 2 * this.options.link.delayMs };
+    return { roomMs, step, roundTripMs: 2 * this.link.delayMs };
   }
 
   setReady(ready: boolean): void {
@@ -155,6 +159,7 @@ export class MemorySession implements Session {
 
   private sendHeld(): void {
     if (this.held.size === 0) return;
+    if (this.asleep) return void this.options.clock.after(HELD_RETRY_MS, () => this.sendHeld());
     for (const [channel, waiting] of [...this.held]) {
       while (waiting.length > 0 && this.take(channel, waiting[0]!.to)) {
         const { data, to } = waiting.shift()!;
@@ -193,8 +198,27 @@ export class MemorySession implements Session {
     this.emit('connection', { connected: false });
   }
 
+  get sleeps(): boolean {
+    return this.asleep !== undefined;
+  }
+
+  sleep(): void {
+    this.asleep ??= [];
+  }
+
+  wake(): void {
+    const events = this.asleep ?? [];
+    this.asleep = undefined;
+    for (const event of events) this.receive(event);
+  }
+
+  useLink(link: LinkQuality): void {
+    this.link = link;
+  }
+
   receive(event: RoomEvent): void {
     if (this.isClosed) return;
+    if (this.asleep) return void this.asleep.push(event);
     switch (event.t) {
       case 'connected':
         this.connected = true;

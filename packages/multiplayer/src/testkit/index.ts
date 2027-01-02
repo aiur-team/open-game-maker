@@ -2,6 +2,7 @@ import type { MakeLab } from './lab.js';
 import { MemoryRoom } from './memory-room.js';
 
 export { type Check } from './check.js';
+export { networkChecks, type RunningMatch } from './check-network.js';
 export { oneLeadsChecks, type OneLeadsSubject } from './check-one-leads.js';
 export { sessionChecks } from './check-session.js';
 export { sharedStepsChecks, type SharedStepsSubject } from './check-shared-steps.js';

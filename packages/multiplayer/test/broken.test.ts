@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { OneLeadsGame, Session, SharedStepsGame } from '../src/index.js';
+import type { Lab, LabPlayer } from '../src/testkit/lab.js';
 import {
   lanternPath,
   lanternPathManifest,
@@ -30,7 +31,8 @@ const withSession =
     const lab = memoryLab(manifest, options);
     return {
       run: (ms) => lab.run(ms),
-      onFrame: (frame) => lab.onFrame(frame),
+      onFrame: (frame, player) => lab.onFrame(frame, player),
+      restart: () => lab.restart(),
       async join(name, joinOptions) {
         const answer = await lab.join(name, joinOptions);
         if (!answer.ok) return answer;
@@ -119,6 +121,36 @@ describe('the checks notice', () => {
     expect(await failures(sessionChecks(open))).toEqual([
       'lets nobody new in while the leader refuses newcomers, but everybody back',
     ]);
+  });
+
+  it('a phone that never wakes, a connection that never comes back, and a server that says nothing after a restart', async () => {
+    const withFault =
+      (change: (players: readonly LabPlayer[]) => Partial<LabPlayer & Pick<Lab, 'restart'>>): MakeLab =>
+      (manifest, options) => {
+        const lab = memoryLab(manifest, options);
+        const players: LabPlayer[] = [];
+        return {
+          run: (ms) => lab.run(ms),
+          onFrame: (frame, player) => lab.onFrame(frame, player),
+          restart: async () => (change(players).restart ?? (() => lab.restart()))(),
+          async join(name, joinOptions) {
+            const answer = await lab.join(name, joinOptions);
+            if (answer.ok) players.push(Object.assign(answer.player, { ...answer.player, ...change(players) }));
+            return answer;
+          },
+        };
+      };
+    const subject = { manifest: lanternPathManifest, game: lanternPath };
+    const failed = async (change: Parameters<typeof withFault>[0]) =>
+      (await failures(sharedStepsChecks(subject, withFault(change)))).join();
+    expect(await failed(() => ({ wake: () => undefined }))).toMatch(/slept back into its seat.*slept for a moment/);
+    expect(await failed(() => ({ restore: () => undefined }))).toContain('changes from wifi to mobile data');
+    const silent = (players: readonly LabPlayer[]) => ({
+      restart: async () => players.forEach((player) => player.cut()),
+    });
+    expect(await failed(silent)).toBe(
+      'plays on or says that the match is over within 10 seconds when the server restarts',
+    );
   });
 
   it('a shim that takes a player who is here for one whose game has loaded', async () => {

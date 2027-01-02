@@ -1,6 +1,7 @@
 import type { MultiplayerManifest } from '../manifest.js';
 import type { SharedStepsGame } from '../play.js';
 import { type Check, fill, must, same, seated, startMatch } from './check.js';
+import { networkChecks } from './check-network.js';
 import type { Lab, LabOptions, LabPlayer, MakeLab } from './lab.js';
 import { BAD_LINK } from './network.js';
 import { SharedStepsRunner } from './run-shared-steps.js';
@@ -24,7 +25,7 @@ function device(lab: Lab, subject: SharedStepsSubject, player: LabPlayer, bot: n
   const digests = new Map<number, number>();
   const stepped = (step: number, digest: number) => void digests.set(step, digest);
   const runner = new SharedStepsRunner(player.session, subject.game(bot), subject.manifest, stepped);
-  lab.onFrame(() => runner.frame());
+  lab.onFrame(() => runner.frame(), player);
   return { player, runner, digests };
 }
 
@@ -55,7 +56,25 @@ export function sharedStepsChecks(subject: SharedStepsSubject, makeLab: MakeLab)
     return { lab, devices };
   };
   const few = Math.max(2, subject.manifest.seats.min);
-  return [...playing(subject, begin, few), ...missing(subject, begin, few), ...watching(subject, begin, few)];
+  const network = networkChecks(subject.manifest, async (options) => {
+    const { lab, devices } = await begin(few, options);
+    return {
+      lab,
+      players: devices.map(({ player }) => player),
+      async mustPlayOn(ms) {
+        const before = Math.max(...devices.map(({ runner }) => runner.step));
+        await lab.run(ms);
+        for (const { player, runner } of devices) must(runner.step > before, `${player.name} stands still`);
+        mustAgree(devices, before);
+      },
+    };
+  });
+  return [
+    ...playing(subject, begin, few),
+    ...missing(subject, begin, few),
+    ...watching(subject, begin, few),
+    ...network,
+  ];
 }
 
 function playing(subject: SharedStepsSubject, begin: Begin, few: number): Check[] {
