@@ -37,7 +37,9 @@ it('answers a picture by its id, one of a build, a saved draft and the town, and
     const route = {
       request: () => ({
         method: () => method,
-        frame: () => ({ page: () => ({ url: () => 'http://127.0.0.1/g/cellar' }) }),
+        frame: () => ({
+          page: () => ({ url: () => 'http://127.0.0.1/g/cellar', viewportSize: () => ({ width: 390, height: 844 }) }),
+        }),
         headers: () => ({ 'x-ogm-expected-user-id': 'u1' }),
         postDataJSON: () => ({}),
       }),
@@ -71,6 +73,12 @@ it('answers a picture by its id, one of a build, a saved draft and the town, and
   expect(await ask('GET', '/api/v1/admin/mail?unopened=1', 'admin-mail', mail)).toMatchObject({ json: 'unopened' });
   expect(await ask('GET', '/api/v1/admin/mail?page=2', 'admin-mail', mail)).toMatchObject({ json: 'all' });
   expect(await ask('GET', '/town/index.html', 'title')).toMatchObject({ status: 200, contentType: 'text/html' });
+  /* Before anything of its own runs, a sample game has the screen's size. */
+  expect(await ask('GET', '/frame-bootstrap/cellar/b', 'editor-settings')).toMatchObject({
+    body: expect.stringMatching(
+      /^<!doctype html><script>Object\.defineProperties\(screen, \{ width: \{ value: 390 \}, height: \{ value: 844 \}/u,
+    ),
+  });
   const file = { '/api/catalog/media/file': new Uint8Array([1, 2]) };
   expect(await ask('GET', '/api/catalog/media/file', 'asset-model', file)).toEqual({
     status: 200,

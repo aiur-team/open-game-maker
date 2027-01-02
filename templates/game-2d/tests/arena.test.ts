@@ -90,6 +90,22 @@ it('reports a lost try and starts the fight again, and a won one', async () => {
   expect(outcomes()).toEqual(['quit', 'attempt_start', 'complete']);
 });
 
+it('counts one try for each Play with something placed, and ends it once', async () => {
+  const instance = await mount();
+  const layout = [walker(800, 60)];
+  const tried = (...phases: ('edit' | 'play' | 'reset' | 'close')[]) => {
+    for (const phase of phases) instance.editorArena!({ phase, layout });
+    return emit.mock.calls.splice(0);
+  };
+  const start = ['analytics', { name: 'attempt_start', scope: 'arena' }];
+  const quit = ['analytics', { name: 'attempt_end', scope: 'arena', outcome: 'quit' }];
+  instance.editorArena!({ phase: 'play', layout: [] });
+  expect(tried('edit', 'reset', 'close'), 'nothing placed, or not played').toEqual([]);
+  expect(tried('edit', 'play', 'reset', 'reset', 'close')).toEqual([start, quit]);
+  expect(tried('play', 'close', 'close')).toEqual([start, quit]);
+  expect(tried('play', 'play', 'edit')).toEqual([start, quit, start, quit]);
+});
+
 it('has room for a walker inside the level only', async () => {
   const instance = await mount();
   const at = (x: number, y: number) => instance.validatePlacement!('walker', { position: [x, y, 0] }).ok;

@@ -87,6 +87,23 @@ it('reports a lost try and starts the fight again, and a won one', async () => {
   expect(instance.serialize().data.players.player_0!.position[1]).toBeGreaterThan(1);
 });
 
+it('counts one try for each Play with something placed, and ends it once', async () => {
+  const emit = vi.fn();
+  const { instance } = await running(emit);
+  const layout = [walker(4, 2, 3)];
+  const tried = (...phases: ('edit' | 'play' | 'reset' | 'close')[]) => {
+    for (const phase of phases) instance.editorArena!({ phase, layout });
+    return emit.mock.calls.splice(0);
+  };
+  const start = ['analytics', { name: 'attempt_start', scope: 'arena' }];
+  const quit = ['analytics', { name: 'attempt_end', scope: 'arena', outcome: 'quit' }];
+  instance.editorArena!({ phase: 'play', layout: [] });
+  expect(tried('edit', 'reset', 'close'), 'nothing placed, or not played').toEqual([]);
+  expect(tried('edit', 'play', 'reset', 'reset', 'close')).toEqual([start, quit]);
+  expect(tried('play', 'close', 'close')).toEqual([start, quit]);
+  expect(tried('play', 'play', 'edit')).toEqual([start, quit, start, quit]);
+});
+
 it('plays the first pick the build carries, and nothing for an empty list', () => {
   const carries = (id: string) => id === 'b' || id === 'c';
   expect(musicToPlay([{ id: 'a' }, { id: 'b' }, { id: 'c' }], carries)).toBe('b');

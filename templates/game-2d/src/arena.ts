@@ -1,5 +1,5 @@
 import type { ArenaUpdate, HostApi, PlacementResult, Vec3 } from '@ogm/contracts';
-import { createAnalytics } from '@gm/sdk/analytics';
+import { testRun } from '@gm/sdk/core';
 
 import type { PlatformDesign } from './game.js';
 import { addPlayer, GROUND_Y, PLAYER_HEIGHT, PLAYER_WIDTH, type SimulationState } from './state.js';
@@ -52,33 +52,27 @@ const speedOf = (data: unknown) => {
 };
 
 export function createArena(host: Pick<HostApi, 'events'>): Arena {
-  const attempts = createAnalytics(host);
   let walkers: Walker[] = [];
-  let layout: ArenaUpdate['layout'] = [];
-  let isFighting = false;
   let isStill = false;
   let fought = 0;
+  /** The level as the editor last saw it; each call brings the current one. */
+  let level: { state: SimulationState; design: PlatformDesign };
 
-  const end = (outcome: 'complete' | 'fail' | 'quit') => {
-    if (isFighting) attempts.attemptEnd('arena', outcome);
-    isFighting = false;
-  };
-  /** Everything where the creator put it, and the player at the start. */
-  const setUp = (state: SimulationState, design: PlatformDesign) => {
-    addPlayer(state, design, 0, state.players.get(0)?.id ?? 'local');
-    const start = state.players.get(0)!.pos.x;
-    walkers = layout.map(({ id, position: [x, y], data }) => ({
-      ...{ id, x, y: groundUnder(state, design, x, y).y },
-      direction: start < x ? -1 : 1,
-      speed: speedOf(data),
-    }));
-  };
-  const fight = (state: SimulationState, design: PlatformDesign) => {
-    setUp(state, design);
-    isFighting = walkers.length > 0;
-    fought = 0;
-    if (isFighting) attempts.attemptStart('arena');
-  };
+  const run = testRun(host, {
+    /** Everything where the creator put it, and the player at the start. */
+    setUp(layout) {
+      const { state, design } = level;
+      addPlayer(state, design, 0, state.players.get(0)?.id ?? 'local');
+      const start = state.players.get(0)!.pos.x;
+      walkers = layout.map(({ id, position: [x, y], data }) => ({
+        ...{ id, x, y: groundUnder(state, design, x, y).y },
+        direction: start < x ? -1 : 1,
+        speed: speedOf(data),
+      }));
+    },
+    start: () => void (fought = 0),
+    clear: () => void (walkers = []),
+  });
   const walk = (walker: Walker, state: SimulationState, design: PlatformDesign, dt: number) => {
     const { from, to } = groundUnder(state, design, walker.x, walker.y);
     const [left, right] = [from + WALKER_SIZE / 2, to - WALKER_SIZE / 2];
@@ -91,15 +85,13 @@ export function createArena(host: Pick<HostApi, 'events'>): Arena {
     get walkers() {
       return walkers;
     },
-    update({ phase, layout: next }, state, design) {
-      end('quit');
-      layout = phase === 'close' ? [] : next;
-      if (phase === 'play') fight(state, design);
-      else if (phase === 'close') walkers = [];
-      else setUp(state, design);
+    update(update, state, design) {
+      level = { state, design };
+      run.editorArena(update);
     },
     step(state, design, dt) {
-      if (!isFighting) return;
+      if (!run.running) return;
+      level = { state, design };
       fought += dt;
       if (!isStill) for (const walker of walkers) walk(walker, state, design, dt);
       const player = state.players.get(0);
@@ -113,10 +105,10 @@ export function createArena(host: Pick<HostApi, 'events'>): Arena {
       if (player.vel.y > 0 && feet <= touched.y - WALKER_SIZE + STOMP_DEPTH) {
         walkers = walkers.filter((walker) => walker !== touched);
         player.vel.y = -design.globals['player.jump'] / 2;
-        if (!walkers.length) end('complete');
+        if (!walkers.length) run.end('complete');
       } else if (!isStill && fought > HEAD_START) {
-        end('fail');
-        fight(state, design);
+        run.end('fail');
+        run.again();
       }
     },
     keepStill: (still) => void (isStill = still),
