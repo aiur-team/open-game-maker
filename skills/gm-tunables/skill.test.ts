@@ -22,9 +22,10 @@ const sdkExports = {
     screenToWorld: 1,
     worldToScreen: 1,
     liveEdit: 1,
+    setView: 1,
   } satisfies Pick<
     Record<keyof GameInstance<unknown, unknown>, 1>,
-    'applyDesign' | 'editorAction' | 'editorArena' | 'screenToWorld' | 'worldToScreen' | 'liveEdit'
+    'applyDesign' | 'editorAction' | 'editorArena' | 'screenToWorld' | 'worldToScreen' | 'liveEdit' | 'setView'
   >,
 };
 
